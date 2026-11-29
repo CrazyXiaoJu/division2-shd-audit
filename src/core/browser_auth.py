@@ -414,11 +414,13 @@ class BrowserAuthManager:
         admin_key: Optional[str] = None,
     ) -> Dict[str, Any]:
         """非同步將本機最新有效 Ticket 一鍵推送至 Oracle 雲端 (/api/admin/sync-session)"""
+        from dotenv import load_dotenv
         from src.config import get_admin_sync_key, get_cloud_sync_url
         import httpx
 
-        target_url = (cloud_url if cloud_url is not None else get_cloud_sync_url()).strip().rstrip("/")
-        key = (admin_key if admin_key is not None else get_admin_sync_key()).strip()
+        load_dotenv(override=False)
+        target_url = ((cloud_url or "").strip() or get_cloud_sync_url()).strip().rstrip("/")
+        key = ((admin_key or "").strip() or get_admin_sync_key()).strip()
 
         if not target_url or not key:
             raise ValueError("請先填寫 CLOUD_SYNC_URL (雲端網址) 與 ADMIN_SYNC_KEY (同步金鑰)！")
