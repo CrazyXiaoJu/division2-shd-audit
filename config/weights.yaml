@@ -15,7 +15,7 @@ filters:
 
 tracks:
   track1_headshot_and_hits:
-    name: "每小時爆頭數（500 分水嶺）與真實爆頭率"
+    name: "每小時爆頭數與真實爆頭率"
     max_score: 40.0
     min_playtime_hours: 20.0
     min_weapon_hits: 10000

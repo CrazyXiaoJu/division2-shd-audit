@@ -5,71 +5,71 @@
 {% block content %}
 <div class="space-y-6">
     <!-- 未登入：管理員登入區塊 -->
-    <div id="admin-login-box" class="{% if is_reviewer %}hidden {% endif %}max-w-md mx-auto hud-panel p-6 space-y-4">
-        <div class="space-y-1">
-            <h1 class="text-xl font-black text-white flex items-center space-x-2">
+    <div id="admin-login-box" class="{% if is_reviewer %}hidden {% endif %}max-w-lg mx-auto hud-panel p-7 space-y-5">
+        <div class="space-y-1.5">
+            <h1 class="text-2xl font-black text-white flex items-center space-x-2.5">
                 <i class="fa-solid fa-user-shield text-[#FF6B00]"></i>
                 <span>管理員登入</span>
             </h1>
-            <p class="text-xs text-slate-400">請輸入站長主金鑰或管理員專屬特定金鑰以登入審核後台（連續輸入錯誤 5 次將鎖定 15 分鐘）。</p>
+            <p class="text-sm text-slate-400">請輸入站長主金鑰或管理員專屬特定金鑰以登入審核後台（連續輸入錯誤 5 次將鎖定 15 分鐘）。</p>
         </div>
-        <form id="admin-login-form" class="space-y-3">
+        <form id="admin-login-form" class="space-y-3.5">
             <input type="password" id="admin-key-input" required placeholder="輸入管理員特定金鑰"
-                class="hud-input w-full px-3.5 py-2.5 font-mono text-sm">
+                class="hud-input w-full h-[52px] px-4 font-mono text-base">
             <button type="submit"
-                class="w-full py-2.5 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] font-black text-sm rounded transition">
+                class="w-full h-[52px] bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] font-black text-base rounded transition">
                 登入管理後台
             </button>
         </form>
     </div>
 
     <!-- 已登入：完整審核與建檔控制台 -->
-    <div id="admin-dashboard" class="{% if not is_reviewer %}hidden {% endif %}space-y-5">
-        <div class="hud-panel p-5 flex flex-wrap items-center justify-between gap-4">
+    <div id="admin-dashboard" class="{% if not is_reviewer %}hidden {% endif %}space-y-6">
+        <div class="hud-panel p-6 flex flex-wrap items-center justify-between gap-4">
             <div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <h1 class="text-xl font-black text-white flex items-center space-x-2">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <h1 class="text-2xl sm:text-3xl font-black text-white flex items-center space-x-2.5">
                         <i class="fa-solid fa-gavel text-[#FF6B00]"></i>
                         <span>社群舉報審核與認證名單管理後台</span>
                     </h1>
-                    <span id="auth-identity-badge" class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#0C1016] text-sky-300 border border-sky-500/40">
+                    <span id="auth-identity-badge" class="px-2.5 py-1 rounded text-sm font-mono font-bold bg-[#0C1016] text-sky-300 border border-sky-500/40">
                         {{ auth_actor or '' }}
                     </span>
                 </div>
-                <p class="text-xs text-slate-400 mt-1 tabular-nums">
+                <p class="text-sm sm:text-base text-slate-400 mt-1.5 tabular-nums">
                     待審案件：<span id="stat-pending" class="text-amber-400 font-mono font-bold">0</span> 筆 ｜
                     已認證名單：<span id="stat-verified" class="text-red-400 font-mono font-bold">0</span> 筆
                 </p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2.5">
                 <button type="button" id="btn-refresh-names" onclick="refreshAllNames()"
-                    class="px-3.5 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded transition flex items-center space-x-1.5">
+                    class="px-4 py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold rounded transition flex items-center space-x-2">
                     <i class="fa-solid fa-arrows-rotate"></i>
                     <span>一鍵檢查改名狀態</span>
                 </button>
                 <button type="button" onclick="loadAdminData()"
-                    class="px-3 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 text-xs font-mono rounded border border-white/15 transition">
+                    class="px-4 py-2.5 bg-[#0C1016] hover:bg-white/10 text-slate-200 text-sm font-mono rounded border border-white/15 transition">
                     重新整理
                 </button>
                 <button type="button" onclick="adminLogout()"
-                    class="px-3 py-2 bg-red-950/60 hover:bg-red-900/80 text-red-200 text-xs font-bold rounded border border-red-500/50 transition">
+                    class="px-4 py-2.5 bg-red-950/60 hover:bg-red-900/80 text-red-200 text-sm font-bold rounded border border-red-500/50 transition">
                     登出
                 </button>
             </div>
         </div>
 
         <!-- 區塊一：待審舉報佇列 -->
-        <div class="hud-panel p-5 space-y-4">
-            <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
+        <div class="hud-panel p-6 space-y-4">
+            <h2 class="text-lg font-bold text-white flex items-center space-x-2">
                 <i class="fa-solid fa-inbox text-amber-400"></i>
                 <span>訪客舉報審核佇列</span>
             </h2>
-            <div id="reports-list" class="space-y-3 text-xs"></div>
+            <div id="reports-list" class="space-y-3 text-sm"></div>
         </div>
 
         <!-- 區塊二：手動建檔／編輯 -->
-        <div class="hud-panel p-5 space-y-4">
-            <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
+        <div class="hud-panel p-6 space-y-4">
+            <h2 class="text-lg font-bold text-white flex items-center space-x-2">
                 <i class="fa-solid fa-user-plus text-red-400"></i>
                 <span>手動建檔／編輯已認證作弊紀錄</span>
             </h2>

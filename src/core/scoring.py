@@ -83,7 +83,7 @@ class AuditScorer:
             },
             "tracks": {
                 "track1_headshot_and_hits": {
-                    "name": "每小時爆頭數（500 分水嶺）與真實爆頭率",
+                    "name": "每小時爆頭數與真實爆頭率",
                     "max_score": 40.0,
                     "min_playtime_hours": 20.0,
                     "min_weapon_hits": 10000,
@@ -429,7 +429,7 @@ class AuditScorer:
         tracks.append(
             TrackScore(
                 track_id=1,
-                name=t1_cfg.get("name", "每小時爆頭數（500 分水嶺）與真實爆頭率"),
+                name=t1_cfg.get("name", "每小時爆頭數與真實爆頭率"),
                 score=t1_score,
                 max_score=t1_max,
                 indicator_value=t1_val_str,
@@ -449,7 +449,7 @@ class AuditScorer:
         if player.total_playtime_hours < t2_min_hours:
             t2_val_str = f"{player.total_playtime_hours:.1f}h"
             t2_formula = f"總遊玩時間 ({player.total_playtime_hours:.1f}h) 未滿 {t2_min_hours:.0f}h 門檻，不予計分 (0/{t2_max:.0f})"
-            t2_desc = "全帳號時數均速，已避開 3x/5x/6x 經驗活動波動；功勳僅顯示不計分。"
+            t2_desc = "全帳號時數均速，已考量多倍經驗活動波動；功勳僅顯示不計分。"
         else:
             ow_xp_ph = player.xp_per_hour
             clan_xp_ph = player.clan_xp_per_hour
@@ -487,7 +487,7 @@ class AuditScorer:
                 f"開放世界經驗 {ow_xp_ph:,.0f} XP/h ({ow_score:.0f}分) ｜ "
                 f"戰隊經驗 {clan_xp_ph:,.0f} XP/h ({clan_score:.0f}分)，取較高分: {t2_score:.0f}/{t2_max:.0f}"
             )
-            t2_desc = "全帳號時數均速，已避開 3x/5x/6x 經驗活動波動；功勳僅顯示不計分。"
+            t2_desc = "全帳號時數均速，已考量多倍經驗活動波動；功勳僅顯示不計分。"
 
         tracks.append(
             TrackScore(
