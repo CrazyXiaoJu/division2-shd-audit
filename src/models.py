@@ -266,6 +266,22 @@ class PlayerStats(BaseModel):
 
     @computed_field
     @property
+    def clan_xp_per_hour(self) -> float:
+        """每小時戰隊經驗值 (Clan XP / Total Playtime Hours)"""
+        if self.total_playtime_hours <= 0:
+            return 0.0
+        return round(self.clan_xp / self.total_playtime_hours, 1)
+
+    @computed_field
+    @property
+    def bounties_per_hour(self) -> float:
+        """每小時懸賞完成次數 (Bounties Completed / Total Playtime Hours)"""
+        if self.total_playtime_hours <= 0:
+            return 0.0
+        return round(self.bounties_completed / self.total_playtime_hours, 2)
+
+    @computed_field
+    @property
     def bodyshots(self) -> int:
         """武器身體命中數 (Weapon Hits - Headshot Hits)"""
         return max(0, self.weapon_hits - self.headshot_hits)

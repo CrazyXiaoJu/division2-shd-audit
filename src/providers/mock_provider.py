@@ -1,92 +1,30 @@
 """
-離線開發與單元測試用的 Mock 資料提供者
-內建 focus_0571 與 LiTanGunMann_ 實測數據，以及基準案例
+單元測試專用的匿名 Mock 資料提供者（絕不暴露於正式公開網頁）
+所有測試樣本一律使用匿名代號：case_clean、case_borderline、case_suspect、case_cheater 等。
 """
 
 import hashlib
 import uuid
-from typing import Dict, Optional
+from typing import Dict
 from src.models import PlayerStats, Platform
 from src.providers.base import StatsProvider
-from src.providers.ubi_provider import PlayerNotFoundError
 
 
 class MockProvider(StatsProvider):
-    """
-    提供標準驗證測試案例與自訂測試資料的 Mock 提供者
-    """
+    """提供單元測試匿名案例的 Mock 資料提供者"""
 
     MOCK_DATABASE: Dict[str, PlayerStats] = {
-        # 案例 1：focus_0571 - 實測真實數據
-        # 觸發 TOXIC_DZ_PVE_FILTERED (DZ XP 30717 / PVP 132 = 232.7) -> 排除軌道4
-        # 觸發 DATA_INTEGRITY_ANOMALY (HSK 244058 > NPC 167353 + PVP 132) -> 軌道1改採實際爆頭率 (813524 / 2407983 = 33.78% < 45% -> 0分)
-        # 軌道 2 (167353 / 423.18h = 395.4 <= 500 -> 0分), 軌道 3 (功勳 2185 >= 500 -> 0分)
-        # 總分 0 分 -> Clean (正常特工，徹底排除外掛誤判)
-        "focus_0571": PlayerStats(
-            username="focus_0571",
-            profile_id="00000000-0000-0000-0000-000000000571",
-            platform=Platform.UPLAY,
-            total_playtime_hours=423.18,
-            pve_playtime_hours=420.0,
-            dz_playtime_sec=4669.0,        # 1小時17分49秒
-            rogue_playtime_sec=440.0,      # 7分鐘20秒
-            shd_level=1000,
-            commendation_score=2185,
-            conflict_xp=0,
-            conflict_rank=0,
-            dz_xp=30717,                   # 實測暗區經驗值
-            items_looted=12500,
-            npc_kills=167353,
-            pvp_kills=132,
-            rogue_kills=0,
-            headshot_kills=244058,
-            weapon_hits=2407983,
-            headshot_hits=813524,
-            headshot_pct=33.78,
-            raw_data={"mock_case": "focus_0571", "notes": "Toxic DZ PvE filter + Data Integrity filter"}
-        ),
-
-        # 案例 2：LiTanGunMann_ - 實測真實數據
-        # 觸發 TOXIC_DZ_PVE_FILTERED (DZ XP 137507 / PVP 562 = 244.67) -> 排除軌道4
-        # HSK 55291 < 69542 (不倒掛)
-        # 軌道 1 (184301 / 1672649 = 11.02% < 45% -> 0分)
-        # 軌道 2 (69542 / 300h = 231.8 <= 500 -> 0分), 軌道 3 (功勳 1725 >= 500 -> 0分)
-        # 總分 0 分 -> Clean (正常特工，排除誤判)
-        "litangunmann_": PlayerStats(
-            username="LiTanGunMann_",
-            profile_id="00000000-0000-0000-0000-000000000888",
-            platform=Platform.UPLAY,
-            total_playtime_hours=300.0,
-            pve_playtime_hours=280.0,
-            dz_playtime_sec=50000.0,
-            rogue_playtime_sec=0.0,
-            shd_level=850,
-            commendation_score=1725,
-            conflict_xp=0,
-            conflict_rank=0,
-            dz_xp=137507,                  # 實測暗區經驗值
-            items_looted=8900,
-            npc_kills=69542,
-            pvp_kills=562,
-            rogue_kills=0,
-            headshot_kills=55291,
-            weapon_hits=1672649,
-            headshot_hits=184301,
-            headshot_pct=11.02,
-            raw_data={"mock_case": "LiTanGunMann_", "notes": "Toxic DZ PvE filter verification"}
-        ),
-
-        # 案例 3：normal_agent - 正常資深特工，三軌皆不觸發 (Clean)
-        "normal_agent": PlayerStats(
-            username="normal_agent",
+        # 匿名案例 1：正常特工 (<= 500/hr 爆頭、正常經驗速率、0 分 CLEAN)
+        "case_clean": PlayerStats(
+            username="case_clean",
             profile_id="00000000-0000-0000-0000-000000000001",
             platform=Platform.UPLAY,
             total_playtime_hours=1200.0,
             pve_playtime_hours=1100.0,
-            dz_playtime_sec=150000.0,      # ~41.6h
-            rogue_playtime_sec=18000.0,     # ~5h
+            dz_playtime_sec=150000.0,
+            rogue_playtime_sec=18000.0,
             shd_level=3200,
-            commendation_score=4100,
+            commendation_score=0,  # 驗證即使功勳為 0 也不扣分
             conflict_xp=50000,
             conflict_rank=25,
             dz_xp=450000,
@@ -96,137 +34,170 @@ class MockProvider(StatsProvider):
             rogue_kills=18,
             headshot_kills=120000,
             weapon_hits=4000000,
-            headshot_hits=480000,         # 480,000 / 1200h = 400.0 /hr (<= 699 正常區間)
+            headshot_hits=480000,  # 400.0 /hr (<= 500 正常)
             headshot_pct=12.0,
-            raw_data={"mock_case": "normal_agent"}
+            xp_ow=120000000,       # 100,000 XP/hr (< 200,000 正常)
+            clan_xp=60000000,      # 50,000 XP/hr (正常)
+            bounties_completed=600,
+            raw_data={"mock_case": "case_clean"},
         ),
-
-        # 案例 4：xp_exploiter - 帳號進度異常 / 腳本刷等 (Watchlist / Suspicious)
-        "xp_exploiter": PlayerStats(
-            username="xp_exploiter",
+        # 匿名案例 2：輕度偏高邊界樣本 (501–699/hr -> 軌道 1 +10 分)
+        "case_borderline": PlayerStats(
+            username="case_borderline",
             profile_id="00000000-0000-0000-0000-000000000002",
             platform=Platform.UPLAY,
-            total_playtime_hours=1900.0,
-            pve_playtime_hours=1800.0,
+            total_playtime_hours=500.0,
+            pve_playtime_hours=490.0,
             dz_playtime_sec=36000.0,
-            rogue_playtime_sec=1200.0,
-            shd_level=110000,
-            commendation_score=350,        # < 500 (+12分)
-            conflict_xp=1000,
-            conflict_rank=2,
-            dz_xp=20000,
-            items_looted=1200,             # 1200 / 500000 = 0.0024 < 0.05 (+8分)
-            npc_kills=500000,
-            pvp_kills=10,
-            rogue_kills=5,
-            headshot_kills=175000,
-            weapon_hits=3000000,
-            headshot_hits=1050000,
-            headshot_pct=35.0,
-            raw_data={"mock_case": "xp_exploiter"}
+            shd_level=1500,
+            commendation_score=1800,
+            items_looted=30000,
+            npc_kills=120000,
+            weapon_hits=2500000,
+            headshot_hits=300000,  # 600.0 /hr (501–699 -> +10 分)
+            headshot_pct=12.0,
+            xp_ow=60000000,        # 120,000 XP/hr
+            raw_data={"mock_case": "case_borderline"},
         ),
-
-        # 案例 5：aimbot_suspect - 極端爆頭率自瞄 (High Risk)
-        "aimbot_suspect": PlayerStats(
-            username="aimbot_suspect",
+        # 匿名案例 3：嫌疑樣本 (700–999/hr -> 軌道 1 +30 分，黃色嫌疑標籤)
+        "case_suspect": PlayerStats(
+            username="case_suspect",
             profile_id="00000000-0000-0000-0000-000000000003",
             platform=Platform.UPLAY,
-            total_playtime_hours=150.0,
-            pve_playtime_hours=100.0,
-            dz_playtime_sec=72000.0,       # 20h
-            rogue_playtime_sec=7200.0,     # 2h
-            shd_level=650,
+            total_playtime_hours=200.0,
+            pve_playtime_hours=200.0,
+            shd_level=900,
             commendation_score=1200,
-            conflict_xp=20000,
-            conflict_rank=15,
-            dz_xp=90000,
-            items_looted=8000,
+            items_looted=15000,
+            npc_kills=60000,
+            weapon_hits=1500000,
+            headshot_hits=170000,  # 850.0 /hr (700–999 -> +30 分)
+            headshot_pct=11.33,
+            xp_ow=20000000,
+            raw_data={"mock_case": "case_suspect"},
+        ),
+        # 匿名案例 4：作弊者硬紅線樣本 (>= 1,000/hr -> 保底 >= 85 分 HIGH_RISK)
+        "case_cheater": PlayerStats(
+            username="case_cheater",
+            profile_id="00000000-0000-0000-0000-000000000004",
+            platform=Platform.UPLAY,
+            total_playtime_hours=200.0,
+            pve_playtime_hours=200.0,
+            shd_level=4500,
+            commendation_score=200,
+            items_looted=4000,
+            npc_kills=150000,
+            weapon_hits=300000,
+            headshot_hits=240000,  # 1,200.0 /hr (>= 1,000 硬紅線) & 80% 爆頭率
+            headshot_pct=80.0,
+            xp_ow=250000000,       # 1,250,000 XP/hr (>= 100萬 +30 分)
+            raw_data={"mock_case": "case_cheater"},
+        ),
+        # 匿名案例 5：毒性暗區 PvE 過濾驗證 (DZ XP / PvP = 244.67 -> 軌道 4 歸零，總分 0)
+        "case_toxic_dz": PlayerStats(
+            username="case_toxic_dz",
+            profile_id="00000000-0000-0000-0000-000000000005",
+            platform=Platform.UPLAY,
+            total_playtime_hours=400.0,
+            pve_playtime_hours=386.0,
+            dz_playtime_sec=50000.0,
+            rogue_playtime_sec=0.0,
+            shd_level=850,
+            commendation_score=1725,
+            conflict_xp=0,
+            conflict_rank=0,
+            dz_xp=137507,
+            items_looted=8900,
+            npc_kills=69542,
+            pvp_kills=562,
+            rogue_kills=0,
+            headshot_kills=55291,
+            weapon_hits=1672649,
+            headshot_hits=184301,  # 460.8 /hr (<= 500 正常)
+            headshot_pct=11.02,
+            xp_ow=10000000,
+            raw_data={"mock_case": "case_toxic_dz"},
+        ),
+        # 匿名案例 6：毒性暗區 + 爆頭擊殺倒掛 + 高爆頭紅線
+        "case_toxic_dz_hsk_overflow": PlayerStats(
+            username="case_toxic_dz_hsk_overflow",
+            profile_id="00000000-0000-0000-0000-000000000006",
+            platform=Platform.UPLAY,
+            total_playtime_hours=423.18,
+            pve_playtime_hours=420.0,
+            dz_playtime_sec=4669.0,
+            rogue_playtime_sec=440.0,
+            shd_level=1000,
+            commendation_score=2185,
+            conflict_xp=0,
+            conflict_rank=0,
+            dz_xp=30717,
+            items_looted=12500,
+            npc_kills=167353,
+            pvp_kills=132,
+            rogue_kills=0,
+            headshot_kills=244058,
+            weapon_hits=2407983,
+            headshot_hits=813524,  # 1,922.4 /hr (>= 1,000 硬紅線)
+            headshot_pct=33.78,
+            raw_data={"mock_case": "case_toxic_dz_hsk_overflow"},
+        ),
+        # 匿名案例 7：異常經驗值速率樣本 (軌道 2 +30 分)
+        "case_xp_anomaly": PlayerStats(
+            username="case_xp_anomaly",
+            profile_id="00000000-0000-0000-0000-000000000007",
+            platform=Platform.UPLAY,
+            total_playtime_hours=100.0,
+            pve_playtime_hours=100.0,
+            shd_level=8000,
+            commendation_score=5000,
+            items_looted=12000,
             npc_kills=40000,
-            pvp_kills=400,
-            rogue_kills=120,               # 120 / 2h = 60 殺/h > 50 -> 軌道 4: 20 分
-            headshot_kills=32400,
-            weapon_hits=220000,            # >= 10,000
-            headshot_hits=178200,
-            headshot_pct=81.0,             # 81% >= 75% -> 軌道 1: 35 分
-            raw_data={"mock_case": "aimbot_suspect"}
+            weapon_hits=400000,
+            headshot_hits=40000,   # 400.0 /hr (正常)
+            headshot_pct=10.0,
+            xp_ow=120000000,       # 1,200,000 XP/hr (>= 100萬 -> 軌道 2 滿分 30 分)
+            clan_xp=50000000,
+            raw_data={"mock_case": "case_xp_anomaly"},
         ),
     }
 
-    @classmethod
-    def generate_simulated_stats(cls, username: str, platform: Platform = Platform.UPLAY) -> PlayerStats:
-        """
-        為任意未收錄之特工動態生成一組客觀、合理且確定性的標準特工戰績
-        避免離線模式下查詢非內建 ID 發生中斷
-        """
-        clean_name = username.strip()
-        profile_uuid = str(uuid.uuid5(uuid.NAMESPACE_DNS, clean_name.lower()))
-        seed = int(hashlib.md5(clean_name.lower().encode("utf-8")).hexdigest()[:8], 16)
+    def generate_simulated_stats(self, username: str, platform: Platform) -> PlayerStats:
+        """為單元測試動態產生匿名模擬特工數據"""
+        seed_hex = hashlib.md5(f"{username.lower()}:{platform.value}".encode("utf-8")).hexdigest()
+        seed_int = int(seed_hex[:8], 16)
+        fake_uuid = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"shd-audit-test-{username.lower()}"))
 
-        total_hours = round(250.0 + (seed % 450), 1)
-        pve_hours = round(total_hours * 0.88, 1)
-        dz_seconds = round(total_hours * 0.12 * 3600.0, 1)
-
-        shd_lvl = 450 + (seed % 1200)
-        commendation = 1200 + (seed % 2300)
-
-        # 正常合理戰鬥表現
-        kills_per_hour = 120 + (seed % 90)
-        npc_kills = int(total_hours * kills_per_hour)
-        pvp_kills = 30 + (seed % 150)
-        rogue_kills = int(pvp_kills * 0.12)
-        dz_xp = int(pvp_kills * (160 + (seed % 110)))
-
-        weapon_hits = int(npc_kills * 10)
-        headshot_hit_rate = 0.12 + (seed % 12) / 100.0  # 12% ~ 23% 正常真實命中
-        headshot_hits = int(weapon_hits * headshot_hit_rate)
-        headshot_kills = int(npc_kills * 0.28)
-
+        total_hours = round(100.0 + (seed_int % 800), 1)
+        npc_kills = int(total_hours * (150 + (seed_int % 150)))
+        weapon_hits = npc_kills * 12
+        headshot_hits = int(weapon_hits * 0.14)
         return PlayerStats(
-            username=clean_name,
-            profile_id=profile_uuid,
+            username=username,
+            profile_id=fake_uuid,
             platform=platform,
             total_playtime_hours=total_hours,
-            pve_playtime_hours=pve_hours,
-            dz_playtime_sec=dz_seconds,
-            rogue_playtime_sec=420.0,
-            shd_level=shd_lvl,
-            commendation_score=commendation,
-            conflict_xp=0,
-            conflict_rank=0,
-            dz_xp=dz_xp,
-            items_looted=int(npc_kills * 0.08),
+            pve_playtime_hours=total_hours,
+            shd_level=500 + (seed_int % 1500),
+            commendation_score=1000,
+            items_looted=int(npc_kills * 0.15),
             npc_kills=npc_kills,
-            pvp_kills=pvp_kills,
-            rogue_kills=rogue_kills,
-            headshot_kills=headshot_kills,
             weapon_hits=weapon_hits,
             headshot_hits=headshot_hits,
-            headshot_pct=round(headshot_hit_rate * 100.0, 2),
-            raw_data={
-                "is_simulated": True,
-                "note": f"特工 [{clean_name}] 為離線標準模擬特工資料（未在 Ubisoft 直連中登入）"
-            }
+            headshot_pct=14.0,
+            xp_ow=int(total_hours * 80000),
+            raw_data={"is_simulated": True},
         )
 
     async def get_player_stats(
         self,
         username: str,
         platform: Platform = Platform.UPLAY,
-        debug_raw: bool = False,
-        allow_simulate: bool = True,
+        debug_raw: bool = True,
     ) -> PlayerStats:
-        key = username.lower()
+        key = username.strip().lower()
         if key in self.MOCK_DATABASE:
             stats = self.MOCK_DATABASE[key].model_copy(deep=True)
             stats.platform = platform
             return stats
-
-        # 若允許動態模擬（預設為 True），則為該特工動態生成標準資料
-        if allow_simulate:
-            return self.generate_simulated_stats(username, platform)
-
-        # 未在清單且不允許模擬時，拋出正規 PlayerNotFoundError
-        raise PlayerNotFoundError(
-            f"Mock 模式找不到特工「{username}」。可用 Mock 玩家清單: "
-            f"{', '.join(self.MOCK_DATABASE.keys())}"
-        )
+        return self.generate_simulated_stats(username.strip(), platform)

@@ -142,13 +142,13 @@ _ip_rate_limiter = IPRateLimiter()
 
 
 def _extract_client_ip(request: Request) -> str:
-    """從反向代理標頭或連線取得真實用戶端 IP"""
-    xff = request.headers.get("X-Forwarded-For", "").strip()
-    if xff:
-        return xff.split(",")[0].strip()
+    """從反向代理標頭（優先 X-Real-IP / X-Forwarded-For）或連線取得真實用戶端 IP"""
     real_ip = request.headers.get("X-Real-IP", "").strip()
     if real_ip:
         return real_ip
+    xff = request.headers.get("X-Forwarded-For", "").strip()
+    if xff:
+        return xff.split(",")[0].strip()
     if request.client and request.client.host:
         return request.client.host
     return "unknown"
@@ -187,13 +187,13 @@ def _require_admin_if_cloud(request: Request) -> None:
 class AuditRequest(BaseModel):
     username: str
     platform: str = "uplay"
-    mode: str = "auto"  # auto / mock / live
+    mode: str = "live"  # 預設固定走 Ubisoft 真實查詢與快取
 
 
 class BatchAuditRequest(BaseModel):
     usernames: List[str]
     platform: str = "uplay"
-    mode: str = "auto"
+    mode: str = "live"
 
 
 class BrowserAuthLaunchRequest(BaseModel):
@@ -353,13 +353,10 @@ async def _execute_single_audit(
         platform_enum = Platform.UPLAY
 
     client = get_ubi_client()
-    pure_virtual_cases = {"normal_agent", "xp_exploiter", "aimbot_suspect"}
-    is_mock_request = (
-        mode == "mock"
-        or client.use_mock
-        or os.getenv("MOCK_MODE", "false").lower() in ("true", "1", "yes")
-        or (mode == "auto" and clean_name.lower() in pure_virtual_cases)
-    )
+    # 公開 API 預設直接走真實查詢與快取（僅在環境變數明確啟用 MOCK_MODE=true 時允許離線模擬測試）
+    env_mock_enabled = os.getenv("MOCK_MODE", "false").lower() in ("true", "1", "yes")
+    effective_mode = "mock" if (client.use_mock or env_mock_enabled) else "live"
+    is_mock_request = effective_mode == "mock"
 
     # 先檢查是否命中 12 小時有效快取；僅在「未命中快取且非 Mock」的即時查詢才計入單 IP 每分鐘限流
     pre_cached = await client.cache_db.get_cached_player(clean_name, platform_enum)
@@ -379,7 +376,7 @@ async def _execute_single_audit(
         player_stats = await client.get_player_stats(
             username=clean_name,
             platform=platform_enum,
-            mode=mode,
+            mode=effective_mode,
         )
 
         is_stale_fallback = bool(
@@ -411,14 +408,14 @@ async def _execute_single_audit(
             "headshot_kills": {"name": "爆頭擊殺數", "source": "headshotKills", "mapped_to": "防誤判過濾器 2 (爆頭倒掛比值 HSK/Total)"},
             "weapon_hits": {"name": "武器總命中數", "source": "SumHits", "mapped_to": "軌道 1 (真實爆頭命中率分母)"},
             "headshot_hits": {"name": "爆頭命中數", "source": "SumHeadShots", "mapped_to": "軌道 1 / 每小時爆頭紅線判定"},
-            "shd_level": {"name": "SHD 手錶等級", "source": "LatestLevel.rankType.NormalXP", "mapped_to": "軌道 3 (帳號進度異常判定)"},
-            "commendation_score": {"name": "功勳總分", "source": "LatestCommendationScore", "mapped_to": "軌道 3 (功勳異常判定)"},
-            "headshots_per_hour": {"name": "每小時爆頭次數", "source": "SumHeadShots / TotalAbsolutePlaytime", "mapped_to": "紅線規則 (<=699 正常 / 700-999 嫌疑 / >=1000 作弊)"},
-            "kills_per_hour": {"name": "每小時 NPC 擊殺數", "source": "(SumNpcKills+SumPveKills) / TotalAbsolutePlaytime", "mapped_to": "軌道 2 / 時均效率監測"},
-            "hits_per_hour": {"name": "每小時武器命中數", "source": "SumHits / TotalAbsolutePlaytime", "mapped_to": "時均作戰速率監測 (含 API 溢位過濾)"},
-            "critical_hits": {"name": "武器暴擊命中數 / 暴擊率", "source": "SumCriticalHits / SumHits", "mapped_to": "時均作戰速率監測"},
-            "skill_kills": {"name": "技能擊殺數", "source": "SumSkillKills", "mapped_to": "時均作戰速率監測"},
-            "xp_ow": {"name": "開放世界經驗 (總量 / 時均)", "source": "TotalXpOw / TotalAbsolutePlaytime", "mapped_to": "時均作戰速率監測 (刷等異常偵測)"},
+            "shd_level": {"name": "SHD 手錶等級", "source": "LatestLevel.rankType.NormalXP", "mapped_to": "基本資料純顯示"},
+            "commendation_score": {"name": "功勳總分", "source": "LatestCommendationScore", "mapped_to": "基本資料純顯示（不列入作弊評分）"},
+            "headshots_per_hour": {"name": "每小時爆頭次數", "source": "SumHeadShots / TotalAbsolutePlaytime", "mapped_to": "軌道 1（<=500 正常 / 501–699 +10 / 700–999 +30 嫌疑 / >=1000 作弊紅線）"},
+            "kills_per_hour": {"name": "每小時 NPC 擊殺數", "source": "(SumNpcKills+SumPveKills) / TotalAbsolutePlaytime", "mapped_to": "軌道 3（501–1000 +8 / >1000 +15）"},
+            "hits_per_hour": {"name": "每小時武器命中數", "source": "SumHits / TotalAbsolutePlaytime", "mapped_to": "軌道 1 改射速偵測（>=50,000 +20，含 API 溢位排除）"},
+            "critical_hits": {"name": "武器暴擊命中數 / 暴擊率", "source": "SumCriticalHits / SumHits", "mapped_to": "戰鬥分析指標"},
+            "skill_kills": {"name": "技能擊殺數", "source": "SumSkillKills", "mapped_to": "戰鬥統計指標"},
+            "xp_ow": {"name": "開放世界經驗 (總量 / 時均)", "source": "TotalXpOw / TotalAbsolutePlaytime", "mapped_to": "軌道 2 異常經驗速率（20萬 +10 / 50萬 +20 / 100萬 +30）"},
         }
         return report_data
 

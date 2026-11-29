@@ -76,11 +76,7 @@ class UbisoftClient:
         查詢玩家戰績
         :param mode: 'auto' (測試案例優先使用內建資料), 'mock' (強制離線), 'live' (強制官方直連)
         """
-        username_key = username.strip().lower()
-        is_known_mock = username_key in self._mock_provider.MOCK_DATABASE
-        pure_virtual_cases = {"normal_agent", "xp_exploiter", "aimbot_suspect"}
-
-        # 1. 強制 Mock 模式
+        # 1. 僅於明確啟用 MOCK_MODE 環境變數或單元測試指定 use_mock/mode="mock" 時走離線模擬
         is_env_mock = os.getenv("MOCK_MODE", "false").lower() in ("true", "1", "yes")
         if mode == "mock" or self.use_mock or is_env_mock:
             return await self._mock_provider.get_player_stats(
@@ -89,16 +85,7 @@ class UbisoftClient:
                 debug_raw=debug_raw,
             )
 
-        # 2. 自動模式 (auto): 純虛擬基準測試案例直接走離線 Mock；真實玩家 ID (如 LiTanGunMann_, focus_0571) 優先直連官方即時數據
-        if mode == "auto" and username_key in pure_virtual_cases:
-            logger.info("特工 [%s] 為離線虛擬測試樣本，直接由 Mock 資料庫提供解析。", username)
-            return await self._mock_provider.get_player_stats(
-                username=username,
-                platform=platform,
-                debug_raw=debug_raw,
-            )
-
-        # 3. 官方直連模式 (live 或非純虛擬樣本的 auto；若無授權則已知樣本自動降級)
+        # 2. 官方直連與 SQLite 快取查詢
         try:
             stats = await self._ubi_provider.get_player_stats(
                 username=username,
@@ -127,15 +114,6 @@ class UbisoftClient:
                         stale_stats.raw_data["_stale_fallback"] = True
                         stale_stats.raw_data["_cached_at"] = stale_time.isoformat()
                     return stale_stats
-
-            # 若官方連線遭拒且正好在 Mock 資料庫中，自動降級提供 Mock 數據
-            if is_known_mock:
-                logger.warning("官方直連遭遇例外 (%s)，特工 [%s] 自動降級採用內建實測數據。", err, username)
-                return await self._mock_provider.get_player_stats(
-                    username=username,
-                    platform=platform,
-                    debug_raw=debug_raw,
-                )
 
             if is_cloud_mode() and not isinstance(err, CircuitBreakerError):
                 raise CloudCredentialMaintenanceError(

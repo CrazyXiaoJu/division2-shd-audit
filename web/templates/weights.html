@@ -29,13 +29,11 @@
                     <span>權重結構說明</span>
                 </h3>
                 <ul class="text-xs text-gray-400 space-y-2 list-disc list-inside leading-relaxed">
-                    <li><strong class="text-gray-300">filters.toxic_dz_pve</strong>: 毒性暗區過濾門檻（預設 DZ XP / PvP Kill 比值介於 150~350 時強制將軌道 4 歸零）。</li>
-                    <li><strong class="text-gray-300">filters.data_integrity</strong>: 爆頭倒掛門檻（預設 HSK / Total > 1.0 時改依實際爆頭命中率計分）。</li>
-                    <li><strong class="text-gray-300">tracks.track1_headshot_rate</strong>: 軌道 1 真實爆頭率異常（滿分 35 分，需滿 10,000 命中）。</li>
-                    <li><strong class="text-gray-300">tracks.track2_kill_rate</strong>: 軌道 2 擊殺速率異常（滿分 25 分，需滿 20 小時）。</li>
-                    <li><strong class="text-gray-300">tracks.track3_account_progression</strong>: 軌道 3 功勳/拾取進度（滿分 20 分）。</li>
-                    <li><strong class="text-gray-300">tracks.track4_real_pvp</strong>: 軌道 4 真實 PvP 異常（滿分 20 分）。</li>
-                    <li><strong class="text-gray-300">rate_detectors</strong>: 時均作戰速率偵測（每小時爆頭 &lt;=699 正常 / 700–999 嫌疑 +35 分 / &gt;=1,000 直接觸發作弊紅線 &gt;=85 分，及每小時命中／經驗／單日擊殺暴衝門檻）。</li>
+                    <li><strong class="text-gray-300">前置過濾器（毒性暗區 & 爆頭倒掛）</strong>: 毒性暗區 PvE 特徵（<code class="font-mono">Conflict=0, PVP XP=0, DZ XP/PVP 150–350</code>）將強制把軌道 4 歸零；爆頭擊殺 &gt; 總擊殺僅標註資料源異常，不單獨算作弊分。</li>
+                    <li><strong class="text-gray-300">軌道 1（滿分 40 分＋硬紅線）</strong>: 每小時爆頭數 500 分水嶺（<code class="font-mono">&lt;=500</code> 0 分 / <code class="font-mono">501–699</code> +10 分 / <code class="font-mono">700–999</code> +30 分嫌疑 / <code class="font-mono">&gt;=1,000</code> 直接觸發作弊紅線保底 &gt;=85 分）；真實爆頭率（45–69.9% +8 分 / &gt;=70% +15 分）；每小時總命中 &gt;=50,000 +20 分（非紅線上限 40 分）。</li>
+                    <li><strong class="text-gray-300">軌道 2（滿分 30 分，取代功勳）</strong>: 異常經驗值獲取速率（滿 20h 起算）。開放世界 XP/hr（20萬 +10 / 50萬 +20 / 100萬 +30）與戰隊 XP/hr（150萬 +15 / 300萬 +25）取較高分；功勳分數僅作純顯示，完全不列入作弊扣分。</li>
+                    <li><strong class="text-gray-300">軌道 3（滿分 20 分）</strong>: 擊殺與產出效率。NPC 擊殺速率（501–1,000/hr +8 / &gt;1,000/hr +15）、十萬殺以上拾取比 &lt;5% (+5 分)、懸賞完成速率 &gt;10 次/hr (+5 分)。</li>
+                    <li><strong class="text-gray-300">軌道 4（滿分 10 分）</strong>: 真實 PvP 異常（僅於未觸發毒性暗區過濾且 <code class="font-mono">PVP XP &gt; 0</code> 或 <code class="font-mono">Rogue Kills &gt;= 20</code> 時啟用）。</li>
                 </ul>
             </div>
 

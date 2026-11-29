@@ -264,10 +264,6 @@ async def test_cloud_batch_limit_and_ip_rate_limiter(monkeypatch, tmp_path):
         assert r_limited.status_code == 429
         assert "Retry-After" in r_limited.headers
 
-        # Mock 模式查詢不受 IP 限流阻擋
-        r_mock = tc.post("/api/audit", json={"username": "MockFriend", "platform": "uplay", "mode": "mock"}, headers=ip_headers)
-        assert r_mock.status_code == 200
-
         # 已存在 12h 快取的 ID 命中直通，不受 IP 限流阻擋
         cached_stats = PlayerStats(
             profile_id="cached-exempt-id",
@@ -386,7 +382,7 @@ def test_isac_v2_full_telemetry_extraction():
         "sumcriticalhits": "750898",
     }
 
-    p = provider._build_player_stats("uuid-test", "LiTanGunMann_", Platform.UPLAY, stats_dict, {})
+    p = provider._build_player_stats("uuid-test", "case_isac_sample", Platform.UPLAY, stats_dict, {})
     assert p.total_playtime_sec == 1704415.0
     assert p.longest_rogue_sec == 220.0
     assert p.dz_level == 29

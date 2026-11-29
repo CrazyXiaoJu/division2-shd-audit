@@ -20,7 +20,7 @@
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                     <i class="fa-solid fa-user text-sm"></i>
                 </div>
-                <input type="text" id="username" name="username" required placeholder="輸入特工名稱（例如: focus_0571、LiTanGunMann_）"
+                <input type="text" id="username" name="username" required placeholder="輸入 Ubisoft 特工 ID"
                     class="w-full pl-10 pr-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 text-sm transition">
             </div>
 
@@ -36,18 +36,6 @@
                 </div>
             </div>
 
-            <div class="relative w-full sm:w-56">
-                <select id="mode" name="mode"
-                    class="w-full px-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white text-sm focus:outline-none focus:border-orange-500 transition appearance-none cursor-pointer">
-                    <option value="auto" selected>自動 (測試案例優先離線)</option>
-                    <option value="mock">離線 Mock 模式 (免帳密)</option>
-                    <option value="live">{{ 'Ubisoft 直連 (雲端公開 / 快取)' if is_cloud else 'Ubisoft 直連 (自動授權 / 小號)' }}</option>
-                </select>
-                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-400">
-                    <i class="fa-solid fa-chevron-down text-xs"></i>
-                </div>
-            </div>
-
             <button type="submit" id="btn-submit"
                 class="px-6 py-3 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold text-sm rounded-xl transition shadow-lg shadow-orange-500/20 flex items-center justify-center space-x-2 whitespace-nowrap">
                 <i class="fa-solid fa-magnifying-glass"></i>
@@ -55,23 +43,13 @@
             </button>
         </form>
 
-        <!-- 快速測試按鈕標籤 -->
-        <div class="mt-4 flex flex-wrap items-center gap-2 text-xs text-gray-400">
-            <span class="font-mono text-gray-500">快速填入測試案例:</span>
-            <button type="button" onclick="fillTest('focus_0571')" class="px-2.5 py-1 bg-gray-800/80 hover:bg-orange-500/20 hover:text-orange-400 border border-gray-700 rounded-md transition font-mono">focus_0571 (實測毒區+爆頭倒掛)</button>
-            <button type="button" onclick="fillTest('LiTanGunMann_')" class="px-2.5 py-1 bg-gray-800/80 hover:bg-orange-500/20 hover:text-orange-400 border border-gray-700 rounded-md transition font-mono">LiTanGunMann_ (實測毒區過濾)</button>
-            <button type="button" onclick="fillTest('normal_agent')" class="px-2.5 py-1 bg-gray-800/80 hover:bg-emerald-500/20 hover:text-emerald-400 border border-gray-700 rounded-md transition font-mono">normal_agent (正常特工)</button>
-            <button type="button" onclick="fillTest('xp_exploiter')" class="px-2.5 py-1 bg-gray-800/80 hover:bg-amber-500/20 hover:text-amber-400 border border-gray-700 rounded-md transition font-mono">xp_exploiter (進度異常)</button>
-            <button type="button" onclick="fillTest('aimbot_suspect')" class="px-2.5 py-1 bg-gray-800/80 hover:bg-red-500/20 hover:text-red-400 border border-gray-700 rounded-md transition font-mono">aimbot_suspect (自瞄樣本)</button>
-        </div>
-
         <div class="mt-3 pt-3 border-t border-gray-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">
             <div class="flex items-center space-x-1.5 text-gray-400">
                 <i class="fa-solid fa-circle-info text-amber-500/80"></i>
                 {% if is_cloud and not is_admin %}
-                <span>公開免登入查詢已啟用 · 資料預設快取 <b>12 小時</b>；測試樣本可在「離線 Mock 模式」立即預覽。</span>
+                <span>公開免登入查詢已啟用 · 直接連線 Ubisoft 官方統計並自動快取 <b>12 小時</b>。</span>
                 {% else %}
-                <span>離線 Mock 模式支援輸入<b>任意特工名稱</b>（自動生成模擬數據）；真實官方模式請先完成本機驗證。</span>
+                <span>直連 Ubisoft 官方統計與 SQLite 快取；若尚未授權請先完成本機驗證。</span>
                 {% endif %}
             </div>
             {% if not is_cloud or is_admin %}
@@ -82,7 +60,7 @@
             {% else %}
             <span class="text-xs text-emerald-400 font-mono font-bold flex items-center space-x-1">
                 <i class="fa-solid fa-globe"></i>
-                <span>Oracle 24/7 免登入雲端版</span>
+                <span>雲端 24/7 免登入公開版</span>
             </span>
             {% endif %}
         </div>
@@ -415,12 +393,6 @@
     let currentReport = null;
     let scoreChartInstance = null;
 
-    function fillTest(name) {
-        document.getElementById('username').value = name;
-        document.getElementById('mode').value = 'mock'; // 測試案例優先採用 Mock 模式
-        document.getElementById('audit-form').dispatchEvent(new Event('submit'));
-    }
-
     async function resetCircuitBreaker() {
         try {
             const resp = await fetch('/api/circuit-breaker/reset', { method: 'POST' });
@@ -434,16 +406,6 @@
         } catch (e) {
             showToast('網路連線失敗: ' + e.message, 'error');
         }
-    }
-
-    function switchToMockAndRetry() {
-        document.getElementById('mode').value = 'mock';
-        document.getElementById('audit-form').dispatchEvent(new Event('submit'));
-    }
-
-    function switchToLiveAndRetry() {
-        document.getElementById('mode').value = 'live';
-        document.getElementById('audit-form').dispatchEvent(new Event('submit'));
     }
 
     function toggleTokenModal() {
@@ -482,7 +444,6 @@
         e.preventDefault();
         const username = document.getElementById('username').value.trim();
         const platform = document.getElementById('platform').value;
-        const mode = document.getElementById('mode').value;
 
         if (!username) return;
 
@@ -496,7 +457,7 @@
             const resp = await fetch('/api/audit', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, platform, mode })
+                body: JSON.stringify({ username, platform, mode: 'live' })
             });
             respStatus = resp.status;
 
@@ -515,7 +476,6 @@
             const isMaintenance = (respStatus === 503) || err.message.includes('系統憑證維護中');
             const isAuthNeeded = !isMaintenance && (err.message.includes('尚未完成 Ubisoft 官方驗證') || err.message.includes('401') || err.message.includes('授權憑證已失效'));
             const isLocked = err.message.includes('熔斷保護') || err.message.includes('403') || err.message.includes('429');
-            const currentMode = document.getElementById('mode').value;
             const btnContainer = document.getElementById('btn-reset-cb-container');
 
             let buttonsHtml = '';
@@ -529,25 +489,7 @@
                 `;
             }
 
-            if (currentMode !== 'mock') {
-                buttonsHtml += `
-                    <button type="button" onclick="switchToMockAndRetry()"
-                        class="px-3.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-amber-300 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 border border-amber-600/40">
-                        <i class="fa-solid fa-bolt text-amber-400"></i>
-                        <span>改用離線 Mock 模式</span>
-                    </button>
-                `;
-            } else {
-                buttonsHtml += `
-                    <button type="button" onclick="switchToLiveAndRetry()"
-                        class="px-3.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-cyan-300 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 border border-cyan-600/40">
-                        <i class="fa-solid fa-globe text-cyan-400"></i>
-                        <span>切換為 Ubisoft 直連</span>
-                    </button>
-                `;
-            }
-
-            if (isLocked) {
+            if (isLocked && !IS_CLOUD) {
                 buttonsHtml += `
                     <button type="button" onclick="resetCircuitBreaker()"
                         class="px-3.5 py-1.5 bg-red-800 hover:bg-red-700 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1.5 shadow-md">
@@ -736,6 +678,9 @@
         } else if (hsPh >= 700 && (p.total_playtime_hours || 0) >= 20) {
             hsBadge.textContent = '嫌疑 700–999';
             hsBadge.className = 'px-1.5 py-0.5 text-[10px] rounded bg-amber-950 text-amber-300 border border-amber-700 font-bold';
+        } else if (hsPh > 500 && (p.total_playtime_hours || 0) >= 20) {
+            hsBadge.textContent = '輕度偏高 501–699';
+            hsBadge.className = 'px-1.5 py-0.5 text-[10px] rounded bg-yellow-950/70 text-yellow-300 border border-yellow-700/70 font-bold';
         } else {
             hsBadge.textContent = '正常';
             hsBadge.className = 'px-1.5 py-0.5 text-[10px] rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/50';

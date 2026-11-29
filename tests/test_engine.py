@@ -36,92 +36,56 @@ from web.app import app
 
 
 # ==============================================================================
-# 1. 新版防誤判與四軌道評分模型測試 (focus_0571 & LiTanGunMann_)
+# 1. 新版客觀四軌道評分與防誤判過濾測試（匿名測試案例）
 # ==============================================================================
 
 @pytest.mark.asyncio
-async def test_case_focus_0571_new_weights():
-    """
-    實測案例 1：focus_0571
-    - 數據特徵：
-      NPC Kills: 167353, PVP Kills: 132, DZ XP: 30717, Conflict Level: 0, PVP XP: 0
-      Headshot Kills: 244058, Headshots: 813524, Weapon Hits: 2407983, Commendation: 2185
-    - 驗證重點：
-      1. 觸發 TOXIC_DZ_PVE_FILTERED (30717 / 132 = 232.7 落在 150~350 區間)
-      2. 觸發 DATA_INTEGRITY_ANOMALY (244058 > 167353 + 132)
-      3. 軌道 1 改採實際爆頭率 (813524 / 2407983 = 33.78% < 45% -> 0 分)
-      4. 軌道 4 因毒性暗區過濾強制 0 分
-      5. 總風險分數為 0 分，分級為 CLEAN (絕不被誤判為高風險外掛！)
-    """
+async def test_case_toxic_dz_and_hsk_overflow():
+    """匿名案例：毒性暗區 + 爆頭擊殺倒掛 + 每小時爆頭超標紅線"""
     provider = MockProvider()
-    player = await provider.get_player_stats("focus_0571")
+    player = await provider.get_player_stats("case_toxic_dz_hsk_overflow")
     report = AnalysisEngine.analyze(player)
 
     assert report.scoring is not None
     sc = report.scoring
-
-    # 1. 防誤判標籤與紅線標籤斷言
     flags = [t.flag for t in sc.filter_tags]
     assert FilterFlag.TOXIC_DZ_PVE_FILTERED in flags
     assert FilterFlag.DATA_INTEGRITY_ANOMALY in flags
-    # focus_0571 每小時爆頭達 1,922.4/hr (>= 1,000/hr) -> 觸發硬紅線
     assert FilterFlag.HEADSHOT_RATE_CHEATER in flags
 
-    # 2. 軌道 4 強制 0 分
     track4 = next(t for t in sc.tracks if t.track_id == 4)
     assert track4.score == 0.0
-
-    # 3. 軌道 1 真實爆頭率為 0 分
-    track1 = next(t for t in sc.tracks if t.track_id == 1)
-    assert track1.score == 0.0
-
-    # 4. 硬紅線強制風險分數 >= 85.0 且判定 HIGH_RISK
     assert sc.total_score >= 85.0
     assert sc.risk_level == RiskLevel.HIGH_RISK
     assert report.status == OverallStatus.HIGH_RISK
 
 
 @pytest.mark.asyncio
-async def test_case_litangunmann_new_weights():
-    """
-    實測案例 2：LiTanGunMann_
-    - 數據特徵：
-      NPC Kills: 69542, PVP Kills: 562, DZ XP: 137507, Conflict Level: 0, PVP XP: 0
-      Headshot Kills: 55291, Headshots: 184301, Weapon Hits: 1672649, Commendation: 1725
-    - 驗證重點：
-      1. 觸發 TOXIC_DZ_PVE_FILTERED (137507 / 562 = 244.67 落在 150~350 區間)
-      2. 排除 PvP 異常加權，軌道 4 強制 0 分
-      3. 真實爆頭命中率 11.02% (< 45% -> 0 分)
-      4. 總風險分數為 0 分，評定為 CLEAN 正常特工
-    """
+async def test_case_toxic_dz_clean():
+    """匿名案例：毒性暗區 PvE 過濾，軌道 4 歸零且總分 0 分 CLEAN"""
     provider = MockProvider()
-    player = await provider.get_player_stats("LiTanGunMann_")
+    player = await provider.get_player_stats("case_toxic_dz")
     report = AnalysisEngine.analyze(player)
 
     assert report.scoring is not None
     sc = report.scoring
-
-    # 1. 毒性暗區過濾器斷言
     flags = [t.flag for t in sc.filter_tags]
     assert FilterFlag.TOXIC_DZ_PVE_FILTERED in flags
-    # 未倒掛
     assert FilterFlag.DATA_INTEGRITY_ANOMALY not in flags
 
-    # 2. 軌道 4 強制 0 分
     track4 = next(t for t in sc.tracks if t.track_id == 4)
     assert track4.score == 0.0
-
-    # 3. 總分 0 分 CLEAN
     assert sc.total_score == 0.0
     assert sc.risk_level == RiskLevel.CLEAN
     assert report.status == OverallStatus.NORMAL
 
 
 @pytest.mark.asyncio
-async def test_case_normal_agent():
-    """正常特工基準案例：各項指標正常，得分 0，分級 CLEAN"""
+async def test_case_clean_ignores_zero_commendation():
+    """正常特工基準案例：即使功勳分數為 0 也完全不扣分，得分 0、分級 CLEAN"""
     provider = MockProvider()
-    player = await provider.get_player_stats("normal_agent")
+    player = await provider.get_player_stats("case_clean")
+    assert player.commendation_score == 0
     report = AnalysisEngine.analyze(player)
 
     assert report.scoring is not None
@@ -131,31 +95,33 @@ async def test_case_normal_agent():
 
 
 @pytest.mark.asyncio
-async def test_case_xp_exploiter():
-    """帳號進度異常案例：功勳偏低且拾取比過低，觸發軌道 3 得分"""
+async def test_case_xp_anomaly():
+    """異常經驗值速率案例：開放世界 XP/hr >= 1,000,000 -> 軌道 2 滿分 30 分"""
     provider = MockProvider()
-    player = await provider.get_player_stats("xp_exploiter")
+    player = await provider.get_player_stats("case_xp_anomaly")
     report = AnalysisEngine.analyze(player)
 
     assert report.scoring is not None
     sc = report.scoring
-    track3 = next(t for t in sc.tracks if t.track_id == 3)
-    assert track3.score > 0.0
-    assert sc.total_score > 0.0
+    track2 = next(t for t in sc.tracks if t.track_id == 2)
+    assert track2.score == 30.0
+    assert sc.total_score == 30.0
+    assert sc.risk_level == RiskLevel.WATCHLIST
 
 
 @pytest.mark.asyncio
-async def test_case_aimbot_suspect():
-    """自瞄樣本案例：真實爆頭率 81% >= 75%，軌道 1 滿分 35 分"""
+async def test_case_cheater_redline():
+    """作弊者樣本案例：每小時爆頭 >= 1,000/hr 觸發硬紅線，軌道 1 滿分 40、總分 >= 85 HIGH_RISK"""
     provider = MockProvider()
-    player = await provider.get_player_stats("aimbot_suspect")
+    player = await provider.get_player_stats("case_cheater")
     report = AnalysisEngine.analyze(player)
 
     assert report.scoring is not None
     sc = report.scoring
     track1 = next(t for t in sc.tracks if t.track_id == 1)
-    assert track1.score == 35.0
-    assert sc.total_score >= 35.0
+    assert track1.score == 40.0
+    assert sc.total_score >= 85.0
+    assert sc.risk_level == RiskLevel.HIGH_RISK
 
 
 # ==============================================================================
@@ -259,11 +225,11 @@ async def test_circuit_breaker_trip_and_block():
 async def test_discord_embed_generation():
     """驗證 Discord Embed 包含四軌道評分與防誤判資訊"""
     provider = MockProvider()
-    player = await provider.get_player_stats("focus_0571")
-    report = AnalysisEngine.analyze(player, nickname_history=["focus_0571", "old_focus"])
+    player = await provider.get_player_stats("case_toxic_dz_hsk_overflow")
+    report = AnalysisEngine.analyze(player, nickname_history=["case_toxic_dz_hsk_overflow", "old_alias"])
     embed = build_audit_embed(report)
 
-    assert "focus_0571" in embed.description
+    assert "case_toxic_dz_hsk_overflow" in embed.description
     assert any("四軌道" in f.name for f in embed.fields)
 
 
@@ -272,18 +238,22 @@ async def test_discord_embed_generation():
 # ==============================================================================
 
 def test_web_routes_and_api(monkeypatch):
-    """驗證 FastAPI Web 各頁面與 API 運作正常"""
+    """驗證 FastAPI Web 各頁面與 API 運作正常（且公開網頁不含測試快捷按鈕與模式下拉選單）"""
     monkeypatch.setenv("MOCK_MODE", "true")
     client = TestClient(app)
 
-    # 1. 頁面訪問
+    # 1. 頁面訪問與乾淨介面確認
     resp_index = client.get("/")
     assert resp_index.status_code == 200
-    assert "特工戰績查詢" in resp_index.text
+    assert "輸入 Ubisoft 特工 ID" in resp_index.text
+    assert 'id="mode"' not in resp_index.text
+    assert "focus_0571" not in resp_index.text
+    assert "LiTanGunMann_" not in resp_index.text
 
     resp_batch = client.get("/batch")
     assert resp_batch.status_code == 200
     assert "批次特工名單掃描" in resp_batch.text
+    assert "focus_0571" not in resp_batch.text
 
     resp_auth = client.get("/auth")
     assert resp_auth.status_code == 200
@@ -292,6 +262,7 @@ def test_web_routes_and_api(monkeypatch):
     resp_weights = client.get("/weights")
     assert resp_weights.status_code == 200
     assert "權重設定檢視" in resp_weights.text
+    assert "500 分水嶺" in resp_weights.text
 
     # 2. 權重 API
     resp_get_w = client.get("/api/weights")
@@ -299,28 +270,28 @@ def test_web_routes_and_api(monkeypatch):
     assert "yaml" in resp_get_w.json()
     assert "tracks" in resp_get_w.json()["weights"]
 
-    # 3. 稽核 API 查詢 LiTanGunMann_ (驗證 0 分 CLEAN 並附帶 raw_api_data 與 field_mappings)
-    resp_audit = client.post("/api/audit", json={"username": "LiTanGunMann_", "platform": "uplay"})
+    # 3. 稽核 API 查詢匿名案例 case_clean (驗證 0 分 CLEAN)
+    resp_audit = client.post("/api/audit", json={"username": "case_clean", "platform": "uplay"})
     assert resp_audit.status_code == 200
     data = resp_audit.json()
-    assert data["player"]["username"] == "LiTanGunMann_"
+    assert data["player"]["username"] == "case_clean"
     assert data["scoring"]["total_score"] == 0.0
     assert data["scoring"]["risk_level"] == "CLEAN"
     assert "raw_api_data" in data
     assert "field_mappings" in data
     assert "npc_kills" in data["field_mappings"]
 
-    # 3b. 稽核 API 查詢 focus_0571 (驗證每小時爆頭 >= 1,000/hr 觸發作弊紅線 >= 85 分)
-    resp_focus = client.post("/api/audit", json={"username": "focus_0571", "platform": "uplay"})
-    assert resp_focus.status_code == 200
-    assert resp_focus.json()["scoring"]["total_score"] >= 85.0
-    assert resp_focus.json()["scoring"]["risk_level"] == "HIGH_RISK"
+    # 3b. 稽核 API 查詢匿名案例 case_cheater (驗證 >= 1,000/hr 觸發作弊紅線 >= 85 分)
+    resp_cheater = client.post("/api/audit", json={"username": "case_cheater", "platform": "uplay"})
+    assert resp_cheater.status_code == 200
+    assert resp_cheater.json()["scoring"]["total_score"] >= 85.0
+    assert resp_cheater.json()["scoring"]["risk_level"] == "HIGH_RISK"
 
-    # 4. 驗證查詢未收錄玩家（如 a11588533）動態模擬不噴 500
-    resp_custom = client.post("/api/audit", json={"username": "a11588533", "platform": "uplay", "mode": "mock"})
+    # 4. 驗證查詢任意匿名特工動態模擬不噴 500
+    resp_custom = client.post("/api/audit", json={"username": "case_dynamic_01", "platform": "uplay"})
     assert resp_custom.status_code == 200
     custom_data = resp_custom.json()
-    assert custom_data["player"]["username"] == "a11588533"
+    assert custom_data["player"]["username"] == "case_dynamic_01"
     assert custom_data["player"]["raw_data"]["is_simulated"] is True
     assert custom_data["scoring"]["risk_level"] in ("CLEAN", "WATCHLIST")
 

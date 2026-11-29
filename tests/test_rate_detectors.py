@@ -44,32 +44,45 @@ def test_per_hour_telemetry_computed_fields():
 
 
 def test_headshots_per_hour_warn_and_critical():
-    """驗證每小時爆頭次數定案標準：<=699 正常(0分)、700-999 嫌疑(35分黃標)、>=1000 作弊紅線(>=85分紅標)"""
+    """驗證新版每小時爆頭數 500 分水嶺與四段規則：<=500 (0分)、501-699 (+10分)、700-999 (+30分嫌疑黃標)、>=1000 (硬紅線>=85分紅標)"""
     from src.models import FilterFlag
 
-    # 1. <= 699 /hr -> 正常 0 分
+    # 1. <= 500 /hr -> 正常 0 分
     p_normal = PlayerStats(
-        username="NormalHS",
+        username="case_clean",
         profile_id="n-hs",
         total_playtime_hours=100.0,
         weapon_hits=1000000,
-        headshot_hits=69900,  # 699.0 /hr
+        headshot_hits=50000,  # 500.0 /hr
     )
     r_normal = AnalysisEngine.analyze(p_normal)
     assert r_normal.scoring.total_score == 0.0
     assert r_normal.scoring.risk_level == RiskLevel.CLEAN
     assert r_normal.scoring.filter_tags == []
 
-    # 2. 700 - 999 /hr -> 嫌疑 35 分 + 黃色標籤
+    # 2. 501 - 699 /hr -> 輕度偏高 +10 分
+    p_border = PlayerStats(
+        username="case_borderline",
+        profile_id="b-hs",
+        total_playtime_hours=100.0,
+        weapon_hits=1000000,
+        headshot_hits=60000,  # 600.0 /hr
+    )
+    r_border = AnalysisEngine.analyze(p_border)
+    assert r_border.scoring.total_score == 10.0
+    assert r_border.scoring.risk_level == RiskLevel.CLEAN
+    assert "HEADSHOTS_PER_HOUR_BORDERLINE" in [a["code"] for a in r_border.scoring.rate_alerts]
+
+    # 3. 700 - 999 /hr -> 嫌疑 +30 分 + 黃色標籤
     p_suspect = PlayerStats(
-        username="SuspectHS",
+        username="case_suspect",
         profile_id="w-1",
         total_playtime_hours=100.0,
         weapon_hits=1000000,
         headshot_hits=85000,  # 850.0 次/小時
     )
     r_suspect = AnalysisEngine.analyze(p_suspect)
-    assert r_suspect.scoring.total_score == 35.0
+    assert r_suspect.scoring.total_score == 30.0
     assert r_suspect.scoring.risk_level == RiskLevel.WATCHLIST
     codes_warn = [a["code"] for a in r_suspect.scoring.rate_alerts]
     assert "HEADSHOTS_PER_HOUR_SUSPECT" in codes_warn
@@ -77,9 +90,9 @@ def test_headshots_per_hour_warn_and_critical():
     assert suspect_tag.color == "yellow"
     assert "Y8S4" in suspect_tag.badge_text
 
-    # 3. >= 1,000 /hr -> 硬紅線作弊者 (>= 85 分) + 紅色標籤
+    # 4. >= 1,000 /hr -> 硬紅線作弊者 (>= 85 分) + 紅色標籤
     p_cheater = PlayerStats(
-        username="CheaterHS",
+        username="case_cheater",
         profile_id="c-1",
         total_playtime_hours=100.0,
         weapon_hits=1000000,
@@ -92,7 +105,37 @@ def test_headshots_per_hour_warn_and_critical():
     assert "HEADSHOTS_PER_HOUR_CHEATER" in codes_crit
     cheater_tag = next(t for t in r_cheater.scoring.filter_tags if t.flag == FilterFlag.HEADSHOT_RATE_CHEATER)
     assert cheater_tag.color == "red"
-    assert "[CHEATER_RULE]" in cheater_tag.badge_text
+    assert "作弊紅線" in cheater_tag.badge_text
+
+
+def test_track2_xp_rate_and_track3_bounties():
+    """驗證軌道 2（開放世界 XP/hr 與戰隊 XP/hr 取較高分，不含功勳）與軌道 3（擊殺/拾取/懸賞速率）"""
+    # 開放世界 500k/hr (+20) vs 戰隊 3M/hr (+25) -> 軌道 2 取較高 25 分
+    p_clan = PlayerStats(
+        username="case_xp_clan",
+        profile_id="xp-c1",
+        total_playtime_hours=100.0,
+        xp_ow=50000000,     # 500,000 /hr -> 20 分
+        clan_xp=300000000,  # 3,000,000 /hr -> 25 分
+        commendation_score=0,
+    )
+    r_clan = AnalysisEngine.analyze(p_clan)
+    t2 = next(t for t in r_clan.scoring.tracks if t.track_id == 2)
+    assert t2.score == 25.0
+
+    # 軌道 3：NPC 擊殺 600/hr (+8) + 十萬殺低拾取比 (+5) + 懸賞 12/hr (+5) = 18 分
+    p_eff = PlayerStats(
+        username="case_eff",
+        profile_id="eff-1",
+        total_playtime_hours=200.0,
+        npc_kills=120000,      # 600/hr -> +8
+        items_looted=2000,     # 1.67% < 5% -> +5
+        bounties_completed=2400,  # 12/hr > 10 -> +5
+        commendation_score=0,
+    )
+    r_eff = AnalysisEngine.analyze(p_eff)
+    t3 = next(t for t in r_eff.scoring.tracks if t.track_id == 3)
+    assert t3.score == 18.0
 
 
 def test_hits_per_hour_api_overflow_vs_real_anomaly():

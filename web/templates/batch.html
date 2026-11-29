@@ -27,7 +27,7 @@
                     <label for="batch-ids" class="block text-xs font-mono text-gray-400 mb-1.5">
                         特工名單清單（每行一個，支援貼入多個 ID{% if is_cloud %}，上限 {{ batch_max_ids }} 筆{% endif %}）:
                     </label>
-                    <textarea id="batch-ids" rows="5" placeholder="focus_0571&#10;LiTanGunMann_&#10;normal_agent&#10;xp_exploiter&#10;aimbot_suspect"
+                    <textarea id="batch-ids" rows="5" placeholder="每行輸入一個 Ubisoft 特工 ID"
                         class="w-full px-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 font-mono text-sm leading-relaxed"></textarea>
                 </div>
                 <div class="flex flex-col justify-between space-y-3">
@@ -42,10 +42,6 @@
                     </div>
 
                     <div class="space-y-2">
-                        <button type="button" onclick="loadSampleIds()"
-                            class="w-full py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-mono rounded-lg transition border border-gray-700">
-                            帶入 5 組範例 ID
-                        </button>
                         <button type="button" id="btn-start-batch" onclick="startBatchScan()"
                             class="w-full py-3 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold text-sm rounded-xl transition shadow-lg shadow-orange-500/20 flex items-center justify-center space-x-2">
                             <i class="fa-solid fa-play"></i>
@@ -129,11 +125,6 @@
     let batchResults = [];
     let isScanning = false;
 
-    function loadSampleIds() {
-        const samples = ["focus_0571", "LiTanGunMann_", "normal_agent", "xp_exploiter", "aimbot_suspect"];
-        document.getElementById('batch-ids').value = samples.join('\n');
-    }
-
     async function startBatchScan() {
         if (isScanning) return;
         const text = document.getElementById('batch-ids').value.trim();
@@ -171,7 +162,7 @@
                 const resp = await fetch('/api/audit', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username, platform, mode: 'auto' })
+                    body: JSON.stringify({ username, platform, mode: 'live' })
                 });
 
                 if (resp.ok) {
