@@ -8,9 +8,12 @@ import os
 import sys
 from contextlib import asynccontextmanager
 
+from pathlib import Path
+
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 
 from src.core.scoring import get_scorer
@@ -57,6 +60,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 掛載靜態資源目錄（SHD 鳳凰徽章與 Favicon）
+_STATIC_DIR = Path(__file__).resolve().parent / "static"
+if _STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
 
 # 掛載路由
 app.include_router(router)

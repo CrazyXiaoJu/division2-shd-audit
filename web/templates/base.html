@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}《全境封鎖 2》特工數據稽核系統 (SHD-Audit){% endblock %}</title>
+    <link rel="icon" type="image/png" href="/static/favicon.png">
+    <link rel="shortcut icon" href="/static/favicon.ico">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -112,11 +114,9 @@
     <nav class="border-b border-white/10 bg-[#090C10]/95 backdrop-blur sticky top-0 z-50">
         <div class="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16 gap-3">
-                <!-- 左側品牌 -->
-                <a href="/" class="flex items-center space-x-3 flex-shrink-0 group">
-                    <div class="w-9 h-9 rounded bg-[#FF6B00] flex items-center justify-center text-[#090C10]">
-                        <i class="fa-solid fa-crosshairs text-lg"></i>
-                    </div>
+                <!-- 左側品牌（透明底 SHD 鳳凰徽章） -->
+                <a href="/" class="flex items-center space-x-2.5 flex-shrink-0 group">
+                    <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="w-10 h-10 object-contain flex-shrink-0">
                     <div class="leading-tight whitespace-nowrap">
                         <span class="text-lg font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
                         <span class="hidden sm:block text-xs text-slate-400 font-mono tracking-widest uppercase">全境封鎖 2 戰績稽核</span>
@@ -215,9 +215,9 @@
 
     <!-- 頁尾 -->
     <footer class="border-t border-white/10 bg-[#080A0E] py-6 text-center text-sm text-slate-500">
-        <div class="max-w-[1280px] mx-auto px-4 space-y-1.5">
-            <p class="font-mono text-slate-400">※ 本工具為第三方統計數據分析，僅供社群異常風險提醒，不作為直接停權依據。</p>
-            <p class="font-mono text-xs text-slate-500">The Division 2 SHD-Audit · 戰術數據稽核系統</p>
+        <div class="max-w-[1280px] mx-auto px-4 space-y-1.5 leading-relaxed">
+            <p class="text-slate-400">※ 本平台為非官方第三方專案，與 Ubisoft 官方及 Massive Entertainment 開發團隊無任何關聯；相關商標與統計數據皆歸原權利人所有。</p>
+            <p class="text-slate-500">相關數據與分析結果僅供統計技術交流及研究之用，本平台不為任何個人行為、社群爭議或處分結果背書或負責。</p>
         </div>
     </footer>
 

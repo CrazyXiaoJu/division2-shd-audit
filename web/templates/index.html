@@ -514,37 +514,56 @@
         bar.style.width = `${Math.min(100, Math.max(2, sc.total_score))}%`;
         bar.style.backgroundColor = rk.color;
 
-        // 2. 前置過濾器標籤
+        // 2. 前置過濾器與高嫌疑合併警報卡片（紅線右側直接顯示次/小時，不重複堆疊）
         const tagsContainer = document.getElementById('filter-tags-container');
         tagsContainer.innerHTML = '';
+        const activeFlags = new Set((sc.filter_tags || []).map(t => t.flag));
         if (sc.filter_tags && sc.filter_tags.length > 0) {
             tagsContainer.classList.remove('hidden');
             sc.filter_tags.forEach(tag => {
                 const isRed = tag.color === 'red';
                 const isBlue = tag.color === 'blue';
+                const isCheaterTag = tag.flag === 'HEADSHOT_RATE_CHEATER';
                 const cls = isRed
-                    ? 'bg-red-950/40 border-red-500/70 text-red-200'
+                    ? 'bg-red-950/45 border-red-500/75 text-red-100'
                     : (isBlue ? 'bg-sky-950/35 border-sky-500/60 text-sky-200' : 'bg-amber-950/35 border-amber-500/60 text-amber-200');
                 const icon = isRed ? 'fa-skull-crossbones text-red-400' : (isBlue ? 'fa-shield-halved text-sky-400' : 'fa-triangle-exclamation text-amber-400');
                 const el = document.createElement('div');
-                el.className = `px-5 py-4 rounded border flex items-start space-x-3.5 text-sm sm:text-base ${cls}`;
-                el.innerHTML = `
-                    <i class="fa-solid ${icon} text-lg mt-0.5 flex-shrink-0"></i>
-                    <div>
-                        <div class="font-bold">${tag.badge_text}</div>
-                        <div class="text-sm opacity-90 mt-1 leading-relaxed">${tag.description}</div>
-                    </div>
-                `;
+                if (isCheaterTag) {
+                    const hsVal = `${(p.headshots_per_hour || 0).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} 次/小時`;
+                    el.className = `px-5 py-4 rounded border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm sm:text-base ${cls}`;
+                    el.innerHTML = `
+                        <div class="flex items-start space-x-3.5 min-w-0">
+                            <i class="fa-solid ${icon} text-lg mt-0.5 flex-shrink-0"></i>
+                            <div class="font-bold leading-relaxed">${tag.badge_text}</div>
+                        </div>
+                        <span class="font-mono text-lg sm:text-xl font-black text-red-300 tabular-nums whitespace-nowrap flex-shrink-0">${hsVal}</span>
+                    `;
+                } else {
+                    el.className = `px-5 py-4 rounded border flex items-start space-x-3.5 text-sm sm:text-base ${cls}`;
+                    el.innerHTML = `
+                        <i class="fa-solid ${icon} text-lg mt-0.5 flex-shrink-0"></i>
+                        <div>
+                            <div class="font-bold">${tag.badge_text}</div>
+                            <div class="text-sm opacity-90 mt-1 leading-relaxed">${tag.description}</div>
+                        </div>
+                    `;
+                }
                 tagsContainer.appendChild(el);
             });
         } else {
             tagsContainer.classList.add('hidden');
         }
 
-        // 3. 速率警報條
+        // 3. 速率警報條（排除已於上方合併顯示之爆頭紅線／嫌疑項目，避免重複紅框）
         const rateBox = document.getElementById('rate-alerts-container');
         rateBox.innerHTML = '';
-        const importantAlerts = (sc.rate_alerts || []).filter(a => a.level === 'CRITICAL' || a.level === 'WARNING');
+        const importantAlerts = (sc.rate_alerts || []).filter(a => {
+            if (a.level !== 'CRITICAL' && a.level !== 'WARNING') return false;
+            if (a.code === 'HEADSHOTS_PER_HOUR_CHEATER' && activeFlags.has('HEADSHOT_RATE_CHEATER')) return false;
+            if (a.code === 'HEADSHOTS_PER_HOUR_SUSPECT' && activeFlags.has('HEADSHOT_RATE_SUSPECT')) return false;
+            return true;
+        });
         if (importantAlerts.length > 0) {
             rateBox.classList.remove('hidden');
             importantAlerts.forEach(a => {

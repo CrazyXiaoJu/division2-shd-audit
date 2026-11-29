@@ -264,14 +264,14 @@ class AuditScorer:
         if hs_ph >= hs_cheater:
             alerts.append({
                 "code": "HEADSHOTS_PER_HOUR_CHEATER",
-                "title": "[作弊紅線] 每小時爆頭次數觸發作弊者硬紅線",
+                "title": "[高嫌疑警告] 每小時爆頭次數觸發紅線",
                 "level": "CRITICAL",
                 "value": f"{hs_ph:,.1f} 次/小時",
                 "threshold": f">= {hs_cheater:,.0f} 次/小時",
                 "formula": f"爆頭次數 ({player.headshot_hits:,}) / 總時數 ({player.total_playtime_hours:,.1f}h) = {hs_ph:,.1f} 次/小時",
                 "description": (
-                    f"每小時爆頭次數達 {hs_ph:,.1f} 次/小時（>= {hs_cheater:,.0f}/hr），"
-                    "直接觸發作弊者硬紅線標準，總風險分數保底拉至 85 分以上。"
+                    f"[高嫌疑警告] 每小時爆頭次數達 {hs_ph:,.1f} 次/小時（>= {hs_cheater:,.0f}/hr），"
+                    "風險分數保底拉至 85 分以上，列為高嫌疑作弊人員。"
                 ),
             })
         elif hs_ph >= hs_suspect:
@@ -362,18 +362,18 @@ class AuditScorer:
             if hs_ph >= hs_cheater_min:
                 is_cheater_redline = True
                 t1_score = t1_max
-                hs_rule_note = f" ｜ 觸發作弊紅線 ({hs_ph:.1f}/hr >= {hs_cheater_min:.0f}/hr，總分保底 {hs_redline_floor:.0f} 分)"
-                t1_parts.append(f"時均爆頭 {hs_ph:,.1f}/hr >= {hs_cheater_min:,.0f}/hr（作弊紅線）")
+                hs_rule_note = f" ｜ 觸發高嫌疑紅線 ({hs_ph:.1f}/hr >= {hs_cheater_min:.0f}/hr，總分保底 {hs_redline_floor:.0f} 分)"
+                t1_parts.append(f"時均爆頭 {hs_ph:,.1f}/hr >= {hs_cheater_min:,.0f}/hr（高嫌疑警告）")
                 filter_tags.append(
                     FilterTag(
                         flag=FilterFlag.HEADSHOT_RATE_CHEATER,
-                        title="作弊者硬紅線判定（每小時爆頭超標）",
+                        title="高嫌疑警告（每小時爆頭超標）",
                         description=(
-                            f"特工每小時爆頭次數達 {hs_ph:,.1f} 次/小時（>= {hs_cheater_min:,.0f}/hr 硬紅線標準），"
-                            f"總風險分數保底拉至 {hs_redline_floor:.0f} 分以上並判定為極高風險作弊者。"
+                            f"每小時爆頭次數達 {hs_ph:,.1f} 次/小時（>= {hs_cheater_min:,.0f}/hr），"
+                            f"風險分數保底拉至 {hs_redline_floor:.0f} 分以上，列為高嫌疑作弊人員。"
                         ),
                         color="red",
-                        badge_text="[作弊紅線] 每小時爆頭次數 >= 1,000/hr，觸發作弊者紅線標準",
+                        badge_text=f"[高嫌疑警告] 每小時爆頭次數達 {hs_ph:,.1f} 次/小時（>= {hs_cheater_min:,.0f}/hr），風險分數保底拉至 {hs_redline_floor:.0f} 分以上，列為高嫌疑作弊人員。",
                     )
                 )
             elif hs_ph >= hs_suspect_min:

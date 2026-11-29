@@ -106,7 +106,7 @@ def test_headshots_per_hour_warn_and_critical():
     assert "HEADSHOTS_PER_HOUR_CHEATER" in codes_crit
     cheater_tag = next(t for t in r_cheater.scoring.filter_tags if t.flag == FilterFlag.HEADSHOT_RATE_CHEATER)
     assert cheater_tag.color == "red"
-    assert "作弊紅線" in cheater_tag.badge_text
+    assert "高嫌疑作弊人員" in cheater_tag.badge_text
 
 
 def test_track2_xp_rate_and_track3_bounties():
