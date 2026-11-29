@@ -469,6 +469,11 @@
             }
         }
 
+        if (data.last_error && data.last_error !== window.__lastShownAuthErr) {
+            window.__lastShownAuthErr = data.last_error;
+            showToast('瀏覽器驗證錯誤: ' + data.last_error, 'error');
+        }
+
         if (data.is_running) {
             statusBadge.className = 'px-3 py-1 text-xs font-mono font-bold rounded-full border flex items-center space-x-1.5 bg-orange-950/60 text-orange-300 border-orange-700/80';
             statusText.textContent = '登入視窗開啟中...';
@@ -513,7 +518,7 @@
                 body: JSON.stringify({ is_refresh: isRefresh })
             });
             const data = await resp.json();
-            if (resp.ok) {
+            if (resp.ok && data.status !== 'error') {
                 showToast(data.message, 'success');
                 fetchAuthStatus();
             } else {

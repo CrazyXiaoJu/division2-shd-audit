@@ -81,6 +81,7 @@ class BrowserAuthManager:
         self.session_file = session_file
         self.profile_dir = profile_dir
         self._thread: Optional[threading.Thread] = None
+        self._proc = None
         self._is_running: bool = False
         self._last_status: str = "IDLE"  # IDLE, RUNNING, AUTHENTICATED, EXPIRED, ERROR
         self._last_error: Optional[str] = None
@@ -88,6 +89,22 @@ class BrowserAuthManager:
 
     @property
     def is_running(self) -> bool:
+        if self._proc is not None:
+            if self._proc.poll() is None:
+                return True
+            # 子行程已結束，讀取可能殘留的錯誤訊息檔
+            err_file = Path("data/browser_auth_error.txt")
+            if err_file.exists():
+                try:
+                    msg = err_file.read_text(encoding="utf-8").strip()
+                    if msg:
+                        self._last_error = msg[:500]
+                        self._last_status = "ERROR"
+                except Exception:
+                    pass
+            self._proc = None
+            self._is_running = False
+            return False
         return self._is_running and self._thread is not None and self._thread.is_alive()
 
     def get_session_data(self) -> Optional[Dict[str, Any]]:
@@ -606,29 +623,65 @@ class BrowserAuthManager:
         is_refresh: bool = False,
     ) -> Dict[str, Any]:
         """
-        以原生同步線程啟動本機真實 Chromium 視窗（DEPLOY_MODE=cloud 模式下嚴格停用）
+        以獨立子行程 (subprocess.Popen) 啟動本機真實 Chromium 視窗（DEPLOY_MODE=cloud 模式下嚴格停用），
+        徹底避開 Windows 上 FastAPI/Uvicorn 非同步事件迴圈與 Playwright 衝突。
         """
+        import subprocess
+        import sys
         from src.config import is_cloud_mode
+
         if is_cloud_mode():
             return {"status": "disabled", "message": "雲端公開模式 (DEPLOY_MODE=cloud) 禁止啟動 Playwright 瀏覽器！"}
 
-        if self._is_running and self._thread and self._thread.is_alive():
+        if self.is_running:
             return {"status": "already_running", "message": "瀏覽器驗證視窗已在執行中！"}
 
-        self._is_running = True
-        self._last_status = "RUNNING"
-        self._last_error = None
+        # 啟動前主動清理可能卡死的 lock 檔與舊錯誤紀錄
+        self.profile_dir.mkdir(parents=True, exist_ok=True)
+        for lock_name in ("lockfile", "SingletonLock", "SingletonCookie", "SingletonSocket"):
+            lp = self.profile_dir / lock_name
+            if lp.exists():
+                try:
+                    lp.unlink()
+                except Exception:
+                    pass
+        err_file = Path("data/browser_auth_error.txt")
+        if err_file.exists():
+            try:
+                err_file.unlink()
+            except Exception:
+                pass
 
-        self._thread = threading.Thread(
-            target=self._run_sync_playwright_flow,
-            args=(login_url, is_refresh),
-            daemon=True,
-        )
-        self._thread.start()
+        app_root = Path(__file__).resolve().parent.parent.parent
+        launcher_script = app_root / "login_browser.py"
+        if not launcher_script.exists():
+            self._last_status = "ERROR"
+            self._last_error = f"找不到獨立瀏覽器啟動腳本: {launcher_script}"
+            return {"status": "error", "message": self._last_error}
+
+        cmd = [sys.executable, str(launcher_script), "--non-interactive", "--login-url", login_url]
+        if is_refresh:
+            cmd.append("--refresh")
+
+        try:
+            popen_kwargs: Dict[str, Any] = {"cwd": str(app_root)}
+            if os.name == "nt":
+                popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+            self._proc = subprocess.Popen(cmd, **popen_kwargs)
+            self._is_running = True
+            self._last_status = "RUNNING"
+            self._last_error = None
+            logger.info("已透過獨立子行程 (PID=%s) 啟動本機 Chromium 登入視窗。", self._proc.pid)
+        except Exception as exc:
+            self._is_running = False
+            self._last_status = "ERROR"
+            self._last_error = f"啟動本機瀏覽器子行程失敗: {exc}"
+            logger.exception("啟動本機瀏覽器子行程失敗: %s", exc)
+            return {"status": "error", "message": self._last_error}
 
         return {
             "status": "started",
-            "message": "已成功在本機啟動官方瀏覽器視窗，請於視窗中登入 Ubisoft Connect。",
+            "message": "已成功在本機啟動官方瀏覽器視窗，請於彈出的視窗中登入 Ubisoft Connect。",
         }
 
     def _run_sync_playwright_flow(self, login_url: str, is_refresh: bool) -> None:
