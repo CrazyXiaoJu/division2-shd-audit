@@ -6,6 +6,15 @@
     <title>{% block title %}《全境封鎖 2》特工數據稽核系統 (SHD-Audit){% endblock %}</title>
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <link rel="shortcut icon" href="/static/favicon.ico">
+    <!-- 預載入使用者光亮／黑暗主題偏好（避免閃爍） -->
+    <script>
+        (function() {
+            var saved = localStorage.getItem('shd_theme');
+            var theme = (saved === 'light') ? 'light' : 'dark';
+            document.documentElement.classList.remove('dark', 'light');
+            document.documentElement.classList.add(theme);
+        })();
+    </script>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -34,21 +43,149 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        :root {
+        :root, html.dark {
             --shd-bg: #090C10;
             --shd-panel: #11161D;
             --shd-inset: #0C1016;
             --shd-border: rgba(255, 255, 255, 0.08);
+            --shd-input-border: rgba(255, 255, 255, 0.14);
             --shd-orange: #FF6B00;
+            --shd-text-strong: #DCE2EA;
+            --shd-text-body: #B8C2CF;
+            --shd-text-muted: #7D8898;
+            --shd-grid: rgba(255, 255, 255, 0.025);
+        }
+        html.light {
+            --shd-bg: #EEF2F6;
+            --shd-panel: #FFFFFF;
+            --shd-inset: #F4F7FA;
+            --shd-border: rgba(15, 23, 42, 0.12);
+            --shd-input-border: rgba(15, 23, 42, 0.22);
+            --shd-orange: #E05E00;
+            --shd-text-strong: #111827;
+            --shd-text-body: #334155;
+            --shd-text-muted: #64748B;
+            --shd-grid: rgba(15, 23, 42, 0.04);
         }
         body {
             background-color: var(--shd-bg);
-            color: #E2E8F0;
+            color: var(--shd-text-body);
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", Roboto, "Helvetica Neue", Arial, sans-serif;
             background-image:
-                linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+                linear-gradient(var(--shd-grid) 1px, transparent 1px),
+                linear-gradient(90deg, var(--shd-grid) 1px, transparent 1px);
             background-size: 32px 32px;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        /* 護眼柔和灰白（暗色模式消除純白眩光） */
+        html.dark .text-white,
+        html.dark .text-slate-100,
+        html.dark .text-gray-100 {
+            color: #DCE2EA !important;
+        }
+        html.dark .text-slate-200,
+        html.dark .text-slate-300,
+        html.dark .text-gray-200,
+        html.dark .text-gray-300 {
+            color: #B8C2CF !important;
+        }
+        html.dark .text-slate-400,
+        html.dark .text-slate-500,
+        html.dark .text-gray-400,
+        html.dark .text-gray-500 {
+            color: #7D8898 !important;
+        }
+        /* 光亮模式全面色彩映射 */
+        html.light nav {
+            background-color: rgba(255, 255, 255, 0.94) !important;
+            border-color: rgba(15, 23, 42, 0.12) !important;
+        }
+        html.light footer {
+            background-color: #E5EBF2 !important;
+            border-color: rgba(15, 23, 42, 0.12) !important;
+        }
+        html.light #mobile-nav-menu {
+            background-color: #FFFFFF !important;
+            border-color: rgba(15, 23, 42, 0.12) !important;
+        }
+        html.light .text-white,
+        html.light .text-slate-100,
+        html.light .text-gray-100 {
+            color: #111827 !important;
+        }
+        html.light .text-slate-200,
+        html.light .text-slate-300,
+        html.light .text-gray-200,
+        html.light .text-gray-300 {
+            color: #334155 !important;
+        }
+        html.light .text-slate-400,
+        html.light .text-slate-500,
+        html.light .text-gray-400,
+        html.light .text-gray-500 {
+            color: #64748B !important;
+        }
+        html.light .bg-\[\#11161D\],
+        html.light .bg-\[\#0C1016\],
+        html.light .bg-\[\#0C1016\]\/60,
+        html.light .bg-\[\#090C10\],
+        html.light .bg-\[\#0d1322\],
+        html.light .bg-\[\#0a0f1c\],
+        html.light .bg-gray-950,
+        html.light .bg-gray-900,
+        html.light .bg-gray-900\/80 {
+            background-color: #F4F7FA !important;
+        }
+        html.light .border-white\/10,
+        html.light .border-white\/15,
+        html.light .border-white\/5,
+        html.light .border-gray-800,
+        html.light .border-gray-700 {
+            border-color: rgba(15, 23, 42, 0.12) !important;
+        }
+        html.light .divide-white\/5 > :not([hidden]) ~ :not([hidden]) {
+            border-color: rgba(15, 23, 42, 0.08) !important;
+        }
+        html.light .bg-white\/10 {
+            background-color: rgba(15, 23, 42, 0.1) !important;
+        }
+        html.light .bg-white\/5 {
+            background-color: rgba(15, 23, 42, 0.05) !important;
+        }
+        html.light #yaml-editor,
+        html.light #raw-json-output {
+            background-color: #F8FAFC !important;
+            color: #0F172A !important;
+        }
+        html.light .text-emerald-300,
+        html.light .text-emerald-400 {
+            color: #047857 !important;
+        }
+        html.light .text-amber-300,
+        html.light .text-amber-400 {
+            color: #B45309 !important;
+        }
+        html.light .text-red-200,
+        html.light .text-red-300,
+        html.light .text-red-100 {
+            color: #991B1B !important;
+        }
+        html.light .bg-red-950\/45,
+        html.light .bg-red-950\/40,
+        html.light .bg-red-950\/35,
+        html.light .bg-red-950\/60 {
+            background-color: #FEF2F2 !important;
+        }
+        html.light .bg-amber-950\/35,
+        html.light .bg-amber-950\/30 {
+            background-color: #FFFBEB !important;
+        }
+        html.light .bg-sky-950\/35 {
+            background-color: #F0F9FF !important;
+        }
+        html.light .text-sky-200,
+        html.light .text-sky-300 {
+            color: #0369A1 !important;
         }
         .font-agent-id {
             font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
@@ -92,9 +229,9 @@
         }
         .hud-input {
             background-color: var(--shd-inset);
-            border: 1px solid rgba(255, 255, 255, 0.14);
+            border: 1px solid var(--shd-input-border);
             border-radius: 4px;
-            color: #F8FAFC;
+            color: var(--shd-text-strong);
             transition: border-color 0.15s ease;
         }
         .hud-input:focus {
@@ -103,8 +240,8 @@
         }
         /* 自訂極簡滾動條 */
         ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: #090C10; }
-        ::-webkit-scrollbar-thumb { background: #26303D; border-radius: 2px; }
+        ::-webkit-scrollbar-track { background: var(--shd-bg); }
+        ::-webkit-scrollbar-thumb { background: #3B4654; border-radius: 2px; }
         ::-webkit-scrollbar-thumb:hover { background: #FF6B00; }
     </style>
     {% block head %}{% endblock %}
@@ -198,8 +335,19 @@
             <a href="/weights" class="block px-3.5 py-2.5 rounded {% if active_page == 'weights' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
                 <i class="fa-solid fa-sliders w-5 text-center mr-1.5"></i>判斷標準
             </a>
+            <button type="button" onclick="toggleTheme()" class="w-full text-left px-3.5 py-2.5 rounded text-slate-200 hover:bg-white/5 border border-white/10 flex items-center space-x-2">
+                <i id="mobile-theme-icon" class="fa-solid fa-sun w-5 text-center text-[#FF6B00]"></i>
+                <span id="mobile-theme-label">切換為光亮模式</span>
+            </button>
         </div>
     </nav>
+
+    <!-- 網頁左側顯眼處：光亮／黑暗模式切換鈕 -->
+    <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" title="切換光亮／黑暗模式"
+        class="hidden md:flex fixed left-3 top-24 z-40 hud-panel px-3 py-2.5 items-center space-x-2 text-sm font-bold text-slate-200 hover:border-[#FF6B00] transition cursor-pointer shadow-sm">
+        <i id="theme-toggle-icon" class="fa-solid fa-sun text-[#FF6B00] text-base"></i>
+        <span id="theme-toggle-label" class="whitespace-nowrap">光亮模式</span>
+    </button>
 
     <!-- 主要內容區（寬度放寬至 1280px） -->
     <main class="flex-grow max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full text-base">
@@ -228,6 +376,29 @@
     </div>
 
     <script>
+        function syncThemeToggleUI() {
+            const isLight = document.documentElement.classList.contains('light');
+            const icon = document.getElementById('theme-toggle-icon');
+            const label = document.getElementById('theme-toggle-label');
+            const mIcon = document.getElementById('mobile-theme-icon');
+            const mLabel = document.getElementById('mobile-theme-label');
+            if (icon) icon.className = isLight ? 'fa-solid fa-moon text-[#FF6B00] text-base' : 'fa-solid fa-sun text-[#FF6B00] text-base';
+            if (label) label.textContent = isLight ? '黑暗模式' : '光亮模式';
+            if (mIcon) mIcon.className = isLight ? 'fa-solid fa-moon w-5 text-center text-[#FF6B00]' : 'fa-solid fa-sun w-5 text-center text-[#FF6B00]';
+            if (mLabel) mLabel.textContent = isLight ? '切換為黑暗模式' : '切換為光亮模式';
+        }
+
+        function toggleTheme() {
+            const isLight = document.documentElement.classList.contains('light');
+            const next = isLight ? 'dark' : 'light';
+            document.documentElement.classList.remove('dark', 'light');
+            document.documentElement.classList.add(next);
+            localStorage.setItem('shd_theme', next);
+            syncThemeToggleUI();
+        }
+
+        document.addEventListener('DOMContentLoaded', syncThemeToggleUI);
+
         function toggleMobileNav() {
             const menu = document.getElementById('mobile-nav-menu');
             const icon = document.getElementById('mobile-menu-icon');
