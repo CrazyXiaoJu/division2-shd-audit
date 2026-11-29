@@ -72,8 +72,6 @@ class AuditScorer:
             "filters": {
                 "toxic_dz_pve": {
                     "enabled": True,
-                    "min_dz_xp_per_pvp_kill": 150.0,
-                    "max_dz_xp_per_pvp_kill": 350.0,
                     "max_conflict_level": 0,
                     "max_pvp_xp": 0,
                     "max_rogue_kills": 5,
@@ -85,7 +83,7 @@ class AuditScorer:
             },
             "tracks": {
                 "track1_headshot_and_hits": {
-                    "name": "每小時爆頭數（500 分水嶺）與命中異常",
+                    "name": "每小時爆頭數（500 分水嶺）與真實爆頭率",
                     "max_score": 40.0,
                     "min_playtime_hours": 20.0,
                     "min_weapon_hits": 10000,
@@ -105,11 +103,6 @@ class AuditScorer:
                         {"min_rate": 45.0, "score": 8.0},
                         {"min_rate": 0.0, "score": 0.0},
                     ],
-                    "hits_per_hour_fire_rate": {
-                        "min_hits_per_hour": 50000.0,
-                        "score": 20.0,
-                        "min_hs_rate_for_cheat": 5.0,
-                    },
                 },
                 "track2_xp_rate": {
                     "name": "異常經驗值獲取速率",
@@ -145,7 +138,7 @@ class AuditScorer:
                 "track4_real_pvp": {
                     "name": "真實 PvP 異常",
                     "max_score": 10.0,
-                    "min_rogue_playtime_hours": 0.2,
+                    "min_dz_playtime_hours": 0.2,
                     "tiers": [
                         {"min_rogue_kills_per_hour": 50.0, "score": 10.0},
                         {"min_rogue_kills_per_hour": 30.0, "score": 7.0},
@@ -169,8 +162,7 @@ class AuditScorer:
                     "suspect_min": 700.0,
                     "cheater_min": 1000.0,
                 },
-                "hits_per_hour": {"warn": 25000.0, "critical": 50000.0, "min_hs_rate_for_cheat": 5.0},
-                "xp_per_hour": {"warn": 200000.0, "critical": 1000000.0},
+                "xp_per_hour": {"warn": 1000000.0, "critical": 5000000.0},
                 "daily_kills_warn": 5000,
             },
         }
@@ -188,6 +180,7 @@ class AuditScorer:
         integrity_cfg = filter_cfg.get("data_integrity", {})
 
         # 1. 毒性暗區 PvE 擊殺過濾器 (TOXIC_DZ_PVE_FILTERED)
+        # 放寬條件：只要 Conflict Level == 0、PVP XP == 0 且 Rogue Kills <= 5，即判定為 PvE 毒性暗區並強制將判斷依據 4 歸零
         if toxic_cfg.get("enabled", True):
             conflict_lvl = getattr(player, "conflict_level", player.conflict_rank)
             pvp_xp = player.conflict_xp
@@ -197,26 +190,21 @@ class AuditScorer:
             max_conflict = toxic_cfg.get("max_conflict_level", 0)
             max_xp = toxic_cfg.get("max_pvp_xp", 0)
             max_rogue = toxic_cfg.get("max_rogue_kills", 5)
-            min_ratio = toxic_cfg.get("min_dz_xp_per_pvp_kill", 150.0)
-            max_ratio = toxic_cfg.get("max_dz_xp_per_pvp_kill", 350.0)
 
             if conflict_lvl <= max_conflict and pvp_xp <= max_xp and rogue_kills <= max_rogue and pvp_kills > 0:
-                ratio = player.dz_xp / pvp_kills if pvp_kills > 0 else 0.0
-                if min_ratio <= ratio <= max_ratio:
-                    is_toxic_dz_filtered = True
-                    tags.append(
-                        FilterTag(
-                            flag=FilterFlag.TOXIC_DZ_PVE_FILTERED,
-                            title="毒性暗區 PvE 擊殺特徵排除",
-                            description=(
-                                f"偵測到衝突戰進度為 0 且暗區經驗／PvP 殺比值 ({ratio:.1f}) 落在 "
-                                f"{min_ratio:.0f}–{max_ratio:.0f} 區間，此擊殺數為 Ubisoft 後端將毒性暗區 "
-                                "NPC 套用 PvP 規則誤記所致，已強制將軌道 4 歸零。"
-                            ),
-                            color="blue",
-                            badge_text="[毒性暗區過濾] 偵測到毒性暗區 PvE 擊殺特徵，已排除 PvP 異常加權",
-                        )
+                is_toxic_dz_filtered = True
+                tags.append(
+                    FilterTag(
+                        flag=FilterFlag.TOXIC_DZ_PVE_FILTERED,
+                        title="毒性暗區 PvE 擊殺特徵排除",
+                        description=(
+                            f"偵測到衝突戰等級為 {conflict_lvl}、PvP 經驗為 {pvp_xp:,} 且叛變擊殺僅 {rogue_kills}，"
+                            "判定屬 PvE 毒性暗區 NPC 擊殺誤記，已強制將判斷依據 4 歸零。"
+                        ),
+                        color="blue",
+                        badge_text="[毒性暗區過濾] 偵測到 PvE 毒性暗區特徵，已排除判斷依據 4 加權",
                     )
+                )
 
         # 2. 爆頭擊殺倒掛／資料源異常過濾 (DATA_INTEGRITY_ANOMALY)
         if integrity_cfg.get("enabled", True):
@@ -306,55 +294,13 @@ class AuditScorer:
                 "value": f"{hs_ph:,.1f} 次/小時",
                 "threshold": f"> {hs_normal_max:,.0f} 次/小時",
                 "formula": f"爆頭次數 ({player.headshot_hits:,}) / 總時數 ({player.total_playtime_hours:,.1f}h) = {hs_ph:,.1f} 次/小時 (+10 分)",
-                "description": "超出一般常態基準（<=500/hr），建議搭配經驗值獲取速率與其他軌道綜合觀察。",
+                "description": "超出一般常態基準（<=500/hr），建議搭配經驗值獲取速率與其他判斷依據綜合觀察。",
             })
 
-        # 2. 每小時武器命中次數偵測（含極低爆頭率溢位誤判排除）
-        hits_cfg = cfg.get("hits_per_hour", {})
-        hits_warn = float(hits_cfg.get("warn", 25000.0))
-        hits_crit = float(hits_cfg.get("critical", 50000.0))
-        min_hs_for_cheat = float(hits_cfg.get("min_hs_rate_for_cheat", 5.0))
-        hits_ph = player.hits_per_hour
-
-        if hits_ph >= hits_warn:
-            if player.real_hs_hit_rate < min_hs_for_cheat:
-                alerts.append({
-                    "code": "HITS_PER_HOUR_API_OVERFLOW",
-                    "title": "每小時命中數異常（疑似 API 計數溢位，非外掛）",
-                    "level": "INFO",
-                    "value": f"{hits_ph:,.1f} 發/小時",
-                    "threshold": f">= {hits_warn:,.0f} 發/小時",
-                    "formula": f"武器命中 ({player.weapon_hits:,}) / 總時數 ({player.total_playtime_hours:,.1f}h) = {hits_ph:,.1f} 發/小時 (爆頭率 {player.real_hs_hit_rate:.2f}%)",
-                    "description": (
-                        f"平均每小時命中 {hits_ph:,.1f} 發但真實爆頭率僅 {player.real_hs_hit_rate:.2f}%（低於 {min_hs_for_cheat:.1f}%），"
-                        "屬 Ubisoft 歷史計數異常或散彈彈片累計特性，排除射速修改嫌疑。"
-                    ),
-                })
-            elif hits_ph >= hits_crit:
-                alerts.append({
-                    "code": "HITS_PER_HOUR_CRITICAL",
-                    "title": "每小時武器命中頻率極端異常（疑似改射速）",
-                    "level": "CRITICAL",
-                    "value": f"{hits_ph:,.1f} 發/小時",
-                    "threshold": f">= {hits_crit:,.0f} 發/小時",
-                    "formula": f"武器命中 ({player.weapon_hits:,}) / 總時數 ({player.total_playtime_hours:,.1f}h) = {hits_ph:,.1f} 發/小時 (+20 分)",
-                    "description": f"平均每小時命中 {hits_ph:,.1f} 發武器子彈，疑似射速修改或無後座力無限連發腳本。",
-                })
-            else:
-                alerts.append({
-                    "code": "HITS_PER_HOUR_WARN",
-                    "title": "每小時武器命中頻率偏高",
-                    "level": "WARNING",
-                    "value": f"{hits_ph:,.1f} 發/小時",
-                    "threshold": f">= {hits_warn:,.0f} 發/小時",
-                    "formula": f"武器命中 ({player.weapon_hits:,}) / 總時數 ({player.total_playtime_hours:,.1f}h) = {hits_ph:,.1f} 發/小時",
-                    "description": f"特工平均每小時武器命中達 {hits_ph:,.1f} 發，高於常見流派平均區間。",
-                })
-
-        # 3. 每小時開放世界經驗值異常偵測
+        # 2. 每小時開放世界經驗值異常偵測（註：每小時總命中僅供純展示參考，不觸發警報或加分）
         xp_cfg = cfg.get("xp_per_hour", {})
-        xp_warn = float(xp_cfg.get("warn", 200000.0))
-        xp_crit = float(xp_cfg.get("critical", 1000000.0))
+        xp_warn = float(xp_cfg.get("warn", 1000000.0))
+        xp_crit = float(xp_cfg.get("critical", 5000000.0))
         xp_ph = player.xp_per_hour
         if xp_ph >= xp_crit:
             alerts.append({
@@ -473,29 +419,17 @@ class AuditScorer:
         else:
             t1_parts.append(f"命中數 {player.weapon_hits:,} 未滿 {t1_min_hits:,}")
 
-        # 1c. 每小時總命中（改射速偵測：>= 50,000/hr +20 分，排除低爆頭率 API 溢位）
-        fire_cfg = t1_cfg.get("hits_per_hour_fire_rate", {})
-        fire_min = float(fire_cfg.get("min_hits_per_hour", 50000.0))
-        fire_pts = float(fire_cfg.get("score", 20.0))
-        fire_min_hs = float(fire_cfg.get("min_hs_rate_for_cheat", 5.0))
-        if (
-            player.total_playtime_hours >= t1_min_hours
-            and player.hits_per_hour >= fire_min
-            and player.real_hs_hit_rate >= fire_min_hs
-        ):
-            t1_score += fire_pts
-            t1_parts.append(f"時均總命中 {player.hits_per_hour:,.0f}/hr >= {fire_min:,.0f} (+{fire_pts:.0f}分)")
-
+        # 註：Average Weapon Hits /hour 僅作純展示參考，不列入強制加分（避免高技能擊殺／氧化劑電工誤判）
         t1_score = min(t1_score, t1_max)
         t1_val_str = f"{hs_ph:,.1f} 爆頭/h ｜ {player.real_hs_hit_rate:.1f}%"
-        t1_formula = "；".join(t1_parts) + f"（軌道 1 得分: {t1_score:.0f}/{t1_max:.0f}）"
+        t1_formula = "；".join(t1_parts) + f"（判斷依據 1 得分: {t1_score:.0f}/{t1_max:.0f}）"
         t1_desc = (
-            "以 500/hr 為每小時爆頭正常分水嶺，結合真實爆頭命中率與改射速每小時總命中綜合評估。"
+            "以 500/hr 為每小時爆頭正常分水嶺，結合真實爆頭命中率綜合評估；每小時總命中僅供展示參考不計分。"
         )
         tracks.append(
             TrackScore(
                 track_id=1,
-                name=t1_cfg.get("name", "每小時爆頭數（500 分水嶺）與命中異常"),
+                name=t1_cfg.get("name", "每小時爆頭數（500 分水嶺）與真實爆頭率"),
                 score=t1_score,
                 max_score=t1_max,
                 indicator_value=t1_val_str,
@@ -632,7 +566,7 @@ class AuditScorer:
         )
 
         # ==========================================
-        # 軌道 4：真實 PvP 異常（滿分 10 分）
+        # 判斷依據 4：真實 PvP 異常（滿分 10 分，分母為 Time played DZ）
         # ==========================================
         t4_cfg = tracks_cfg.get("track4_real_pvp", {})
         t4_max = float(t4_cfg.get("max_score", 10.0))
@@ -641,27 +575,27 @@ class AuditScorer:
         if is_toxic_dz_filtered:
             t4_val_str = "已過濾 (0 分)"
             t4_formula = f"觸發毒性暗區 PvE 過濾器，強制歸零 (0/{t4_max:.0f})"
-            t4_desc = "偵測為毒性暗區 NPC 擊殺機制誤記，豁免 PvP 異常判定。"
+            t4_desc = "偵測為 PvE 毒性暗區 NPC 擊殺誤記，豁免真實 PvP 異常判定。"
         elif player.conflict_xp > 0 or player.rogue_kills >= 20:
-            rogue_hours = player.rogue_playtime_hours
-            min_rogue_h = float(t4_cfg.get("min_rogue_playtime_hours", 0.2))
-            if rogue_hours >= min_rogue_h and player.rogue_kills > 0:
-                rkph = player.rogue_kills / rogue_hours
-                t4_val_str = f"{rkph:.1f} 叛變殺/h"
+            dz_hours = player.dz_playtime_hours
+            min_dz_h = float(t4_cfg.get("min_dz_playtime_hours", t4_cfg.get("min_rogue_playtime_hours", 0.2)))
+            if dz_hours >= min_dz_h and player.rogue_kills > 0:
+                rkph = player.rogue_kills / dz_hours
+                t4_val_str = f"{rkph:.1f} 叛變殺/暗區h"
                 for tier in t4_cfg.get("tiers", []):
                     if rkph > float(tier.get("min_rogue_kills_per_hour", 0.0)):
                         t4_score = float(tier.get("score", 0.0))
                         break
                 t4_score = min(t4_score, t4_max)
                 t4_formula = (
-                    f"叛變擊殺 ({player.rogue_kills}) / 叛變時數 ({rogue_hours:.2f}h) = "
+                    f"叛變擊殺 ({player.rogue_kills}) / 暗區時數 ({dz_hours:.2f}h) = "
                     f"{rkph:.1f} 殺/小時 (得分: {t4_score:.0f}/{t4_max:.0f})"
                 )
-                t4_desc = f"特工叛變期間平均斬殺速率為 {rkph:.1f} 人/小時。"
+                t4_desc = f"特工暗區期間平均叛變擊殺速率為 {rkph:.1f} 人/小時（分母：Time played DZ）。"
             else:
-                t4_val_str = f"叛變時數 {rogue_hours:.2f}h"
-                t4_formula = f"叛變時數不足門檻 ({min_rogue_h:.1f}h) 或叛變擊殺為 0，給予 0 分"
-                t4_desc = "特工叛變樣本數過少，不具備足夠統計異常。"
+                t4_val_str = f"暗區時數 {dz_hours:.2f}h"
+                t4_formula = f"暗區時數不足門檻 ({min_dz_h:.1f}h) 或叛變擊殺為 0，給予 0 分"
+                t4_desc = "特工暗區樣本數過少，不具備足夠統計異常。"
         else:
             t4_val_str = "無 PvP 活躍"
             t4_formula = f"無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/{t4_max:.0f})"
@@ -705,8 +639,8 @@ class AuditScorer:
 
         calc_summary = (
             f"總風險分數: {total_score:.1f}/100 ｜ 評定分級: {risk_level.value} "
-            f"(軌道1: {tracks[0].score:.0f}/40, 軌道2: {tracks[1].score:.0f}/20, "
-            f"軌道3: {tracks[2].score:.0f}/30, 軌道4: {tracks[3].score:.0f}/10{hs_rule_note})"
+            f"(判斷依據 1: {tracks[0].score:.0f}/40, 判斷依據 2: {tracks[1].score:.0f}/20, "
+            f"判斷依據 3: {tracks[2].score:.0f}/30, 判斷依據 4: {tracks[3].score:.0f}/10{hs_rule_note})"
         )
 
         return ScoringResult(

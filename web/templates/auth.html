@@ -269,16 +269,30 @@
                 <span>直接貼入 Ticket / Token</span>
             </h3>
         </div>
-        <p class="text-xs text-gray-400">若您已經複製了 Ticket（或整段 <code class="text-amber-300 bg-gray-800 px-1 py-0.5 rounded font-mono">Ubi_v1 t=...</code>），可直接貼在下方保存：</p>
+        <p class="text-xs text-gray-400">若您已複製 Ticket（支援 <code class="text-amber-300 bg-gray-800 px-1 py-0.5 rounded font-mono">Ubi_v1 t=...</code>）與長效 <code class="text-emerald-300 bg-gray-800 px-1 py-0.5 rounded font-mono">rememberMeTicket</code>，可直接貼在下方保存並推送雲端：</p>
 
         <div class="space-y-3">
-            <div class="flex flex-col sm:flex-row gap-2">
-                <input type="text" id="manual-ticket-input" placeholder="請在此貼上 Ticket 字串（支援自動過濾 Ubi_v1 t= 前綴）"
-                    class="flex-1 px-4 py-2.5 bg-gray-950 border border-gray-700 rounded-xl text-white font-mono text-xs focus:outline-none focus:border-orange-500">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input type="text" id="manual-ticket-input" placeholder="Ubisoft Ticket *（自動過濾 Ubi_v1 t= 前綴）"
+                    class="w-full px-3.5 py-2.5 bg-gray-950 border border-gray-700 rounded text-white font-mono text-xs focus:outline-none focus:border-orange-500">
+                <input type="text" id="manual-rm-input" placeholder="長效 rememberMeTicket（強烈建議，供 Oracle 24/7 自動續票）"
+                    class="w-full px-3.5 py-2.5 bg-gray-950 border border-gray-700 rounded text-white font-mono text-xs focus:outline-none focus:border-emerald-500">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input type="text" id="manual-sid-input" placeholder="Session ID（選填，留白自動從 Ticket 解析）"
+                    class="w-full px-3.5 py-2 bg-gray-950 border border-gray-700 rounded text-white font-mono text-xs focus:outline-none focus:border-orange-500">
+                <input type="text" id="manual-exp-input" placeholder="官方真實 Expiration ISO（選填，如 2026-11-30T12:00:00Z）"
+                    class="w-full px-3.5 py-2 bg-gray-950 border border-gray-700 rounded text-white font-mono text-xs focus:outline-none focus:border-orange-500">
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                <label class="flex items-center space-x-2 text-xs text-gray-300 cursor-pointer select-none">
+                    <input type="checkbox" id="manual-auto-push" checked class="w-4 h-4 rounded bg-gray-800 border-gray-700 text-orange-500">
+                    <span>保存後自動透過本機後端推送至 Oracle 雲端</span>
+                </label>
                 <button type="button" onclick="submitManualToken()"
-                    class="px-6 py-2.5 bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs rounded-xl transition flex items-center justify-center space-x-1.5 shadow-md flex-shrink-0">
+                    class="px-6 py-2.5 bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs rounded transition flex items-center justify-center space-x-1.5 flex-shrink-0">
                     <i class="fa-solid fa-floppy-disk"></i>
-                    <span>立即保存並解除熔斷</span>
+                    <span>保存憑證並解除熔斷</span>
                 </button>
             </div>
         </div>
@@ -338,53 +352,49 @@
 <script>
     let pollInterval = null;
 
-    // 一秒同步代碼模板
+    // 一秒同步代碼模板（同時擷取 ticket、rememberMeTicket、sessionId 與官方真實 expiration，並透過本機後端轉發雲端）
     const SYNC_CODE = `(function(){
   try {
-    let ticket = "";
-    for (let i = 0; i < localStorage.length; i++) {
-      let k = localStorage.key(i);
-      let v = localStorage.getItem(k);
-      if (!v) continue;
-      try {
-        let p = JSON.parse(v);
-        if (p && typeof p === 'object') {
-          if (p.ticket) { ticket = p.ticket; break; }
-          if (p.token) { ticket = p.token; break; }
-          if (p.session && p.session.ticket) { ticket = p.session.ticket; break; }
-        }
-      } catch(e) {}
+    let found = { ticket: "", remember_me_ticket: "", session_id: "", expiration: "", profile_id: "" };
+    function inspectObj(obj, depth) {
+      if (!obj || typeof obj !== "object" || depth > 5) return;
+      if (!found.ticket && typeof obj.ticket === "string" && obj.ticket.length > 20) found.ticket = obj.ticket;
+      if (!found.ticket && typeof obj.token === "string" && obj.token.length > 20) found.ticket = obj.token;
+      if (!found.remember_me_ticket && typeof obj.rememberMeTicket === "string" && obj.rememberMeTicket.length > 20) found.remember_me_ticket = obj.rememberMeTicket;
+      if (!found.remember_me_ticket && typeof obj.remember_me_ticket === "string" && obj.remember_me_ticket.length > 20) found.remember_me_ticket = obj.remember_me_ticket;
+      if (!found.session_id && typeof obj.sessionId === "string" && obj.sessionId.length > 8) found.session_id = obj.sessionId;
+      if (!found.expiration && typeof obj.expiration === "string" && obj.expiration.includes("T")) found.expiration = obj.expiration;
+      if (!found.profile_id && typeof obj.profileId === "string" && obj.profileId.length > 8) found.profile_id = obj.profileId;
+      Object.values(obj).forEach(v => { if (v && typeof v === "object") inspectObj(v, depth + 1); });
     }
-    if (!ticket) {
-      for (let i = 0; i < sessionStorage.length; i++) {
-        let k = sessionStorage.key(i);
-        let v = sessionStorage.getItem(k);
+    [localStorage, sessionStorage].forEach(store => {
+      for (let i = 0; i < store.length; i++) {
+        let k = store.key(i), v = store.getItem(k);
         if (!v) continue;
-        try {
-          let p = JSON.parse(v);
-          if (p && typeof p === 'object' && p.ticket) { ticket = p.ticket; break; }
-        } catch(e) {}
+        if (!found.remember_me_ticket && /remember/i.test(k) && v.length > 20 && !v.startsWith("{")) found.remember_me_ticket = v.replace(/^"|"$/g, "");
+        try { inspectObj(JSON.parse(v), 0); } catch(e) {}
       }
-    }
-    if (!ticket) {
+    });
+    if (!found.ticket) {
       let m = document.cookie.match(/(?:ubi_ticket|ticket|ubi_token)=([^;]+)/i);
-      if (m) ticket = decodeURIComponent(m[1]);
+      if (m) found.ticket = decodeURIComponent(m[1]);
     }
-    if (!ticket) {
-      alert("❌ 未找到登入憑證！請確認您已在 connect.ubisoft.com 登入完成。");
+    if (!found.ticket) {
+      alert("❌ 未找到登入憑證！請確認您已在 connect.ubisoft.com 登入（並勾選記住我）。");
       return;
     }
+    found.auto_push_cloud = true;
     fetch("http://127.0.0.1:8000/api/auth/manual-token", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ticket: ticket })
+      body: JSON.stringify(found)
     })
     .then(r => r.json())
     .then(d => {
-      alert("🎉 授權同步成功！\\n" + d.message + "\\n請切換回 SHD-Audit 網頁開始查詢戰績！");
+      alert("🎉 同步完成！\\n" + (d.message || "已保存") + "\\nRememberMe: " + (d.has_remember_me ? "已擷取 (支援 24/7 自動續票)" : "未找到（請確認登入時已勾選記住我）") + "\\n到期時間: " + (d.expiration || "未知"));
     })
     .catch(e => {
-      alert("⚠️ 連線至本機工具失敗: " + e.message);
+      alert("⚠️ 連線至本機 SHD-Audit (127.0.0.1:8000) 失敗: " + e.message);
     });
   } catch(err) {
     alert("執行出錯: " + err);
@@ -569,6 +579,10 @@
 
     async function submitManualToken() {
         const ticket = document.getElementById('manual-ticket-input').value.trim();
+        const rmTicket = (document.getElementById('manual-rm-input')?.value || '').trim();
+        const sid = (document.getElementById('manual-sid-input')?.value || '').trim();
+        const exp = (document.getElementById('manual-exp-input')?.value || '').trim();
+        const autoPush = Boolean(document.getElementById('manual-auto-push')?.checked);
         if (!ticket) {
             showToast('請輸入 Ticket 字串！', 'error');
             return;
@@ -578,12 +592,21 @@
             const resp = await fetch('/api/auth/manual-token', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ticket: ticket })
+                body: JSON.stringify({
+                    ticket: ticket,
+                    remember_me_ticket: rmTicket || null,
+                    session_id: sid || null,
+                    expiration: exp || null,
+                    auto_push_cloud: autoPush,
+                })
             });
             const data = await resp.json();
             if (resp.ok) {
                 showToast(data.message, 'success');
                 document.getElementById('manual-ticket-input').value = '';
+                if (document.getElementById('manual-rm-input')) document.getElementById('manual-rm-input').value = '';
+                if (document.getElementById('manual-sid-input')) document.getElementById('manual-sid-input').value = '';
+                if (document.getElementById('manual-exp-input')) document.getElementById('manual-exp-input').value = '';
                 fetchAuthStatus();
             } else {
                 showToast('保存失敗: ' + (data.detail || '未知錯誤'), 'error');

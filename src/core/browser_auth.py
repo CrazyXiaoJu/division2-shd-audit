@@ -177,10 +177,10 @@ class BrowserAuthManager:
         exp_str = None
 
         if session and session.get("ticket"):
-            exp_str = session.get("expiration")
+            exp_str = (session.get("expiration") or "").strip()
             if exp_str:
                 try:
-                    exp_dt = datetime.fromisoformat(exp_str)
+                    exp_dt = datetime.fromisoformat(exp_str.replace("Z", "+00:00"))
                     if exp_dt.tzinfo is None:
                         exp_dt = exp_dt.replace(tzinfo=timezone.utc)
                     diff = (exp_dt - now_utc).total_seconds()
@@ -199,15 +199,26 @@ class BrowserAuthManager:
             if self.try_sync_from_launcher():
                 session = self.get_session_data()
                 if session and session.get("ticket"):
-                    exp_str = session.get("expiration")
-                    is_valid = True
-                    rem_sec = 24 * 3600
+                    exp_str = (session.get("expiration") or "").strip()
+                    if exp_str:
+                        try:
+                            exp_dt = datetime.fromisoformat(exp_str.replace("Z", "+00:00"))
+                            if exp_dt.tzinfo is None:
+                                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+                            diff = (exp_dt - now_utc).total_seconds()
+                            if diff > 0:
+                                is_valid = True
+                                rem_sec = int(diff)
+                        except Exception:
+                            is_valid = False
 
+        has_rm_ticket = bool(self.get_remember_me_ticket())
         svc_info = self.get_service_account_info() if not cloud_mode else {
             "configured": False,
             "email_masked": None,
-            "has_remember_me": False,
+            "has_remember_me": has_rm_ticket,
         }
+        svc_info["has_remember_me"] = has_rm_ticket
         cloud_sync_cfg = self.get_cloud_sync_config() if not cloud_mode else {
             "configured": False,
             "cloud_url": "",
@@ -524,8 +535,11 @@ class BrowserAuthManager:
     ) -> None:
         """持久化保存本機憑證（自動解析 JWT Header 的 aid 與 sid，並保留 rememberMeTicket）"""
         now_utc = datetime.now(timezone.utc)
-        if not expiration:
-            expiration = (now_utc + timedelta(hours=24)).isoformat()
+        clean_exp = (expiration or "").strip()
+        if not clean_exp:
+            # Ubisoft Ubi_v1 Ticket 實際效期約 3 小時，嚴禁假設 24 小時
+            clean_exp = (now_utc + timedelta(hours=3)).isoformat()
+        expiration = clean_exp
 
         claims = parse_ticket_claims(ticket)
         detected_aid = claims.get("aid")

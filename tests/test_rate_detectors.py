@@ -167,20 +167,76 @@ def test_track2_xp_rate_and_track3_bounties():
     assert t3_max.score == 30.0
 
 
-def test_hits_per_hour_api_overflow_vs_real_anomaly():
-    """驗證超高命中速率但爆頭率 < 5% 時智慧判定為 API 溢位 (INFO)，排除誤判"""
-    p_overflow = PlayerStats(
-        username="OldVeteranOverflow",
+def test_hits_per_hour_display_only_no_oxidizer_false_positive():
+    """驗證每小時總命中僅供純展示參考，氧化劑／電工高手（22萬命中/hr、1% 爆頭率）絕不誤判加分"""
+    p_oxidizer = PlayerStats(
+        username="OxidizerVeteran",
         profile_id="o-1",
         total_playtime_hours=1000.0,
-        weapon_hits=240000000,  # 240,000 發/小時
-        headshot_hits=500000,   # 500/hr (<= 699 正常) 且 0.21% 爆頭率 (< 5%)
+        weapon_hits=220000000,  # 220,000 發/小時
+        headshot_hits=450000,   # 450/hr (<= 500 正常)，爆頭率 0.20%
+        skill_kills=250000,
     )
-    r_ov = AnalysisEngine.analyze(p_overflow)
-    alerts = {a["code"]: a for a in r_ov.scoring.rate_alerts}
-    assert "HITS_PER_HOUR_API_OVERFLOW" in alerts
-    assert alerts["HITS_PER_HOUR_API_OVERFLOW"]["level"] == "INFO"
+    r_ov = AnalysisEngine.analyze(p_oxidizer)
+    t1 = next(t for t in r_ov.scoring.tracks if t.track_id == 1)
+    assert t1.score == 0.0
+    assert r_ov.scoring.total_score == 0.0
     assert r_ov.scoring.risk_level == RiskLevel.CLEAN
+    assert not any(a["code"].startswith("HITS_PER_HOUR") for a in r_ov.scoring.rate_alerts)
+
+
+def test_relaxed_toxic_dz_filter_and_track4_dz_playtime_denominator():
+    """驗證放寬後的毒性暗區 PvE 過濾器（移除 150-350 區間限制）與判斷依據 4 分母改為 Time played DZ"""
+    from src.models import FilterFlag
+
+    # 1. 即使 DZ XP / PvP Kills = 10 或 900（不在舊 150-350 區間），只要 conflict=0, pvp_xp=0, rogue_kills<=5 即觸發過濾
+    p_toxic = PlayerStats(
+        username="ToxicPvEAgent",
+        profile_id="tdz-1",
+        total_playtime_hours=300.0,
+        dz_playtime_sec=36000.0,
+        conflict_rank=0,
+        conflict_xp=0,
+        rogue_kills=2,
+        pvp_kills=400,
+        dz_xp=4000,  # ratio = 10.0（舊版會漏掉）
+    )
+    r_toxic = AnalysisEngine.analyze(p_toxic)
+    assert FilterFlag.TOXIC_DZ_PVE_FILTERED in [t.flag for t in r_toxic.scoring.filter_tags]
+    t4_toxic = next(t for t in r_toxic.scoring.tracks if t.track_id == 4)
+    assert t4_toxic.score == 0.0
+
+    # 2. 判斷依據 4 分母為 Time played DZ：rogue_kills=60, dz_playtime=10h (6/h <= 15 -> 0 分)，即使 rogue_playtime 僅 0.5h
+    p_dz_normal = PlayerStats(
+        username="DzNormalPvP",
+        profile_id="dz-n1",
+        total_playtime_hours=300.0,
+        dz_playtime_sec=36000.0,    # 10.0h DZ -> 60 / 10 = 6.0/h -> 0 分
+        rogue_playtime_sec=1800.0,  # 0.5h Rogue（若用舊分母會變 120/h 誤判滿分）
+        conflict_rank=10,
+        conflict_xp=50000,
+        rogue_kills=60,
+        pvp_kills=100,
+    )
+    r_dz_n = AnalysisEngine.analyze(p_dz_normal)
+    t4_n = next(t for t in r_dz_n.scoring.tracks if t.track_id == 4)
+    assert t4_n.score == 0.0
+
+    # 3. 真正暗區異常：rogue_kills=60, dz_playtime=1h (60/h > 50 -> 10 分)
+    p_dz_anom = PlayerStats(
+        username="DzAnomalyPvP",
+        profile_id="dz-a1",
+        total_playtime_hours=300.0,
+        dz_playtime_sec=3600.0,     # 1.0h DZ -> 60 / 1 = 60.0/h -> 10 分
+        rogue_playtime_sec=1800.0,
+        conflict_rank=10,
+        conflict_xp=50000,
+        rogue_kills=60,
+        pvp_kills=100,
+    )
+    r_dz_a = AnalysisEngine.analyze(p_dz_anom)
+    t4_a = next(t for t in r_dz_a.scoring.tracks if t.track_id == 4)
+    assert t4_a.score == 10.0
 
 
 def test_xp_per_hour_and_daily_kills_detectors():

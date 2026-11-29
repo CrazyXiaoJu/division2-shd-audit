@@ -106,7 +106,7 @@ def build_audit_embed(report: AnalysisReport) -> discord.Embed:
         for trk in sc.tracks:
             scoring_lines.append(f"• **{trk.name}**：`{trk.score:.0f}/{trk.max_score:.0f} 分` ｜ {trk.formula}")
 
-        embed.add_field(name="⚖️ 四軌道評分模型", value="\n".join(scoring_lines), inline=False)
+        embed.add_field(name="⚖️ 四項主要判斷標準", value="\n".join(scoring_lines), inline=False)
 
     # 5. 異常診斷明細
     if not report.findings:

@@ -231,7 +231,7 @@ async def test_discord_embed_generation():
     embed = build_audit_embed(report)
 
     assert "case_toxic_dz_hsk_overflow" in embed.description
-    assert any("四軌道" in f.name for f in embed.fields)
+    assert any("四項主要判斷標準" in f.name for f in embed.fields)
 
 
 # ==============================================================================
@@ -271,7 +271,7 @@ def test_web_routes_and_api(monkeypatch, tmp_path):
 
     resp_weights = client.get("/weights")
     assert resp_weights.status_code == 200
-    assert "權重設定檢視" in resp_weights.text
+    assert "四項主要判斷標準" in resp_weights.text
     assert "500/hr" in resp_weights.text
 
     # 2. 權重 API

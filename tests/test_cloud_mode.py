@@ -130,7 +130,7 @@ def test_cloud_mode_guest_access_protection_and_sync_session(monkeypatch, tmp_pa
 
         r_weights = tc.get("/weights")
         assert r_weights.status_code == 200
-        assert "唯讀模式" in r_weights.text
+        assert "唯讀" in r_weights.text
         assert 'id="btn-save"' not in r_weights.text
 
         # 2. 訪客或無密鑰禁止存取管理與寫入端點
@@ -173,6 +173,83 @@ def test_cloud_mode_guest_access_protection_and_sync_session(monkeypatch, tmp_pa
         h2 = tc.get("/health").json()
         assert h2["credential_valid"] is True
         assert h2["status"] == "ok"
+        assert "has_remember_me" in h2
+
+
+@pytest.mark.asyncio
+async def test_cloud_rm_v1_single_rolling_renewal_and_stop_on_failure(monkeypatch, tmp_path):
+    """驗證雲端模式：距離到期 < 20 分鐘或遇 401 時以 rm_v1 單次滾動續票；若 rm_v1 失敗立即停止不重試並切為維護中"""
+    from src.providers.ubi_provider import CloudCredentialMaintenanceError
+
+    client, auth_mgr, cache_db = _setup_isolated_env(monkeypatch, tmp_path, deploy_mode="cloud")
+    await cache_db.init_db()
+    monkeypatch.setattr("src.providers.ubi_provider.REQUEST_THROTTLE_SECONDS", 0.0)
+
+    # 1. 設定即將到期（剩餘 10 分鐘）且帶有 rememberMeTicket 的憑證
+    soon_exp = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+    auth_mgr.save_session(
+        ticket="old_ticket_soon",
+        session_id="old_sid",
+        expiration=soon_exp,
+        remember_me_ticket="rm_initial_token",
+    )
+
+    new_exp = (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
+    calls = {"sessions": 0, "auth_headers": []}
+
+    def ok_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v3/profiles/sessions":
+            calls["sessions"] += 1
+            calls["auth_headers"].append(request.headers.get("Authorization"))
+            return httpx.Response(
+                200,
+                json={
+                    "ticket": "rolled_ticket_new",
+                    "sessionId": "rolled_sid_new",
+                    "expiration": new_exp,
+                    "profileId": "cloud-prof",
+                    "rememberMeTicket": "rm_rolled_next",
+                },
+            )
+        return httpx.Response(404)
+
+    client._ubi_provider._http_client = httpx.AsyncClient(transport=httpx.MockTransport(ok_handler))
+
+    ticket, sid, _ = await client._ubi_provider.get_valid_session()
+    assert ticket == "rolled_ticket_new"
+    assert sid == "rolled_sid_new"
+    assert calls["sessions"] == 1
+    assert calls["auth_headers"][0] == "rm_v1 t=rm_initial_token"
+    assert auth_mgr.get_remember_me_ticket() == "rm_rolled_next"
+
+    # 2. 若 rm_v1 換票失敗 (401)，立即清除 rememberMeTicket、最多嘗試 1 次並拋出維護中錯誤
+    expired_iso = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    auth_mgr.save_session(
+        ticket="dead_ticket",
+        session_id="dead_sid",
+        expiration=expired_iso,
+        remember_me_ticket="rm_revoked_token",
+    )
+    async with aiosqlite.connect(cache_db.db_path) as conn:
+        await conn.execute("DELETE FROM ubi_session")
+        await conn.commit()
+
+    fail_calls = {"sessions": 0}
+
+    def fail_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v3/profiles/sessions":
+            fail_calls["sessions"] += 1
+            return httpx.Response(401, json={"errorCode": 3, "message": "Invalid rememberMeTicket"})
+        return httpx.Response(404)
+
+    client._ubi_provider._http_client = httpx.AsyncClient(transport=httpx.MockTransport(fail_handler))
+
+    with pytest.raises(CloudCredentialMaintenanceError):
+        await client._ubi_provider.get_valid_session()
+
+    assert fail_calls["sessions"] == 1
+    assert auth_mgr.get_remember_me_ticket() == ""
+    await client.close()
 
 
 @pytest.mark.asyncio

@@ -358,30 +358,76 @@ class UbiServicesProvider(StatsProvider):
         except Exception:
             pass
 
+    async def renew_via_remember_me(self) -> Optional[Tuple[str, str, str]]:
+        """
+        使用長效 rememberMeTicket (Authorization: rm_v1 t=...) 自主換發新 Ticket 與滾動 rememberMeTicket。
+        - 單次呼叫最多向 Ubisoft 請求 1 次，絕不無限重試，避免觸發帳號風控鎖定。
+        - 支援雲端與本機雙模式；換票失敗則立即回傳 None 讓上層切入維護中。
+        """
+        async with self._get_auth_lock():
+            from src.core.browser_auth import get_browser_auth_manager, parse_ticket_claims
+            auth_mgr = get_browser_auth_manager()
+
+            # 雙重檢查：若其他併發協程剛完成續期（剩餘 >= 20 分鐘），直接沿用新票
+            status = auth_mgr.get_status()
+            if status.get("is_authenticated") and int(status.get("remaining_seconds", 0)) >= 1200:
+                ticket_tuple = await auth_mgr.get_valid_ticket()
+                if ticket_tuple:
+                    ticket, sid, _, aid = ticket_tuple
+                    claims = parse_ticket_claims(ticket)
+                    final_app_id = aid or claims.get("aid") or self.app_id
+                    final_sid = sid or claims.get("sid") or ""
+                    self.app_id = final_app_id
+                    return ticket, final_sid, final_app_id
+
+            rm_ticket = auth_mgr.get_remember_me_ticket()
+            if not rm_ticket:
+                return None
+
+            try:
+                return await self._request_session_endpoint(f"rm_v1 t={rm_ticket}", is_remember_me=True)
+            except (CircuitBreakerError, UbisoftAuthError) as exc:
+                logger.warning("RememberMe 滾動續票失敗，立即停止重試並切入維護備援: %s", exc)
+                return None
+
     async def get_valid_session(self) -> Tuple[str, str, str]:
         """
         獲取有效之 Ubi Session (ticket, session_id, app_id)
-        優先自本機快取讀取；無有效 Ticket 時依序嘗試 RememberMe 續期、空殼小號自動登入、桌面版同步
+        - 若距離真實 expiration 不足 20 分鐘且存有 rememberMeTicket，主動觸發單次 rm_v1 滾動續票。
+        - 雲端模式支援 rm_v1 自主續票（失敗即切維護中，絕不嘗試 Basic 帳密登入或桌面端同步）。
         """
-        # 1. 優先從本機 browser_auth_manager 取得
+        # 1. 優先從 browser_auth_manager 取得
         try:
             from src.core.browser_auth import get_browser_auth_manager, parse_ticket_claims
             auth_mgr = get_browser_auth_manager()
-            ticket_tuple = await auth_mgr.get_valid_ticket()
-            if ticket_tuple:
-                ticket, session_id, _, app_id = ticket_tuple
-                claims = parse_ticket_claims(ticket)
-                final_app_id = app_id or claims.get("aid") or self.app_id
-                final_sid = session_id or claims.get("sid") or ""
-                self.app_id = final_app_id
-                return ticket, final_sid, final_app_id
+            status = auth_mgr.get_status()
+            if status.get("is_authenticated"):
+                rem_sec = int(status.get("remaining_seconds", 0))
+                if rem_sec < 1200 and auth_mgr.get_remember_me_ticket():
+                    logger.info("Ticket 距離到期僅剩 %s 秒 (< 20 分鐘)，主動執行 rm_v1 滾動續票...", rem_sec)
+                    renewed = await self.renew_via_remember_me()
+                    if renewed:
+                        return renewed
+                ticket_tuple = await auth_mgr.get_valid_ticket()
+                if ticket_tuple:
+                    ticket, session_id, _, app_id = ticket_tuple
+                    claims = parse_ticket_claims(ticket)
+                    final_app_id = app_id or claims.get("aid") or self.app_id
+                    final_sid = session_id or claims.get("sid") or ""
+                    self.app_id = final_app_id
+                    return ticket, final_sid, final_app_id
         except Exception as e:
             logger.debug("讀取本機瀏覽器憑證時發生輕微例外: %s", e)
 
         # 2. 嘗試從 SQLite 快取讀取有效 Session（過期前 2 分鐘以內視為過期）
         cached_session = await self.cache_db.get_valid_ubi_session(buffer_minutes=2)
         if cached_session:
-            ticket, session_id, _ = cached_session
+            ticket, session_id, exp_dt = cached_session
+            rem_sec = int((exp_dt - datetime.now(timezone.utc)).total_seconds())
+            if rem_sec < 1200:
+                renewed = await self.renew_via_remember_me()
+                if renewed:
+                    return renewed
             from src.core.browser_auth import parse_ticket_claims
             claims = parse_ticket_claims(ticket)
             final_app_id = claims.get("aid") or self.app_id
@@ -389,8 +435,11 @@ class UbiServicesProvider(StatsProvider):
             self.app_id = final_app_id
             return ticket, final_sid, final_app_id
 
-        # 3. 雲端公開模式 (DEPLOY_MODE=cloud) 嚴格禁止自動登入或觸發任何 Ubisoft 登入 API
+        # 3. 雲端公開模式 (DEPLOY_MODE=cloud)：僅允許單次 rm_v1 滾動續票，失敗立即切維護中
         if is_cloud_mode():
+            renewed = await self.renew_via_remember_me()
+            if renewed:
+                return renewed
             raise CloudCredentialMaintenanceError(
                 "系統憑證維護中（目前僅提供歷史快取查詢），請管理員從本機同步最新憑證。"
             )
@@ -441,20 +490,28 @@ class UbiServicesProvider(StatsProvider):
                 break
             except TicketExpiredError:
                 await self._invalidate_cached_session()
-                if is_cloud_mode():
-                    raise CloudCredentialMaintenanceError(
-                        "系統憑證維護中（目前僅提供歷史快取查詢），請管理員從本機同步最新憑證。"
-                    )
                 if attempt == 1:
+                    if is_cloud_mode():
+                        raise CloudCredentialMaintenanceError(
+                            "系統憑證維護中（目前僅提供歷史快取查詢），請管理員從本機同步最新憑證。"
+                        )
                     raise UbisoftAuthError(
                         "Ubisoft 登入憑證已過期且自動續期未能成功，請前往【本機驗證 (/auth)】檢查空殼小號或重新授權。"
                     )
-                logger.info("偵測到 Ticket 已過期 (401)，正在啟動背景自動續期並重試查詢...")
-                refreshed = await self._acquire_session_automatically(allow_launcher_sync=False)
-                if not refreshed:
-                    raise UbisoftAuthError(
-                        "Ubisoft Ticket 已過期，請前往【本機驗證 (/auth)】設定空殼服務小號或更新憑證。"
-                    )
+                if is_cloud_mode():
+                    logger.info("雲端偵測到 Ticket 收到 401，嘗試單次 rm_v1 滾動續票並重試查詢...")
+                    refreshed = await self.renew_via_remember_me()
+                    if not refreshed:
+                        raise CloudCredentialMaintenanceError(
+                            "系統憑證維護中（目前僅提供歷史快取查詢），請管理員從本機同步最新憑證。"
+                        )
+                else:
+                    logger.info("偵測到 Ticket 已過期 (401)，正在啟動背景自動續期並重試查詢...")
+                    refreshed = await self._acquire_session_automatically(allow_launcher_sync=False)
+                    if not refreshed:
+                        raise UbisoftAuthError(
+                            "Ubisoft Ticket 已過期，請前往【本機驗證 (/auth)】設定空殼服務小號或更新憑證。"
+                        )
                 ticket, session_id, app_id = refreshed
 
         # 6. 建構 PlayerStats 物件

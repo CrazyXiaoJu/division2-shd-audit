@@ -121,6 +121,10 @@ class UbisoftClient:
                 ) from err
             raise
 
+    async def renew_via_remember_me(self):
+        """使用 rememberMeTicket 執行單次 rm_v1 滾動續票"""
+        return await self._ubi_provider.renew_via_remember_me()
+
     async def reset_circuit_breaker(self) -> None:
         """手動解除熔斷冷卻鎖定"""
         await self.cache_db.clear_circuit_breaker("auth")

@@ -13,15 +13,12 @@
                 extend: {
                     colors: {
                         shd: {
-                            50: '#fff7ed',
-                            100: '#ffedd5',
-                            500: '#f97316',
-                            600: '#ea580c',
-                            700: '#c2410c',
-                            dark: '#0a0d14',
-                            card: '#111827',
-                            border: '#1f2937',
-                            hover: '#1e293b'
+                            orange: '#FF6B00',
+                            orangeHover: '#E05E00',
+                            bg: '#090C10',
+                            panel: '#11161D',
+                            inset: '#0C1016',
+                            border: 'rgba(255, 255, 255, 0.08)',
                         }
                     }
                 }
@@ -33,137 +30,212 @@
     <!-- JetBrains Mono 防混淆等寬字體（區分 I/l/1 與 O/0） -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-    <!-- Chart.js CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --shd-bg: #090C10;
+            --shd-panel: #11161D;
+            --shd-inset: #0C1016;
+            --shd-border: rgba(255, 255, 255, 0.08);
+            --shd-orange: #FF6B00;
+        }
         body {
-            background-color: #0a0d14;
-            color: #e2e8f0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--shd-bg);
+            color: #E2E8F0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+            background-size: 32px 32px;
         }
         .font-agent-id {
             font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
-            font-variant-numeric: slashed-zero;
+            font-variant-numeric: slashed-zero tabular-nums;
             letter-spacing: 0.02em;
         }
-        /* 戰術網格背景微光效果 */
-        .bg-grid-pattern {
-            background-image: radial-gradient(rgba(249, 115, 22, 0.08) 1px, transparent 1px);
-            background-size: 24px 24px;
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
         }
-        /* 自訂滾動條 */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #0f172a;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #334155;
+        /* SHD 戰術 HUD 卡片（1px 低對比邊框 + 俐落 4px 微圓角 + 四角戰術刻度） */
+        .hud-panel {
+            position: relative;
+            background-color: var(--shd-panel);
+            border: 1px solid var(--shd-border);
             border-radius: 4px;
         }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #f97316;
+        .hud-panel::before,
+        .hud-panel::after {
+            content: "";
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            pointer-events: none;
         }
+        .hud-panel::before {
+            top: -1px;
+            left: -1px;
+            border-top: 2px solid rgba(255, 107, 0, 0.65);
+            border-left: 2px solid rgba(255, 107, 0, 0.65);
+        }
+        .hud-panel::after {
+            bottom: -1px;
+            right: -1px;
+            border-bottom: 2px solid rgba(255, 107, 0, 0.65);
+            border-right: 2px solid rgba(255, 107, 0, 0.65);
+        }
+        .hud-inset {
+            background-color: var(--shd-inset);
+            border: 1px solid var(--shd-border);
+            border-radius: 4px;
+        }
+        .hud-input {
+            background-color: var(--shd-inset);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 4px;
+            color: #F8FAFC;
+            transition: border-color 0.15s ease;
+        }
+        .hud-input:focus {
+            outline: none;
+            border-color: var(--shd-orange);
+        }
+        /* 自訂極簡滾動條 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #090C10; }
+        ::-webkit-scrollbar-thumb { background: #26303D; border-radius: 2px; }
+        ::-webkit-scrollbar-thumb:hover { background: #FF6B00; }
     </style>
     {% block head %}{% endblock %}
 </head>
-<body class="min-h-screen bg-grid-pattern flex flex-col justify-between">
-    <!-- 頂部戰術導航欄 -->
-    <nav class="border-b border-gray-800 bg-[#0d121f]/90 backdrop-blur sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
-                <div class="flex items-center space-x-3">
-                    <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
-                        <i class="fa-solid fa-crosshairs text-white text-lg"></i>
+<body class="min-h-screen flex flex-col justify-between antialiased">
+    <!-- 頂部 SHD 戰術導覽列（桌面單列 / 手機漢堡折疊） -->
+    <nav class="border-b border-white/10 bg-[#090C10]/95 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-14 gap-2">
+                <!-- 左側品牌 -->
+                <a href="/" class="flex items-center space-x-2.5 flex-shrink-0 group">
+                    <div class="w-8 h-8 rounded bg-[#FF6B00] flex items-center justify-center text-[#090C10]">
+                        <i class="fa-solid fa-crosshairs text-base"></i>
                     </div>
-                    <div>
-                        <span class="text-lg font-black tracking-wider text-white">SHD<span class="text-orange-500">·AUDIT</span></span>
-                        <span class="text-[10px] block text-gray-400 -mt-1 font-mono tracking-widest">全境封鎖 2 戰績稽核系統</span>
+                    <div class="leading-tight whitespace-nowrap">
+                        <span class="text-base font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
+                        <span class="hidden sm:block text-[10px] text-slate-400 font-mono tracking-widest uppercase">DIVISION 2 TELEMETRY</span>
                     </div>
-                </div>
+                </a>
 
-                <!-- 導航連結 -->
-                <div class="flex items-center space-x-1 sm:space-x-3 font-medium text-sm">
-                    <a href="/" class="px-3 py-2 rounded-md transition-colors flex items-center space-x-1.5 {% if active_page == 'single' %}bg-orange-500/10 text-orange-400 border border-orange-500/30{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
-                        <i class="fa-solid fa-user-secret text-xs"></i>
+                <!-- 中央導覽連結（桌面版單列對齊） -->
+                <div class="hidden md:flex items-center space-x-1 text-xs font-semibold">
+                    <a href="/" class="px-3 py-1.5 rounded transition whitespace-nowrap flex items-center space-x-1.5 {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-crosshairs text-[11px]"></i>
                         <span>單人稽核</span>
                     </a>
-                    <a href="/batch" class="px-3 py-2 rounded-md transition-colors flex items-center space-x-1.5 {% if active_page == 'batch' %}bg-orange-500/10 text-orange-400 border border-orange-500/30{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
-                        <i class="fa-solid fa-list-check text-xs"></i>
+                    <a href="/batch" class="px-3 py-1.5 rounded transition whitespace-nowrap flex items-center space-x-1.5 {% if active_page == 'batch' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-list-check text-[11px]"></i>
                         <span>批次掃描</span>
                     </a>
-                    <a href="/report" class="px-3 py-2 rounded-md transition-colors flex items-center space-x-1.5 {% if active_page == 'report' %}bg-red-500/10 text-red-400 border border-red-500/30{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
-                        <i class="fa-solid fa-flag text-xs text-red-400"></i>
+                    <a href="/report" class="px-3 py-1.5 rounded transition whitespace-nowrap flex items-center space-x-1.5 {% if active_page == 'report' %}bg-red-500/15 text-red-400 border border-red-500/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-flag text-[11px] text-red-400"></i>
                         <span>舉報作弊者</span>
                     </a>
                     {% if not is_cloud or is_admin %}
-                    <a href="/auth" id="nav-auth-link" class="px-3 py-2 rounded-md transition-colors flex items-center space-x-1.5 {% if active_page == 'auth' %}bg-orange-500/10 text-orange-400 border border-orange-500/30{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
-                        <i class="fa-solid fa-shield-halved text-xs text-orange-400"></i>
+                    <a href="/auth" id="nav-auth-link" class="px-3 py-1.5 rounded transition whitespace-nowrap flex items-center space-x-1.5 {% if active_page == 'auth' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-key text-[11px] text-[#FF6B00]"></i>
                         <span>本機驗證</span>
-                        <span id="nav-auth-dot" class="w-2 h-2 rounded-full bg-gray-500 inline-block ml-0.5"></span>
+                        <span id="nav-auth-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500 inline-block"></span>
                     </a>
                     {% endif %}
-                    <a href="/weights" class="px-3 py-2 rounded-md transition-colors flex items-center space-x-1.5 {% if active_page == 'weights' %}bg-orange-500/10 text-orange-400 border border-orange-500/30{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
-                        <i class="fa-solid fa-sliders text-xs"></i>
-                        <span>權重設定</span>
+                    <a href="/weights" class="px-3 py-1.5 rounded transition whitespace-nowrap flex items-center space-x-1.5 {% if active_page == 'weights' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-sliders text-[11px]"></i>
+                        <span>判斷標準</span>
                     </a>
                 </div>
 
-                <!-- 系統運作狀態與管理員入口 -->
-                <div class="hidden md:flex items-center space-x-3 text-xs font-mono">
+                <!-- 右側狀態與管理員入口（全裝置常駐，絕不換行破版） -->
+                <div class="flex items-center space-x-2 flex-shrink-0">
                     {% if is_cloud and not is_admin %}
-                    <div id="nav-auth-pill" class="px-2.5 py-1 rounded-full border border-gray-800 bg-gray-900/80 text-gray-400 transition flex items-center space-x-1.5">
-                        <span id="nav-auth-indicator" class="w-2 h-2 rounded-full bg-gray-500"></span>
-                        <span id="nav-auth-text">檢測中...</span>
+                    <div id="nav-auth-pill" class="px-2 py-1 rounded border border-white/10 bg-[#11161D] text-slate-400 text-[11px] font-mono flex items-center space-x-1.5 whitespace-nowrap">
+                        <span id="nav-auth-indicator" class="w-2 h-2 rounded-full bg-slate-500 flex-shrink-0"></span>
+                        <span id="nav-auth-text">檢測中</span>
                     </div>
                     {% else %}
-                    <a href="/auth" id="nav-auth-pill" class="px-2.5 py-1 rounded-full border border-gray-800 bg-gray-900/80 text-gray-400 hover:border-gray-700 transition flex items-center space-x-1.5">
-                        <span id="nav-auth-indicator" class="w-2 h-2 rounded-full bg-gray-500"></span>
-                        <span id="nav-auth-text">檢測中...</span>
+                    <a href="/auth" id="nav-auth-pill" class="px-2 py-1 rounded border border-white/10 bg-[#11161D] text-slate-400 hover:border-white/25 text-[11px] font-mono flex items-center space-x-1.5 whitespace-nowrap transition">
+                        <span id="nav-auth-indicator" class="w-2 h-2 rounded-full bg-slate-500 flex-shrink-0"></span>
+                        <span id="nav-auth-text">檢測中</span>
                     </a>
                     {% endif %}
+
                     <a href="/admin/reports"
-                        class="px-3 py-1.5 rounded-lg border font-sans font-bold text-xs transition flex items-center space-x-1.5 shadow-sm {% if active_page == 'admin_reports' %}bg-orange-500 text-white border-orange-400 shadow-orange-500/30{% else %}border-orange-500/60 bg-orange-500/15 text-orange-300 hover:bg-orange-500 hover:text-white hover:border-orange-400 shadow-orange-500/10{% endif %}">
-                        <i class="fa-solid fa-user-shield text-xs"></i>
+                        class="px-2.5 py-1.5 rounded border text-xs font-bold transition flex items-center space-x-1.5 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
+                        <i class="fa-solid fa-user-shield text-[11px]"></i>
                         <span>{{ '管理員後台' if is_admin_logged_in else '管理員入口' }}</span>
                     </a>
+
+                    <!-- 手機版漢堡選單按鈕 (< 768px) -->
+                    <button type="button" id="btn-mobile-menu" onclick="toggleMobileNav()" aria-label="展開選單"
+                        class="md:hidden w-8 h-8 rounded border border-white/15 bg-[#11161D] text-slate-200 hover:border-[#FF6B00] hover:text-[#FF6B00] flex items-center justify-center transition">
+                        <i id="mobile-menu-icon" class="fa-solid fa-bars text-sm"></i>
+                    </button>
                 </div>
             </div>
+        </div>
+
+        <!-- 手機版折疊抽屜選單 -->
+        <div id="mobile-nav-menu" class="hidden md:hidden border-t border-white/10 bg-[#0D1117] px-3 py-2.5 space-y-1 text-xs font-semibold">
+            <a href="/" class="block px-3 py-2 rounded {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
+                <i class="fa-solid fa-crosshairs w-5 text-center mr-1"></i>單人稽核
+            </a>
+            <a href="/batch" class="block px-3 py-2 rounded {% if active_page == 'batch' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
+                <i class="fa-solid fa-list-check w-5 text-center mr-1"></i>批次掃描
+            </a>
+            <a href="/report" class="block px-3 py-2 rounded {% if active_page == 'report' %}bg-red-500/15 text-red-400 border border-red-500/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
+                <i class="fa-solid fa-flag w-5 text-center mr-1 text-red-400"></i>舉報作弊者
+            </a>
+            {% if not is_cloud or is_admin %}
+            <a href="/auth" class="block px-3 py-2 rounded {% if active_page == 'auth' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
+                <i class="fa-solid fa-key w-5 text-center mr-1 text-[#FF6B00]"></i>本機驗證
+            </a>
+            {% endif %}
+            <a href="/weights" class="block px-3 py-2 rounded {% if active_page == 'weights' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
+                <i class="fa-solid fa-sliders w-5 text-center mr-1"></i>判斷標準
+            </a>
         </div>
     </nav>
 
     <!-- 主要內容區 -->
-    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-        <div id="cloud-maintenance-banner" class="{% if not (is_cloud and cloud_maintenance) %}hidden {% endif %}mb-6 p-4 rounded-2xl bg-amber-950/50 border border-amber-600/60 text-amber-200 text-xs flex flex-wrap items-center justify-between gap-3 shadow-lg">
-            <div class="flex items-center space-x-3">
-                <i class="fa-solid fa-triangle-exclamation text-amber-400 text-base"></i>
-                <div>
-                    <div class="font-bold text-sm text-amber-100">系統憑證維護中（目前僅提供歷史快取查詢）</div>
-                    <div class="text-amber-200/80 mt-0.5">雲端官方授權憑證目前尚未同步或已過期，已查詢過之特工仍可直接讀取歷史快取，請稍候管理員更新憑證。</div>
-                </div>
+    <main class="flex-grow max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 w-full">
+        <div id="cloud-maintenance-banner" class="{% if not (is_cloud and cloud_maintenance) %}hidden {% endif %}mb-5 p-3.5 rounded border border-amber-500/50 bg-amber-950/30 text-amber-200 text-xs flex items-center space-x-3">
+            <i class="fa-solid fa-triangle-exclamation text-amber-400 text-base flex-shrink-0"></i>
+            <div>
+                <div class="font-bold text-amber-100">系統憑證維護中（目前僅提供歷史快取查詢）</div>
+                <div class="text-amber-200/80 mt-0.5">雲端官方憑證尚未同步或續期失敗，已查詢過之特工仍可直接讀取歷史快取，請稍候管理員更新。</div>
             </div>
         </div>
         {% block content %}{% endblock %}
     </main>
 
     <!-- 頁尾 -->
-    <footer class="border-t border-gray-800/80 bg-[#080b12] py-6 text-center text-xs text-gray-500">
+    <footer class="border-t border-white/10 bg-[#080A0E] py-5 text-center text-[11px] text-slate-500">
         <div class="max-w-7xl mx-auto px-4 space-y-1">
-            <p class="font-mono text-gray-400">※ 本工具為第三方統計數據分析，僅供社群異常風險提醒，不作為直接停權依據。</p>
-            <p>The Division 2 SHD Audit Tool · Powered by FastAPI & Ubisoft Services Client</p>
+            <p class="font-mono text-slate-400">※ 本工具為第三方統計數據分析，僅供社群異常風險提醒，不作為直接停權依據。</p>
+            <p class="font-mono">The Division 2 SHD-Audit · Tactical Telemetry Interface</p>
         </div>
     </footer>
 
     <!-- Toast 提示組件 -->
-    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 px-4 py-3 rounded-lg shadow-xl text-sm font-medium flex items-center space-x-2 border bg-gray-900 text-white border-gray-700">
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-200 px-4 py-2.5 rounded text-xs font-medium flex items-center space-x-2 border bg-[#11161D] text-white border-white/15">
         <span id="toast-icon"></span>
         <span id="toast-msg"></span>
     </div>
 
     <script>
+        function toggleMobileNav() {
+            const menu = document.getElementById('mobile-nav-menu');
+            const icon = document.getElementById('mobile-menu-icon');
+            if (!menu) return;
+            const isHidden = menu.classList.toggle('hidden');
+            if (icon) icon.className = isHidden ? 'fa-solid fa-bars text-sm' : 'fa-solid fa-xmark text-sm';
+        }
+
         function showToast(msg, type = 'success') {
             const toast = document.getElementById('toast');
             const icon = document.getElementById('toast-icon');
@@ -171,14 +243,14 @@
             msgEl.textContent = msg;
 
             if (type === 'success') {
-                toast.className = "fixed bottom-6 right-6 z-50 transform transition-all duration-300 px-4 py-3 rounded-lg shadow-xl text-sm font-medium flex items-center space-x-2 border bg-emerald-950/90 text-emerald-200 border-emerald-700";
+                toast.className = "fixed bottom-5 right-5 z-50 transform transition-all duration-200 px-4 py-2.5 rounded text-xs font-medium flex items-center space-x-2 border bg-emerald-950/95 text-emerald-200 border-emerald-600/70";
                 icon.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i>';
             } else if (type === 'error') {
-                toast.className = "fixed bottom-6 right-6 z-50 transform transition-all duration-300 px-4 py-3 rounded-lg shadow-xl text-sm font-medium flex items-center space-x-2 border bg-red-950/90 text-red-200 border-red-700";
+                toast.className = "fixed bottom-5 right-5 z-50 transform transition-all duration-200 px-4 py-2.5 rounded text-xs font-medium flex items-center space-x-2 border bg-red-950/95 text-red-200 border-red-600/70";
                 icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i>';
             } else {
-                toast.className = "fixed bottom-6 right-6 z-50 transform transition-all duration-300 px-4 py-3 rounded-lg shadow-xl text-sm font-medium flex items-center space-x-2 border bg-gray-900 text-white border-gray-700";
-                icon.innerHTML = '<i class="fa-solid fa-info-circle text-orange-400"></i>';
+                toast.className = "fixed bottom-5 right-5 z-50 transform transition-all duration-200 px-4 py-2.5 rounded text-xs font-medium flex items-center space-x-2 border bg-[#11161D] text-white border-[#FF6B00]/60";
+                icon.innerHTML = '<i class="fa-solid fa-info-circle text-[#FF6B00]"></i>';
             }
 
             toast.classList.remove('translate-y-20', 'opacity-0');
@@ -207,41 +279,34 @@
 
                 if (data.deploy_mode === 'cloud') {
                     if (data.cloud_maintenance) {
-                        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block ml-0.5';
-                        indicator.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
+                        indicator.className = 'w-2 h-2 rounded-full bg-amber-400 flex-shrink-0';
                         text.textContent = '維護中';
                         text.className = 'text-amber-300 font-bold';
                     } else if (data.is_authenticated) {
-                        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block ml-0.5 shadow-sm shadow-emerald-500/50';
-                        indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-500/50';
+                        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
+                        indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0';
                         text.textContent = '運作中';
                         text.className = 'text-emerald-300 font-bold';
                     }
                     return;
                 }
 
-                if (!dot) return;
-
                 if (data.is_authenticated) {
-                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block ml-0.5 shadow-sm shadow-emerald-500/50';
-                    indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-500/50';
-                    text.textContent = data.service_account_configured ? '服務小號就緒 (免登入)' : '官方連線就緒';
+                    if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
+                    indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0';
+                    text.textContent = '運作中';
                     text.className = 'text-emerald-300 font-bold';
-                } else if (data.service_account_configured) {
-                    dot.className = 'w-2 h-2 rounded-full bg-cyan-400 inline-block ml-0.5 shadow-sm shadow-cyan-500/50';
-                    indicator.className = 'w-2 h-2 rounded-full bg-cyan-400 shadow-sm shadow-cyan-500/50';
-                    text.textContent = '服務小號待命 (自動取票)';
-                    text.className = 'text-cyan-300 font-bold';
                 } else if (data.is_running) {
-                    dot.className = 'w-2 h-2 rounded-full bg-orange-400 inline-block ml-0.5 animate-ping';
-                    indicator.className = 'w-2 h-2 rounded-full bg-orange-400 animate-ping';
-                    text.textContent = '登入驗證中';
-                    text.className = 'text-orange-300';
+                    if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-[#FF6B00] inline-block animate-ping';
+                    indicator.className = 'w-2 h-2 rounded-full bg-[#FF6B00] animate-ping flex-shrink-0';
+                    text.textContent = '驗證中';
+                    text.className = 'text-[#FF6B00] font-bold';
                 } else {
-                    dot.className = 'w-2 h-2 rounded-full bg-gray-500 inline-block ml-0.5';
-                    indicator.className = 'w-2 h-2 rounded-full bg-amber-500/60';
-                    text.textContent = '尚未驗證 (前往登入)';
-                    text.className = 'text-amber-400/90';
+                    if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
+                    indicator.className = 'w-2 h-2 rounded-full bg-amber-400 flex-shrink-0';
+                    text.textContent = '未驗證';
+                    text.className = 'text-amber-300 font-bold';
                 }
             } catch (e) {}
         }

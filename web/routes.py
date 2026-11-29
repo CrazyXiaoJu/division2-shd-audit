@@ -390,6 +390,10 @@ class BrowserAuthLaunchRequest(BaseModel):
 class ManualTokenRequest(BaseModel):
     ticket: str
     session_id: Optional[str] = None
+    expiration: Optional[str] = None
+    remember_me_ticket: Optional[str] = None
+    profile_id: Optional[str] = None
+    auto_push_cloud: bool = False
 
 
 class SessionTokenRequest(BaseModel):
@@ -488,6 +492,7 @@ async def health_check():
         "memory_rss_mb": _get_memory_rss_mb(),
         "credential_valid": cred_valid,
         "credential_remaining_seconds": auth_status.get("remaining_seconds", 0),
+        "has_remember_me": bool(auth_status.get("has_remember_me", False)),
         "cached_players": cached_count,
     }
 
@@ -688,16 +693,16 @@ async def _execute_single_audit(
             "pvp_kills": {"name": "暗區 PvP 擊殺數", "source": "SumDzKills + SumPvpKills", "mapped_to": "防誤判過濾器 1 (毒性暗區比值) / 軌道 4"},
             "dz_xp": {"name": "暗區經驗值", "source": "TotalXpDz", "mapped_to": "防誤判過濾器 1 (毒性暗區比值 DZ_XP/PVP)"},
             "headshot_kills": {"name": "爆頭擊殺數", "source": "headshotKills", "mapped_to": "防誤判過濾器 2 (爆頭倒掛比值 HSK/Total)"},
-            "weapon_hits": {"name": "武器總命中數", "source": "SumHits", "mapped_to": "軌道 1 (真實爆頭命中率分母)"},
-            "headshot_hits": {"name": "爆頭命中數", "source": "SumHeadShots", "mapped_to": "軌道 1 / 每小時爆頭紅線判定"},
+            "weapon_hits": {"name": "武器總命中數", "source": "SumHits", "mapped_to": "判斷依據 1 (真實爆頭命中率分母)"},
+            "headshot_hits": {"name": "爆頭命中數", "source": "SumHeadShots", "mapped_to": "判斷依據 1 / 每小時爆頭紅線判定"},
             "shd_level": {"name": "SHD 手錶等級", "source": "LatestLevel.rankType.NormalXP", "mapped_to": "基本資料純顯示"},
             "commendation_score": {"name": "功勳總分", "source": "LatestCommendationScore", "mapped_to": "基本資料純顯示（不列入作弊評分）"},
-            "headshots_per_hour": {"name": "每小時爆頭次數", "source": "SumHeadShots / TotalAbsolutePlaytime", "mapped_to": "軌道 1（<=500 正常 / 501–699 +10 / 700–999 +30 嫌疑 / >=1000 作弊紅線）"},
-            "kills_per_hour": {"name": "每小時 NPC 擊殺數", "source": "(SumNpcKills+SumPveKills) / TotalAbsolutePlaytime", "mapped_to": "軌道 3（501–1,000 +10 / >1,000 +20）"},
-            "hits_per_hour": {"name": "每小時武器命中數", "source": "SumHits / TotalAbsolutePlaytime", "mapped_to": "軌道 1 改射速偵測（>=50,000 +20，含 API 溢位排除）"},
+            "headshots_per_hour": {"name": "每小時爆頭次數", "source": "SumHeadShots / TotalAbsolutePlaytime", "mapped_to": "判斷依據 1（<=500 正常 / 501–699 +10 / 700–999 +30 嫌疑 / >=1000 作弊紅線）"},
+            "kills_per_hour": {"name": "每小時 NPC 擊殺數", "source": "(SumNpcKills+SumPveKills) / TotalAbsolutePlaytime", "mapped_to": "判斷依據 3（501–1,000 +10 / >1,000 +20）"},
+            "hits_per_hour": {"name": "每小時武器命中數", "source": "SumHits / TotalAbsolutePlaytime", "mapped_to": "純展示參考（不計分，避免電工／氧化劑流派誤判）"},
             "critical_hits": {"name": "武器暴擊命中數 / 暴擊率", "source": "SumCriticalHits / SumHits", "mapped_to": "戰鬥分析指標"},
             "skill_kills": {"name": "技能擊殺數", "source": "SumSkillKills", "mapped_to": "戰鬥統計指標"},
-            "xp_ow": {"name": "開放世界經驗 (總量 / 時均)", "source": "TotalXpOw / TotalAbsolutePlaytime", "mapped_to": "軌道 2 異常經驗速率（100萬 +8 / 250萬 +15 / 500萬 +20）"},
+            "xp_ow": {"name": "開放世界經驗 (總量 / 時均)", "source": "TotalXpOw / TotalAbsolutePlaytime", "mapped_to": "判斷依據 2 異常經驗速率（100萬 +8 / 250萬 +15 / 500萬 +20）"},
         }
         return report_data
 
@@ -776,7 +781,7 @@ async def api_admin_sync_session(request: Request, req: AdminSyncSessionRequest)
     )
 
     client = get_ubi_client()
-    exp_iso = req.expiration or (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
+    exp_iso = (req.expiration or "").strip() or (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
     await client.cache_db.save_ubi_session(ticket, (req.session_id or "").strip() or "cloud-synced", exp_iso)
     await client.reset_circuit_breaker()
 
@@ -863,9 +868,9 @@ async def api_auth_reset_profile(request: Request):
 
 @router.post("/api/auth/manual-token")
 async def api_auth_manual_token(request: Request, req: ManualTokenRequest):
-    """手動覆寫本機 Token (支援直接貼入 Ubi_v1 t=... 格式或純 ticket)"""
+    """手動覆寫本機 Token（支援貼入 Ubi_v1 t=...、rememberMeTicket 與官方真實 expiration，並可一鍵轉發雲端）"""
     _require_admin_if_cloud(request)
-    ticket = req.ticket.strip()
+    ticket = (req.ticket or "").strip()
     if ticket.startswith("Ubi_v1 t="):
         ticket = ticket[len("Ubi_v1 t="):].strip()
     elif ticket.startswith("t="):
@@ -874,12 +879,49 @@ async def api_auth_manual_token(request: Request, req: ManualTokenRequest):
     if not ticket:
         raise HTTPException(status_code=400, detail="Ticket 不可為空！")
 
+    rm_ticket = (req.remember_me_ticket or "").strip()
+    if rm_ticket.startswith("rm_v1 t="):
+        rm_ticket = rm_ticket[len("rm_v1 t="):].strip()
+
     session_id = (req.session_id or "").strip()
+    expiration = (req.expiration or "").strip() or None
+    profile_id = (req.profile_id or "").strip() or None
+
     auth_mgr = get_browser_auth_manager()
-    auth_mgr.save_session(ticket=ticket, session_id=session_id)
+    auth_mgr.save_session(
+        ticket=ticket,
+        session_id=session_id,
+        expiration=expiration,
+        profile_id=profile_id,
+        remember_me_ticket=rm_ticket or None,
+    )
+    saved = auth_mgr.get_session_data() or {}
     client = get_ubi_client()
+    await client.cache_db.save_ubi_session(
+        ticket,
+        saved.get("session_id") or "manual-session",
+        saved.get("expiration") or (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat(),
+    )
     await client.reset_circuit_breaker()
-    return {"status": "ok", "message": "已成功保存 Token，並自動解除所有熔斷冷卻！"}
+
+    cloud_pushed = False
+    cloud_msg = ""
+    if req.auto_push_cloud and not is_cloud_mode():
+        try:
+            await auth_mgr.push_session_to_cloud()
+            cloud_pushed = True
+            cloud_msg = "，並已透過本機後端自動推送至 Oracle 雲端"
+        except Exception as exc:
+            cloud_msg = f"（本機已保存，但自動推送雲端失敗：{exc}）"
+
+    has_rm = bool(saved.get("remember_me_ticket"))
+    return {
+        "status": "ok",
+        "has_remember_me": has_rm,
+        "expiration": saved.get("expiration"),
+        "cloud_pushed": cloud_pushed,
+        "message": f"已成功保存憑證（{'含長效 RememberMe' if has_rm else '僅短期 Ticket'}）並解除熔斷{cloud_msg}！",
+    }
 
 
 @router.post("/api/auth/service-account")
