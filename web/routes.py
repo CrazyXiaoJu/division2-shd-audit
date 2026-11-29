@@ -689,11 +689,11 @@ async def _execute_single_audit(
             "shd_level": {"name": "SHD 手錶等級", "source": "LatestLevel.rankType.NormalXP", "mapped_to": "基本資料純顯示"},
             "commendation_score": {"name": "功勳總分", "source": "LatestCommendationScore", "mapped_to": "基本資料純顯示（不列入作弊評分）"},
             "headshots_per_hour": {"name": "每小時爆頭次數", "source": "SumHeadShots / TotalAbsolutePlaytime", "mapped_to": "軌道 1（<=500 正常 / 501–699 +10 / 700–999 +30 嫌疑 / >=1000 作弊紅線）"},
-            "kills_per_hour": {"name": "每小時 NPC 擊殺數", "source": "(SumNpcKills+SumPveKills) / TotalAbsolutePlaytime", "mapped_to": "軌道 3（501–1000 +8 / >1000 +15）"},
+            "kills_per_hour": {"name": "每小時 NPC 擊殺數", "source": "(SumNpcKills+SumPveKills) / TotalAbsolutePlaytime", "mapped_to": "軌道 3（501–1,000 +10 / >1,000 +20）"},
             "hits_per_hour": {"name": "每小時武器命中數", "source": "SumHits / TotalAbsolutePlaytime", "mapped_to": "軌道 1 改射速偵測（>=50,000 +20，含 API 溢位排除）"},
             "critical_hits": {"name": "武器暴擊命中數 / 暴擊率", "source": "SumCriticalHits / SumHits", "mapped_to": "戰鬥分析指標"},
             "skill_kills": {"name": "技能擊殺數", "source": "SumSkillKills", "mapped_to": "戰鬥統計指標"},
-            "xp_ow": {"name": "開放世界經驗 (總量 / 時均)", "source": "TotalXpOw / TotalAbsolutePlaytime", "mapped_to": "軌道 2 異常經驗速率（20萬 +10 / 50萬 +20 / 100萬 +30）"},
+            "xp_ow": {"name": "開放世界經驗 (總量 / 時均)", "source": "TotalXpOw / TotalAbsolutePlaytime", "mapped_to": "軌道 2 異常經驗速率（100萬 +8 / 250萬 +15 / 500萬 +20）"},
         }
         return report_data
 

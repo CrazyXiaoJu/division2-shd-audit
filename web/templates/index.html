@@ -21,7 +21,7 @@
                     <i class="fa-solid fa-user text-sm"></i>
                 </div>
                 <input type="text" id="username" name="username" required placeholder="輸入 Ubisoft 特工 ID"
-                    class="w-full pl-10 pr-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 text-sm transition">
+                    class="w-full pl-10 pr-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 text-sm font-agent-id transition">
             </div>
 
             <div class="relative w-full sm:w-44">
@@ -139,20 +139,30 @@
     <div id="report-container" class="hidden space-y-6">
         <!-- 特工標題與操作按鈕 -->
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-gray-900/60 p-5 rounded-2xl border border-gray-800">
-            <div class="space-y-1">
-                <div class="flex items-center space-x-3">
-                    <h2 id="agent-username" class="text-2xl font-black text-white"></h2>
-                    <span id="agent-platform" class="px-2 py-0.5 text-xs font-mono font-bold uppercase rounded bg-gray-800 text-gray-300 border border-gray-700"></span>
-                    <span id="badge-simulated" class="hidden px-2.5 py-0.5 text-xs font-bold rounded-md bg-purple-950/80 text-purple-300 border border-purple-700/60 font-mono flex items-center space-x-1">
-                        <i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i>
-                        <span>離線動態模擬特工</span>
-                    </span>
-                    <span id="badge-risk" class="px-3 py-1 text-xs font-bold rounded-full font-mono"></span>
+            <div class="flex items-center gap-4">
+                <div class="relative w-12 h-12 rounded-xl overflow-hidden bg-gray-800 border border-gray-700 flex-shrink-0 flex items-center justify-center shadow-inner">
+                    <img id="agent-avatar" src="" alt="Ubisoft Avatar" class="w-full h-full object-cover hidden"
+                        onerror="this.classList.add('hidden'); document.getElementById('agent-avatar-fallback').classList.remove('hidden');">
+                    <div id="agent-avatar-fallback" class="flex items-center justify-center w-full h-full text-gray-500">
+                        <i class="fa-solid fa-user-secret text-xl"></i>
+                    </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-3 text-xs text-gray-400 font-mono">
-                    <span>Profile ID: <span id="agent-profile-id" class="text-gray-300"></span></span>
-                    <span id="agent-history-box" class="hidden">曾用名: <span id="agent-history" class="text-amber-400"></span></span>
-                    <span id="agent-cache-box">快取狀態: <span id="agent-cache" class="text-gray-400"></span></span>
+                <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 id="agent-username" class="text-2xl font-black text-white font-agent-id"></h2>
+                        <span id="agent-pid-short" class="px-2 py-0.5 text-[11px] font-agent-id rounded bg-gray-800/90 text-gray-400 border border-gray-700/80"></span>
+                        <span id="agent-platform" class="px-2 py-0.5 text-xs font-mono font-bold uppercase rounded bg-gray-800 text-gray-300 border border-gray-700"></span>
+                        <span id="badge-simulated" class="hidden px-2.5 py-0.5 text-xs font-bold rounded-md bg-purple-950/80 text-purple-300 border border-purple-700/60 font-mono flex items-center space-x-1">
+                            <i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i>
+                            <span>離線動態模擬特工</span>
+                        </span>
+                        <span id="badge-risk" class="px-3 py-1 text-xs font-bold rounded-full font-mono"></span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-gray-400 font-mono">
+                        <span>Profile ID: <span id="agent-profile-id" class="text-gray-300 font-agent-id"></span></span>
+                        <span id="agent-history-box" class="hidden">曾用名: <span id="agent-history" class="text-amber-400 font-agent-id"></span></span>
+                        <span id="agent-cache-box">快取狀態: <span id="agent-cache" class="text-gray-400"></span></span>
+                    </div>
                 </div>
             </div>
 
@@ -174,18 +184,24 @@
         <!-- 社群人工認證紀錄卡片（獨立於四軌道數據評分，最上方醒目提示） -->
         <div id="verified-record-card" class="hidden p-5 rounded-2xl border-2 border-red-600/80 bg-gradient-to-r from-red-950/60 to-orange-950/40 shadow-2xl space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center space-x-2.5">
-                    <i class="fa-solid fa-shield-virus text-red-400 text-lg"></i>
+                <div class="flex items-center space-x-3">
+                    <div class="relative w-10 h-10 rounded-lg overflow-hidden bg-red-950/80 border border-red-600/60 flex-shrink-0 flex items-center justify-center">
+                        <img id="vr-avatar" src="" alt="Verified Avatar" class="w-full h-full object-cover hidden"
+                            onerror="this.classList.add('hidden'); document.getElementById('vr-avatar-fallback').classList.remove('hidden');">
+                        <div id="vr-avatar-fallback" class="flex items-center justify-center w-full h-full text-red-400">
+                            <i class="fa-solid fa-shield-virus text-lg"></i>
+                        </div>
+                    </div>
                     <h3 class="text-base font-black text-white tracking-wide">社群人工認證紀錄</h3>
                     <span id="vr-type-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-600 text-white"></span>
                 </div>
                 <span id="vr-updated-at" class="text-[11px] font-mono text-red-200/70"></span>
             </div>
-            <div id="vr-old-name-notice" class="hidden text-xs text-amber-300 font-mono"></div>
+            <div id="vr-old-name-notice" class="hidden text-xs text-amber-300 font-agent-id"></div>
             <p id="vr-summary" class="text-sm text-red-100 leading-relaxed"></p>
             <div class="space-y-1">
                 <div class="text-xs font-bold text-red-200/90">歷史曾用名時間軸（以永久 Profile ID 追蹤）：</div>
-                <div id="vr-history-timeline" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
+                <div id="vr-history-timeline" class="flex flex-wrap gap-1.5 text-xs font-agent-id"></div>
             </div>
             <div id="vr-evidence-wrap" class="space-y-1">
                 <div class="text-xs font-bold text-red-200/90">外部佐證連結：</div>
@@ -499,7 +515,9 @@
             currentReport = data;
             renderReport(data);
         } catch (err) {
-            document.getElementById('error-message').textContent = err.message;
+            const isNotFound = (respStatus === 404) || (err.message && (err.message.includes('查無') || err.message.includes('找不到')));
+            const hint = isNotFound ? '（請檢查 ID 中的大寫 I、小寫 l、數字 1 或英文 O 與數字 0 是否誤打）' : '';
+            document.getElementById('error-message').textContent = (err.message || '查詢過程發生錯誤') + hint;
             document.getElementById('error-alert').classList.remove('hidden');
 
             const isMaintenance = (respStatus === 503) || err.message.includes('系統憑證維護中');
@@ -537,10 +555,27 @@
         const p = report.player;
         const sc = report.scoring || { total_score: 0, risk_level: 'CLEAN', filter_tags: [], tracks: [] };
 
-        // 1. 特工識別
+        // 1. 特工識別（顯示官方精確大小寫 ID、8 碼縮寫與官方頭貼）
         document.getElementById('agent-username').textContent = p.username;
         document.getElementById('agent-platform').textContent = p.platform;
         document.getElementById('agent-profile-id').textContent = p.profile_id;
+        const shortPidEl = document.getElementById('agent-pid-short');
+        if (shortPidEl) {
+            shortPidEl.textContent = p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '';
+        }
+        const avatarImg = document.getElementById('agent-avatar');
+        const avatarFb = document.getElementById('agent-avatar-fallback');
+        const avatarUrl = p.avatar_url || (p.profile_id ? `https://ubisoft-avatars.akamaized.net/${p.profile_id}/default_256_256.png` : '');
+        if (avatarImg && avatarFb) {
+            if (avatarUrl) {
+                avatarImg.src = avatarUrl;
+                avatarImg.classList.remove('hidden');
+                avatarFb.classList.add('hidden');
+            } else {
+                avatarImg.classList.add('hidden');
+                avatarFb.classList.remove('hidden');
+            }
+        }
         const reportBtn = document.getElementById('btn-report-agent');
         if (reportBtn) {
             reportBtn.href = `/report?u=${encodeURIComponent(p.username)}&p=${encodeURIComponent(p.platform)}`;
@@ -969,6 +1004,18 @@
         document.getElementById('vr-type-badge').textContent = typeLabels[vr.record_type] || vr.record_type;
         document.getElementById('vr-updated-at').textContent = vr.updated_at ? `最後更新: ${new Date(vr.updated_at).toLocaleString('zh-TW', {hour12:false})}` : '';
         document.getElementById('vr-summary').textContent = vr.summary || '（無公開備註）';
+        const vrAvatar = document.getElementById('vr-avatar');
+        const vrAvatarFb = document.getElementById('vr-avatar-fallback');
+        if (vrAvatar && vrAvatarFb) {
+            if (vr.profile_id) {
+                vrAvatar.src = `https://ubisoft-avatars.akamaized.net/${vr.profile_id}/default_256_256.png`;
+                vrAvatar.classList.remove('hidden');
+                vrAvatarFb.classList.add('hidden');
+            } else {
+                vrAvatar.classList.add('hidden');
+                vrAvatarFb.classList.remove('hidden');
+            }
+        }
 
         const oldNotice = document.getElementById('vr-old-name-notice');
         if (matchedViaOldName) {

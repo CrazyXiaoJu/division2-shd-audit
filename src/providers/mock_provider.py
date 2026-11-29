@@ -142,7 +142,7 @@ class MockProvider(StatsProvider):
             headshot_pct=33.78,
             raw_data={"mock_case": "case_toxic_dz_hsk_overflow"},
         ),
-        # 匿名案例 7：異常經驗值速率樣本 (軌道 2 +30 分)
+        # 匿名案例 7：異常經驗值速率樣本 (軌道 2 +20 分)
         "case_xp_anomaly": PlayerStats(
             username="case_xp_anomaly",
             profile_id="00000000-0000-0000-0000-000000000007",
@@ -156,7 +156,7 @@ class MockProvider(StatsProvider):
             weapon_hits=400000,
             headshot_hits=40000,   # 400.0 /hr (正常)
             headshot_pct=10.0,
-            xp_ow=120000000,       # 1,200,000 XP/hr (>= 100萬 -> 軌道 2 滿分 30 分)
+            xp_ow=550000000,       # 5,500,000 XP/hr (>= 500萬 -> 軌道 2 滿分 20 分)
             clan_xp=50000000,
             raw_data={"mock_case": "case_xp_anomaly"},
         ),

@@ -113,27 +113,27 @@ class AuditScorer:
                 },
                 "track2_xp_rate": {
                     "name": "異常經驗值獲取速率",
-                    "max_score": 30.0,
+                    "max_score": 20.0,
                     "min_playtime_hours": 20.0,
                     "open_world_xp_per_hour_tiers": [
-                        {"min_xp_per_hour": 1000000.0, "score": 30.0},
-                        {"min_xp_per_hour": 500000.0, "score": 20.0},
-                        {"min_xp_per_hour": 200000.0, "score": 10.0},
+                        {"min_xp_per_hour": 5000000.0, "score": 20.0},
+                        {"min_xp_per_hour": 2500000.0, "score": 15.0},
+                        {"min_xp_per_hour": 1000000.0, "score": 8.0},
                         {"min_xp_per_hour": 0.0, "score": 0.0},
                     ],
                     "clan_xp_per_hour_tiers": [
-                        {"min_xp_per_hour": 3000000.0, "score": 25.0},
-                        {"min_xp_per_hour": 1500000.0, "score": 15.0},
+                        {"min_xp_per_hour": 25000000.0, "score": 20.0},
+                        {"min_xp_per_hour": 10000000.0, "score": 10.0},
                         {"min_xp_per_hour": 0.0, "score": 0.0},
                     ],
                 },
                 "track3_kill_and_loot_efficiency": {
                     "name": "擊殺與產出效率",
-                    "max_score": 20.0,
+                    "max_score": 30.0,
                     "min_playtime_hours": 20.0,
                     "npc_kills_per_hour_tiers": [
-                        {"min_kills_per_hour": 1000.0, "score": 15.0},
-                        {"min_kills_per_hour": 500.0, "score": 8.0},
+                        {"min_kills_per_hour": 1000.0, "score": 20.0},
+                        {"min_kills_per_hour": 500.0, "score": 10.0},
                         {"min_kills_per_hour": 0.0, "score": 0.0},
                     ],
                     "min_npc_kills_for_loot_check": 100000,
@@ -505,17 +505,17 @@ class AuditScorer:
         )
 
         # ==========================================
-        # 軌道 2：異常經驗值獲取速率（滿分 30 分，取代功勳檢查，需 >= 20h）
+        # 軌道 2：異常經驗值獲取速率（滿分 20 分，需 >= 20h）
         # ==========================================
         t2_cfg = tracks_cfg.get("track2_xp_rate", {})
-        t2_max = float(t2_cfg.get("max_score", 30.0))
+        t2_max = float(t2_cfg.get("max_score", 20.0))
         t2_min_hours = float(t2_cfg.get("min_playtime_hours", 20.0))
         t2_score = 0.0
 
         if player.total_playtime_hours < t2_min_hours:
             t2_val_str = f"{player.total_playtime_hours:.1f}h"
             t2_formula = f"總遊玩時間 ({player.total_playtime_hours:.1f}h) 未滿 {t2_min_hours:.0f}h 門檻，不予計分 (0/{t2_max:.0f})"
-            t2_desc = "特工總時數不足，經驗值獲取速率不具備統計顯著性。"
+            t2_desc = "全帳號時數均速，已避開 3x/5x/6x 經驗活動波動；功勳僅顯示不計分。"
         else:
             ow_xp_ph = player.xp_per_hour
             clan_xp_ph = player.clan_xp_per_hour
@@ -524,9 +524,9 @@ class AuditScorer:
             for tier in t2_cfg.get(
                 "open_world_xp_per_hour_tiers",
                 [
-                    {"min_xp_per_hour": 1000000.0, "score": 30.0},
-                    {"min_xp_per_hour": 500000.0, "score": 20.0},
-                    {"min_xp_per_hour": 200000.0, "score": 10.0},
+                    {"min_xp_per_hour": 5000000.0, "score": 20.0},
+                    {"min_xp_per_hour": 2500000.0, "score": 15.0},
+                    {"min_xp_per_hour": 1000000.0, "score": 8.0},
                     {"min_xp_per_hour": 0.0, "score": 0.0},
                 ],
             ):
@@ -538,8 +538,8 @@ class AuditScorer:
             for tier in t2_cfg.get(
                 "clan_xp_per_hour_tiers",
                 [
-                    {"min_xp_per_hour": 3000000.0, "score": 25.0},
-                    {"min_xp_per_hour": 1500000.0, "score": 15.0},
+                    {"min_xp_per_hour": 25000000.0, "score": 20.0},
+                    {"min_xp_per_hour": 10000000.0, "score": 10.0},
                     {"min_xp_per_hour": 0.0, "score": 0.0},
                 ],
             ):
@@ -553,9 +553,7 @@ class AuditScorer:
                 f"開放世界經驗 {ow_xp_ph:,.0f} XP/h ({ow_score:.0f}分) ｜ "
                 f"戰隊經驗 {clan_xp_ph:,.0f} XP/h ({clan_score:.0f}分)，取較高分: {t2_score:.0f}/{t2_max:.0f}"
             )
-            t2_desc = (
-                f"每小時開放世界經驗為 {ow_xp_ph:,.0f} XP/h、戰隊經驗為 {clan_xp_ph:,.0f} XP/h。"
-            )
+            t2_desc = "全帳號時數均速，已避開 3x/5x/6x 經驗活動波動；功勳僅顯示不計分。"
 
         tracks.append(
             TrackScore(
@@ -570,10 +568,10 @@ class AuditScorer:
         )
 
         # ==========================================
-        # 軌道 3：擊殺與產出效率（滿分 20 分，不含功勳）
+        # 軌道 3：擊殺與產出效率（滿分 30 分，不含功勳）
         # ==========================================
         t3_cfg = tracks_cfg.get("track3_kill_and_loot_efficiency", {})
-        t3_max = float(t3_cfg.get("max_score", 20.0))
+        t3_max = float(t3_cfg.get("max_score", 30.0))
         t3_min_hours = float(t3_cfg.get("min_playtime_hours", 20.0))
         t3_score = 0.0
         t3_parts: List[str] = []
@@ -585,8 +583,8 @@ class AuditScorer:
             for tier in t3_cfg.get(
                 "npc_kills_per_hour_tiers",
                 [
-                    {"min_kills_per_hour": 1000.0, "score": 15.0},
-                    {"min_kills_per_hour": 500.0, "score": 8.0},
+                    {"min_kills_per_hour": 1000.0, "score": 20.0},
+                    {"min_kills_per_hour": 500.0, "score": 10.0},
                     {"min_kills_per_hour": 0.0, "score": 0.0},
                 ],
             ):
@@ -707,8 +705,8 @@ class AuditScorer:
 
         calc_summary = (
             f"總風險分數: {total_score:.1f}/100 ｜ 評定分級: {risk_level.value} "
-            f"(軌道1: {tracks[0].score:.0f}/40, 軌道2: {tracks[1].score:.0f}/30, "
-            f"軌道3: {tracks[2].score:.0f}/20, 軌道4: {tracks[3].score:.0f}/10{hs_rule_note})"
+            f"(軌道1: {tracks[0].score:.0f}/40, 軌道2: {tracks[1].score:.0f}/20, "
+            f"軌道3: {tracks[2].score:.0f}/30, 軌道4: {tracks[3].score:.0f}/10{hs_rule_note})"
         )
 
         return ScoringResult(

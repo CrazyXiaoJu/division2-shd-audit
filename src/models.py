@@ -148,6 +148,15 @@ class PlayerStats(BaseModel):
 
     @computed_field
     @property
+    def avatar_url(self) -> str:
+        """Ubisoft 官方 256x256 特工頭貼 URL"""
+        pid = (self.profile_id or "").strip()
+        if not pid:
+            return ""
+        return f"https://ubisoft-avatars.akamaized.net/{pid}/default_256_256.png"
+
+    @computed_field
+    @property
     def conflict_level(self) -> int:
         """衝突戰等級別名（等同 conflict_rank）"""
         return self.conflict_rank

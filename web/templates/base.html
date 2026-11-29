@@ -30,6 +30,10 @@
     </script>
     <!-- FontAwesome 圖示 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- JetBrains Mono 防混淆等寬字體（區分 I/l/1 與 O/0） -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
     <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
@@ -37,6 +41,11 @@
             background-color: #0a0d14;
             color: #e2e8f0;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        .font-agent-id {
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-variant-numeric: slashed-zero;
+            letter-spacing: 0.02em;
         }
         /* 戰術網格背景微光效果 */
         .bg-grid-pattern {
@@ -144,7 +153,7 @@
     <footer class="border-t border-gray-800/80 bg-[#080b12] py-6 text-center text-xs text-gray-500">
         <div class="max-w-7xl mx-auto px-4 space-y-1">
             <p class="font-mono text-gray-400">※ 本工具為第三方統計數據分析，僅供社群異常風險提醒，不作為直接停權依據。</p>
-            <p>The Division 2 SHD Audit Tool · Powered by FastAPI & Ubisoft Services Client</p>
+            <p>The Division 2 SHD Audit Tool · Powered by FastAPI & Ubisoft Services Client <a href="/admin/reports" class="text-gray-600 hover:text-gray-400 transition ml-2">· 管理員入口</a></p>
         </div>
     </footer>
 

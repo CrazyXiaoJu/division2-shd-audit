@@ -41,6 +41,7 @@ def test_per_hour_telemetry_computed_fields():
     assert p.skill_kills_per_hour == 20.0
     assert p.items_looted_per_hour == 70.0
     assert p.xp_per_hour == 50000.0
+    assert p.avatar_url == "https://ubisoft-avatars.akamaized.net/n-1/default_256_256.png"
 
 
 def test_headshots_per_hour_warn_and_critical():
@@ -109,33 +110,61 @@ def test_headshots_per_hour_warn_and_critical():
 
 
 def test_track2_xp_rate_and_track3_bounties():
-    """驗證軌道 2（開放世界 XP/hr 與戰隊 XP/hr 取較高分，不含功勳）與軌道 3（擊殺/拾取/懸賞速率）"""
-    # 開放世界 500k/hr (+20) vs 戰隊 3M/hr (+25) -> 軌道 2 取較高 25 分
+    """驗證新版軌道 2（滿分 20：OW 1M/+8, 2.5M/+15, 5M/+20 vs Clan 10M/+10, 25M/+20，不含功勳）與軌道 3（滿分 30：NPC 501-1000/+10, >1000/+20 + 低拾取/+5 + 懸賞/+5）"""
+    # 1. 開放世界 2.5M/hr (+15) vs 戰隊 25M/hr (+20) -> 軌道 2 取較高 20 分
     p_clan = PlayerStats(
         username="case_xp_clan",
         profile_id="xp-c1",
         total_playtime_hours=100.0,
-        xp_ow=50000000,     # 500,000 /hr -> 20 分
-        clan_xp=300000000,  # 3,000,000 /hr -> 25 分
+        xp_ow=250000000,      # 2,500,000 /hr -> 15 分
+        clan_xp=2500000000,   # 25,000,000 /hr -> 20 分
         commendation_score=0,
     )
     r_clan = AnalysisEngine.analyze(p_clan)
     t2 = next(t for t in r_clan.scoring.tracks if t.track_id == 2)
-    assert t2.score == 25.0
+    assert t2.max_score == 20.0
+    assert t2.score == 20.0
 
-    # 軌道 3：NPC 擊殺 600/hr (+8) + 十萬殺低拾取比 (+5) + 懸賞 12/hr (+5) = 18 分
+    # 2. 開放世界 1.5M/hr (+8) vs 戰隊 12M/hr (+10) -> 軌道 2 取較高 10 分
+    p_mid = PlayerStats(
+        username="case_xp_mid",
+        profile_id="xp-m1",
+        total_playtime_hours=100.0,
+        xp_ow=150000000,      # 1,500,000 /hr -> 8 分
+        clan_xp=1200000000,   # 12,000,000 /hr -> 10 分
+        commendation_score=0,
+    )
+    r_mid = AnalysisEngine.analyze(p_mid)
+    t2_mid = next(t for t in r_mid.scoring.tracks if t.track_id == 2)
+    assert t2_mid.score == 10.0
+
+    # 3. 軌道 3：NPC 擊殺 600/hr (+10) + 十萬殺低拾取比 (+5) + 懸賞 12/hr (+5) = 20 分
     p_eff = PlayerStats(
         username="case_eff",
         profile_id="eff-1",
         total_playtime_hours=200.0,
-        npc_kills=120000,      # 600/hr -> +8
-        items_looted=2000,     # 1.67% < 5% -> +5
+        npc_kills=120000,         # 600/hr -> +10
+        items_looted=2000,        # 1.67% < 5% -> +5
         bounties_completed=2400,  # 12/hr > 10 -> +5
         commendation_score=0,
     )
     r_eff = AnalysisEngine.analyze(p_eff)
     t3 = next(t for t in r_eff.scoring.tracks if t.track_id == 3)
-    assert t3.score == 18.0
+    assert t3.max_score == 30.0
+    assert t3.score == 20.0
+
+    # 4. 軌道 3 滿分：NPC 擊殺 1,100/hr (+20) + 十萬殺低拾取比 (+5) + 懸賞 12/hr (+5) = 30 分
+    p_eff_max = PlayerStats(
+        username="case_eff_max",
+        profile_id="eff-2",
+        total_playtime_hours=200.0,
+        npc_kills=220000,         # 1,100/hr -> +20
+        items_looted=2000,        # 0.91% < 5% -> +5
+        bounties_completed=2400,  # 12/hr > 10 -> +5
+    )
+    r_eff_max = AnalysisEngine.analyze(p_eff_max)
+    t3_max = next(t for t in r_eff_max.scoring.tracks if t.track_id == 3)
+    assert t3_max.score == 30.0
 
 
 def test_hits_per_hour_api_overflow_vs_real_anomaly():
