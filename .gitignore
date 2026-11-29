@@ -1,0 +1,20 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+
+# Testing & Cache
+.pytest_cache/
+shd_cache.db*
+
+# Local Session & Browser Profile (重要：絕不提交個人憑證與瀏覽器紀錄)
+data/local_session.json
+data/token_cache.json
+data/ubi_browser_profile/

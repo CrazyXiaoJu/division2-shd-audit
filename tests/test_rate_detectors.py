@@ -1,0 +1,230 @@
+"""
+時均作戰速率偵測測試套件（每小時爆頭次數、每小時命中/擊殺、經驗速率與單日擊殺暴衝）
+"""
+
+from datetime import datetime, timedelta, timezone
+import httpx
+import pytest
+
+from src.analyzer.engine import AnalysisEngine
+from src.core.browser_auth import BrowserAuthManager
+from src.models import Platform, PlayerStats, RiskLevel
+from src.providers.ubi_provider import UbiServicesProvider
+from src.storage.cache_db import CacheDB
+
+
+def test_per_hour_telemetry_computed_fields():
+    """驗證 PlayerStats 時均衍生欄位與零時數防護"""
+    p_zero = PlayerStats(username="ZeroAgent", profile_id="z-1")
+    assert p_zero.headshots_per_hour == 0.0
+    assert p_zero.kills_per_hour == 0.0
+    assert p_zero.critical_hit_rate == 0.0
+
+    p = PlayerStats(
+        username="NormalReal",
+        profile_id="n-1",
+        total_playtime_hours=500.0,
+        npc_kills=65000,
+        weapon_hits=2500000,
+        headshot_hits=250000,
+        headshot_kills=40000,
+        critical_hits=1000000,
+        skill_kills=10000,
+        items_looted=35000,
+        xp_ow=25000000,
+    )
+    assert p.headshots_per_hour == 500.0
+    assert p.headshot_kills_per_hour == 80.0
+    assert p.kills_per_hour == 130.0
+    assert p.hits_per_hour == 5000.0
+    assert p.critical_hit_rate == 40.0
+    assert p.skill_kills_per_hour == 20.0
+    assert p.items_looted_per_hour == 70.0
+    assert p.xp_per_hour == 50000.0
+
+
+def test_headshots_per_hour_warn_and_critical():
+    """驗證每小時爆頭次數定案標準：<=699 正常(0分)、700-999 嫌疑(35分黃標)、>=1000 作弊紅線(>=85分紅標)"""
+    from src.models import FilterFlag
+
+    # 1. <= 699 /hr -> 正常 0 分
+    p_normal = PlayerStats(
+        username="NormalHS",
+        profile_id="n-hs",
+        total_playtime_hours=100.0,
+        weapon_hits=1000000,
+        headshot_hits=69900,  # 699.0 /hr
+    )
+    r_normal = AnalysisEngine.analyze(p_normal)
+    assert r_normal.scoring.total_score == 0.0
+    assert r_normal.scoring.risk_level == RiskLevel.CLEAN
+    assert r_normal.scoring.filter_tags == []
+
+    # 2. 700 - 999 /hr -> 嫌疑 35 分 + 黃色標籤
+    p_suspect = PlayerStats(
+        username="SuspectHS",
+        profile_id="w-1",
+        total_playtime_hours=100.0,
+        weapon_hits=1000000,
+        headshot_hits=85000,  # 850.0 次/小時
+    )
+    r_suspect = AnalysisEngine.analyze(p_suspect)
+    assert r_suspect.scoring.total_score == 35.0
+    assert r_suspect.scoring.risk_level == RiskLevel.WATCHLIST
+    codes_warn = [a["code"] for a in r_suspect.scoring.rate_alerts]
+    assert "HEADSHOTS_PER_HOUR_SUSPECT" in codes_warn
+    suspect_tag = next(t for t in r_suspect.scoring.filter_tags if t.flag == FilterFlag.HEADSHOT_RATE_SUSPECT)
+    assert suspect_tag.color == "yellow"
+    assert "Y8S4" in suspect_tag.badge_text
+
+    # 3. >= 1,000 /hr -> 硬紅線作弊者 (>= 85 分) + 紅色標籤
+    p_cheater = PlayerStats(
+        username="CheaterHS",
+        profile_id="c-1",
+        total_playtime_hours=100.0,
+        weapon_hits=1000000,
+        headshot_hits=100000,  # 1,000.0 次/小時
+    )
+    r_cheater = AnalysisEngine.analyze(p_cheater)
+    assert r_cheater.scoring.total_score >= 85.0
+    assert r_cheater.scoring.risk_level == RiskLevel.HIGH_RISK
+    codes_crit = [a["code"] for a in r_cheater.scoring.rate_alerts]
+    assert "HEADSHOTS_PER_HOUR_CHEATER" in codes_crit
+    cheater_tag = next(t for t in r_cheater.scoring.filter_tags if t.flag == FilterFlag.HEADSHOT_RATE_CHEATER)
+    assert cheater_tag.color == "red"
+    assert "[CHEATER_RULE]" in cheater_tag.badge_text
+
+
+def test_hits_per_hour_api_overflow_vs_real_anomaly():
+    """驗證超高命中速率但爆頭率 < 5% 時智慧判定為 API 溢位 (INFO)，排除誤判"""
+    p_overflow = PlayerStats(
+        username="OldVeteranOverflow",
+        profile_id="o-1",
+        total_playtime_hours=1000.0,
+        weapon_hits=240000000,  # 240,000 發/小時
+        headshot_hits=500000,   # 500/hr (<= 699 正常) 且 0.21% 爆頭率 (< 5%)
+    )
+    r_ov = AnalysisEngine.analyze(p_overflow)
+    alerts = {a["code"]: a for a in r_ov.scoring.rate_alerts}
+    assert "HITS_PER_HOUR_API_OVERFLOW" in alerts
+    assert alerts["HITS_PER_HOUR_API_OVERFLOW"]["level"] == "INFO"
+    assert r_ov.scoring.risk_level == RiskLevel.CLEAN
+
+
+def test_xp_per_hour_and_daily_kills_detectors():
+    """驗證每小時開放世界經驗暴衝與單日擊殺數警告"""
+    p_xp = PlayerStats(
+        username="XPExploit",
+        profile_id="x-1",
+        total_playtime_hours=50.0,
+        xp_ow=2500000000,  # 50,000,000 XP/小時
+        daily_kills=6500,
+    )
+    r_xp = AnalysisEngine.analyze(p_xp)
+    codes = [a["code"] for a in r_xp.scoring.rate_alerts]
+    assert "XP_PER_HOUR_CRITICAL" in codes
+    assert "DAILY_KILLS_SPIKE" in codes
+
+
+@pytest.mark.asyncio
+async def test_ubi_provider_extracts_extended_statscards(tmp_path, monkeypatch):
+    """驗證 UbiServicesProvider 能從 Statscards 完整擷取暴擊命中、技能擊殺、開放世界經驗與今日擊殺"""
+    db = CacheDB(db_path=str(tmp_path / "rate_cache.db"))
+    mgr = BrowserAuthManager(session_file=tmp_path / "sess.json", profile_dir=tmp_path / "prof")
+    mgr.save_session(
+        ticket="mock-ticket",
+        session_id="mock-sid",
+        expiration=(datetime.now(timezone.utc) + timedelta(hours=2)).isoformat(),
+    )
+    monkeypatch.setattr("src.core.browser_auth._browser_auth_manager", mgr)
+    monkeypatch.setattr("src.providers.ubi_provider.REQUEST_THROTTLE_SECONDS", 0.0)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v3/profiles":
+            return httpx.Response(200, json={"profiles": [{"profileId": "pid-ext", "nameOnPlatform": "ExtAgent"}]})
+        if "statscard" in request.url.path:
+            return httpx.Response(
+                200,
+                json={
+                    "Statscards": [
+                        {"statName": "TotalAbsolutePlaytime", "value": "360000"},  # 100h
+                        {"statName": "SumNpcKills", "value": "15000"},
+                        {"statName": "SumHeadShots", "value": "50000"},
+                        {"statName": "SumHits", "value": "500000"},
+                        {"statName": "SumCriticalHits", "value": "200000"},
+                        {"statName": "SumSkillKills", "value": "2500"},
+                        {"statName": "TotalXpOw", "value": "20000000"},
+                        {"statName": "npckillsperiodic", "value": "320"},
+                    ]
+                },
+            )
+        return httpx.Response(404, json={})
+
+    provider = UbiServicesProvider(cache_db=db)
+    provider._http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    try:
+        stats = await provider.get_player_stats("ExtAgent", Platform.UPLAY)
+    finally:
+        await provider.close()
+
+    assert stats.headshots_per_hour == 500.0
+    assert stats.critical_hits == 200000
+    assert stats.critical_hit_rate == 40.0
+    assert stats.skill_kills == 2500
+    assert stats.skill_kills_per_hour == 25.0
+    assert stats.xp_ow == 20000000
+    assert stats.xp_per_hour == 200000.0
+    assert stats.daily_kills == 320
+
+
+@pytest.mark.asyncio
+async def test_ubi_provider_sums_npc_pve_and_parses_stats_endpoint(tmp_path, monkeypatch):
+    """驗證 /v1/profiles/{pid}/stats 解析 SumNpcKills+SumPveKills、SumDzKills+SumPvpKills 與 headshotKills"""
+    db = CacheDB(db_path=str(tmp_path / "stats_sum.db"))
+    mgr = BrowserAuthManager(session_file=tmp_path / "sess2.json", profile_dir=tmp_path / "prof2")
+    mgr.save_session(
+        ticket="mock-ticket-2",
+        session_id="mock-sid-2",
+        expiration=(datetime.now(timezone.utc) + timedelta(hours=2)).isoformat(),
+    )
+    monkeypatch.setattr("src.core.browser_auth._browser_auth_manager", mgr)
+    monkeypatch.setattr("src.providers.ubi_provider.REQUEST_THROTTLE_SECONDS", 0.0)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v3/profiles":
+            return httpx.Response(200, json={"profiles": [{"profileId": "pid-sum", "nameOnPlatform": "LiTanGunMann_"}]})
+        if request.url.path.endswith("/stats"):
+            return httpx.Response(
+                200,
+                json={
+                    "stats": {
+                        "TotalAbsolutePlaytime": {"value": "1704415"},
+                        "SumNpcKills": {"value": "37023"},
+                        "SumPveKills": {"value": "32763"},
+                        "SumDzKills": {"value": "560"},
+                        "SumPvpKills": {"value": "2"},
+                        "SumHeadShots": {"value": "187392"},
+                        "headshotKills": {"value": "8668"},
+                        "SumHits": {"value": "1693722"},
+                        "SumCriticalHits": {"value": "750898"},
+                        "TotalXpOw": {"value": "9793095"},
+                    }
+                },
+            )
+        return httpx.Response(404, json={})
+
+    provider = UbiServicesProvider(cache_db=db)
+    provider._http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    try:
+        stats = await provider.get_player_stats("LiTanGunMann_", Platform.UPLAY)
+    finally:
+        await provider.close()
+
+    assert stats.total_playtime_hours == 473.45
+    assert stats.npc_kills == 69786
+    assert stats.pvp_kills == 562
+    assert stats.rogue_kills == 2
+    assert stats.headshot_kills == 8668
+    assert stats.headshot_hits == 187392
+    assert stats.bodyshots == 1693722 - 187392
+

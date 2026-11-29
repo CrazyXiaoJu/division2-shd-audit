@@ -1,0 +1,83 @@
+"""
+全域設定與環境變數管理（支援 local 本機與 cloud Oracle 24/7 雙模式）
+"""
+
+import os
+from dotenv import load_dotenv
+
+load_dotenv(override=False)
+
+
+def get_deploy_mode() -> str:
+    """取得部署模式：'local' (本機取票) 或 'cloud' (Oracle 24/7 公開免登入服務)"""
+    mode = os.getenv("DEPLOY_MODE", "local").strip().lower()
+    return "cloud" if mode == "cloud" else "local"
+
+
+def is_cloud_mode() -> bool:
+    """是否處於雲端公開免登入模式 (DEPLOY_MODE=cloud)"""
+    return get_deploy_mode() == "cloud"
+
+
+def get_admin_sync_key() -> str:
+    """取得雲端管理員同步與管理金鑰"""
+    return os.getenv("ADMIN_SYNC_KEY", "").strip()
+
+
+def get_cloud_sync_url() -> str:
+    """取得本機推送憑證的目標 Oracle 雲端網址"""
+    return os.getenv("CLOUD_SYNC_URL", "").strip().rstrip("/")
+
+
+def get_cache_ttl_minutes() -> int:
+    """取得快取 TTL（分鐘）：優先讀 CACHE_TTL_HOURS (預設 12 小時 = 720 分鐘)"""
+    hours_env = os.getenv("CACHE_TTL_HOURS", "").strip()
+    if hours_env:
+        try:
+            return max(1, int(float(hours_env) * 60))
+        except ValueError:
+            pass
+    mins_env = os.getenv("CACHE_TTL_MINUTES", "").strip()
+    if mins_env:
+        try:
+            return max(1, int(mins_env))
+        except ValueError:
+            pass
+    return 12 * 60
+
+
+def get_outbound_min_interval_seconds() -> float:
+    """取得全域對 Ubisoft API 出站最小間隔秒數（預設 3.0 秒）"""
+    val = os.getenv("UBI_OUTBOUND_MIN_INTERVAL_SECONDS", "").strip()
+    if val:
+        try:
+            return max(0.0, float(val))
+        except ValueError:
+            pass
+    return float(os.getenv("REQUEST_THROTTLE_SECONDS", "3.0"))
+
+
+def get_ip_rate_limit_per_minute() -> int:
+    """單一 IP 每分鐘未命中快取之最大新查詢次數（預設 10）"""
+    try:
+        return max(1, int(os.getenv("IP_RATE_LIMIT_PER_MINUTE", "10")))
+    except ValueError:
+        return 10
+
+
+def get_batch_max_ids_cloud() -> int:
+    """雲端模式下單次批次掃描最大 ID 數量（預設 15）"""
+    try:
+        return max(1, int(os.getenv("BATCH_MAX_IDS_CLOUD", "15")))
+    except ValueError:
+        return 15
+
+
+# 向下相容模組層級常數
+CACHE_TTL_HOURS = int(os.getenv("CACHE_TTL_HOURS", "12"))
+CACHE_TTL_MINUTES = get_cache_ttl_minutes()
+CACHE_DB_PATH = os.getenv("CACHE_DB_PATH", "shd_cache.db")
+AUTH_CIRCUIT_TIMEOUT_MINUTES = int(os.getenv("AUTH_CIRCUIT_TIMEOUT_MINUTES", "60"))
+QUERY_CIRCUIT_TIMEOUT_MINUTES = int(os.getenv("QUERY_CIRCUIT_TIMEOUT_MINUTES", "15"))
+REQUEST_THROTTLE_SECONDS = get_outbound_min_interval_seconds()
+DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "")

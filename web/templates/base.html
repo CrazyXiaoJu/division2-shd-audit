@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}《全境封鎖 2》特工數據稽核系統 (SHD-Audit){% endblock %}</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        shd: {
+                            50: '#fff7ed',
+                            100: '#ffedd5',
+                            500: '#f97316',
+                            600: '#ea580c',
+                            700: '#c2410c',
+                            dark: '#0a0d14',
+                            card: '#111827',
+                            border: '#1f2937',
+                            hover: '#1e293b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #0a0d14;
+            color: #e2e8f0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        /* 戰術網格背景微光效果 */
+        .bg-grid-pattern {
+            background-image: radial-gradient(rgba(249, 115, 22, 0.08) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        /* 自訂滾動條 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #f97316;
+        }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body class="min-h-screen bg-grid-pattern flex flex-col justify-between">
+    <!-- 頂部戰術導航欄 -->
+    <nav class="border-b border-gray-800 bg-[#0d121f]/90 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
+                        <i class="fa-solid fa-crosshairs text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <span class="text-lg font-black tracking-wider text-white">SHD<span class="text-orange-500">·AUDIT</span></span>
+                        <span class="text-[10px] block text-gray-400 -mt-1 font-mono tracking-widest">DIVISION 2 DATA AUDITOR</span>
+                    </div>
+                </div>
+
+                <!-- 導航連結 -->
+                <div class="flex items-center space-x-1 sm:space-x-3 font-medium text-sm">
+                    <a href="/" class="px-3 py-2 rounded-md transition-colors flex items-center space-x-1.5 {% if active_page == 'single' %}bg-orange-500/10 text-orange-400 border border-orange-500/30{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
+                        <i class="fa-solid fa-user-secret text-xs"></i>
+                        <span>單人稽核</span>
+                    </a>
+                    <a href="/batch" class="px-3 py-2 rounded-md transition-colors flex items-center space-x-1.5 {% if active_page == 'batch' %}bg-orange-500/10 text-orange-400 border border-orange-500/30{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
+                        <i class="fa-solid fa-list-check text-xs"></i>
+                        <span>批次掃描</span>
+                    </a>
+                    {% if not is_cloud or is_admin %}
+                    <a href="/auth" id="nav-auth-link" class="px-3 py-2 rounded-md transition-colors flex items-center space-x-1.5 {% if active_page == 'auth' %}bg-orange-500/10 text-orange-400 border border-orange-500/30{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
+                        <i class="fa-solid fa-shield-halved text-xs text-orange-400"></i>
+                        <span>本機驗證</span>
+                        <span id="nav-auth-dot" class="w-2 h-2 rounded-full bg-gray-500 inline-block ml-0.5"></span>
+                    </a>
+                    {% endif %}
+                    <a href="/weights" class="px-3 py-2 rounded-md transition-colors flex items-center space-x-1.5 {% if active_page == 'weights' %}bg-orange-500/10 text-orange-400 border border-orange-500/30{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
+                        <i class="fa-solid fa-sliders text-xs"></i>
+                        <span>權重設定</span>
+                    </a>
+                </div>
+
+                <!-- 模式提示與本機驗證小指示 -->
+                <div class="hidden md:flex items-center space-x-3 text-xs font-mono">
+                    {% if is_cloud and not is_admin %}
+                    <div id="nav-auth-pill" class="px-2.5 py-1 rounded-full border border-gray-800 bg-gray-900/80 text-gray-400 transition flex items-center space-x-1.5">
+                        <span id="nav-auth-indicator" class="w-2 h-2 rounded-full bg-gray-500"></span>
+                        <span id="nav-auth-text">檢測公開服務中...</span>
+                    </div>
+                    {% else %}
+                    <a href="/auth" id="nav-auth-pill" class="px-2.5 py-1 rounded-full border border-gray-800 bg-gray-900/80 text-gray-400 hover:border-gray-700 transition flex items-center space-x-1.5">
+                        <span id="nav-auth-indicator" class="w-2 h-2 rounded-full bg-gray-500"></span>
+                        <span id="nav-auth-text">檢測憑證中...</span>
+                    </a>
+                    {% endif %}
+                    <span class="text-gray-600">|</span>
+                    <div class="flex items-center space-x-1.5 text-gray-400">
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span>{{ 'Oracle 24/7 Cloud' if is_cloud else '127.0.0.1' }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        <div id="cloud-maintenance-banner" class="{% if not (is_cloud and cloud_maintenance) %}hidden {% endif %}mb-6 p-4 rounded-2xl bg-amber-950/50 border border-amber-600/60 text-amber-200 text-xs flex flex-wrap items-center justify-between gap-3 shadow-lg">
+            <div class="flex items-center space-x-3">
+                <i class="fa-solid fa-triangle-exclamation text-amber-400 text-base"></i>
+                <div>
+                    <div class="font-bold text-sm text-amber-100">系統憑證維護中（目前僅提供歷史快取查詢）</div>
+                    <div class="text-amber-200/80 mt-0.5">雲端官方授權憑證目前尚未同步或已過期，已查詢過之特工仍可直接讀取歷史快取，或切換「離線 Mock 模式」測試模擬報告。</div>
+                </div>
+            </div>
+        </div>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="border-t border-gray-800/80 bg-[#080b12] py-6 text-center text-xs text-gray-500">
+        <div class="max-w-7xl mx-auto px-4 space-y-1">
+            <p class="font-mono text-gray-400">※ 本工具為第三方統計數據分析，僅供社群異常風險提醒，不作為直接停權依據。</p>
+            <p>The Division 2 SHD Audit Tool · Powered by FastAPI & Ubisoft Services Client</p>
+        </div>
+    </footer>
+
+    <!-- Toast 提示組件 -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 px-4 py-3 rounded-lg shadow-xl text-sm font-medium flex items-center space-x-2 border bg-gray-900 text-white border-gray-700">
+        <span id="toast-icon"></span>
+        <span id="toast-msg"></span>
+    </div>
+
+    <script>
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const msgEl = document.getElementById('toast-msg');
+            msgEl.textContent = msg;
+
+            if (type === 'success') {
+                toast.className = "fixed bottom-6 right-6 z-50 transform transition-all duration-300 px-4 py-3 rounded-lg shadow-xl text-sm font-medium flex items-center space-x-2 border bg-emerald-950/90 text-emerald-200 border-emerald-700";
+                icon.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i>';
+            } else if (type === 'error') {
+                toast.className = "fixed bottom-6 right-6 z-50 transform transition-all duration-300 px-4 py-3 rounded-lg shadow-xl text-sm font-medium flex items-center space-x-2 border bg-red-950/90 text-red-200 border-red-700";
+                icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i>';
+            } else {
+                toast.className = "fixed bottom-6 right-6 z-50 transform transition-all duration-300 px-4 py-3 rounded-lg shadow-xl text-sm font-medium flex items-center space-x-2 border bg-gray-900 text-white border-gray-700";
+                icon.innerHTML = '<i class="fa-solid fa-info-circle text-orange-400"></i>';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // 全域導覽列憑證狀態更新
+        async function updateNavAuthBadge() {
+            try {
+                const resp = await fetch('/api/auth/status');
+                const data = await resp.json();
+                const dot = document.getElementById('nav-auth-dot');
+                const indicator = document.getElementById('nav-auth-indicator');
+                const text = document.getElementById('nav-auth-text');
+                const banner = document.getElementById('cloud-maintenance-banner');
+                if (banner) {
+                    if (data.deploy_mode === 'cloud' && data.cloud_maintenance) {
+                        banner.classList.remove('hidden');
+                    } else {
+                        banner.classList.add('hidden');
+                    }
+                }
+                if (!indicator || !text) return;
+
+                if (data.deploy_mode === 'cloud') {
+                    if (data.cloud_maintenance) {
+                        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block ml-0.5';
+                        indicator.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                        text.textContent = '憑證維護中 (歷史快取)';
+                        text.className = 'text-amber-300 font-bold';
+                    } else if (data.is_authenticated) {
+                        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block ml-0.5 shadow-sm shadow-emerald-500/50';
+                        indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-500/50';
+                        text.textContent = '公開免登入模式 (就緒)';
+                        text.className = 'text-emerald-300 font-bold';
+                    }
+                    return;
+                }
+
+                if (!dot) return;
+
+                if (data.is_authenticated) {
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block ml-0.5 shadow-sm shadow-emerald-500/50';
+                    indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-500/50';
+                    text.textContent = data.service_account_configured ? '服務小號就緒 (免登入)' : '官方連線就緒';
+                    text.className = 'text-emerald-300 font-bold';
+                } else if (data.service_account_configured) {
+                    dot.className = 'w-2 h-2 rounded-full bg-cyan-400 inline-block ml-0.5 shadow-sm shadow-cyan-500/50';
+                    indicator.className = 'w-2 h-2 rounded-full bg-cyan-400 shadow-sm shadow-cyan-500/50';
+                    text.textContent = '服務小號待命 (自動取票)';
+                    text.className = 'text-cyan-300 font-bold';
+                } else if (data.is_running) {
+                    dot.className = 'w-2 h-2 rounded-full bg-orange-400 inline-block ml-0.5 animate-ping';
+                    indicator.className = 'w-2 h-2 rounded-full bg-orange-400 animate-ping';
+                    text.textContent = '登入驗證中';
+                    text.className = 'text-orange-300';
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full bg-gray-500 inline-block ml-0.5';
+                    indicator.className = 'w-2 h-2 rounded-full bg-amber-500/60';
+                    text.textContent = '尚未驗證 (前往登入)';
+                    text.className = 'text-amber-400/90';
+                }
+            } catch (e) {}
+        }
+        document.addEventListener('DOMContentLoaded', updateNavAuthBadge);
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

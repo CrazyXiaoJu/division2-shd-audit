@@ -1,0 +1,876 @@
+{% extends "base.html" %}
+
+{% block title %}特工單人數據稽核 - SHD-Audit{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- 搜尋與快速填入區 -->
+    <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 shadow-2xl backdrop-blur relative overflow-hidden">
+        <div class="absolute -right-16 -top-16 w-48 h-48 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="max-w-3xl">
+            <h1 class="text-2xl font-black text-white tracking-wide flex items-center space-x-2">
+                <i class="fa-solid fa-satellite-dish text-orange-500 text-xl"></i>
+                <span>特工戰績查詢與三軌/四軌異常稽核</span>
+            </h1>
+            <p class="text-sm text-gray-400 mt-1">直連 Ubisoft Connect 後端獲取特工即時數據，執行毒性暗區過濾、爆頭倒掛校準與客觀四軌道加權計算。</p>
+        </div>
+
+        <form id="audit-form" class="mt-6 flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-grow">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                    <i class="fa-solid fa-user text-sm"></i>
+                </div>
+                <input type="text" id="username" name="username" required placeholder="輸入特工名稱（例如: focus_0571、LiTanGunMann_）"
+                    class="w-full pl-10 pr-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 text-sm transition">
+            </div>
+
+            <div class="relative w-full sm:w-44">
+                <select id="platform" name="platform"
+                    class="w-full px-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white text-sm focus:outline-none focus:border-orange-500 transition appearance-none cursor-pointer">
+                    <option value="uplay" selected>PC (Ubisoft)</option>
+                    <option value="psn">PlayStation (PSN)</option>
+                    <option value="xbl">Xbox Live (XBL)</option>
+                </select>
+                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-400">
+                    <i class="fa-solid fa-chevron-down text-xs"></i>
+                </div>
+            </div>
+
+            <div class="relative w-full sm:w-56">
+                <select id="mode" name="mode"
+                    class="w-full px-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white text-sm focus:outline-none focus:border-orange-500 transition appearance-none cursor-pointer">
+                    <option value="auto" selected>自動 (測試案例優先離線)</option>
+                    <option value="mock">離線 Mock 模式 (免帳密)</option>
+                    <option value="live">{{ 'Ubisoft 直連 (雲端公開 / 快取)' if is_cloud else 'Ubisoft 直連 (自動授權 / 小號)' }}</option>
+                </select>
+                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-400">
+                    <i class="fa-solid fa-chevron-down text-xs"></i>
+                </div>
+            </div>
+
+            <button type="submit" id="btn-submit"
+                class="px-6 py-3 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold text-sm rounded-xl transition shadow-lg shadow-orange-500/20 flex items-center justify-center space-x-2 whitespace-nowrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <span>立即稽核</span>
+            </button>
+        </form>
+
+        <!-- 快速測試按鈕標籤 -->
+        <div class="mt-4 flex flex-wrap items-center gap-2 text-xs text-gray-400">
+            <span class="font-mono text-gray-500">快速填入測試案例:</span>
+            <button type="button" onclick="fillTest('focus_0571')" class="px-2.5 py-1 bg-gray-800/80 hover:bg-orange-500/20 hover:text-orange-400 border border-gray-700 rounded-md transition font-mono">focus_0571 (實測毒區+爆頭倒掛)</button>
+            <button type="button" onclick="fillTest('LiTanGunMann_')" class="px-2.5 py-1 bg-gray-800/80 hover:bg-orange-500/20 hover:text-orange-400 border border-gray-700 rounded-md transition font-mono">LiTanGunMann_ (實測毒區過濾)</button>
+            <button type="button" onclick="fillTest('normal_agent')" class="px-2.5 py-1 bg-gray-800/80 hover:bg-emerald-500/20 hover:text-emerald-400 border border-gray-700 rounded-md transition font-mono">normal_agent (正常特工)</button>
+            <button type="button" onclick="fillTest('xp_exploiter')" class="px-2.5 py-1 bg-gray-800/80 hover:bg-amber-500/20 hover:text-amber-400 border border-gray-700 rounded-md transition font-mono">xp_exploiter (進度異常)</button>
+            <button type="button" onclick="fillTest('aimbot_suspect')" class="px-2.5 py-1 bg-gray-800/80 hover:bg-red-500/20 hover:text-red-400 border border-gray-700 rounded-md transition font-mono">aimbot_suspect (自瞄樣本)</button>
+        </div>
+
+        <div class="mt-3 pt-3 border-t border-gray-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">
+            <div class="flex items-center space-x-1.5 text-gray-400">
+                <i class="fa-solid fa-circle-info text-amber-500/80"></i>
+                {% if is_cloud and not is_admin %}
+                <span>公開免登入查詢已啟用 · 資料預設快取 <b>12 小時</b>；測試樣本可在「離線 Mock 模式」立即預覽。</span>
+                {% else %}
+                <span>離線 Mock 模式支援輸入<b>任意特工名稱</b>（自動生成模擬數據）；真實官方模式請先完成本機驗證。</span>
+                {% endif %}
+            </div>
+            {% if not is_cloud or is_admin %}
+            <a href="/auth" class="text-xs text-orange-400 hover:text-orange-300 transition flex items-center space-x-1 font-mono font-bold">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span>開啟官方瀏覽器驗證 (/auth) ➔</span>
+            </a>
+            {% else %}
+            <span class="text-xs text-emerald-400 font-mono font-bold flex items-center space-x-1">
+                <i class="fa-solid fa-globe"></i>
+                <span>Oracle 24/7 免登入雲端版</span>
+            </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- 手動注入 Token 模態框 / 折疊面板 -->
+    <div id="token-modal" class="hidden bg-gray-900 border border-orange-500/40 rounded-2xl p-6 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+            <h3 class="text-base font-bold text-white flex items-center space-x-2">
+                <i class="fa-solid fa-key text-orange-400"></i>
+                <span>手動匯入 Ubisoft Session Ticket（直接繞過 DataDome 阻擋）</span>
+            </h3>
+            <button type="button" onclick="toggleTokenModal()" class="text-gray-400 hover:text-white text-sm">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <p class="text-xs text-gray-400 leading-relaxed">
+            當 Ubisoft 直連登入端點因 DataDome 人機驗證觸發 403 熔斷時，可透過瀏覽器登入
+            <a href="https://ubisoftconnect.com" target="_blank" class="text-orange-400 underline">Ubisoft 官網</a>，
+            從 DevTools (F12) Network 抓取現成的 <code class="text-gray-200">ticket</code>，貼入此處即可直接調用戰績查詢端點，完全免受登入端點風控阻礙！
+        </p>
+        <div class="space-y-3">
+            <div>
+                <label class="block text-xs font-mono text-gray-300 mb-1">Ubisoft Ticket (必要):</label>
+                <input type="text" id="manual-ticket" placeholder="貼入 ticket 字串（例如: c3BlY2lmaWMgdGlja2V0...）"
+                    class="w-full px-3.5 py-2.5 bg-[#090d16] border border-gray-700 rounded-xl text-white text-xs font-mono focus:outline-none focus:border-orange-500">
+            </div>
+            <div>
+                <label class="block text-xs font-mono text-gray-300 mb-1">Session ID (選填):</label>
+                <input type="text" id="manual-session-id" placeholder="選填 sessionId (可留空)"
+                    class="w-full px-3.5 py-2.5 bg-[#090d16] border border-gray-700 rounded-xl text-white text-xs font-mono focus:outline-none focus:border-orange-500">
+            </div>
+            <div class="flex items-center justify-end space-x-3 pt-2">
+                <button type="button" onclick="toggleTokenModal()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-xs font-bold transition">取消</button>
+                <button type="button" onclick="submitManualToken()" class="px-5 py-2 bg-orange-600 hover:bg-orange-500 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1.5 shadow-md">
+                    <i class="fa-solid fa-check"></i>
+                    <span>保存 Token 並重設熔斷</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 載入中骨架畫面 -->
+    <div id="loading-state" class="hidden text-center py-16 space-y-4">
+        <div class="inline-block w-12 h-12 border-4 border-orange-500/20 border-t-orange-500 rounded-full animate-spin"></div>
+        <p class="text-sm font-mono text-gray-400 tracking-wider">CONNECTING TO SHD MAINFRAME... AUDITING AGENT DATA</p>
+    </div>
+
+    <!-- 錯誤提示 -->
+    <div id="error-alert" class="hidden p-4 rounded-xl border border-red-800/60 bg-red-950/40 text-red-300 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+        <div class="flex items-start space-x-3">
+            <i class="fa-solid fa-triangle-exclamation text-red-400 text-lg mt-0.5"></i>
+            <div class="space-y-1">
+                <h4 class="font-bold flex items-center space-x-2">
+                    <span>查詢失敗</span>
+                    <span id="error-badge" class="px-2 py-0.5 text-[10px] rounded bg-red-900/60 text-red-200 border border-red-700 font-mono">ERROR</span>
+                </h4>
+                <p id="error-message" class="text-xs text-red-300/80 leading-relaxed"></p>
+            </div>
+        </div>
+        <div id="btn-reset-cb-container" class="flex-shrink-0 flex items-center space-x-2">
+            <button type="button" onclick="switchToMockAndRetry()"
+                class="px-3.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 border border-gray-700">
+                <i class="fa-solid fa-bolt text-amber-400"></i>
+                <span>改用離線 Mock 模式</span>
+            </button>
+            <button type="button" onclick="resetCircuitBreaker()"
+                class="px-3.5 py-1.5 bg-red-800 hover:bg-red-700 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1.5 shadow-md">
+                <i class="fa-solid fa-arrows-rotate"></i>
+                <span>立即解除熔斷鎖定</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 稽核報告展示區塊 -->
+    <div id="report-container" class="hidden space-y-6">
+        <!-- 特工標題與操作按鈕 -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-gray-900/60 p-5 rounded-2xl border border-gray-800">
+            <div class="space-y-1">
+                <div class="flex items-center space-x-3">
+                    <h2 id="agent-username" class="text-2xl font-black text-white"></h2>
+                    <span id="agent-platform" class="px-2 py-0.5 text-xs font-mono font-bold uppercase rounded bg-gray-800 text-gray-300 border border-gray-700"></span>
+                    <span id="badge-simulated" class="hidden px-2.5 py-0.5 text-xs font-bold rounded-md bg-purple-950/80 text-purple-300 border border-purple-700/60 font-mono flex items-center space-x-1">
+                        <i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i>
+                        <span>離線動態模擬特工</span>
+                    </span>
+                    <span id="badge-risk" class="px-3 py-1 text-xs font-bold rounded-full font-mono"></span>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-xs text-gray-400 font-mono">
+                    <span>Profile ID: <span id="agent-profile-id" class="text-gray-300"></span></span>
+                    <span id="agent-history-box" class="hidden">曾用名: <span id="agent-history" class="text-amber-400"></span></span>
+                    <span id="agent-cache-box">快取狀態: <span id="agent-cache" class="text-gray-400"></span></span>
+                </div>
+            </div>
+
+            <!-- 一鍵複製 Discord 按鈕 -->
+            <button type="button" onclick="copyDiscordReport()"
+                class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-2 shadow-lg shadow-indigo-600/20 whitespace-nowrap">
+                <i class="fa-brands fa-discord text-sm"></i>
+                <span>複製 Discord Markdown 報告</span>
+            </button>
+        </div>
+
+        <!-- 獨立防誤判標籤區塊 -->
+        <div id="filter-tags-container" class="hidden space-y-2"></div>
+
+        <!-- 儀表板與四軌道得分卡片 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 左側：總風險分數儀表卡片 -->
+            <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 flex flex-col items-center justify-center text-center relative">
+                <span class="text-xs font-mono text-gray-400 tracking-widest uppercase">OVERALL RISK SCORE</span>
+                <div class="relative w-44 h-44 my-4 flex items-center justify-center">
+                    <canvas id="scoreChart"></canvas>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <span id="chart-score" class="text-4xl font-black text-white">0</span>
+                        <span class="text-[10px] text-gray-400 font-mono">/ 100 POINTS</span>
+                    </div>
+                </div>
+                <div id="risk-description" class="text-xs text-gray-400 mt-1 max-w-xs font-medium"></div>
+            </div>
+
+            <!-- 右側：四軌道評分明細 (佔 2 欄) -->
+            <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4" id="tracks-cards">
+                <!-- 動態注入 4 張卡片 -->
+            </div>
+        </div>
+
+        <!-- ⚡ 時均戰鬥速率與效率監測 -->
+        <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 shadow-xl space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-800 pb-3">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-gauge-high text-cyan-400"></i>
+                    <h3 class="font-bold text-white text-sm tracking-wide">時均戰鬥速率與效率監測 (Per-Hour Telemetry)</h3>
+                </div>
+                <span class="text-[11px] font-mono text-gray-400">偵測每小時爆頭次數、每小時命中/擊殺、暴擊率與單日爆衝</span>
+            </div>
+
+            <!-- 時均速率警報條 -->
+            <div id="rate-alerts-container" class="hidden space-y-2"></div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 text-xs font-mono">
+                <div class="bg-[#090d16] p-4 rounded-xl border border-gray-800/80 space-y-1">
+                    <div class="text-gray-400 flex items-center justify-between">
+                        <span>每小時爆頭次數</span>
+                        <span id="badge-hs-ph" class="px-1.5 py-0.5 text-[10px] rounded bg-gray-800 text-gray-300">NORMAL</span>
+                    </div>
+                    <div id="rate-hs-ph" class="text-xl font-black text-white">0.0 <span class="text-[11px] font-normal text-gray-400">/h</span></div>
+                    <div id="rate-hsk-ph" class="text-[11px] text-gray-500">爆頭擊殺: 0.0 /h</div>
+                </div>
+
+                <div class="bg-[#090d16] p-4 rounded-xl border border-gray-800/80 space-y-1">
+                    <div class="text-gray-400 flex items-center justify-between">
+                        <span>每小時 NPC 擊殺</span>
+                        <i class="fa-solid fa-skull text-orange-400/70"></i>
+                    </div>
+                    <div id="rate-kills-ph" class="text-xl font-black text-white">0.0 <span class="text-[11px] font-normal text-gray-400">/h</span></div>
+                    <div id="rate-daily-kills" class="text-[11px] text-gray-500">今日擊殺: 0 殺</div>
+                </div>
+
+                <div class="bg-[#090d16] p-4 rounded-xl border border-gray-800/80 space-y-1">
+                    <div class="text-gray-400 flex items-center justify-between">
+                        <span>每小時武器命中</span>
+                        <i class="fa-solid fa-bullseye text-cyan-400/70"></i>
+                    </div>
+                    <div id="rate-hits-ph" class="text-xl font-black text-white">0.0 <span class="text-[11px] font-normal text-gray-400">/h</span></div>
+                    <div id="rate-crit-rate" class="text-[11px] text-gray-500">暴擊率: 0.0%</div>
+                </div>
+
+                <div class="bg-[#090d16] p-4 rounded-xl border border-gray-800/80 space-y-1">
+                    <div class="text-gray-400 flex items-center justify-between">
+                        <span>拾取 / 技能 / 經驗速率</span>
+                        <i class="fa-solid fa-bolt text-amber-400/70"></i>
+                    </div>
+                    <div id="rate-xp-ph" class="text-xl font-black text-white">0 <span class="text-[11px] font-normal text-gray-400">XP/h</span></div>
+                    <div id="rate-loot-skill" class="text-[11px] text-gray-500">拾取: 0.0/h ｜ 技能殺: 0.0/h</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 關鍵戰績原始對照表 -->
+        <div class="bg-gray-900/80 border border-gray-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="px-6 py-4 border-b border-gray-800 flex items-center justify-between">
+                <h3 class="font-bold text-white text-sm flex items-center space-x-2">
+                    <i class="fa-solid fa-table-cells text-orange-500"></i>
+                    <span>特工核心戰績原始對照表</span>
+                </h3>
+                <span class="text-xs font-mono text-gray-500">RAW TELEMETRY</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                    <tbody class="divide-y divide-gray-800/80 text-gray-300">
+                        <tr class="hover:bg-gray-800/30">
+                            <td class="px-6 py-3 font-medium text-gray-400">SHD 手錶等級</td>
+                            <td id="stat-shd" class="px-6 py-3 font-mono font-bold text-white"></td>
+                            <td class="px-6 py-3 font-medium text-gray-400">功勳分數</td>
+                            <td id="stat-commendation" class="px-6 py-3 font-mono text-white"></td>
+                        </tr>
+                        <tr class="hover:bg-gray-800/30">
+                            <td class="px-6 py-3 font-medium text-gray-400">總遊玩時數</td>
+                            <td id="stat-total-time" class="px-6 py-3 font-mono text-white"></td>
+                            <td class="px-6 py-3 font-medium text-gray-400">PvE / 暗區時數</td>
+                            <td id="stat-split-time" class="px-6 py-3 font-mono text-white"></td>
+                        </tr>
+                        <tr class="hover:bg-gray-800/30">
+                            <td class="px-6 py-3 font-medium text-gray-400">NPC 擊殺數</td>
+                            <td id="stat-npc-kills" class="px-6 py-3 font-mono text-white"></td>
+                            <td class="px-6 py-3 font-medium text-gray-400">PvP 擊殺數 (暗區/衝突)</td>
+                            <td id="stat-pvp-kills" class="px-6 py-3 font-mono text-white"></td>
+                        </tr>
+                        <tr class="hover:bg-gray-800/30">
+                            <td class="px-6 py-3 font-medium text-gray-400">暗區經驗 (DZ XP)</td>
+                            <td id="stat-dz-xp" class="px-6 py-3 font-mono text-white"></td>
+                            <td class="px-6 py-3 font-medium text-gray-400">DZ XP / PvP Kill 比值</td>
+                            <td id="stat-dz-ratio" class="px-6 py-3 font-mono text-white"></td>
+                        </tr>
+                        <tr class="hover:bg-gray-800/30">
+                            <td class="px-6 py-3 font-medium text-gray-400">爆頭擊殺數</td>
+                            <td id="stat-hsk" class="px-6 py-3 font-mono text-white"></td>
+                            <td class="px-6 py-3 font-medium text-gray-400">爆頭擊殺佔總擊殺比</td>
+                            <td id="stat-hsk-ratio" class="px-6 py-3 font-mono text-white"></td>
+                        </tr>
+                        <tr class="hover:bg-gray-800/30">
+                            <td class="px-6 py-3 font-medium text-gray-400">武器總命中數</td>
+                            <td id="stat-weapon-hits" class="px-6 py-3 font-mono text-white"></td>
+                            <td class="px-6 py-3 font-medium text-gray-400">真實爆頭命中率 (Hit Rate)</td>
+                            <td id="stat-real-hs-rate" class="px-6 py-3 font-mono font-bold text-orange-400"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 🔍 原始 API 回傳 JSON 與權重對照檢視器 -->
+        <div class="bg-gray-900/80 border border-gray-800 rounded-2xl overflow-hidden shadow-xl">
+            <button type="button" onclick="toggleRawInspector()"
+                class="w-full p-5 text-left flex items-center justify-between hover:bg-gray-800/40 transition">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/30 flex items-center justify-center text-orange-400">
+                        <i class="fa-solid fa-code text-sm"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-white tracking-wide">🔍 原始 API 回傳 JSON 與權重對照檢視器</h3>
+                        <p class="text-xs text-gray-400">完整呈現 Ubisoft 後端原始統計欄位與數值，對照四軌道與防誤判過濾器算式</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-2 text-xs font-mono text-gray-400">
+                    <span id="raw-badge-text">點擊展開對照檢視</span>
+                    <i id="raw-chevron" class="fa-solid fa-chevron-down text-xs transition-transform duration-200"></i>
+                </div>
+            </button>
+
+            <div id="raw-inspector-box" class="hidden p-6 border-t border-gray-800 space-y-6 bg-[#080c14]">
+                <!-- 欄位映射對照表 -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-bold font-mono text-gray-300 flex items-center space-x-1.5">
+                            <i class="fa-solid fa-table-list text-orange-400"></i>
+                            <span>原始統計欄位 ➔ 軌道與過濾器映射對照</span>
+                        </h4>
+                        <span class="text-[11px] text-gray-500 font-mono">100% 透明無黑箱</span>
+                    </div>
+                    <div class="overflow-x-auto rounded-xl border border-gray-800">
+                        <table class="w-full text-xs text-left font-mono">
+                            <thead class="bg-[#0e1422] text-gray-400 border-b border-gray-800">
+                                <tr>
+                                    <th class="px-4 py-2.5">欄位項目</th>
+                                    <th class="px-4 py-2.5">API 原始鍵名 (Source)</th>
+                                    <th class="px-4 py-2.5 text-right">解析特工數值</th>
+                                    <th class="px-4 py-2.5">對應分析模型 / 軌道</th>
+                                </tr>
+                            </thead>
+                            <tbody id="raw-mapping-tbody" class="divide-y divide-gray-800/60 bg-gray-900/40 text-gray-300">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 原始 JSON 檢視器 -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-bold font-mono text-gray-300 flex items-center space-x-1.5">
+                            <i class="fa-solid fa-file-code text-orange-400"></i>
+                            <span>原始 API Payload (JSON)</span>
+                        </h4>
+                        <button type="button" onclick="copyRawJson()" class="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded text-[11px] font-mono transition flex items-center space-x-1 border border-gray-700">
+                            <i class="fa-regular fa-copy"></i>
+                            <span>複製原始 JSON</span>
+                        </button>
+                    </div>
+                    <pre id="raw-json-code" class="bg-[#05080f] p-4 rounded-xl text-xs font-mono text-emerald-400 overflow-x-auto max-h-96 border border-gray-800/90 leading-relaxed"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const IS_CLOUD = {{ 'true' if is_cloud else 'false' }};
+    let currentReport = null;
+    let scoreChartInstance = null;
+
+    function fillTest(name) {
+        document.getElementById('username').value = name;
+        document.getElementById('mode').value = 'mock'; // 測試案例優先採用 Mock 模式
+        document.getElementById('audit-form').dispatchEvent(new Event('submit'));
+    }
+
+    async function resetCircuitBreaker() {
+        try {
+            const resp = await fetch('/api/circuit-breaker/reset', { method: 'POST' });
+            const data = await resp.json();
+            if (resp.ok) {
+                showToast('熔斷保護已重設，已恢復正常連線！', 'success');
+                document.getElementById('error-alert').classList.add('hidden');
+            } else {
+                showToast('解除失敗: ' + (data.detail || '未知錯誤'), 'error');
+            }
+        } catch (e) {
+            showToast('網路連線失敗: ' + e.message, 'error');
+        }
+    }
+
+    function switchToMockAndRetry() {
+        document.getElementById('mode').value = 'mock';
+        document.getElementById('audit-form').dispatchEvent(new Event('submit'));
+    }
+
+    function switchToLiveAndRetry() {
+        document.getElementById('mode').value = 'live';
+        document.getElementById('audit-form').dispatchEvent(new Event('submit'));
+    }
+
+    function toggleTokenModal() {
+        const modal = document.getElementById('token-modal');
+        modal.classList.toggle('hidden');
+    }
+
+    async function submitManualToken() {
+        const ticket = document.getElementById('manual-ticket').value.trim();
+        const sessionId = document.getElementById('manual-session-id').value.trim();
+        if (!ticket) {
+            showToast('請輸入有效的 Ubisoft Ticket！', 'error');
+            return;
+        }
+
+        try {
+            const resp = await fetch('/api/session/token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ticket, session_id: sessionId })
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+                showToast(data.message, 'success');
+                toggleTokenModal();
+                document.getElementById('error-alert').classList.add('hidden');
+            } else {
+                showToast('保存失敗: ' + (data.detail || '未知錯誤'), 'error');
+            }
+        } catch (e) {
+            showToast('網路連線失敗: ' + e.message, 'error');
+        }
+    }
+
+    document.getElementById('audit-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('username').value.trim();
+        const platform = document.getElementById('platform').value;
+        const mode = document.getElementById('mode').value;
+
+        if (!username) return;
+
+        // UI 狀態切換
+        document.getElementById('loading-state').classList.remove('hidden');
+        document.getElementById('error-alert').classList.add('hidden');
+        document.getElementById('report-container').classList.add('hidden');
+
+        let respStatus = 0;
+        try {
+            const resp = await fetch('/api/audit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, platform, mode })
+            });
+            respStatus = resp.status;
+
+            const data = await resp.json();
+
+            if (!resp.ok) {
+                throw new Error(data.detail || '查詢過程發生錯誤');
+            }
+
+            currentReport = data;
+            renderReport(data);
+        } catch (err) {
+            document.getElementById('error-message').textContent = err.message;
+            document.getElementById('error-alert').classList.remove('hidden');
+
+            const isMaintenance = (respStatus === 503) || err.message.includes('系統憑證維護中');
+            const isAuthNeeded = !isMaintenance && (err.message.includes('尚未完成 Ubisoft 官方驗證') || err.message.includes('401') || err.message.includes('授權憑證已失效'));
+            const isLocked = err.message.includes('熔斷保護') || err.message.includes('403') || err.message.includes('429');
+            const currentMode = document.getElementById('mode').value;
+            const btnContainer = document.getElementById('btn-reset-cb-container');
+
+            let buttonsHtml = '';
+            if (isAuthNeeded && !IS_CLOUD) {
+                buttonsHtml += `
+                    <a href="/auth"
+                        class="px-3.5 py-1.5 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1.5 shadow-md">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <span>前往【本機驗證 (/auth)】一鍵登入</span>
+                    </a>
+                `;
+            }
+
+            if (currentMode !== 'mock') {
+                buttonsHtml += `
+                    <button type="button" onclick="switchToMockAndRetry()"
+                        class="px-3.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-amber-300 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 border border-amber-600/40">
+                        <i class="fa-solid fa-bolt text-amber-400"></i>
+                        <span>改用離線 Mock 模式</span>
+                    </button>
+                `;
+            } else {
+                buttonsHtml += `
+                    <button type="button" onclick="switchToLiveAndRetry()"
+                        class="px-3.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-cyan-300 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 border border-cyan-600/40">
+                        <i class="fa-solid fa-globe text-cyan-400"></i>
+                        <span>切換為 Ubisoft 直連</span>
+                    </button>
+                `;
+            }
+
+            if (isLocked) {
+                buttonsHtml += `
+                    <button type="button" onclick="resetCircuitBreaker()"
+                        class="px-3.5 py-1.5 bg-red-800 hover:bg-red-700 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1.5 shadow-md">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                        <span>立即解除熔斷鎖定</span>
+                    </button>
+                `;
+            }
+            btnContainer.innerHTML = buttonsHtml;
+        } finally {
+            document.getElementById('loading-state').classList.add('hidden');
+        }
+    });
+
+    function renderReport(report) {
+        const p = report.player;
+        const sc = report.scoring || { total_score: 0, risk_level: 'CLEAN', filter_tags: [], tracks: [] };
+
+        // 1. 特工識別
+        document.getElementById('agent-username').textContent = p.username;
+        document.getElementById('agent-platform').textContent = p.platform;
+        document.getElementById('agent-profile-id').textContent = p.profile_id;
+
+        // 模擬特工標記
+        const simBadge = document.getElementById('badge-simulated');
+        if (p.raw_data && p.raw_data.is_simulated) {
+            simBadge.classList.remove('hidden');
+        } else {
+            simBadge.classList.add('hidden');
+        }
+
+        // 曾用名
+        const histBox = document.getElementById('agent-history-box');
+        if (report.nickname_history && report.nickname_history.length > 1) {
+            const others = report.nickname_history.filter(n => n.toLowerCase() !== p.username.toLowerCase());
+            if (others.length > 0) {
+                document.getElementById('agent-history').textContent = others.join(', ');
+                histBox.classList.remove('hidden');
+            } else {
+                histBox.classList.add('hidden');
+            }
+        } else {
+            histBox.classList.add('hidden');
+        }
+
+        // 快取與資料時間標註
+        const cacheEl = document.getElementById('agent-cache');
+        if (report.is_cached) {
+            const staleTag = (p.raw_data && p.raw_data._stale_fallback) ? ' · 歷史快取備援' : '';
+            if (report.cache_updated_at) {
+                const dt = new Date(report.cache_updated_at);
+                const ts = isNaN(dt.getTime()) ? report.cache_updated_at : dt.toLocaleString('zh-TW', { hour12: false });
+                cacheEl.textContent = `快取命中 (${ts})${staleTag}`;
+            } else {
+                cacheEl.textContent = `快取命中${staleTag}`;
+            }
+        } else {
+            cacheEl.textContent = '即時查詢';
+        }
+
+        // 風險徽章
+        const badgeRisk = document.getElementById('badge-risk');
+        let riskColor = '#10b981';
+        let badgeClass = 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30';
+        let descText = '各項指標位於合理常規區間，未檢測出任何異常指標。';
+
+        if (sc.risk_level === 'WATCHLIST') {
+            riskColor = '#f59e0b';
+            badgeClass = 'bg-amber-500/10 text-amber-400 border border-amber-500/30';
+            descText = '特工戰鬥或時數指標略微偏高，建議進行人工複核。';
+        } else if (sc.risk_level === 'SUSPICIOUS') {
+            riskColor = '#f97316';
+            badgeClass = 'bg-orange-500/10 text-orange-400 border border-orange-500/30';
+            descText = '偵測到顯著數值偏離常理，具備高度異常特徵。';
+        } else if (sc.risk_level === 'HIGH_RISK') {
+            riskColor = '#ef4444';
+            badgeClass = 'bg-red-500/10 text-red-400 border border-red-500/30';
+            descText = '觸發極端高危指標，數據嚴重超出常規遊戲極限。';
+        }
+
+        badgeRisk.className = `px-3 py-1 text-xs font-bold rounded-full font-mono ${badgeClass}`;
+        badgeRisk.textContent = `${sc.risk_level} (${sc.total_score.toFixed(1)}分)`;
+        document.getElementById('chart-score').textContent = sc.total_score.toFixed(1);
+        document.getElementById('risk-description').textContent = descText;
+
+        // 2. 獨立防誤判標籤
+        const tagsContainer = document.getElementById('filter-tags-container');
+        tagsContainer.innerHTML = '';
+        if (sc.filter_tags && sc.filter_tags.length > 0) {
+            tagsContainer.classList.remove('hidden');
+            sc.filter_tags.forEach(tag => {
+                const isBlue = tag.color === 'blue';
+                const isRed = tag.color === 'red';
+                const cls = isRed
+                    ? 'bg-red-950/50 border-red-600/80 text-red-200'
+                    : (isBlue ? 'bg-blue-950/40 border-blue-700/60 text-blue-200' : 'bg-amber-950/40 border-amber-700/60 text-amber-200');
+                const icon = isRed
+                    ? 'fa-skull-crossbones text-red-400'
+                    : (isBlue ? 'fa-shield-halved text-blue-400' : 'fa-triangle-exclamation text-amber-400');
+                const el = document.createElement('div');
+                el.className = `p-4 rounded-xl border flex items-start space-x-3 text-xs ${cls}`;
+                el.innerHTML = `
+                    <i class="fa-solid ${icon} text-base mt-0.5"></i>
+                    <div>
+                        <div class="font-bold text-sm tracking-wide">${tag.badge_text}</div>
+                        <div class="mt-1 opacity-90 leading-relaxed">${tag.description}</div>
+                    </div>
+                `;
+                tagsContainer.appendChild(el);
+            });
+        } else {
+            tagsContainer.classList.add('hidden');
+        }
+
+        // 3. 四軌道卡片
+        const tracksCards = document.getElementById('tracks-cards');
+        tracksCards.innerHTML = '';
+        sc.tracks.forEach(trk => {
+            const pct = (trk.score / trk.max_score) * 100;
+            let barColor = 'bg-emerald-500';
+            if (pct >= 70) barColor = 'bg-red-500';
+            else if (pct >= 40) barColor = 'bg-orange-500';
+            else if (pct > 0) barColor = 'bg-amber-500';
+
+            const card = document.createElement('div');
+            card.className = "bg-gray-900/80 border border-gray-800 rounded-2xl p-5 space-y-3";
+            card.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-mono text-gray-400 tracking-wider">軌道 ${trk.track_id} · ${trk.name}</span>
+                    <span class="text-xs font-mono font-bold ${trk.score > 0 ? 'text-orange-400' : 'text-gray-400'}">${trk.score.toFixed(1)} / ${trk.max_score.toFixed(0)} 分</span>
+                </div>
+                <div class="w-full bg-gray-800 h-2 rounded-full overflow-hidden">
+                    <div class="${barColor} h-2 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                </div>
+                <div class="text-xs text-gray-300 font-mono bg-[#090d16] p-2.5 rounded-lg border border-gray-800/80 break-words">
+                    ${trk.formula}
+                </div>
+                <p class="text-[11px] text-gray-400">${trk.description}</p>
+            `;
+            tracksCards.appendChild(card);
+        });
+
+        // 4. 原始數據表格填入
+        document.getElementById('stat-shd').textContent = p.shd_level.toLocaleString();
+        document.getElementById('stat-commendation').textContent = p.commendation_score.toLocaleString();
+        document.getElementById('stat-total-time').textContent = `${p.total_playtime_hours.toFixed(1)} 小時`;
+        document.getElementById('stat-split-time').textContent = `PvE: ${p.pve_playtime_hours.toFixed(1)}h ｜ 暗區: ${p.dz_playtime_hours.toFixed(1)}h`;
+        document.getElementById('stat-npc-kills').textContent = p.npc_kills.toLocaleString();
+        document.getElementById('stat-pvp-kills').textContent = `${p.pvp_kills.toLocaleString()} (叛變殺: ${p.rogue_kills})`;
+        document.getElementById('stat-dz-xp').textContent = p.dz_xp.toLocaleString();
+        document.getElementById('stat-dz-ratio').textContent = `${p.dz_xp_per_pvp_kill.toFixed(1)} XP/殺`;
+        document.getElementById('stat-hsk').textContent = p.headshot_kills.toLocaleString();
+        document.getElementById('stat-hsk-ratio').textContent = `${(p.hsk_to_total_ratio * 100).toFixed(1)}%`;
+        document.getElementById('stat-weapon-hits').textContent = p.weapon_hits.toLocaleString();
+        document.getElementById('stat-real-hs-rate').textContent = `${p.real_hs_hit_rate.toFixed(2)}% (爆頭 ${p.headshot_hits.toLocaleString()})`;
+
+        // 4.1 時均戰鬥速率與效率監測卡片渲染
+        const hsPh = p.headshots_per_hour || 0;
+        const hskPh = p.headshot_kills_per_hour || 0;
+        const killsPh = p.kills_per_hour || 0;
+        const hitsPh = p.hits_per_hour || 0;
+        const critRate = p.critical_hit_rate || 0;
+        const xpPh = p.xp_per_hour || 0;
+        const lootPh = p.items_looted_per_hour || 0;
+        const skillPh = p.skill_kills_per_hour || 0;
+
+        document.getElementById('rate-hs-ph').innerHTML = `${hsPh.toLocaleString('en-US', {maximumFractionDigits: 1})} <span class="text-[11px] font-normal text-gray-400">/h</span>`;
+        document.getElementById('rate-hsk-ph').textContent = `爆頭擊殺: ${hskPh.toLocaleString('en-US', {maximumFractionDigits: 1})} /h`;
+        document.getElementById('rate-kills-ph').innerHTML = `${killsPh.toLocaleString('en-US', {maximumFractionDigits: 1})} <span class="text-[11px] font-normal text-gray-400">/h</span>`;
+        document.getElementById('rate-daily-kills').textContent = `今日擊殺: ${(p.daily_kills || 0).toLocaleString()} 殺`;
+        document.getElementById('rate-hits-ph').innerHTML = `${hitsPh.toLocaleString('en-US', {maximumFractionDigits: 1})} <span class="text-[11px] font-normal text-gray-400">/h</span>`;
+        document.getElementById('rate-crit-rate').textContent = `暴擊率: ${critRate.toFixed(2)}% ｜ 身體: ${(p.bodyshots_per_hour || 0).toLocaleString('en-US', {maximumFractionDigits: 1})}/h`;
+        document.getElementById('rate-xp-ph').innerHTML = `${Math.round(xpPh).toLocaleString()} <span class="text-[11px] font-normal text-gray-400">XP/h</span>`;
+        document.getElementById('rate-loot-skill').textContent = `拾取: ${lootPh.toFixed(1)}/h ｜ 技能殺: ${skillPh.toFixed(1)}/h`;
+
+        const hsBadge = document.getElementById('badge-hs-ph');
+        if (hsPh >= 1000 && (p.total_playtime_hours || 0) >= 20) {
+            hsBadge.textContent = 'CHEATER >=1000';
+            hsBadge.className = 'px-1.5 py-0.5 text-[10px] rounded bg-red-950 text-red-300 border border-red-600 font-bold';
+        } else if (hsPh >= 700 && (p.total_playtime_hours || 0) >= 20) {
+            hsBadge.textContent = 'SUSPECT 700-999';
+            hsBadge.className = 'px-1.5 py-0.5 text-[10px] rounded bg-amber-950 text-amber-300 border border-amber-700 font-bold';
+        } else {
+            hsBadge.textContent = 'NORMAL';
+            hsBadge.className = 'px-1.5 py-0.5 text-[10px] rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/50';
+        }
+
+        const rateAlertsContainer = document.getElementById('rate-alerts-container');
+        rateAlertsContainer.innerHTML = '';
+        if (sc.rate_alerts && sc.rate_alerts.length > 0) {
+            rateAlertsContainer.classList.remove('hidden');
+            sc.rate_alerts.forEach(al => {
+                const isCrit = al.level === 'CRITICAL';
+                const isInfo = al.level === 'INFO';
+                const cls = isCrit
+                    ? 'bg-red-950/40 border-red-700/60 text-red-200'
+                    : (isInfo ? 'bg-blue-950/40 border-blue-700/60 text-blue-200' : 'bg-amber-950/40 border-amber-700/60 text-amber-200');
+                const el = document.createElement('div');
+                el.className = `p-3.5 rounded-xl border text-xs space-y-1 ${cls}`;
+                el.innerHTML = `
+                    <div class="font-bold flex items-center justify-between">
+                        <span><i class="fa-solid ${isCrit ? 'fa-radiation' : (isInfo ? 'fa-circle-info' : 'fa-triangle-exclamation')} mr-1.5"></i>${al.title} (${al.value})</span>
+                        <span class="font-mono text-[10px] opacity-80">門檻 ${al.threshold}</span>
+                    </div>
+                    <div class="opacity-90">${al.description}</div>
+                    <div class="font-mono text-[11px] opacity-75">${al.formula}</div>
+                `;
+                rateAlertsContainer.appendChild(el);
+            });
+        } else {
+            rateAlertsContainer.classList.add('hidden');
+        }
+
+        // 5. 繪製 Chart.js 甜甜圈儀表盤
+        renderScoreChart(sc.total_score, riskColor);
+
+        // 6. 填入原始 API 檢視器與權重映射表
+        renderRawInspector(report);
+
+        // 顯示報告區塊
+        document.getElementById('report-container').classList.remove('hidden');
+    }
+
+    function toggleRawInspector() {
+        const box = document.getElementById('raw-inspector-box');
+        const chevron = document.getElementById('raw-chevron');
+        const badge = document.getElementById('raw-badge-text');
+        box.classList.toggle('hidden');
+        chevron.classList.toggle('rotate-180');
+        badge.textContent = box.classList.contains('hidden') ? '點擊展開對照檢視' : '收合檢視';
+    }
+
+    function renderRawInspector(report) {
+        const p = report.player;
+        const mappings = report.field_mappings || {};
+        const tbody = document.getElementById('raw-mapping-tbody');
+        tbody.innerHTML = '';
+
+        const statValues = {
+            "pve_playtime_hours": `${p.pve_playtime_hours.toFixed(1)} h`,
+            "dz_playtime_hours": `${p.dz_playtime_hours.toFixed(1)} h`,
+            "npc_kills": p.npc_kills.toLocaleString(),
+            "pvp_kills": p.pvp_kills.toLocaleString(),
+            "dz_xp": p.dz_xp.toLocaleString(),
+            "headshot_kills": p.headshot_kills.toLocaleString(),
+            "weapon_hits": p.weapon_hits.toLocaleString(),
+            "headshot_hits": p.headshot_hits.toLocaleString(),
+            "shd_level": p.shd_level.toLocaleString(),
+            "commendation_score": p.commendation_score.toLocaleString(),
+            "headshots_per_hour": `${(p.headshots_per_hour || 0).toLocaleString()} 次/小時`,
+            "kills_per_hour": `${(p.kills_per_hour || 0).toLocaleString()} 殺/小時`,
+            "hits_per_hour": `${(p.hits_per_hour || 0).toLocaleString()} 發/小時`,
+            "critical_hits": `${(p.critical_hits || 0).toLocaleString()} (${(p.critical_hit_rate || 0).toFixed(2)}%)`,
+            "skill_kills": `${(p.skill_kills || 0).toLocaleString()} (${(p.skill_kills_per_hour || 0).toFixed(1)}/h)`,
+            "xp_ow": `${(p.xp_ow || 0).toLocaleString()} (${Math.round(p.xp_per_hour || 0).toLocaleString()} XP/h)`
+        };
+
+        for (const [key, meta] of Object.entries(mappings)) {
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-gray-800/40 transition';
+            tr.innerHTML = `
+                <td class="px-4 py-2.5 font-bold text-white">${meta.name}</td>
+                <td class="px-4 py-2.5 text-gray-400 font-mono text-[11px]">${meta.source}</td>
+                <td class="px-4 py-2.5 text-right font-bold text-orange-400">${statValues[key] || '-'}</td>
+                <td class="px-4 py-2.5 text-gray-300 text-[11px]">${meta.mapped_to}</td>
+            `;
+            tbody.appendChild(tr);
+        }
+
+        const rawCode = document.getElementById('raw-json-code');
+        const rawObj = report.raw_api_data || report.player.raw_data || {};
+        rawCode.textContent = JSON.stringify(rawObj, null, 2);
+    }
+
+    function copyRawJson() {
+        if (!currentReport) return;
+        const rawObj = currentReport.raw_api_data || currentReport.player.raw_data || {};
+        navigator.clipboard.writeText(JSON.stringify(rawObj, null, 2))
+            .then(() => showToast('已複製原始 JSON 到剪貼簿！', 'success'))
+            .catch(() => showToast('複製失敗', 'error'));
+    }
+
+    function renderScoreChart(score, color) {
+        const ctx = document.getElementById('scoreChart').getContext('2d');
+        if (scoreChartInstance) {
+            scoreChartInstance.destroy();
+        }
+
+        scoreChartInstance = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [score, Math.max(0, 100 - score)],
+                    backgroundColor: [color, '#1e293b'],
+                    borderWidth: 0,
+                    circumference: 260,
+                    rotation: 230,
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                cutout: '80%',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    tooltip: { enabled: false }
+                }
+            }
+        });
+    }
+
+    function copyDiscordReport() {
+        if (!currentReport) return;
+        const p = currentReport.player;
+        const sc = currentReport.scoring || {};
+
+        let md = `**【《全境封鎖 2》特工三軌/四軌數據稽核報告】**\n`;
+        md += `> **特工名稱**：\`${p.username}\`（平台：\`${p.platform.toUpperCase()}\`）\n`;
+        md += `> **Profile ID**：\`${p.profile_id}\`\n`;
+        md += `> **風險總分**：\`${sc.total_score?.toFixed(1) || 0} / 100\`（評定：**${sc.risk_level || 'CLEAN'}**）\n\n`;
+
+        if (sc.filter_tags && sc.filter_tags.length > 0) {
+            md += `**防誤判標籤**：\n`;
+            sc.filter_tags.forEach(t => {
+                md += `- ${t.badge_text}\n`;
+            });
+            md += `\n`;
+        }
+
+        md += `**核心戰績**：\n`;
+        md += `• SHD 手錶：\`${p.shd_level.toLocaleString()}\` 級 ｜ 功勳：\`${p.commendation_score.toLocaleString()}\` 分\n`;
+        md += `• 總時數：\`${p.total_playtime_hours.toFixed(1)}h\`（PvE: \`${p.pve_playtime_hours.toFixed(1)}h\` ｜ 暗區: \`${p.dz_playtime_hours.toFixed(1)}h\`）\n`;
+        md += `• 擊殺概況：NPC \`${p.npc_kills.toLocaleString()}\` 殺 ｜ PvP \`${p.pvp_kills.toLocaleString()}\` 殺（暗區 XP: \`${p.dz_xp.toLocaleString()}\`）\n`;
+        md += `• 爆頭擊殺：\`${p.headshot_kills.toLocaleString()}\` 次（佔比: \`${(p.hsk_to_total_ratio * 100).toFixed(1)}%\`）\n`;
+        md += `• 真實爆頭率：\`${p.real_hs_hit_rate.toFixed(2)}%\`（命中 \`${p.weapon_hits.toLocaleString()}\` ｜ 爆頭 \`${p.headshot_hits.toLocaleString()}\`）\n`;
+        md += `• 時均速率：爆頭 \`${(p.headshots_per_hour || 0).toFixed(1)}/h\` ｜ 擊殺 \`${(p.kills_per_hour || 0).toFixed(1)}/h\` ｜ 命中 \`${(p.hits_per_hour || 0).toFixed(1)}/h\` ｜ 暴擊率 \`${(p.critical_hit_rate || 0).toFixed(1)}%\`\n\n`;
+
+        if (sc.tracks) {
+            md += `**四軌道評分**：\n`;
+            sc.tracks.forEach(trk => {
+                md += `• **[軌道 ${trk.track_id}] ${trk.name}**：\`${trk.score.toFixed(0)}/${trk.max_score.toFixed(0)} 分\` ｜ ${trk.formula}\n`;
+            });
+            md += `\n`;
+        }
+
+        md += `※ 本工具為第三方統計數據分析，僅供異常風險提醒，不作為直接停權依據。`;
+
+        navigator.clipboard.writeText(md).then(() => {
+            showToast('已成功複製 Discord Markdown 報告！', 'success');
+        }).catch(() => {
+            showToast('複製至剪貼簿失敗，請手動複製', 'error');
+        });
+    }
+</script>
+{% endblock %}

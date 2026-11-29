@@ -1,0 +1,92 @@
+# 《全境封鎖 2》特工數據稽核系統 (SHD-Audit) 權重設定檔
+# 支援網頁端即時檢視與熱重載 (Hot Reload)
+
+filters:
+  toxic_dz_pve:
+    enabled: true
+    min_dz_xp_per_pvp_kill: 150.0
+    max_dz_xp_per_pvp_kill: 350.0
+    max_conflict_level: 0
+    max_pvp_xp: 0
+    max_rogue_kills: 5
+
+  data_integrity:
+    enabled: true
+    hsk_to_total_ratio_threshold: 1.0
+
+tracks:
+  track1_headshot_rate:
+    name: "真實爆頭命中率異常"
+    max_score: 35.0
+    min_weapon_hits: 10000
+    tiers:
+      - min_rate: 75.0
+        score: 35.0
+      - min_rate: 60.0
+        score: 22.0
+      - min_rate: 45.0
+        score: 10.0
+      - min_rate: 0.0
+        score: 0.0
+
+  track2_kill_rate:
+    name: "擊殺速率與時數合理性"
+    max_score: 25.0
+    min_playtime_hours: 20.0
+    tiers:
+      - min_kills_per_hour: 1200.0
+        score: 25.0
+      - min_kills_per_hour: 800.0
+        score: 18.0
+      - min_kills_per_hour: 500.0
+        score: 10.0
+      - min_kills_per_hour: 0.0
+        score: 0.0
+
+  track3_account_progression:
+    name: "帳號進度與功勳一致性"
+    max_score: 20.0
+    min_npc_kills_for_check: 100000
+    commendation_score_threshold: 500
+    commendation_score_penalty: 12.0
+    loot_ratio_threshold: 0.05
+    loot_ratio_penalty: 8.0
+
+  track4_real_pvp:
+    name: "真實 PvP 異常"
+    max_score: 20.0
+    min_rogue_playtime_hours: 0.2
+    tiers:
+      - min_rogue_kills_per_hour: 50.0
+        score: 20.0
+      - min_rogue_kills_per_hour: 30.0
+        score: 14.0
+      - min_rogue_kills_per_hour: 15.0
+        score: 8.0
+      - min_rogue_kills_per_hour: 0.0
+        score: 0.0
+
+risk_levels:
+  clean_max: 24.0
+  watchlist_max: 49.0
+  suspicious_max: 74.0
+  high_risk_min: 75.0
+
+rate_detectors:
+  enabled: true
+  min_playtime_hours: 20.0
+  headshots_per_hour:
+    normal_max: 699.9
+    suspect_min: 700.0
+    suspect_max: 999.9
+    suspect_score: 35.0
+    cheater_min: 1000.0
+    cheater_floor_score: 85.0
+  hits_per_hour:
+    warn: 25000.0
+    critical: 45000.0
+    min_hs_rate_for_cheat: 5.0
+  xp_per_hour:
+    warn: 15000000.0
+    critical: 40000000.0
+  daily_kills_warn: 5000
