@@ -101,6 +101,53 @@ class CacheDB:
                 )
             """)
 
+            # 6. community_reports: 訪客人工舉報佇列
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS community_reports (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    target_username TEXT NOT NULL,
+                    platform TEXT NOT NULL,
+                    profile_id TEXT DEFAULT '',
+                    category TEXT NOT NULL,
+                    evidence_urls TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    reporter_note TEXT DEFAULT '',
+                    reporter_ip_hash TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    created_at TEXT NOT NULL,
+                    reviewed_at TEXT,
+                    admin_note TEXT DEFAULT ''
+                )
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_reports_status_created
+                ON community_reports(status, created_at DESC)
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_reports_ip_created
+                ON community_reports(reporter_ip_hash, created_at DESC)
+            """)
+
+            # 7. verified_records: 人工認證作弊者／同夥紀錄（以 profile_id 為唯一鍵，僅追蹤已認證名單之歷史名稱）
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS verified_records (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    profile_id TEXT NOT NULL UNIQUE,
+                    current_username TEXT NOT NULL,
+                    username_history TEXT NOT NULL,
+                    platform TEXT NOT NULL,
+                    record_type TEXT NOT NULL,
+                    evidence_urls TEXT NOT NULL,
+                    summary TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_verified_username
+                ON verified_records(current_username COLLATE NOCASE)
+            """)
+
             await db.commit()
 
     # ==========================================
@@ -343,4 +390,384 @@ class CacheDB:
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute("DELETE FROM circuit_breaker WHERE target = ?", (target,))
             await db.commit()
+
+    # ==========================================
+    # 5. 社群檢舉佇列 (community_reports)
+    # ==========================================
+    @staticmethod
+    def _row_to_report_dict(row) -> dict:
+        try:
+            urls = json.loads(row[5]) if row[5] else []
+        except Exception:
+            urls = []
+        return {
+            "id": row[0],
+            "target_username": row[1],
+            "platform": row[2],
+            "profile_id": row[3] or "",
+            "category": row[4],
+            "evidence_urls": urls,
+            "description": row[6],
+            "reporter_note": row[7] or "",
+            "reporter_ip_hash": row[8],
+            "status": row[9],
+            "created_at": row[10],
+            "reviewed_at": row[11],
+            "admin_note": row[12] or "",
+        }
+
+    async def count_recent_reports_by_ip(self, ip_hash: str, window_seconds: int = 3600) -> int:
+        """計算單一 IP 雜湊在指定時間視窗內送出的舉報筆數"""
+        await self.init_db()
+        cutoff = (datetime.now(timezone.utc) - timedelta(seconds=window_seconds)).isoformat()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                "SELECT COUNT(*) FROM community_reports WHERE reporter_ip_hash = ? AND created_at >= ?",
+                (ip_hash, cutoff),
+            ) as cursor:
+                row = await cursor.fetchone()
+                return int(row[0]) if row else 0
+
+    async def create_community_report(
+        self,
+        target_username: str,
+        platform: str,
+        profile_id: str,
+        category: str,
+        evidence_urls: List[str],
+        description: str,
+        reporter_note: str,
+        reporter_ip_hash: str,
+    ) -> dict:
+        """新增一筆訪客舉報至待審佇列"""
+        await self.init_db()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            cursor = await db.execute(
+                """
+                INSERT INTO community_reports (
+                    target_username, platform, profile_id, category,
+                    evidence_urls, description, reporter_note, reporter_ip_hash,
+                    status, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+                """,
+                (
+                    target_username,
+                    platform,
+                    profile_id or "",
+                    category,
+                    json.dumps(evidence_urls, ensure_ascii=False),
+                    description,
+                    reporter_note or "",
+                    reporter_ip_hash,
+                    now_iso,
+                ),
+            )
+            report_id = cursor.lastrowid
+            await db.commit()
+        return await self.get_community_report(int(report_id))
+
+    async def get_community_report(self, report_id: int) -> Optional[dict]:
+        """依 ID 取得單筆舉報"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT id, target_username, platform, profile_id, category,
+                       evidence_urls, description, reporter_note, reporter_ip_hash,
+                       status, created_at, reviewed_at, admin_note
+                FROM community_reports WHERE id = ?
+                """,
+                (report_id,),
+            ) as cursor:
+                row = await cursor.fetchone()
+                return self._row_to_report_dict(row) if row else None
+
+    async def list_community_reports(self, status: Optional[str] = None, limit: int = 200) -> List[dict]:
+        """列出社群舉報佇列（可依狀態篩選）"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            if status:
+                sql = """
+                    SELECT id, target_username, platform, profile_id, category,
+                           evidence_urls, description, reporter_note, reporter_ip_hash,
+                           status, created_at, reviewed_at, admin_note
+                    FROM community_reports WHERE status = ?
+                    ORDER BY created_at DESC LIMIT ?
+                """
+                params = (status, limit)
+            else:
+                sql = """
+                    SELECT id, target_username, platform, profile_id, category,
+                           evidence_urls, description, reporter_note, reporter_ip_hash,
+                           status, created_at, reviewed_at, admin_note
+                    FROM community_reports
+                    ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
+                             created_at DESC
+                    LIMIT ?
+                """
+                params = (limit,)
+            async with db.execute(sql, params) as cursor:
+                rows = await cursor.fetchall()
+                return [self._row_to_report_dict(r) for r in rows]
+
+    async def update_community_report_status(
+        self,
+        report_id: int,
+        status: str,
+        admin_note: str = "",
+        profile_id: Optional[str] = None,
+    ) -> Optional[dict]:
+        """更新舉報審核狀態（approved / rejected）"""
+        await self.init_db()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            if profile_id is not None:
+                await db.execute(
+                    """
+                    UPDATE community_reports
+                    SET status = ?, reviewed_at = ?, admin_note = ?, profile_id = ?
+                    WHERE id = ?
+                    """,
+                    (status, now_iso, admin_note, profile_id, report_id),
+                )
+            else:
+                await db.execute(
+                    """
+                    UPDATE community_reports
+                    SET status = ?, reviewed_at = ?, admin_note = ?
+                    WHERE id = ?
+                    """,
+                    (status, now_iso, admin_note, report_id),
+                )
+            await db.commit()
+        return await self.get_community_report(report_id)
+
+    # ==========================================
+    # 6. 人工認證作弊紀錄與歷史名稱追蹤 (verified_records)
+    # ==========================================
+    @staticmethod
+    def _row_to_verified_dict(row) -> dict:
+        try:
+            history = json.loads(row[3]) if row[3] else []
+        except Exception:
+            history = []
+        try:
+            urls = json.loads(row[6]) if row[6] else []
+        except Exception:
+            urls = []
+        return {
+            "id": row[0],
+            "profile_id": row[1],
+            "current_username": row[2],
+            "username_history": history,
+            "platform": row[4],
+            "record_type": row[5],
+            "evidence_urls": urls,
+            "summary": row[7] or "",
+            "created_at": row[8],
+            "updated_at": row[9],
+        }
+
+    @staticmethod
+    def _merge_username_history(history: List[dict], username: str, now_iso: str) -> List[dict]:
+        """合併並更新已認證名單之歷史名稱時間軸（不分大小寫比對）"""
+        clean = username.strip()
+        if not clean:
+            return history
+        updated = False
+        result: List[dict] = []
+        for entry in history:
+            item = dict(entry)
+            if item.get("username", "").lower() == clean.lower():
+                item["username"] = clean
+                item["last_seen"] = now_iso
+                updated = True
+            result.append(item)
+        if not updated:
+            result.append({"username": clean, "first_seen": now_iso, "last_seen": now_iso})
+        return result
+
+    async def get_verified_record_by_profile_id(self, profile_id: str) -> Optional[dict]:
+        """以永久不變的 profile_id 查詢人工認證紀錄"""
+        await self.init_db()
+        if not profile_id:
+            return None
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT id, profile_id, current_username, username_history,
+                       platform, record_type, evidence_urls, summary, created_at, updated_at
+                FROM verified_records WHERE profile_id = ?
+                """,
+                (profile_id.strip(),),
+            ) as cursor:
+                row = await cursor.fetchone()
+                return self._row_to_verified_dict(row) if row else None
+
+    async def find_verified_record_by_username(
+        self, username: str, platform: Optional[str] = None
+    ) -> Optional[dict]:
+        """以當前名稱或歷史曾用名反查人工認證紀錄（供改名後查舊 ID 命中）"""
+        await self.init_db()
+        clean_lower = username.strip().lower()
+        if not clean_lower:
+            return None
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            if platform:
+                sql = """
+                    SELECT id, profile_id, current_username, username_history,
+                           platform, record_type, evidence_urls, summary, created_at, updated_at
+                    FROM verified_records WHERE platform = ?
+                """
+                params = (platform.lower(),)
+            else:
+                sql = """
+                    SELECT id, profile_id, current_username, username_history,
+                           platform, record_type, evidence_urls, summary, created_at, updated_at
+                    FROM verified_records
+                """
+                params = ()
+            async with db.execute(sql, params) as cursor:
+                rows = await cursor.fetchall()
+                for row in rows:
+                    rec = self._row_to_verified_dict(row)
+                    if rec["current_username"].lower() == clean_lower:
+                        return rec
+                    for item in rec["username_history"]:
+                        if str(item.get("username", "")).lower() == clean_lower:
+                            return rec
+        return None
+
+    async def upsert_verified_record(
+        self,
+        profile_id: str,
+        current_username: str,
+        platform: str,
+        record_type: str,
+        evidence_urls: List[str],
+        summary: str = "",
+        merge_evidence: bool = True,
+    ) -> dict:
+        """新增或更新人工認證作弊紀錄，自動保留並擴充 username_history"""
+        await self.init_db()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        existing = await self.get_verified_record_by_profile_id(profile_id)
+        if existing:
+            history = self._merge_username_history(existing["username_history"], current_username, now_iso)
+            if merge_evidence:
+                merged_urls = list(dict.fromkeys(existing["evidence_urls"] + evidence_urls))
+            else:
+                merged_urls = list(dict.fromkeys(evidence_urls))
+            async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+                await db.execute(
+                    """
+                    UPDATE verified_records
+                    SET current_username = ?, username_history = ?, platform = ?,
+                        record_type = ?, evidence_urls = ?, summary = ?, updated_at = ?
+                    WHERE profile_id = ?
+                    """,
+                    (
+                        current_username.strip(),
+                        json.dumps(history, ensure_ascii=False),
+                        platform.lower(),
+                        record_type,
+                        json.dumps(merged_urls, ensure_ascii=False),
+                        summary.strip(),
+                        now_iso,
+                        profile_id.strip(),
+                    ),
+                )
+                await db.commit()
+        else:
+            history = [{"username": current_username.strip(), "first_seen": now_iso, "last_seen": now_iso}]
+            dedup_urls = list(dict.fromkeys(evidence_urls))
+            async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+                await db.execute(
+                    """
+                    INSERT INTO verified_records (
+                        profile_id, current_username, username_history, platform,
+                        record_type, evidence_urls, summary, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        profile_id.strip(),
+                        current_username.strip(),
+                        json.dumps(history, ensure_ascii=False),
+                        platform.lower(),
+                        record_type,
+                        json.dumps(dedup_urls, ensure_ascii=False),
+                        summary.strip(),
+                        now_iso,
+                        now_iso,
+                    ),
+                )
+                await db.commit()
+        return await self.get_verified_record_by_profile_id(profile_id)
+
+    async def record_verified_username_sighting(
+        self, profile_id: str, observed_username: str
+    ) -> Tuple[Optional[dict], bool]:
+        """
+        僅針對已存在於 verified_records 的 profile_id 記錄改名：
+        若最新名稱與 current_username 不同，寫入 username_history 並更新 current_username。
+        :return: (更新後紀錄或 None, 是否發生改名)
+        """
+        existing = await self.get_verified_record_by_profile_id(profile_id)
+        if not existing:
+            return None, False
+
+        clean = observed_username.strip()
+        if not clean:
+            return existing, False
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        renamed = existing["current_username"].lower() != clean.lower()
+        new_history = self._merge_username_history(existing["username_history"], clean, now_iso)
+
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            await db.execute(
+                """
+                UPDATE verified_records
+                SET current_username = ?, username_history = ?, updated_at = ?
+                WHERE profile_id = ?
+                """,
+                (
+                    clean,
+                    json.dumps(new_history, ensure_ascii=False),
+                    now_iso,
+                    profile_id.strip(),
+                ),
+            )
+            await db.commit()
+
+        updated_rec = await self.get_verified_record_by_profile_id(profile_id)
+        return updated_rec, renamed
+
+    async def list_verified_records(self, limit: int = 500) -> List[dict]:
+        """列出所有人工認證紀錄"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT id, profile_id, current_username, username_history,
+                       platform, record_type, evidence_urls, summary, created_at, updated_at
+                FROM verified_records
+                ORDER BY updated_at DESC LIMIT ?
+                """,
+                (limit,),
+            ) as cursor:
+                rows = await cursor.fetchall()
+                return [self._row_to_verified_dict(r) for r in rows]
+
+    async def delete_verified_record(self, profile_id: str) -> bool:
+        """撤銷並刪除指定 profile_id 之人工認證紀錄"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            cursor = await db.execute(
+                "DELETE FROM verified_records WHERE profile_id = ?",
+                (profile_id.strip(),),
+            )
+            await db.commit()
+            return cursor.rowcount > 0
 

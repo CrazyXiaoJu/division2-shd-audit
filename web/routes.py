@@ -5,16 +5,18 @@ FastAPI 路由模組 (web/routes.py)
 
 from collections import deque
 from datetime import datetime, timezone, timedelta
+import hashlib
 import logging
 import os
 from pathlib import Path
 import secrets
 import time
 from typing import Deque, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 
 import aiosqlite
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 import yaml
@@ -154,13 +156,61 @@ def _extract_client_ip(request: Request) -> str:
     return "unknown"
 
 
+ADMIN_COOKIE_NAME = "shd_admin_key"
+
+VALID_REPORT_CATEGORIES = {
+    "實戰外掛（自瞄／改射速／透視）",
+    "確認坐掛車／外掛同夥",
+    "異常刷經驗／代刷",
+    "其他違規",
+}
+
+VALID_RECORD_TYPES = {
+    "confirmed_cheater",
+    "cheater_companion",
+    "watchlist",
+}
+
+
 def _is_admin_authorized(request: Request) -> bool:
-    """常數時間比對 X-Admin-Key"""
+    """常數時間比對 X-Admin-Key Header 或 HttpOnly 管理員 Cookie"""
     expected = get_admin_sync_key()
-    provided = request.headers.get("X-Admin-Key", "").strip()
-    if not expected or not provided:
+    if not expected:
         return False
-    return secrets.compare_digest(provided, expected)
+    provided_header = request.headers.get("X-Admin-Key", "").strip()
+    if provided_header and secrets.compare_digest(provided_header, expected):
+        return True
+    provided_cookie = request.cookies.get(ADMIN_COOKIE_NAME, "").strip()
+    if provided_cookie and secrets.compare_digest(provided_cookie, expected):
+        return True
+    return False
+
+
+def _hash_reporter_ip(client_ip: str) -> str:
+    """將訪客 IP 加鹽雜湊保存（僅供防灌水限流，不留存明文 IP）"""
+    salt = get_admin_sync_key() or "shd-audit-report-salt"
+    return hashlib.sha256(f"{salt}:{client_ip}".encode("utf-8")).hexdigest()
+
+
+def _validate_evidence_urls(urls: List[str], require_at_least_one: bool = True) -> List[str]:
+    """嚴格驗證外部佐證網址僅接受有效 http:// 或 https:// 連結"""
+    cleaned: List[str] = []
+    for raw in urls or []:
+        u = str(raw).strip()
+        if not u:
+            continue
+        if any(ch.isspace() for ch in u):
+            raise HTTPException(status_code=400, detail=f"佐證網址格式不正確（不可含空白）: {u[:80]}")
+        parsed = urlparse(u)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc or "." not in parsed.netloc:
+            raise HTTPException(status_code=400, detail=f"僅接受有效的 http:// 或 https:// 佐證連結: {u[:80]}")
+        if u not in cleaned:
+            cleaned.append(u)
+    if require_at_least_one and not cleaned:
+        raise HTTPException(status_code=400, detail="請至少提供一個有效的外部截圖或影片佐證連結！")
+    if len(cleaned) > 10:
+        raise HTTPException(status_code=400, detail="單筆最多僅能附上 10 個佐證連結。")
+    return cleaned
 
 
 def _require_admin_key(request: Request) -> None:
@@ -238,6 +288,40 @@ class CloudSyncPushRequest(BaseModel):
 
 class WeightsUpdateRequest(BaseModel):
     yaml: str
+
+
+class AdminLoginRequest(BaseModel):
+    admin_key: str
+
+
+class CommunityReportSubmitRequest(BaseModel):
+    target_username: str
+    platform: str = "uplay"
+    category: str
+    evidence_urls: List[str]
+    description: str
+    reporter_note: Optional[str] = ""
+
+
+class ReportApproveRequest(BaseModel):
+    record_type: str = "confirmed_cheater"
+    summary: Optional[str] = ""
+    admin_note: Optional[str] = ""
+    profile_id: Optional[str] = ""
+    evidence_urls: Optional[List[str]] = None
+
+
+class ReportRejectRequest(BaseModel):
+    admin_note: Optional[str] = ""
+
+
+class VerifiedRecordUpsertRequest(BaseModel):
+    username: str
+    platform: str = "uplay"
+    profile_id: Optional[str] = ""
+    record_type: str = "confirmed_cheater"
+    evidence_urls: List[str] = []
+    summary: Optional[str] = ""
 
 
 # ==============================================================================
@@ -332,6 +416,29 @@ async def page_weights(request: Request):
     )
 
 
+@router.get("/report", response_class=HTMLResponse)
+async def page_report(request: Request, u: Optional[str] = None, p: Optional[str] = "uplay"):
+    """公開社群舉報作弊者頁面"""
+    ctx = _base_page_context(request, "report")
+    ctx.update({"init_user": u or "", "init_platform": (p or "uplay").lower()})
+    return templates.TemplateResponse(
+        request=request,
+        name="report.html",
+        context=ctx,
+    )
+
+
+@router.get("/admin/reports", response_class=HTMLResponse)
+async def page_admin_reports(request: Request):
+    """管理員審核、手動建檔與改名追蹤後台（未授權僅顯示登入驗證框，所有 API 嚴格拒絕）"""
+    ctx = _base_page_context(request, "admin_reports")
+    return templates.TemplateResponse(
+        request=request,
+        name="admin_reports.html",
+        context=ctx,
+    )
+
+
 # ==============================================================================
 # 查詢 API (Audit Endpoints)
 # ==============================================================================
@@ -372,18 +479,41 @@ async def _execute_single_audit(
                 headers={"Retry-After": str(retry_after)},
             )
 
+    matched_via_old_name: Optional[str] = None
     try:
-        player_stats = await client.get_player_stats(
-            username=clean_name,
-            platform=platform_enum,
-            mode=effective_mode,
+        try:
+            player_stats = await client.get_player_stats(
+                username=clean_name,
+                platform=platform_enum,
+                mode=effective_mode,
+            )
+        except PlayerNotFoundError:
+            # 若玩家改名後訪客仍搜尋舊 ID，嘗試反查 verified_records 歷史名稱並改查新名稱
+            old_rec = await client.cache_db.find_verified_record_by_username(clean_name, platform_enum.value)
+            if old_rec and old_rec["current_username"].lower() != clean_name.lower():
+                matched_via_old_name = clean_name
+                player_stats = await client.get_player_stats(
+                    username=old_rec["current_username"],
+                    platform=platform_enum,
+                    mode=effective_mode,
+                )
+            else:
+                raise
+
+        # 僅對已存在於 verified_records 的認證作弊者／同夥自動追蹤改名並附掛社群認證卡片
+        verified_record, _ = await client.cache_db.record_verified_username_sighting(
+            player_stats.profile_id, player_stats.username
         )
+        if verified_record is None:
+            verified_record = await client.cache_db.find_verified_record_by_username(
+                clean_name, platform_enum.value
+            )
 
         is_stale_fallback = bool(
             isinstance(player_stats.raw_data, dict) and player_stats.raw_data.get("_stale_fallback")
         )
         cached = pre_cached or await client.cache_db.get_cached_player(
-            clean_name, platform_enum, allow_stale=is_stale_fallback
+            player_stats.username, platform_enum, allow_stale=is_stale_fallback
         )
         is_cached = cached is not None
         cache_updated_at = cached[1] if cached else None
@@ -398,6 +528,9 @@ async def _execute_single_audit(
 
         report_data = report.model_dump(mode="json")
         report_data["is_stale_fallback"] = is_stale_fallback
+        report_data["verified_record"] = verified_record
+        if matched_via_old_name:
+            report_data["matched_via_old_name"] = matched_via_old_name
         report_data["raw_api_data"] = player_stats.raw_data or {}
         report_data["field_mappings"] = {
             "pve_playtime_hours": {"name": "PvE 遊玩時數", "source": "timeplayed / pve_time", "mapped_to": "軌道 2 (擊殺速率時數母數)"},
@@ -723,3 +856,291 @@ async def api_update_weights(request: Request, req: WeightsUpdateRequest):
     except Exception as e:
         logger.exception("更新權重失敗: %s", e)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ==============================================================================
+# 社群人工舉報、審核管理與改名追蹤 API
+# ==============================================================================
+
+@router.post("/api/reports")
+async def api_submit_community_report(request: Request, req: CommunityReportSubmitRequest):
+    """訪客提交作弊者舉報（單 IP 每小時上限 3 筆，僅收外部佐證連結）"""
+    target_username = req.target_username.strip()
+    if not target_username or len(target_username) > 64:
+        raise HTTPException(status_code=400, detail="請輸入有效的 Ubisoft 特工 ID（1–64 字元）。")
+
+    platform_str = (req.platform or "uplay").strip().lower()
+    if platform_str not in ("uplay", "psn", "xbl"):
+        platform_str = "uplay"
+
+    if req.category not in VALID_REPORT_CATEGORIES:
+        raise HTTPException(status_code=400, detail="請選擇有效的舉報分類！")
+
+    description = (req.description or "").strip()
+    if not description:
+        raise HTTPException(status_code=400, detail="請填寫舉報情況說明。")
+    if len(description) > 500:
+        raise HTTPException(status_code=400, detail="舉報說明不可超過 500 字。")
+
+    evidence_urls = _validate_evidence_urls(req.evidence_urls, require_at_least_one=True)
+    reporter_note = (req.reporter_note or "").strip()[:60]
+
+    client = get_ubi_client()
+    client_ip = _extract_client_ip(request)
+    ip_hash = _hash_reporter_ip(client_ip)
+
+    recent_count = await client.cache_db.count_recent_reports_by_ip(ip_hash, window_seconds=3600)
+    if recent_count >= 3:
+        raise HTTPException(
+            status_code=429,
+            detail="同一 IP 每小時最多僅能送出 3 筆舉報，請稍後再試。",
+            headers={"Retry-After": "3600"},
+        )
+
+    # 嘗試自動解析 profile_id（若雲端憑證維護中或暫時無法連線，保留空值待審核時補查）
+    resolved_profile_id = ""
+    cached = await client.cache_db.get_cached_player(target_username, Platform(platform_str), allow_stale=True)
+    if cached:
+        resolved_profile_id = cached[0].profile_id
+    else:
+        prof = await client._ubi_provider.lookup_profile_by_username(target_username, Platform(platform_str))
+        if prof:
+            resolved_profile_id, target_username = prof[0], prof[1]
+
+    created = await client.cache_db.create_community_report(
+        target_username=target_username,
+        platform=platform_str,
+        profile_id=resolved_profile_id,
+        category=req.category,
+        evidence_urls=evidence_urls,
+        description=description,
+        reporter_note=reporter_note,
+        reporter_ip_hash=ip_hash,
+    )
+    return {
+        "status": "ok",
+        "report_id": created["id"],
+        "message": "舉報已成功送出並進入待審佇列，需經管理員核實佐證後才會公開顯示。",
+    }
+
+
+@router.post("/api/admin/login")
+async def api_admin_login(request: Request, req: AdminLoginRequest):
+    """管理員以 ADMIN_SYNC_KEY 登入並簽發 HttpOnly Cookie"""
+    expected = get_admin_sync_key()
+    if not expected:
+        raise HTTPException(status_code=403, detail="伺服器尚未設定 ADMIN_SYNC_KEY。")
+    provided = (req.admin_key or "").strip()
+    if not provided or not secrets.compare_digest(provided, expected):
+        raise HTTPException(status_code=403, detail="管理員金鑰無效！")
+
+    is_https = (
+        request.url.scheme == "https"
+        or request.headers.get("X-Forwarded-Proto", "").lower() == "https"
+    )
+    resp = JSONResponse({"status": "ok", "message": "管理員登入成功！"})
+    resp.set_cookie(
+        key=ADMIN_COOKIE_NAME,
+        value=expected,
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+        max_age=86400,
+    )
+    return resp
+
+
+@router.post("/api/admin/logout")
+async def api_admin_logout():
+    """登出管理員並清除 HttpOnly Cookie"""
+    resp = JSONResponse({"status": "ok", "message": "已登出管理員後台。"})
+    resp.delete_cookie(key=ADMIN_COOKIE_NAME)
+    return resp
+
+
+@router.get("/api/admin/reports")
+async def api_admin_list_reports(request: Request, status: Optional[str] = None):
+    """管理員取得舉報佇列與所有已認證作弊紀錄"""
+    _require_admin_key(request)
+    client = get_ubi_client()
+    reports = await client.cache_db.list_community_reports(status=status)
+    verified = await client.cache_db.list_verified_records()
+    return {
+        "reports": reports,
+        "verified_records": verified,
+        "pending_count": sum(1 for r in reports if r["status"] == "pending"),
+        "verified_count": len(verified),
+    }
+
+
+@router.post("/api/admin/reports/{report_id}/approve")
+async def api_admin_approve_report(request: Request, report_id: int, req: ReportApproveRequest):
+    """管理員核准舉報並自動建檔至 verified_records"""
+    _require_admin_key(request)
+    if req.record_type not in VALID_RECORD_TYPES:
+        raise HTTPException(status_code=400, detail="無效的認證分類！")
+
+    client = get_ubi_client()
+    rep = await client.cache_db.get_community_report(report_id)
+    if not rep:
+        raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
+
+    target_username = rep["target_username"]
+    platform_str = rep["platform"]
+    profile_id = (req.profile_id or "").strip() or rep.get("profile_id", "").strip()
+
+    if not profile_id:
+        cached = await client.cache_db.get_cached_player(target_username, Platform(platform_str), allow_stale=True)
+        if cached:
+            profile_id = cached[0].profile_id
+        else:
+            prof = await client._ubi_provider.lookup_profile_by_username(target_username, Platform(platform_str))
+            if prof:
+                profile_id, target_username = prof[0], prof[1]
+
+    if not profile_id:
+        raise HTTPException(
+            status_code=400,
+            detail="無法自動解析此特工的 Ubisoft Profile ID（可能憑證維護中或 ID 不存在），請手動填入 Profile ID 或先同步憑證後再核准。",
+        )
+
+    evidence_urls = (
+        _validate_evidence_urls(req.evidence_urls, require_at_least_one=False)
+        if req.evidence_urls is not None
+        else rep["evidence_urls"]
+    )
+    summary = (req.summary or "").strip() or rep["description"]
+
+    verified_rec = await client.cache_db.upsert_verified_record(
+        profile_id=profile_id,
+        current_username=target_username,
+        platform=platform_str,
+        record_type=req.record_type,
+        evidence_urls=evidence_urls,
+        summary=summary,
+        merge_evidence=True,
+    )
+    updated_rep = await client.cache_db.update_community_report_status(
+        report_id=report_id,
+        status="approved",
+        admin_note=(req.admin_note or "").strip(),
+        profile_id=profile_id,
+    )
+    return {
+        "status": "ok",
+        "message": f"已核准舉報 #{report_id} 並完成社群認證建檔！",
+        "report": updated_rep,
+        "verified_record": verified_rec,
+    }
+
+
+@router.post("/api/admin/reports/{report_id}/reject")
+async def api_admin_reject_report(request: Request, report_id: int, req: ReportRejectRequest):
+    """管理員駁回舉報"""
+    _require_admin_key(request)
+    client = get_ubi_client()
+    rep = await client.cache_db.get_community_report(report_id)
+    if not rep:
+        raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
+    updated_rep = await client.cache_db.update_community_report_status(
+        report_id=report_id,
+        status="rejected",
+        admin_note=(req.admin_note or "").strip(),
+    )
+    return {"status": "ok", "message": f"已駁回舉報 #{report_id}。", "report": updated_rep}
+
+
+@router.post("/api/admin/verified")
+async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertRequest):
+    """管理員直接手動建檔或編輯已認證作弊紀錄"""
+    _require_admin_key(request)
+    if req.record_type not in VALID_RECORD_TYPES:
+        raise HTTPException(status_code=400, detail="無效的認證分類！")
+
+    username = req.username.strip()
+    if not username:
+        raise HTTPException(status_code=400, detail="請輸入特工名稱！")
+    platform_str = (req.platform or "uplay").strip().lower()
+    if platform_str not in ("uplay", "psn", "xbl"):
+        platform_str = "uplay"
+
+    evidence_urls = _validate_evidence_urls(req.evidence_urls, require_at_least_one=False)
+    client = get_ubi_client()
+    profile_id = (req.profile_id or "").strip()
+
+    if not profile_id:
+        cached = await client.cache_db.get_cached_player(username, Platform(platform_str), allow_stale=True)
+        if cached:
+            profile_id = cached[0].profile_id
+        else:
+            prof = await client._ubi_provider.lookup_profile_by_username(username, Platform(platform_str))
+            if prof:
+                profile_id, username = prof[0], prof[1]
+
+    if not profile_id:
+        raise HTTPException(
+            status_code=400,
+            detail="無法自動查詢到此特工的 Profile ID，請確認 ID 拼字或手動填入 Profile ID。",
+        )
+
+    rec = await client.cache_db.upsert_verified_record(
+        profile_id=profile_id,
+        current_username=username,
+        platform=platform_str,
+        record_type=req.record_type,
+        evidence_urls=evidence_urls,
+        summary=(req.summary or "").strip(),
+        merge_evidence=False,
+    )
+    return {"status": "ok", "message": f"已儲存 {rec['current_username']} 的社群認證紀錄！", "verified_record": rec}
+
+
+@router.delete("/api/admin/verified/{profile_id}")
+async def api_admin_delete_verified(request: Request, profile_id: str):
+    """管理員撤銷並刪除指定 profile_id 之認證紀錄"""
+    _require_admin_key(request)
+    client = get_ubi_client()
+    deleted = await client.cache_db.delete_verified_record(profile_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="找不到對應的認證紀錄。")
+    return {"status": "ok", "message": "已撤銷並移除該筆社群認證紀錄。"}
+
+
+@router.post("/api/admin/verified/refresh-names")
+async def api_admin_refresh_verified_names(request: Request):
+    """管理員一鍵檢查所有已認證名單是否改名，並自動更新 username_history"""
+    _require_admin_key(request)
+    client = get_ubi_client()
+    records = await client.cache_db.list_verified_records()
+    if not records:
+        return {"status": "ok", "checked": 0, "renamed_count": 0, "renamed": []}
+
+    profile_ids = [r["profile_id"] for r in records]
+    try:
+        latest_map = await client._ubi_provider.batch_lookup_profiles_by_ids(profile_ids)
+    except CloudCredentialMaintenanceError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except CircuitBreakerError as e:
+        raise HTTPException(status_code=429, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"批次檢查改名失敗: {e}")
+
+    renamed_list = []
+    for rec in records:
+        pid = rec["profile_id"]
+        new_name = latest_map.get(pid)
+        if not new_name:
+            continue
+        old_name = rec["current_username"]
+        updated, changed = await client.cache_db.record_verified_username_sighting(pid, new_name)
+        if changed:
+            renamed_list.append({"profile_id": pid, "old_name": old_name, "new_name": new_name})
+
+    return {
+        "status": "ok",
+        "checked": len(records),
+        "resolved": len(latest_map),
+        "renamed_count": len(renamed_list),
+        "renamed": renamed_list,
+        "message": f"已完成 {len(records)} 筆認證名單檢查，偵測到 {len(renamed_list)} 人改名並已自動更新歷史名稱。",
+    }

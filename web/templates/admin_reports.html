@@ -1,0 +1,378 @@
+{% extends "base.html" %}
+
+{% block title %}管理員舉報審核與認證名單後台 - SHD-Audit{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- 未登入：管理員金鑰登入門檻 -->
+    <div id="admin-login-box" class="{% if is_admin %}hidden {% endif %}max-w-md mx-auto bg-gray-900/90 border border-gray-800 rounded-2xl p-6 shadow-2xl space-y-4">
+        <div class="space-y-1">
+            <h1 class="text-xl font-black text-white flex items-center space-x-2">
+                <i class="fa-solid fa-user-shield text-orange-500"></i>
+                <span>管理員審核後台登入</span>
+            </h1>
+            <p class="text-xs text-gray-400">請輸入伺服器設定的 <code class="font-mono text-orange-400">ADMIN_SYNC_KEY</code> 以檢視舉報佇列與管理認證名單。</p>
+        </div>
+        <form id="admin-login-form" class="space-y-3">
+            <input type="password" id="admin-key-input" required placeholder="輸入管理員金鑰 (ADMIN_SYNC_KEY)"
+                class="w-full px-4 py-2.5 bg-[#0d1322] border border-gray-700 rounded-xl text-white font-mono text-sm focus:outline-none focus:border-orange-500">
+            <button type="submit"
+                class="w-full py-2.5 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 text-white font-bold text-sm rounded-xl transition">
+                登入管理後台
+            </button>
+        </form>
+    </div>
+
+    <!-- 已登入：完整審核與建檔控制台 -->
+    <div id="admin-dashboard" class="{% if not is_admin %}hidden {% endif %}space-y-6">
+        <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 shadow-xl flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-black text-white flex items-center space-x-2">
+                    <i class="fa-solid fa-gavel text-orange-500"></i>
+                    <span>社群舉報審核與認證名單管理後台</span>
+                </h1>
+                <p class="text-xs text-gray-400 mt-1">
+                    待審案件：<span id="stat-pending" class="text-amber-400 font-mono font-bold">0</span> 筆 ｜
+                    已認證名單：<span id="stat-verified" class="text-red-400 font-mono font-bold">0</span> 筆
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-refresh-names" onclick="refreshAllNames()"
+                    class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-xl transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                    <span>一鍵檢查已認證名單改名狀態</span>
+                </button>
+                <button type="button" onclick="loadAdminData()"
+                    class="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-mono rounded-xl border border-gray-700 transition">
+                    重新整理
+                </button>
+                <button type="button" onclick="adminLogout()"
+                    class="px-3 py-2 bg-red-950/60 hover:bg-red-900/80 text-red-200 text-xs font-bold rounded-xl border border-red-800/60 transition">
+                    登出
+                </button>
+            </div>
+        </div>
+
+        <!-- 區塊一：待審舉報佇列 -->
+        <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 shadow-xl space-y-4">
+            <h2 class="text-base font-bold text-white flex items-center space-x-2">
+                <i class="fa-solid fa-inbox text-amber-400"></i>
+                <span>訪客舉報審核佇列</span>
+            </h2>
+            <div id="reports-list" class="space-y-3 text-xs"></div>
+        </div>
+
+        <!-- 區塊二：手動建檔／編輯 -->
+        <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 shadow-xl space-y-4">
+            <h2 class="text-base font-bold text-white flex items-center space-x-2">
+                <i class="fa-solid fa-user-plus text-red-400"></i>
+                <span>手動建檔／編輯已認證作弊紀錄</span>
+            </h2>
+            <form id="manual-verified-form" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div>
+                    <label class="block text-gray-400 font-mono mb-1">Ubisoft 特工 ID *</label>
+                    <input type="text" id="mv-username" required placeholder="輸入特工名稱"
+                        class="w-full px-3.5 py-2 bg-[#0d1322] border border-gray-700 rounded-xl text-white">
+                </div>
+                <div>
+                    <label class="block text-gray-400 font-mono mb-1">平台</label>
+                    <select id="mv-platform" class="w-full px-3.5 py-2 bg-[#0d1322] border border-gray-700 rounded-xl text-white">
+                        <option value="uplay">PC (Ubisoft)</option>
+                        <option value="psn">PlayStation (PSN)</option>
+                        <option value="xbl">Xbox Live (XBL)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-gray-400 font-mono mb-1">認證分類 *</label>
+                    <select id="mv-type" class="w-full px-3.5 py-2 bg-[#0d1322] border border-gray-700 rounded-xl text-white">
+                        <option value="confirmed_cheater">確認作弊者 (confirmed_cheater)</option>
+                        <option value="cheater_companion">確認外掛同夥 (cheater_companion)</option>
+                        <option value="watchlist">社群觀察名單 (watchlist)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-gray-400 font-mono mb-1">Profile ID（選填，留白自動查詢）</label>
+                    <input type="text" id="mv-profile-id" placeholder="UUID（有連線時可留白）"
+                        class="w-full px-3.5 py-2 bg-[#0d1322] border border-gray-700 rounded-xl text-white font-mono">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-gray-400 font-mono mb-1">公開佐證連結（每行一個 http/https 網址）</label>
+                    <textarea id="mv-urls" rows="2" placeholder="https://imgur.com/...&#10;https://youtu.be/..."
+                        class="w-full px-3.5 py-2 bg-[#0d1322] border border-gray-700 rounded-xl text-white font-mono"></textarea>
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-gray-400 font-mono mb-1">管理員公開備註（將顯示於查詢頁認證卡片）</label>
+                    <input type="text" id="mv-summary" placeholder="例如：2026/11 實戰錄影確認自瞄鎖頭與穿牆"
+                        class="w-full px-3.5 py-2 bg-[#0d1322] border border-gray-700 rounded-xl text-white">
+                </div>
+                <div class="md:col-span-3 flex justify-end">
+                    <button type="submit" class="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl transition">
+                        儲存認證建檔
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 區塊三：已認證名單與改名時間軸 -->
+        <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 shadow-xl space-y-4">
+            <h2 class="text-base font-bold text-white flex items-center space-x-2">
+                <i class="fa-solid fa-address-book text-emerald-400"></i>
+                <span>已認證作弊者／同夥名單與歷史名稱追蹤</span>
+            </h2>
+            <div id="verified-list" class="space-y-3 text-xs"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const IS_ADMIN_INIT = {{ 'true' if is_admin else 'false' }};
+    const TYPE_LABELS = {
+        confirmed_cheater: '確認作弊者',
+        cheater_companion: '確認外掛同夥',
+        watchlist: '社群觀察名單'
+    };
+
+    function esc(str) {
+        return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const key = document.getElementById('admin-key-input').value.trim();
+        try {
+            const resp = await fetch('/api/admin/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ admin_key: key })
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || '登入失敗');
+            document.getElementById('admin-login-box').classList.add('hidden');
+            document.getElementById('admin-dashboard').classList.remove('hidden');
+            showToast('管理員登入成功！', 'success');
+            loadAdminData();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    });
+
+    async function adminLogout() {
+        await fetch('/api/admin/logout', { method: 'POST' });
+        location.reload();
+    }
+
+    async function loadAdminData() {
+        try {
+            const resp = await fetch('/api/admin/reports');
+            if (resp.status === 403) {
+                document.getElementById('admin-login-box').classList.remove('hidden');
+                document.getElementById('admin-dashboard').classList.add('hidden');
+                return;
+            }
+            const data = await resp.json();
+            document.getElementById('stat-pending').textContent = data.pending_count || 0;
+            document.getElementById('stat-verified').textContent = data.verified_count || 0;
+            renderReports(data.reports || []);
+            renderVerified(data.verified_records || []);
+        } catch (err) {
+            showToast('載入管理資料失敗: ' + err.message, 'error');
+        }
+    }
+
+    function renderReports(reports) {
+        const box = document.getElementById('reports-list');
+        if (!reports.length) {
+            box.innerHTML = '<div class="text-gray-500 font-mono">目前尚無訪客舉報案件。</div>';
+            return;
+        }
+        box.innerHTML = reports.map(r => {
+            const statusCls = r.status === 'pending'
+                ? 'bg-amber-950/60 text-amber-300 border-amber-700'
+                : (r.status === 'approved' ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700' : 'bg-gray-800 text-gray-400 border-gray-700');
+            const statusText = r.status === 'pending' ? '待審核' : (r.status === 'approved' ? '已核准' : '已駁回');
+            const urlsHtml = (r.evidence_urls || []).map(u =>
+                `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline break-all block">🔗 ${esc(u)}</a>`
+            ).join('');
+            const actionsHtml = r.status === 'pending' ? `
+                <div class="mt-3 pt-3 border-t border-gray-800 grid grid-cols-1 md:grid-cols-3 gap-2">
+                    <select id="ap-type-${r.id}" class="px-3 py-1.5 bg-[#090d16] border border-gray-700 rounded-lg text-white">
+                        <option value="confirmed_cheater">確認作弊者</option>
+                        <option value="cheater_companion">確認外掛同夥</option>
+                        <option value="watchlist">社群觀察名單</option>
+                    </select>
+                    <input type="text" id="ap-pid-${r.id}" value="${esc(r.profile_id)}" placeholder="Profile ID（若空可補填）"
+                        class="px-3 py-1.5 bg-[#090d16] border border-gray-700 rounded-lg text-white font-mono">
+                    <input type="text" id="ap-sum-${r.id}" value="${esc(r.description)}" placeholder="公開備註"
+                        class="px-3 py-1.5 bg-[#090d16] border border-gray-700 rounded-lg text-white">
+                </div>
+                <div class="mt-2 flex items-center justify-end space-x-2">
+                    <button type="button" onclick="rejectReport(${r.id})" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg border border-gray-700">駁回</button>
+                    <button type="button" onclick="approveReport(${r.id})" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg">核准並建檔</button>
+                </div>` : '';
+
+            return `
+                <div class="p-4 rounded-xl bg-[#0a0f1c] border border-gray-800 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center space-x-2">
+                            <span class="px-2 py-0.5 rounded border font-bold ${statusCls}">${statusText}</span>
+                            <span class="text-white font-bold text-sm">#${r.id} ${esc(r.target_username)}</span>
+                            <span class="text-gray-400 font-mono uppercase">(${esc(r.platform)})</span>
+                            <span class="px-2 py-0.5 rounded bg-red-950/60 text-red-300 border border-red-800/50">${esc(r.category)}</span>
+                        </div>
+                        <span class="text-gray-500 font-mono">${new Date(r.created_at).toLocaleString('zh-TW', {hour12:false})}</span>
+                    </div>
+                    <div class="text-gray-300 leading-relaxed">${esc(r.description)}</div>
+                    <div class="space-y-0.5">${urlsHtml}</div>
+                    ${r.reporter_note ? `<div class="text-gray-500">舉報人備註：${esc(r.reporter_note)}</div>` : ''}
+                    ${actionsHtml}
+                </div>
+            `;
+        }).join('');
+    }
+
+    function renderVerified(records) {
+        const box = document.getElementById('verified-list');
+        if (!records.length) {
+            box.innerHTML = '<div class="text-gray-500 font-mono">目前尚無已認證作弊紀錄。</div>';
+            return;
+        }
+        box.innerHTML = records.map(rec => {
+            const histHtml = (rec.username_history || []).map(h =>
+                `<span class="inline-block px-2 py-0.5 rounded bg-gray-800 text-gray-200 border border-gray-700 mr-1 mb-1">${esc(h.username)} <span class="text-gray-500">(${(h.first_seen || '').slice(0,10)})</span></span>`
+            ).join('');
+            const urlsHtml = (rec.evidence_urls || []).map(u =>
+                `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline mr-3 break-all">🔗 ${esc(u)}</a>`
+            ).join('');
+            return `
+                <div class="p-4 rounded-xl bg-[#0a0f1c] border border-red-900/40 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center space-x-2">
+                            <span class="px-2 py-0.5 rounded bg-red-600 text-white font-bold">${TYPE_LABELS[rec.record_type] || rec.record_type}</span>
+                            <span class="text-white font-bold text-sm">${esc(rec.current_username)}</span>
+                            <span class="text-gray-400 font-mono text-[11px]">${esc(rec.profile_id)}</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <button type="button" onclick='prefillEdit(${JSON.stringify(rec)})' class="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 text-amber-300 rounded-lg border border-gray-700">編輯</button>
+                            <button type="button" onclick="deleteVerified('${esc(rec.profile_id)}')" class="px-2.5 py-1 bg-red-950/70 hover:bg-red-900 text-red-200 rounded-lg border border-red-800">撤銷</button>
+                        </div>
+                    </div>
+                    <div class="text-gray-300">${esc(rec.summary)}</div>
+                    <div class="text-gray-400">歷史名稱時間軸：${histHtml}</div>
+                    <div>${urlsHtml}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function prefillEdit(rec) {
+        document.getElementById('mv-username').value = rec.current_username || '';
+        document.getElementById('mv-platform').value = rec.platform || 'uplay';
+        document.getElementById('mv-type').value = rec.record_type || 'confirmed_cheater';
+        document.getElementById('mv-profile-id').value = rec.profile_id || '';
+        document.getElementById('mv-urls').value = (rec.evidence_urls || []).join('\n');
+        document.getElementById('mv-summary').value = rec.summary || '';
+        window.scrollTo({ top: document.getElementById('manual-verified-form').offsetTop - 90, behavior: 'smooth' });
+    }
+
+    async function approveReport(id) {
+        try {
+            const resp = await fetch(`/api/admin/reports/${id}/approve`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    record_type: document.getElementById(`ap-type-${id}`).value,
+                    profile_id: document.getElementById(`ap-pid-${id}`).value.trim(),
+                    summary: document.getElementById(`ap-sum-${id}`).value.trim()
+                })
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || '核准失敗');
+            showToast(data.message, 'success');
+            loadAdminData();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    }
+
+    async function rejectReport(id) {
+        const note = prompt('請輸入駁回備註（選填）：') || '';
+        try {
+            const resp = await fetch(`/api/admin/reports/${id}/reject`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ admin_note: note })
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || '駁回失敗');
+            showToast(data.message, 'success');
+            loadAdminData();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    }
+
+    document.getElementById('manual-verified-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const urls = document.getElementById('mv-urls').value.split('\n').map(s => s.trim()).filter(Boolean);
+        try {
+            const resp = await fetch('/api/admin/verified', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username: document.getElementById('mv-username').value.trim(),
+                    platform: document.getElementById('mv-platform').value,
+                    profile_id: document.getElementById('mv-profile-id').value.trim(),
+                    record_type: document.getElementById('mv-type').value,
+                    evidence_urls: urls,
+                    summary: document.getElementById('mv-summary').value.trim()
+                })
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || '建檔失敗');
+            showToast(data.message, 'success');
+            document.getElementById('manual-verified-form').reset();
+            loadAdminData();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    });
+
+    async function deleteVerified(profileId) {
+        if (!confirm('確定要撤銷並移除此筆社群認證紀錄嗎？')) return;
+        try {
+            const resp = await fetch(`/api/admin/verified/${encodeURIComponent(profileId)}`, { method: 'DELETE' });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || '撤銷失敗');
+            showToast(data.message, 'success');
+            loadAdminData();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    }
+
+    async function refreshAllNames() {
+        const btn = document.getElementById('btn-refresh-names');
+        const oldHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>正在向 Ubisoft 批次查詢改名...</span>';
+        try {
+            const resp = await fetch('/api/admin/verified/refresh-names', { method: 'POST' });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || '檢查改名失敗');
+            showToast(data.message, 'success');
+            loadAdminData();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = oldHtml;
+        }
+    }
+
+    if (IS_ADMIN_INIT) {
+        document.addEventListener('DOMContentLoaded', loadAdminData);
+    }
+</script>
+{% endblock %}

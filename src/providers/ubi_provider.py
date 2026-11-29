@@ -792,6 +792,70 @@ class UbiServicesProvider(StatsProvider):
             raw_data=raw_data,
         )
 
+    async def lookup_profile_by_username(
+        self, username: str, platform: Platform = Platform.UPLAY
+    ) -> Optional[Tuple[str, str]]:
+        """輕量查詢單一特工的 (profile_id, official_username)，不抓完整戰績；無有效憑證時回傳 None"""
+        try:
+            ticket, session_id, app_id = await self._get_valid_session()
+            return await self._fetch_profile(username, platform, ticket, session_id, app_id=app_id)
+        except Exception as exc:
+            logger.debug("輕量查詢特工 [%s] profileId 未取得: %s", username, exc)
+            return None
+
+    async def batch_lookup_profiles_by_ids(
+        self, profile_ids: list[str], batch_size: int = 20
+    ) -> Dict[str, str]:
+        """
+        依速率限制分批呼叫 Ubisoft GET /v3/profiles?profileIds=...
+        回傳 {profile_id: latest_nameOnPlatform}，供管理員一鍵檢查已認證名單改名狀態。
+        """
+        clean_ids = [pid.strip() for pid in profile_ids if pid and pid.strip()]
+        if not clean_ids:
+            return {}
+
+        ticket, session_id, app_id = await self._get_valid_session()
+        current_app_id = app_id or self.app_id or "f35adcb5-1911-440c-b1c9-48fdc1701c68"
+        headers = {
+            "Content-Type": "application/json",
+            "Ubi-AppId": current_app_id,
+            "Ubi-SessionId": session_id,
+            "Authorization": f"Ubi_v1 t={ticket}",
+            "User-Agent": DEFAULT_USER_AGENT,
+        }
+
+        result: Dict[str, str] = {}
+        for idx in range(0, len(clean_ids), batch_size):
+            chunk = clean_ids[idx : idx + batch_size]
+            await self._throttle()
+            try:
+                resp = await self.client.get(
+                    UBI_PROFILES_URL,
+                    headers=headers,
+                    params={"profileIds": ",".join(chunk)},
+                )
+            except httpx.RequestError as exc:
+                raise UbisoftAPIError(f"批次查詢 Ubisoft Profile 失敗: {exc}") from exc
+
+            if resp.status_code == 401:
+                raise CloudCredentialMaintenanceError(
+                    "系統憑證已過期，請先從本機推送最新憑證後再檢查改名狀態。"
+                )
+            if resp.status_code == 429:
+                reason = "HTTP 429 - 批次檢查改名頻率過高"
+                await self.cache_db.trip_circuit_breaker("query", QUERY_CIRCUIT_TIMEOUT_MINUTES, reason)
+                raise CircuitBreakerError("query", QUERY_CIRCUIT_TIMEOUT_MINUTES * 60, reason)
+            if resp.status_code != 200:
+                raise UbisoftAPIError(f"批次查詢 Profile 異常 (HTTP {resp.status_code}): {resp.text[:200]}")
+
+            data = resp.json()
+            for prof in data.get("profiles", []):
+                pid = prof.get("profileId")
+                name = prof.get("nameOnPlatform")
+                if pid and name:
+                    result[pid] = name
+        return result
+
     async def close(self) -> None:
         """關閉 HTTP 客戶端"""
         if self._http_client and not self._http_client.is_closed:

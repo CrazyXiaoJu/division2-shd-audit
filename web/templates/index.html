@@ -156,12 +156,41 @@
                 </div>
             </div>
 
-            <!-- 一鍵複製 Discord 按鈕 -->
-            <button type="button" onclick="copyDiscordReport()"
-                class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-2 shadow-lg shadow-indigo-600/20 whitespace-nowrap">
-                <i class="fa-brands fa-discord text-sm"></i>
-                <span>複製 Discord 報告</span>
-            </button>
+            <!-- 操作按鈕群組 -->
+            <div class="flex flex-wrap items-center gap-2">
+                <a id="btn-report-agent" href="/report"
+                    class="px-4 py-2.5 bg-red-950/70 hover:bg-red-900/80 text-red-200 border border-red-700/60 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-2 whitespace-nowrap">
+                    <i class="fa-solid fa-flag text-red-400"></i>
+                    <span>舉報此特工</span>
+                </a>
+                <button type="button" onclick="copyDiscordReport()"
+                    class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-2 shadow-lg shadow-indigo-600/20 whitespace-nowrap">
+                    <i class="fa-brands fa-discord text-sm"></i>
+                    <span>複製 Discord 報告</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 社群人工認證紀錄卡片（獨立於四軌道數據評分，最上方醒目提示） -->
+        <div id="verified-record-card" class="hidden p-5 rounded-2xl border-2 border-red-600/80 bg-gradient-to-r from-red-950/60 to-orange-950/40 shadow-2xl space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center space-x-2.5">
+                    <i class="fa-solid fa-shield-virus text-red-400 text-lg"></i>
+                    <h3 class="text-base font-black text-white tracking-wide">社群人工認證紀錄</h3>
+                    <span id="vr-type-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-600 text-white"></span>
+                </div>
+                <span id="vr-updated-at" class="text-[11px] font-mono text-red-200/70"></span>
+            </div>
+            <div id="vr-old-name-notice" class="hidden text-xs text-amber-300 font-mono"></div>
+            <p id="vr-summary" class="text-sm text-red-100 leading-relaxed"></p>
+            <div class="space-y-1">
+                <div class="text-xs font-bold text-red-200/90">歷史曾用名時間軸（以永久 Profile ID 追蹤）：</div>
+                <div id="vr-history-timeline" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
+            </div>
+            <div id="vr-evidence-wrap" class="space-y-1">
+                <div class="text-xs font-bold text-red-200/90">外部佐證連結：</div>
+                <div id="vr-evidence-links" class="flex flex-wrap gap-2 text-xs font-mono"></div>
+            </div>
         </div>
 
         <!-- 獨立防誤判標籤區塊 -->
@@ -512,6 +541,13 @@
         document.getElementById('agent-username').textContent = p.username;
         document.getElementById('agent-platform').textContent = p.platform;
         document.getElementById('agent-profile-id').textContent = p.profile_id;
+        const reportBtn = document.getElementById('btn-report-agent');
+        if (reportBtn) {
+            reportBtn.href = `/report?u=${encodeURIComponent(p.username)}&p=${encodeURIComponent(p.platform)}`;
+        }
+
+        // 1.5 社群人工認證紀錄卡片
+        renderVerifiedRecordCard(report.verified_record, report.matched_via_old_name);
 
         // 模擬特工標記
         const simBadge = document.getElementById('badge-simulated');
@@ -919,10 +955,69 @@
         });
     }
 
+    function renderVerifiedRecordCard(vr, matchedViaOldName) {
+        const card = document.getElementById('verified-record-card');
+        if (!vr) {
+            card.classList.add('hidden');
+            return;
+        }
+        const typeLabels = {
+            confirmed_cheater: '確認作弊者',
+            cheater_companion: '確認外掛同夥',
+            watchlist: '社群觀察名單'
+        };
+        document.getElementById('vr-type-badge').textContent = typeLabels[vr.record_type] || vr.record_type;
+        document.getElementById('vr-updated-at').textContent = vr.updated_at ? `最後更新: ${new Date(vr.updated_at).toLocaleString('zh-TW', {hour12:false})}` : '';
+        document.getElementById('vr-summary').textContent = vr.summary || '（無公開備註）';
+
+        const oldNotice = document.getElementById('vr-old-name-notice');
+        if (matchedViaOldName) {
+            oldNotice.textContent = `※ 您搜尋的舊名稱「${matchedViaOldName}」已透過歷史名稱追蹤比對至現用名稱「${vr.current_username}」。`;
+            oldNotice.classList.remove('hidden');
+        } else {
+            oldNotice.classList.add('hidden');
+        }
+
+        const timeline = document.getElementById('vr-history-timeline');
+        timeline.innerHTML = '';
+        (vr.username_history || []).forEach(item => {
+            const isCurrent = item.username.toLowerCase() === (vr.current_username || '').toLowerCase();
+            const span = document.createElement('span');
+            span.className = isCurrent
+                ? 'px-2.5 py-1 rounded-lg bg-red-600/40 text-white border border-red-400 font-bold'
+                : 'px-2.5 py-1 rounded-lg bg-gray-900/80 text-gray-200 border border-gray-700';
+            const first = (item.first_seen || '').slice(0, 10);
+            const last = (item.last_seen || '').slice(0, 10);
+            span.textContent = `${item.username}${isCurrent ? ' (現用)' : ''} [${first}${last && last !== first ? ' ~ ' + last : ''}]`;
+            timeline.appendChild(span);
+        });
+
+        const evLinks = document.getElementById('vr-evidence-links');
+        const evWrap = document.getElementById('vr-evidence-wrap');
+        evLinks.innerHTML = '';
+        if (vr.evidence_urls && vr.evidence_urls.length > 0) {
+            evWrap.classList.remove('hidden');
+            vr.evidence_urls.forEach((u, idx) => {
+                const a = document.createElement('a');
+                a.href = u;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.className = 'px-3 py-1 rounded-lg bg-gray-900/80 hover:bg-gray-800 text-cyan-300 border border-cyan-700/60 transition';
+                a.textContent = `外部佐證 #${idx + 1}`;
+                evLinks.appendChild(a);
+            });
+        } else {
+            evWrap.classList.add('hidden');
+        }
+
+        card.classList.remove('hidden');
+    }
+
     function copyDiscordReport() {
         if (!currentReport) return;
         const p = currentReport.player;
         const sc = currentReport.scoring || {};
+        const vr = currentReport.verified_record || null;
         const riskMap = {
             'CLEAN': '🟢 正常 (CLEAN)',
             'WATCHLIST': '🟡 觀察名單 (WATCHLIST)',
@@ -935,6 +1030,22 @@
         md += `> **特工名稱**：\`${p.username}\`（平台：\`${p.platform.toUpperCase()}\`）\n`;
         md += `> **特工編號 (Profile ID)**：\`${p.profile_id}\`\n`;
         md += `> **綜合風險評分**：\`${sc.total_score?.toFixed(1) || 0} / 100 分\`（評定：**${riskText}**）\n\n`;
+
+        if (vr) {
+            const vrTypeMap = {
+                confirmed_cheater: '🔴 確認作弊者',
+                cheater_companion: '🟠 確認外掛同夥',
+                watchlist: '🟡 社群觀察名單'
+            };
+            const histNames = (vr.username_history || []).map(h => `\`${h.username}\``).join(' → ');
+            md += `**🚨 社群人工認證紀錄**：**${vrTypeMap[vr.record_type] || vr.record_type}**\n`;
+            if (histNames) md += `• 歷史曾用名：${histNames}\n`;
+            if (vr.summary) md += `• 管理員備註：${vr.summary}\n`;
+            if (vr.evidence_urls && vr.evidence_urls.length > 0) {
+                md += `• 外部佐證：${vr.evidence_urls.join(' ｜ ')}\n`;
+            }
+            md += `\n`;
+        }
 
         if (sc.filter_tags && sc.filter_tags.length > 0) {
             md += `**重點判定與防誤判標籤**：\n`;

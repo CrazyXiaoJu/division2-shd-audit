@@ -1,0 +1,235 @@
+"""
+社群人工檢舉、審核建檔、已認證作弊者改名追蹤與權限保護整合測試
+"""
+
+from pathlib import Path
+from fastapi.testclient import TestClient
+import pytest
+
+import src.core.browser_auth as browser_auth_mod
+import src.core.ubi_client as ubi_client_mod
+from src.models import Platform, PlayerStats
+from src.providers.ubi_provider import PlayerNotFoundError
+from src.storage.cache_db import CacheDB
+from web.app import app
+import web.routes as web_routes
+
+
+def _setup_test_env(monkeypatch, tmp_path: Path, admin_key: str = "admin-test-secret-key"):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("DEPLOY_MODE", "cloud")
+    monkeypatch.setenv("ADMIN_SYNC_KEY", admin_key)
+    monkeypatch.setenv("MOCK_MODE", "false")
+
+    db_path = str(tmp_path / "community_test.db")
+    cache_db = CacheDB(db_path=db_path)
+    client = ubi_client_mod.UbisoftClient(
+        cache_db=cache_db,
+        token_cache_path=tmp_path / "token_cache.json",
+        use_mock=False,
+    )
+    auth_mgr = browser_auth_mod.BrowserAuthManager(
+        session_file=tmp_path / "local_session.json",
+        profile_dir=tmp_path / "ubi_profile",
+    )
+
+    monkeypatch.setattr(ubi_client_mod, "_global_client", client)
+    monkeypatch.setattr(browser_auth_mod, "_browser_auth_manager", auth_mgr)
+    monkeypatch.setattr(web_routes, "get_ubi_client", lambda: client)
+    monkeypatch.setattr(web_routes, "get_browser_auth_manager", lambda: auth_mgr)
+    web_routes._ip_rate_limiter.reset()
+    return client, cache_db
+
+
+def test_guest_report_validation_and_rate_limit(monkeypatch, tmp_path):
+    """驗證舉報頁面、無效網址拒絕、字數限制與單 IP 每小時 3 筆上限"""
+    client, _ = _setup_test_env(monkeypatch, tmp_path)
+
+    async def fake_lookup(username: str, platform: Platform = Platform.UPLAY):
+        return (f"pid-{username.lower()}", username)
+
+    monkeypatch.setattr(client._ubi_provider, "lookup_profile_by_username", fake_lookup)
+
+    with TestClient(app) as tc:
+        # 1. 檢舉頁面可正常訪問且含外部圖床引導與 Discord 連結警告
+        r_page = tc.get("/report?u=suspect_01&p=uplay")
+        assert r_page.status_code == 200
+        assert "Imgur" in r_page.text
+        assert "Discord" in r_page.text
+
+        ip_hdr = {"X-Real-IP": "203.0.113.99"}
+
+        # 2. 無效網址（javascript: / 非法格式）被拒絕 (400)
+        bad_url = tc.post(
+            "/api/reports",
+            json={
+                "target_username": "case_bad_url",
+                "platform": "uplay",
+                "category": "實戰外掛（自瞄／改射速／透視）",
+                "evidence_urls": ["javascript:alert(1)"],
+                "description": "測試非法網址",
+            },
+            headers=ip_hdr,
+        )
+        assert bad_url.status_code == 400
+
+        # 3. 超過 500 字說明被拒絕 (400)
+        too_long = tc.post(
+            "/api/reports",
+            json={
+                "target_username": "case_long",
+                "platform": "uplay",
+                "category": "實戰外掛（自瞄／改射速／透視）",
+                "evidence_urls": ["https://imgur.com/a/valid1"],
+                "description": "A" * 501,
+            },
+            headers=ip_hdr,
+        )
+        assert too_long.status_code == 400
+
+        # 4. 同一 IP 連送 3 筆皆成功，第 4 筆觸發每小時限流 429
+        for i in range(3):
+            ok = tc.post(
+                "/api/reports",
+                json={
+                    "target_username": f"case_rep_{i}",
+                    "platform": "uplay",
+                    "category": "實戰外掛（自瞄／改射速／透視）",
+                    "evidence_urls": [f"https://imgur.com/a/ev{i}", f"https://youtu.be/vid{i}"],
+                    "description": f"實戰自瞄佐證 #{i}",
+                    "reporter_note": "匿名特工",
+                },
+                headers=ip_hdr,
+            )
+            assert ok.status_code == 200
+            assert "待審佇列" in ok.json()["message"]
+
+        r4 = tc.post(
+            "/api/reports",
+            json={
+                "target_username": "case_rep_4",
+                "platform": "uplay",
+                "category": "其他違規",
+                "evidence_urls": ["https://imgur.com/a/ev4"],
+                "description": "第四筆應被擋下",
+            },
+            headers=ip_hdr,
+        )
+        assert r4.status_code == 429
+
+
+def test_admin_auth_approve_rename_tracking_and_revoke(monkeypatch, tmp_path):
+    """驗證未授權拒絕、核准建檔、改名自動寫入 username_history、查新舊名皆命中與撤銷"""
+    client, _ = _setup_test_env(monkeypatch, tmp_path, admin_key="super-admin-999")
+    pid = "11111111-2222-3333-4444-555555555555"
+
+    # 模擬玩家改名前後狀態
+    state = {"current_name": "OldCheaterName"}
+
+    async def fake_lookup(username: str, platform: Platform = Platform.UPLAY):
+        if username.lower() == state["current_name"].lower():
+            return (pid, state["current_name"])
+        return None
+
+    async def fake_get_stats(username: str, platform: Platform = Platform.UPLAY, debug_raw: bool = True):
+        if username.lower() != state["current_name"].lower():
+            raise PlayerNotFoundError(f"查無特工 {username}")
+        return PlayerStats(
+            profile_id=pid,
+            username=state["current_name"],
+            platform=platform,
+            total_playtime_hours=120.0,
+            npc_kills=20000,
+            weapon_hits=300000,
+            headshot_hits=30000,
+        )
+
+    async def fake_batch_lookup(profile_ids, batch_size=20):
+        return {pid: state["current_name"]}
+
+    monkeypatch.setattr(client._ubi_provider, "lookup_profile_by_username", fake_lookup)
+    monkeypatch.setattr(client._ubi_provider, "get_player_stats", fake_get_stats)
+    monkeypatch.setattr(client._ubi_provider, "batch_lookup_profiles_by_ids", fake_batch_lookup)
+
+    with TestClient(app) as tc:
+        # 1. 未授權存取管理端點一律 403
+        assert tc.get("/api/admin/reports").status_code == 403
+        assert tc.post("/api/admin/reports/1/approve", json={"record_type": "confirmed_cheater"}).status_code == 403
+        assert tc.post("/api/admin/verified", json={"username": "x", "record_type": "confirmed_cheater"}).status_code == 403
+        assert tc.delete(f"/api/admin/verified/{pid}").status_code == 403
+        assert tc.post("/api/admin/verified/refresh-names").status_code == 403
+
+        # 2. 訪客提交舉報
+        sub = tc.post(
+            "/api/reports",
+            json={
+                "target_username": "OldCheaterName",
+                "platform": "uplay",
+                "category": "實戰外掛（自瞄／改射速／透視）",
+                "evidence_urls": ["https://imgur.com/a/proof1"],
+                "description": "暗區鎖頭實錄",
+            },
+            headers={"X-Real-IP": "198.51.100.10"},
+        )
+        assert sub.status_code == 200
+        report_id = sub.json()["report_id"]
+
+        # 3. 管理員登入（HttpOnly Cookie）並核准建檔
+        bad_login = tc.post("/api/admin/login", json={"admin_key": "wrong"})
+        assert bad_login.status_code == 403
+
+        good_login = tc.post("/api/admin/login", json={"admin_key": "super-admin-999"})
+        assert good_login.status_code == 200
+        assert "shd_admin_key" in tc.cookies
+
+        ap = tc.post(
+            f"/api/admin/reports/{report_id}/approve",
+            json={
+                "record_type": "confirmed_cheater",
+                "summary": "2026/11 實戰影片核實自瞄",
+            },
+        )
+        assert ap.status_code == 200
+        assert ap.json()["verified_record"]["profile_id"] == pid
+
+        # 4. 玩家改名為 NewCheaterAlias -> 管理員一鍵檢查改名狀態
+        state["current_name"] = "NewCheaterAlias"
+        ref = tc.post("/api/admin/verified/refresh-names")
+        assert ref.status_code == 200
+        assert ref.json()["renamed_count"] == 1
+
+        # 5. 查詢「新名稱」命中同一筆認證紀錄且含完整歷史名稱
+        q_new = tc.post(
+            "/api/audit",
+            json={"username": "NewCheaterAlias", "platform": "uplay"},
+            headers={"X-Real-IP": "198.51.100.20"},
+        )
+        assert q_new.status_code == 200
+        vr_new = q_new.json()["verified_record"]
+        assert vr_new is not None
+        assert vr_new["current_username"] == "NewCheaterAlias"
+        hist_names = [h["username"] for h in vr_new["username_history"]]
+        assert "OldCheaterName" in hist_names
+        assert "NewCheaterAlias" in hist_names
+
+        # 6. 查詢「舊名稱」也能反查 username_history 命中並自動回傳現用名稱與認證卡片
+        q_old = tc.post(
+            "/api/audit",
+            json={"username": "OldCheaterName", "platform": "uplay"},
+            headers={"X-Real-IP": "198.51.100.21"},
+        )
+        assert q_old.status_code == 200
+        assert q_old.json()["verified_record"]["profile_id"] == pid
+        assert q_old.json()["matched_via_old_name"] == "OldCheaterName"
+
+        # 7. 撤銷認證紀錄後，再查即不再出現 verified_record
+        del_resp = tc.delete(f"/api/admin/verified/{pid}")
+        assert del_resp.status_code == 200
+
+        q_after = tc.post(
+            "/api/audit",
+            json={"username": "NewCheaterAlias", "platform": "uplay"},
+            headers={"X-Real-IP": "198.51.100.22"},
+        )
+        assert q_after.status_code == 200
+        assert q_after.json()["verified_record"] is None

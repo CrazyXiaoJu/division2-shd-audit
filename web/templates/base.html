@@ -86,6 +86,10 @@
                         <i class="fa-solid fa-list-check text-xs"></i>
                         <span>批次掃描</span>
                     </a>
+                    <a href="/report" class="px-3 py-2 rounded-md transition-colors flex items-center space-x-1.5 {% if active_page == 'report' %}bg-red-500/10 text-red-400 border border-red-500/30{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
+                        <i class="fa-solid fa-flag text-xs text-red-400"></i>
+                        <span>舉報作弊者</span>
+                    </a>
                     {% if not is_cloud or is_admin %}
                     <a href="/auth" id="nav-auth-link" class="px-3 py-2 rounded-md transition-colors flex items-center space-x-1.5 {% if active_page == 'auth' %}bg-orange-500/10 text-orange-400 border border-orange-500/30{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
                         <i class="fa-solid fa-shield-halved text-xs text-orange-400"></i>

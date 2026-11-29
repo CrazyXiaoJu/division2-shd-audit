@@ -222,8 +222,13 @@
                 return;
             }
 
-            // 標籤徽章
+            // 標籤徽章（含社群人工認證徽章）
             let tagsHtml = '';
+            if (item.data.verified_record) {
+                const vt = item.data.verified_record.record_type;
+                const vLabel = vt === 'confirmed_cheater' ? '人工認證作弊' : (vt === 'cheater_companion' ? '認證外掛同夥' : '社群觀察');
+                tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold mr-1 mb-0.5 bg-red-600 text-white border border-red-400">${vLabel}</span>`;
+            }
             if (sc.filter_tags && sc.filter_tags.length > 0) {
                 sc.filter_tags.forEach(t => {
                     const isBlue = t.color === 'blue';
@@ -236,7 +241,8 @@
                         : (isBlue ? '毒性暗區' : (t.flag === 'HEADSHOT_RATE_SUSPECT' ? '爆頭嫌疑' : '數據倒掛'));
                     tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold mr-1 mb-0.5 ${cls}">${label}</span>`;
                 });
-            } else {
+            }
+            if (!tagsHtml) {
                 tagsHtml = '<span class="text-gray-600 text-[10px] font-mono">無異常</span>';
             }
 
