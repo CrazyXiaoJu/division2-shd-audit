@@ -655,10 +655,14 @@ class UbiServicesProvider(StatsProvider):
         raw_data: Optional[Dict[str, Any]],
     ) -> PlayerStats:
         """組裝標準化 PlayerStats 物件並進行數值校準"""
-        total_playtime_hours = self._resolve_stat_field(stats_dict, "total_playtime_hours", 0.0)
-        # 若遊玩時間超過 10000（如秒數格式 TotalAbsolutePlaytime），轉換為小時
-        if total_playtime_hours > 10000.0:
-            total_playtime_hours = round(total_playtime_hours / 3600.0, 2)
+        total_playtime_raw = self._resolve_stat_field(stats_dict, "total_playtime_hours", 0.0)
+        # 若遊玩時間超過 10000（如秒數格式 TotalAbsolutePlaytime），保存精確秒數並轉換為小時
+        if total_playtime_raw > 10000.0:
+            total_playtime_sec = float(total_playtime_raw)
+            total_playtime_hours = round(total_playtime_raw / 3600.0, 2)
+        else:
+            total_playtime_hours = total_playtime_raw
+            total_playtime_sec = round(total_playtime_raw * 3600.0, 1)
 
         pve_playtime_hours = self._resolve_stat_field(stats_dict, "pve_playtime_hours", 0.0)
         if pve_playtime_hours > 10000.0:
@@ -703,6 +707,33 @@ class UbiServicesProvider(StatsProvider):
         xp_ow = self._resolve_stat_field(stats_dict, "xp_ow", 0)
         daily_kills = self._resolve_stat_field(stats_dict, "daily_kills", 0)
 
+        # ISAC v2 完整帳號資訊與細分戰鬥統計
+        longest_rogue_sec = self._resolve_stat_field(stats_dict, "longest_rogue_sec", 0.0)
+        dz_level = self._resolve_stat_field(stats_dict, "dz_level", 0)
+        clan_xp = self._resolve_stat_field(stats_dict, "clan_xp", 0)
+        latest_gearscore = self._resolve_stat_field(stats_dict, "latest_gearscore", 0)
+        e_credits = self._resolve_stat_field(stats_dict, "e_credits", 0)
+        crafted_exotics = self._resolve_stat_field(stats_dict, "crafted_exotics", 0)
+        bounties_completed = self._resolve_stat_field(stats_dict, "bounties_completed", 0)
+
+        ensnare_kills = self._resolve_stat_field(stats_dict, "ensnare_kills", 0)
+        burn_kills = self._resolve_stat_field(stats_dict, "burn_kills", 0)
+        bleed_kills = self._resolve_stat_field(stats_dict, "bleed_kills", 0)
+        shock_kills = self._resolve_stat_field(stats_dict, "shock_kills", 0)
+        grenade_kills = self._resolve_stat_field(stats_dict, "grenade_kills", 0)
+
+        demolitionist_kills = self._resolve_stat_field(stats_dict, "demolitionist_kills", 0)
+        gunner_kills = self._resolve_stat_field(stats_dict, "gunner_kills", 0)
+        survivalist_kills = self._resolve_stat_field(stats_dict, "survivalist_kills", 0)
+        sharpshooter_kills = self._resolve_stat_field(stats_dict, "sharpshooter_kills", 0)
+        firewall_kills = self._resolve_stat_field(stats_dict, "firewall_kills", 0)
+        technician_kills = self._resolve_stat_field(stats_dict, "technician_kills", 0)
+
+        black_tusk_kills = self._resolve_stat_field(stats_dict, "black_tusk_kills", 0)
+        true_sons_kills = self._resolve_stat_field(stats_dict, "true_sons_kills", 0)
+        outcasts_kills = self._resolve_stat_field(stats_dict, "outcasts_kills", 0)
+        hyenas_kills = self._resolve_stat_field(stats_dict, "hyenas_kills", 0)
+
         # 爆頭率校準（若未直接回傳百分比，自總命中數與爆頭命中數動態計算）
         headshot_pct = self._resolve_stat_field(stats_dict, "headshot_pct", 0.0)
         if headshot_pct == 0.0 and weapon_hits > 0 and headshot_hits > 0:
@@ -735,6 +766,29 @@ class UbiServicesProvider(StatsProvider):
             skill_kills=skill_kills,
             xp_ow=xp_ow,
             daily_kills=daily_kills,
+            total_playtime_sec=total_playtime_sec,
+            longest_rogue_sec=longest_rogue_sec,
+            dz_level=dz_level,
+            clan_xp=clan_xp,
+            latest_gearscore=latest_gearscore,
+            e_credits=e_credits,
+            crafted_exotics=crafted_exotics,
+            bounties_completed=bounties_completed,
+            ensnare_kills=ensnare_kills,
+            burn_kills=burn_kills,
+            bleed_kills=bleed_kills,
+            shock_kills=shock_kills,
+            grenade_kills=grenade_kills,
+            demolitionist_kills=demolitionist_kills,
+            gunner_kills=gunner_kills,
+            survivalist_kills=survivalist_kills,
+            sharpshooter_kills=sharpshooter_kills,
+            firewall_kills=firewall_kills,
+            technician_kills=technician_kills,
+            black_tusk_kills=black_tusk_kills,
+            true_sons_kills=true_sons_kills,
+            outcasts_kills=outcasts_kills,
+            hyenas_kills=hyenas_kills,
             raw_data=raw_data,
         )
 

@@ -206,4 +206,98 @@ STAT_FIELD_MAPPING: Dict[str, List[str]] = {
         "daily_kills",
         "Daily Kills",
     ],
+    # ISAC v2 完整帳號資訊與細分戰鬥統計
+    "longest_rogue_sec": [
+        "MaxRogueTime",
+        "longest_rogue_sec",
+        "longest_time_rogue",
+    ],
+    "dz_level": [
+        "LatestLevel.rankType.DarkZoneXP",
+        "dz_level",
+        "darkzone_level",
+    ],
+    "clan_xp": [
+        "TotalXpClan",
+        "clan_xp",
+    ],
+    "latest_gearscore": [
+        "LatestGearScore",
+        "latest_gearscore",
+        "gearscore",
+    ],
+    "e_credits": [
+        "LatestWalletBalanceSplit.currencyName.E-Credits",
+        "e_credits",
+        "ecredits",
+    ],
+    "crafted_exotics": [
+        "CraftedItemsExotic.itemQuality.9",
+        "crafted_exotics",
+    ],
+    "bounties_completed": [
+        "SumBountyMissionsCompleted.missionState.Completed",
+        "bounties_completed",
+    ],
+    "ensnare_kills": [
+        "ensnareKills",
+        "ensnare_kills",
+    ],
+    "burn_kills": [
+        "burningKills",
+        "burn_kills",
+    ],
+    "bleed_kills": [
+        "bleedingKills",
+        "bleed_kills",
+    ],
+    "shock_kills": [
+        "shockedKills",
+        "shock_kills",
+    ],
+    "grenade_kills": [
+        "weaponNameKills.weaponName.player_grenade_landing",
+        "grenade_kills",
+    ],
+    "demolitionist_kills": [
+        "specializationEquipCount.name.PlayerSpecialization_Demolitionist",
+        "specializationEquipCount.name.playerspecialization_demolitionist",
+        "demolitionist_kills",
+    ],
+    "gunner_kills": [
+        "specializationEquipCount.name.playerspecialization_gunner",
+        "gunner_kills",
+    ],
+    "survivalist_kills": [
+        "specializationEquipCount.name.playerspecialization_survivalist",
+        "survivalist_kills",
+    ],
+    "sharpshooter_kills": [
+        "specializationEquipCount.name.playerspecialization_sharpshooter",
+        "sharpshooter_kills",
+    ],
+    "firewall_kills": [
+        "specializationEquipCount.name.playerspecialization_flamethrower",
+        "firewall_kills",
+    ],
+    "technician_kills": [
+        "specializationEquipCount.name.playerspecialization_technician",
+        "technician_kills",
+    ],
+    "black_tusk_kills": [
+        "factionKills.npcFaction.Endgame",
+        "black_tusk_kills",
+    ],
+    "true_sons_kills": [
+        "factionKills.npcFaction.Militia",
+        "true_sons_kills",
+    ],
+    "outcasts_kills": [
+        "factionKills.npcFaction.Cultists",
+        "outcasts_kills",
+    ],
+    "hyenas_kills": [
+        "factionKills.npcFaction.Blackbloc",
+        "hyenas_kills",
+    ],
 }

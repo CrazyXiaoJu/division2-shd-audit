@@ -336,3 +336,81 @@ async def test_local_push_session_to_cloud_e2e(monkeypatch, tmp_path):
         health = tc.get("/health").json()
         assert health["credential_valid"] is True
         assert health["status"] == "ok"
+
+
+def test_isac_v2_full_telemetry_extraction():
+    """驗證 ISAC v2 全欄位（Account / Combat / Analysis）皆能從 Ubisoft Statscards 正確解析與計算"""
+    from src.providers.ubi_provider import UbiServicesProvider
+
+    provider = UbiServicesProvider()
+    stats_dict = {
+        "totalabsoluteplaytime": "1704415",
+        "totalplaytimedarkzone": "29380",
+        "totalplaytimerogue": "1182",
+        "maxroguetime": "220",
+        "latestlevel.ranktype.darkzonexp": "29",
+        "latestlevel.ranktype.organizedpvpxp": "0",
+        "sumitemslooted": "38231",
+        "totalxpow": "9793095",
+        "totalxpclan": "3588587",
+        "totalxppvp": "0",
+        "totalxpdz": "137507",
+        "latestcommendationscore": "1725",
+        "latestgearscore": "0",
+        "latestwalletbalancesplit.currencyname.e-credits": "1049478",
+        "crafteditemsexotic.itemquality.9": "219",
+        "sumbountymissionscompleted.missionstate.completed": "883",
+        "sumnpckills": "37023",
+        "sumpvekills": "32763",
+        "sumdzkills": "560",
+        "sumpvpkills": "2",
+        "headshotkills": "56218",
+        "sumskillkills": "2277",
+        "ensnarekills": "1058",
+        "burningkills": "4563",
+        "bleedingkills": "1575",
+        "shockedkills": "1756",
+        "weaponnamekills.weaponname.player_grenade_landing": "42",
+        "specializationequipcount.name.playerspecialization_demolitionist": "10",
+        "specializationequipcount.name.playerspecialization_gunner": "148",
+        "specializationequipcount.name.playerspecialization_survivalist": "120",
+        "specializationequipcount.name.playerspecialization_sharpshooter": "45",
+        "specializationequipcount.name.playerspecialization_flamethrower": "7",
+        "specializationequipcount.name.playerspecialization_technician": "9",
+        "factionkills.npcfaction.endgame": "10625",
+        "factionkills.npcfaction.militia": "9136",
+        "factionkills.npcfaction.cultists": "6796",
+        "factionkills.npcfaction.blackbloc": "6417",
+        "sumhits": "1693722",
+        "sumheadshots": "187392",
+        "sumcriticalhits": "750898",
+    }
+
+    p = provider._build_player_stats("uuid-test", "LiTanGunMann_", Platform.UPLAY, stats_dict, {})
+    assert p.total_playtime_sec == 1704415.0
+    assert p.longest_rogue_sec == 220.0
+    assert p.dz_level == 29
+    assert p.clan_xp == 3588587
+    assert p.e_credits == 1049478
+    assert p.crafted_exotics == 219
+    assert p.bounties_completed == 883
+    assert p.ensnare_kills == 1058
+    assert p.burn_kills == 4563
+    assert p.bleed_kills == 1575
+    assert p.shock_kills == 1756
+    assert p.grenade_kills == 42
+    assert p.demolitionist_kills == 10
+    assert p.gunner_kills == 148
+    assert p.survivalist_kills == 120
+    assert p.sharpshooter_kills == 45
+    assert p.firewall_kills == 7
+    assert p.technician_kills == 9
+    assert p.black_tusk_kills == 10625
+    assert p.true_sons_kills == 9136
+    assert p.outcasts_kills == 6796
+    assert p.hyenas_kills == 6417
+    assert p.bodyshots == 1693722 - 187392
+    assert p.critical_hits_per_hour > 1500
+    assert p.bodyshot_pct == round((p.bodyshots / 1693722) * 100.0, 2)
+    assert p.bs_to_hs_ratio == round(p.bodyshots / 187392, 2)
+    assert p.hs_to_bs_ratio == round(187392 / p.bodyshots, 2)

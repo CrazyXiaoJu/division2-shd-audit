@@ -315,6 +315,35 @@
             </div>
         </div>
 
+        <!-- ISAC v2 風格完整特工戰績明細 (Account / Combat / Analysis) -->
+        <div class="bg-gray-900/80 border border-gray-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="px-6 py-4 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-bold text-white text-sm flex items-center space-x-2">
+                    <i class="fa-solid fa-terminal text-cyan-400"></i>
+                    <span>ISAC v2 完整特工戰績明細 (Account / Combat / Analysis)</span>
+                </h3>
+                <button type="button" onclick="copyIsacText()"
+                    class="px-3 py-1.5 bg-cyan-950/60 hover:bg-cyan-900/70 text-cyan-200 border border-cyan-700/60 rounded-lg text-xs font-mono transition flex items-center space-x-1.5">
+                    <i class="fa-regular fa-copy"></i>
+                    <span>複製 ISAC 戰績文字</span>
+                </button>
+            </div>
+            <div class="p-6 grid grid-cols-1 lg:grid-cols-3 gap-4 font-mono text-xs">
+                <div class="bg-[#0a0f1c] border border-gray-800 rounded-xl p-4 space-y-2">
+                    <div class="text-cyan-400 font-bold uppercase tracking-wider border-b border-gray-800 pb-2">Account Information</div>
+                    <pre id="isac-account-pre" class="text-gray-200 leading-relaxed whitespace-pre-wrap"></pre>
+                </div>
+                <div class="bg-[#0a0f1c] border border-gray-800 rounded-xl p-4 space-y-2">
+                    <div class="text-orange-400 font-bold uppercase tracking-wider border-b border-gray-800 pb-2">Combat Information</div>
+                    <pre id="isac-combat-pre" class="text-gray-200 leading-relaxed whitespace-pre-wrap"></pre>
+                </div>
+                <div class="bg-[#0a0f1c] border border-gray-800 rounded-xl p-4 space-y-2">
+                    <div class="text-emerald-400 font-bold uppercase tracking-wider border-b border-gray-800 pb-2">Combat Analysis</div>
+                    <pre id="isac-analysis-pre" class="text-gray-200 leading-relaxed whitespace-pre-wrap"></pre>
+                </div>
+            </div>
+        </div>
+
         <!-- 🔍 原始 API 回傳 JSON 與權重對照檢視器 -->
         <div class="bg-gray-900/80 border border-gray-800 rounded-2xl overflow-hidden shadow-xl">
             <button type="button" onclick="toggleRawInspector()"
@@ -735,11 +764,120 @@
         // 5. 繪製 Chart.js 甜甜圈儀表盤
         renderScoreChart(sc.total_score, riskColor);
 
+        // 5.5 填入 ISAC v2 完整戰績三欄明細
+        renderIsacPanel(p);
+
         // 6. 填入原始 API 檢視器與權重映射表
         renderRawInspector(report);
 
         // 顯示報告區塊
         document.getElementById('report-container').classList.remove('hidden');
+    }
+
+    function formatHms(totalSeconds) {
+        const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        const hh = h < 10 ? `0${h}` : `${h}`;
+        const mm = String(m).padStart(2, '0');
+        const ss = String(s).padStart(2, '0');
+        return `${hh}h ${mm}m ${ss}s`;
+    }
+
+    function buildIsacSections(p) {
+        const totalSec = (p.total_playtime_sec && p.total_playtime_sec > 0)
+            ? p.total_playtime_sec
+            : (p.total_playtime_hours || 0) * 3600;
+        const dzSec = p.dz_playtime_sec || 0;
+        const pveSec = Math.max(0, totalSec - dzSec);
+        const rogueSec = p.rogue_playtime_sec || 0;
+        const longestRogueSec = p.longest_rogue_sec || 0;
+
+        const fmtInt = v => (Number(v) || 0).toLocaleString();
+        const hsHits = Number(p.headshot_hits || 0);
+        const wHits = Number(p.weapon_hits || 0);
+        const bsHits = Number(p.bodyshots !== undefined ? p.bodyshots : Math.max(0, wHits - hsHits));
+        const hsPct = p.real_hs_hit_rate !== undefined ? Math.round(p.real_hs_hit_rate) : (wHits > 0 ? Math.round(hsHits / wHits * 100) : 0);
+        const bsPct = p.bodyshot_pct !== undefined ? Math.round(p.bodyshot_pct) : (wHits > 0 ? Math.round(bsHits / wHits * 100) : 0);
+        const bsToHs = p.bs_to_hs_ratio !== undefined ? Number(p.bs_to_hs_ratio).toFixed(2) : (hsHits > 0 ? (bsHits / hsHits).toFixed(2) : '0.00');
+        const hsToBs = p.hs_to_bs_ratio !== undefined ? Number(p.hs_to_bs_ratio).toFixed(2) : (bsHits > 0 ? (hsHits / bsHits).toFixed(2) : '0.00');
+
+        const accountLines = [
+            `Username: ${p.username}`,
+            `Total Playtime: ${formatHms(totalSec)}`,
+            `Time played DZ: ${formatHms(dzSec)}`,
+            `Time played rogue: ${formatHms(rogueSec)}`,
+            `Longest time rogue: ${formatHms(longestRogueSec)}`,
+            `Time played PVE: ${formatHms(pveSec)}`,
+            `DZ Level: ${fmtInt(p.dz_level)}`,
+            `Conflict Level: ${fmtInt(p.conflict_rank || p.conflict_level)}`,
+            `Items Looted: ${fmtInt(p.items_looted)}`,
+            `Open World XP: ${fmtInt(p.xp_ow)}`,
+            `Clan XP: ${fmtInt(p.clan_xp)}`,
+            `PVP XP: ${fmtInt(p.conflict_xp)}`,
+            `DZ XP: ${fmtInt(p.dz_xp)}`,
+            `Commendation Score: ${fmtInt(p.commendation_score)}`,
+            `Latest Gearscore: ${fmtInt(p.latest_gearscore)}`,
+            `E-Credits: ${fmtInt(p.e_credits)}`,
+            `Crafted Exotics: ${fmtInt(p.crafted_exotics)}`,
+            `Bounties Completed: ${fmtInt(p.bounties_completed)}`
+        ].join('\n');
+
+        const combatLines = [
+            `NPC Kills: ${fmtInt(p.npc_kills)}`,
+            `Rogue Kills: ${fmtInt(p.rogue_kills)}`,
+            `PVP Kills: ${fmtInt(p.pvp_kills)}`,
+            `Headshot Kills: ${fmtInt(p.headshot_kills)}`,
+            `Skill Kills: ${fmtInt(p.skill_kills)}`,
+            `Ensnare Kills: ${fmtInt(p.ensnare_kills)}`,
+            `Burn Kills: ${fmtInt(p.burn_kills)}`,
+            `Bleed Kills: ${fmtInt(p.bleed_kills)}`,
+            `Shock Kills: ${fmtInt(p.shock_kills)}`,
+            `Grenade Kills: ${fmtInt(p.grenade_kills)}`,
+            `Demolitionist Kills: ${fmtInt(p.demolitionist_kills)}`,
+            `Gunner Kills: ${fmtInt(p.gunner_kills)}`,
+            `Survivalist Kills: ${fmtInt(p.survivalist_kills)}`,
+            `Sharpshooter Kills: ${fmtInt(p.sharpshooter_kills)}`,
+            `Firewall Kills: ${fmtInt(p.firewall_kills)}`,
+            `Technician Kills: ${fmtInt(p.technician_kills)}`,
+            `Black Tusks Killed: ${fmtInt(p.black_tusk_kills)}`,
+            `True Sons Killed: ${fmtInt(p.true_sons_kills)}`,
+            `Outcasts Killed: ${fmtInt(p.outcasts_kills)}`,
+            `Hyenas Killed: ${fmtInt(p.hyenas_kills)}`
+        ].join('\n');
+
+        const analysisLines = [
+            `Average Headshots /hour: ${fmtInt(Math.round(p.headshots_per_hour || 0))}`,
+            `Average Bodyshots /hour: ${fmtInt(Math.round(p.bodyshots_per_hour || 0))}`,
+            `Average Critical Hits /hour: ${fmtInt(Math.round(p.critical_hits_per_hour || 0))}`,
+            `Average Weapon Hits /hour: ${fmtInt(Math.round(p.hits_per_hour || 0))}`,
+            `Weapon Hits: ${fmtInt(wHits)}`,
+            `Bodyshots: ${fmtInt(bsHits)}`,
+            `Headshots: ${fmtInt(hsHits)}`,
+            `Headshot Percentage: ${hsPct}%`,
+            `Bodyshot Percentage: ${bsPct}%`,
+            `BS to HS Ratio: ${bsToHs}`,
+            `HS to BS Ratio: ${hsToBs}`
+        ].join('\n');
+
+        return { accountLines, combatLines, analysisLines };
+    }
+
+    function renderIsacPanel(p) {
+        const { accountLines, combatLines, analysisLines } = buildIsacSections(p);
+        document.getElementById('isac-account-pre').textContent = accountLines;
+        document.getElementById('isac-combat-pre').textContent = combatLines;
+        document.getElementById('isac-analysis-pre').textContent = analysisLines;
+    }
+
+    function copyIsacText() {
+        if (!currentReport || !currentReport.player) return;
+        const { accountLines, combatLines, analysisLines } = buildIsacSections(currentReport.player);
+        const text = `Account Information\n\`\`\`\n${accountLines}\n\`\`\`\nCombat Information\n\`\`\`\n${combatLines}\n\`\`\`\nCombat Analysis\n\`\`\`\n${analysisLines}\n\`\`\``;
+        navigator.clipboard.writeText(text)
+            .then(() => showToast('已複製 ISAC 格式完整戰績文字！', 'success'))
+            .catch(() => showToast('複製失敗', 'error'));
     }
 
     function toggleRawInspector() {

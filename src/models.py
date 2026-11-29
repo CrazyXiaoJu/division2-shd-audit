@@ -115,6 +115,34 @@ class PlayerStats(BaseModel):
     xp_ow: int = 0             # 開放世界經驗值 (TotalXpOw)
     daily_kills: int = 0       # 單日 NPC 擊殺數 (npckillsperiodic)
 
+    # ISAC v2 完整帳號資訊與細分戰鬥統計（向下相容預設為 0）
+    total_playtime_sec: float = 0.0
+    longest_rogue_sec: float = 0.0
+    dz_level: int = 0
+    clan_xp: int = 0
+    latest_gearscore: int = 0
+    e_credits: int = 0
+    crafted_exotics: int = 0
+    bounties_completed: int = 0
+
+    ensnare_kills: int = 0
+    burn_kills: int = 0
+    bleed_kills: int = 0
+    shock_kills: int = 0
+    grenade_kills: int = 0
+
+    demolitionist_kills: int = 0
+    gunner_kills: int = 0
+    survivalist_kills: int = 0
+    sharpshooter_kills: int = 0
+    firewall_kills: int = 0
+    technician_kills: int = 0
+
+    black_tusk_kills: int = 0
+    true_sons_kills: int = 0
+    outcasts_kills: int = 0
+    hyenas_kills: int = 0
+
     # 原始 API 回傳資料備份
     raw_data: Optional[Dict[str, Any]] = None
 
@@ -249,6 +277,38 @@ class PlayerStats(BaseModel):
         if self.total_playtime_hours <= 0:
             return 0.0
         return round(self.bodyshots / self.total_playtime_hours, 1)
+
+    @computed_field
+    @property
+    def critical_hits_per_hour(self) -> float:
+        """每小時暴擊命中數 (Critical Hits / Total Playtime Hours)"""
+        if self.total_playtime_hours <= 0:
+            return 0.0
+        return round(self.critical_hits / self.total_playtime_hours, 1)
+
+    @computed_field
+    @property
+    def bodyshot_pct(self) -> float:
+        """身體命中百分比 (Bodyshots / Weapon Hits * 100%)"""
+        if self.weapon_hits <= 0:
+            return 0.0
+        return round((self.bodyshots / self.weapon_hits) * 100.0, 2)
+
+    @computed_field
+    @property
+    def bs_to_hs_ratio(self) -> float:
+        """身體命中對爆頭命中比 (Bodyshots / Headshots)"""
+        if self.headshot_hits <= 0:
+            return 0.0
+        return round(self.bodyshots / self.headshot_hits, 2)
+
+    @computed_field
+    @property
+    def hs_to_bs_ratio(self) -> float:
+        """爆頭命中對身體命中比 (Headshots / Bodyshots)"""
+        if self.bodyshots <= 0:
+            return 0.0
+        return round(self.headshot_hits / self.bodyshots, 2)
 
 
 class AnomalyFinding(BaseModel):
