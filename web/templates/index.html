@@ -182,7 +182,7 @@
             <button type="button" onclick="copyDiscordReport()"
                 class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-2 shadow-lg shadow-indigo-600/20 whitespace-nowrap">
                 <i class="fa-brands fa-discord text-sm"></i>
-                <span>複製 Discord Markdown 報告</span>
+                <span>複製 Discord 報告</span>
             </button>
         </div>
 
@@ -193,12 +193,12 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <!-- 左側：總風險分數儀表卡片 -->
             <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 flex flex-col items-center justify-center text-center relative">
-                <span class="text-xs font-mono text-gray-400 tracking-widest uppercase">OVERALL RISK SCORE</span>
+                <span class="text-xs font-mono text-gray-400 tracking-widest">綜合風險評分</span>
                 <div class="relative w-44 h-44 my-4 flex items-center justify-center">
                     <canvas id="scoreChart"></canvas>
                     <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                         <span id="chart-score" class="text-4xl font-black text-white">0</span>
-                        <span class="text-[10px] text-gray-400 font-mono">/ 100 POINTS</span>
+                        <span class="text-[10px] text-gray-400 font-mono">/ 100 分</span>
                     </div>
                 </div>
                 <div id="risk-description" class="text-xs text-gray-400 mt-1 max-w-xs font-medium"></div>
@@ -215,9 +215,9 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-800 pb-3">
                 <div class="flex items-center space-x-2">
                     <i class="fa-solid fa-gauge-high text-cyan-400"></i>
-                    <h3 class="font-bold text-white text-sm tracking-wide">時均戰鬥速率與效率監測 (Per-Hour Telemetry)</h3>
+                    <h3 class="font-bold text-white text-sm tracking-wide">時均戰鬥速率與效率監測</h3>
                 </div>
-                <span class="text-[11px] font-mono text-gray-400">偵測每小時爆頭次數、每小時命中/擊殺、暴擊率與單日爆衝</span>
+                <span class="text-[11px] font-mono text-gray-400">偵測每小時爆頭次數、每小時命中／擊殺、暴擊率與單日爆衝</span>
             </div>
 
             <!-- 時均速率警報條 -->
@@ -227,7 +227,7 @@
                 <div class="bg-[#090d16] p-4 rounded-xl border border-gray-800/80 space-y-1">
                     <div class="text-gray-400 flex items-center justify-between">
                         <span>每小時爆頭次數</span>
-                        <span id="badge-hs-ph" class="px-1.5 py-0.5 text-[10px] rounded bg-gray-800 text-gray-300">NORMAL</span>
+                        <span id="badge-hs-ph" class="px-1.5 py-0.5 text-[10px] rounded bg-gray-800 text-gray-300">正常</span>
                     </div>
                     <div id="rate-hs-ph" class="text-xl font-black text-white">0.0 <span class="text-[11px] font-normal text-gray-400">/h</span></div>
                     <div id="rate-hsk-ph" class="text-[11px] text-gray-500">爆頭擊殺: 0.0 /h</div>
@@ -269,7 +269,7 @@
                     <i class="fa-solid fa-table-cells text-orange-500"></i>
                     <span>特工核心戰績原始對照表</span>
                 </h3>
-                <span class="text-xs font-mono text-gray-500">RAW TELEMETRY</span>
+                <span class="text-xs font-mono text-gray-500">原始戰績數據</span>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-xs text-left">
@@ -315,30 +315,30 @@
             </div>
         </div>
 
-        <!-- ISAC v2 風格完整特工戰績明細 (Account / Combat / Analysis) -->
+        <!-- ISAC v2 風格完整特工戰績明細 (帳號資訊 / 戰鬥統計 / 戰鬥分析) -->
         <div class="bg-gray-900/80 border border-gray-800 rounded-2xl overflow-hidden shadow-xl">
             <div class="px-6 py-4 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2">
                 <h3 class="font-bold text-white text-sm flex items-center space-x-2">
                     <i class="fa-solid fa-terminal text-cyan-400"></i>
-                    <span>ISAC v2 完整特工戰績明細 (Account / Combat / Analysis)</span>
+                    <span>完整特工戰績明細（對照 ISAC v2 三欄數據）</span>
                 </h3>
                 <button type="button" onclick="copyIsacText()"
                     class="px-3 py-1.5 bg-cyan-950/60 hover:bg-cyan-900/70 text-cyan-200 border border-cyan-700/60 rounded-lg text-xs font-mono transition flex items-center space-x-1.5">
                     <i class="fa-regular fa-copy"></i>
-                    <span>複製 ISAC 戰績文字</span>
+                    <span>複製完整戰績文字</span>
                 </button>
             </div>
             <div class="p-6 grid grid-cols-1 lg:grid-cols-3 gap-4 font-mono text-xs">
                 <div class="bg-[#0a0f1c] border border-gray-800 rounded-xl p-4 space-y-2">
-                    <div class="text-cyan-400 font-bold uppercase tracking-wider border-b border-gray-800 pb-2">Account Information</div>
+                    <div class="text-cyan-400 font-bold tracking-wider border-b border-gray-800 pb-2">帳號資訊 <span class="text-[10px] text-gray-500 font-normal">(Account Information)</span></div>
                     <pre id="isac-account-pre" class="text-gray-200 leading-relaxed whitespace-pre-wrap"></pre>
                 </div>
                 <div class="bg-[#0a0f1c] border border-gray-800 rounded-xl p-4 space-y-2">
-                    <div class="text-orange-400 font-bold uppercase tracking-wider border-b border-gray-800 pb-2">Combat Information</div>
+                    <div class="text-orange-400 font-bold tracking-wider border-b border-gray-800 pb-2">戰鬥統計 <span class="text-[10px] text-gray-500 font-normal">(Combat Information)</span></div>
                     <pre id="isac-combat-pre" class="text-gray-200 leading-relaxed whitespace-pre-wrap"></pre>
                 </div>
                 <div class="bg-[#0a0f1c] border border-gray-800 rounded-xl p-4 space-y-2">
-                    <div class="text-emerald-400 font-bold uppercase tracking-wider border-b border-gray-800 pb-2">Combat Analysis</div>
+                    <div class="text-emerald-400 font-bold tracking-wider border-b border-gray-800 pb-2">戰鬥分析 <span class="text-[10px] text-gray-500 font-normal">(Combat Analysis)</span></div>
                     <pre id="isac-analysis-pre" class="text-gray-200 leading-relaxed whitespace-pre-wrap"></pre>
                 </div>
             </div>
@@ -610,6 +610,12 @@
 
         // 風險徽章
         const badgeRisk = document.getElementById('badge-risk');
+        const RISK_LABELS = {
+            'CLEAN': '正常 (CLEAN)',
+            'WATCHLIST': '觀察名單 (WATCHLIST)',
+            'SUSPICIOUS': '高度可疑 (SUSPICIOUS)',
+            'HIGH_RISK': '極高風險 (HIGH_RISK)'
+        };
         let riskColor = '#10b981';
         let badgeClass = 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30';
         let descText = '各項指標位於合理常規區間，未檢測出任何異常指標。';
@@ -629,7 +635,7 @@
         }
 
         badgeRisk.className = `px-3 py-1 text-xs font-bold rounded-full font-mono ${badgeClass}`;
-        badgeRisk.textContent = `${sc.risk_level} (${sc.total_score.toFixed(1)}分)`;
+        badgeRisk.textContent = `${RISK_LABELS[sc.risk_level] || sc.risk_level} · ${sc.total_score.toFixed(1)} 分`;
         document.getElementById('chart-score').textContent = sc.total_score.toFixed(1);
         document.getElementById('risk-description').textContent = descText;
 
@@ -725,13 +731,13 @@
 
         const hsBadge = document.getElementById('badge-hs-ph');
         if (hsPh >= 1000 && (p.total_playtime_hours || 0) >= 20) {
-            hsBadge.textContent = 'CHEATER >=1000';
+            hsBadge.textContent = '作弊紅線 >=1000';
             hsBadge.className = 'px-1.5 py-0.5 text-[10px] rounded bg-red-950 text-red-300 border border-red-600 font-bold';
         } else if (hsPh >= 700 && (p.total_playtime_hours || 0) >= 20) {
-            hsBadge.textContent = 'SUSPECT 700-999';
+            hsBadge.textContent = '嫌疑 700–999';
             hsBadge.className = 'px-1.5 py-0.5 text-[10px] rounded bg-amber-950 text-amber-300 border border-amber-700 font-bold';
         } else {
-            hsBadge.textContent = 'NORMAL';
+            hsBadge.textContent = '正常';
             hsBadge.className = 'px-1.5 py-0.5 text-[10px] rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/50';
         }
 
@@ -804,61 +810,61 @@
         const hsToBs = p.hs_to_bs_ratio !== undefined ? Number(p.hs_to_bs_ratio).toFixed(2) : (bsHits > 0 ? (hsHits / bsHits).toFixed(2) : '0.00');
 
         const accountLines = [
-            `Username: ${p.username}`,
-            `Total Playtime: ${formatHms(totalSec)}`,
-            `Time played DZ: ${formatHms(dzSec)}`,
-            `Time played rogue: ${formatHms(rogueSec)}`,
-            `Longest time rogue: ${formatHms(longestRogueSec)}`,
-            `Time played PVE: ${formatHms(pveSec)}`,
-            `DZ Level: ${fmtInt(p.dz_level)}`,
-            `Conflict Level: ${fmtInt(p.conflict_rank || p.conflict_level)}`,
-            `Items Looted: ${fmtInt(p.items_looted)}`,
-            `Open World XP: ${fmtInt(p.xp_ow)}`,
-            `Clan XP: ${fmtInt(p.clan_xp)}`,
-            `PVP XP: ${fmtInt(p.conflict_xp)}`,
-            `DZ XP: ${fmtInt(p.dz_xp)}`,
-            `Commendation Score: ${fmtInt(p.commendation_score)}`,
-            `Latest Gearscore: ${fmtInt(p.latest_gearscore)}`,
-            `E-Credits: ${fmtInt(p.e_credits)}`,
-            `Crafted Exotics: ${fmtInt(p.crafted_exotics)}`,
-            `Bounties Completed: ${fmtInt(p.bounties_completed)}`
+            `特工名稱 (Username): ${p.username}`,
+            `總遊玩時間 (Total Playtime): ${formatHms(totalSec)}`,
+            `暗區時數 (Time played DZ): ${formatHms(dzSec)}`,
+            `叛變時數 (Time played rogue): ${formatHms(rogueSec)}`,
+            `最長叛變時間 (Longest time rogue): ${formatHms(longestRogueSec)}`,
+            `PvE 時數 (Time played PVE): ${formatHms(pveSec)}`,
+            `暗區等級 (DZ Level): ${fmtInt(p.dz_level)}`,
+            `衝突戰等級 (Conflict Level): ${fmtInt(p.conflict_rank || p.conflict_level)}`,
+            `拾取物品數 (Items Looted): ${fmtInt(p.items_looted)}`,
+            `開放世界經驗 (Open World XP): ${fmtInt(p.xp_ow)}`,
+            `戰隊經驗 (Clan XP): ${fmtInt(p.clan_xp)}`,
+            `PvP 經驗 (PVP XP): ${fmtInt(p.conflict_xp)}`,
+            `暗區經驗 (DZ XP): ${fmtInt(p.dz_xp)}`,
+            `功勳分數 (Commendation Score): ${fmtInt(p.commendation_score)}`,
+            `最新裝備分數 (Latest Gearscore): ${fmtInt(p.latest_gearscore)}`,
+            `國土戰略局幣 (E-Credits): ${fmtInt(p.e_credits)}`,
+            `奇特製作數 (Crafted Exotics): ${fmtInt(p.crafted_exotics)}`,
+            `懸賞完成數 (Bounties Completed): ${fmtInt(p.bounties_completed)}`
         ].join('\n');
 
         const combatLines = [
-            `NPC Kills: ${fmtInt(p.npc_kills)}`,
-            `Rogue Kills: ${fmtInt(p.rogue_kills)}`,
-            `PVP Kills: ${fmtInt(p.pvp_kills)}`,
-            `Headshot Kills: ${fmtInt(p.headshot_kills)}`,
-            `Skill Kills: ${fmtInt(p.skill_kills)}`,
-            `Ensnare Kills: ${fmtInt(p.ensnare_kills)}`,
-            `Burn Kills: ${fmtInt(p.burn_kills)}`,
-            `Bleed Kills: ${fmtInt(p.bleed_kills)}`,
-            `Shock Kills: ${fmtInt(p.shock_kills)}`,
-            `Grenade Kills: ${fmtInt(p.grenade_kills)}`,
-            `Demolitionist Kills: ${fmtInt(p.demolitionist_kills)}`,
-            `Gunner Kills: ${fmtInt(p.gunner_kills)}`,
-            `Survivalist Kills: ${fmtInt(p.survivalist_kills)}`,
-            `Sharpshooter Kills: ${fmtInt(p.sharpshooter_kills)}`,
-            `Firewall Kills: ${fmtInt(p.firewall_kills)}`,
-            `Technician Kills: ${fmtInt(p.technician_kills)}`,
-            `Black Tusks Killed: ${fmtInt(p.black_tusk_kills)}`,
-            `True Sons Killed: ${fmtInt(p.true_sons_kills)}`,
-            `Outcasts Killed: ${fmtInt(p.outcasts_kills)}`,
-            `Hyenas Killed: ${fmtInt(p.hyenas_kills)}`
+            `NPC 擊殺 (NPC Kills): ${fmtInt(p.npc_kills)}`,
+            `叛變特工擊殺 (Rogue Kills): ${fmtInt(p.rogue_kills)}`,
+            `PvP 擊殺 (PVP Kills): ${fmtInt(p.pvp_kills)}`,
+            `爆頭擊殺 (Headshot Kills): ${fmtInt(p.headshot_kills)}`,
+            `技能擊殺 (Skill Kills): ${fmtInt(p.skill_kills)}`,
+            `誘捕擊殺 (Ensnare Kills): ${fmtInt(p.ensnare_kills)}`,
+            `燃燒擊殺 (Burn Kills): ${fmtInt(p.burn_kills)}`,
+            `流血擊殺 (Bleed Kills): ${fmtInt(p.bleed_kills)}`,
+            `電擊擊殺 (Shock Kills): ${fmtInt(p.shock_kills)}`,
+            `手榴彈擊殺 (Grenade Kills): ${fmtInt(p.grenade_kills)}`,
+            `爆破專家擊殺 (Demolitionist Kills): ${fmtInt(p.demolitionist_kills)}`,
+            `重機槍手擊殺 (Gunner Kills): ${fmtInt(p.gunner_kills)}`,
+            `生存專家擊殺 (Survivalist Kills): ${fmtInt(p.survivalist_kills)}`,
+            `精準射手擊殺 (Sharpshooter Kills): ${fmtInt(p.sharpshooter_kills)}`,
+            `烈焰擊殺 (Firewall Kills): ${fmtInt(p.firewall_kills)}`,
+            `技師擊殺 (Technician Kills): ${fmtInt(p.technician_kills)}`,
+            `黯牙擊殺 (Black Tusks Killed): ${fmtInt(p.black_tusk_kills)}`,
+            `真實之子擊殺 (True Sons Killed): ${fmtInt(p.true_sons_kills)}`,
+            `流亡者擊殺 (Outcasts Killed): ${fmtInt(p.outcasts_kills)}`,
+            `鬣狗擊殺 (Hyenas Killed): ${fmtInt(p.hyenas_kills)}`
         ].join('\n');
 
         const analysisLines = [
-            `Average Headshots /hour: ${fmtInt(Math.round(p.headshots_per_hour || 0))}`,
-            `Average Bodyshots /hour: ${fmtInt(Math.round(p.bodyshots_per_hour || 0))}`,
-            `Average Critical Hits /hour: ${fmtInt(Math.round(p.critical_hits_per_hour || 0))}`,
-            `Average Weapon Hits /hour: ${fmtInt(Math.round(p.hits_per_hour || 0))}`,
-            `Weapon Hits: ${fmtInt(wHits)}`,
-            `Bodyshots: ${fmtInt(bsHits)}`,
-            `Headshots: ${fmtInt(hsHits)}`,
-            `Headshot Percentage: ${hsPct}%`,
-            `Bodyshot Percentage: ${bsPct}%`,
-            `BS to HS Ratio: ${bsToHs}`,
-            `HS to BS Ratio: ${hsToBs}`
+            `每小時平均爆頭 (Average Headshots /hour): ${fmtInt(Math.round(p.headshots_per_hour || 0))}`,
+            `每小時平均打身 (Average Bodyshots /hour): ${fmtInt(Math.round(p.bodyshots_per_hour || 0))}`,
+            `每小時平均暴擊 (Average Critical Hits /hour): ${fmtInt(Math.round(p.critical_hits_per_hour || 0))}`,
+            `每小時平均命中 (Average Weapon Hits /hour): ${fmtInt(Math.round(p.hits_per_hour || 0))}`,
+            `武器總命中數 (Weapon Hits): ${fmtInt(wHits)}`,
+            `身體命中數 (Bodyshots): ${fmtInt(bsHits)}`,
+            `爆頭命中數 (Headshots): ${fmtInt(hsHits)}`,
+            `爆頭命中率 (Headshot Percentage): ${hsPct}%`,
+            `打身命中率 (Bodyshot Percentage): ${bsPct}%`,
+            `打身／爆頭比 (BS to HS Ratio): ${bsToHs}`,
+            `爆頭／打身比 (HS to BS Ratio): ${hsToBs}`
         ].join('\n');
 
         return { accountLines, combatLines, analysisLines };
@@ -874,9 +880,9 @@
     function copyIsacText() {
         if (!currentReport || !currentReport.player) return;
         const { accountLines, combatLines, analysisLines } = buildIsacSections(currentReport.player);
-        const text = `Account Information\n\`\`\`\n${accountLines}\n\`\`\`\nCombat Information\n\`\`\`\n${combatLines}\n\`\`\`\nCombat Analysis\n\`\`\`\n${analysisLines}\n\`\`\``;
+        const text = `【帳號資訊 (Account Information)】\n\`\`\`\n${accountLines}\n\`\`\`\n【戰鬥統計 (Combat Information)】\n\`\`\`\n${combatLines}\n\`\`\`\n【戰鬥分析 (Combat Analysis)】\n\`\`\`\n${analysisLines}\n\`\`\``;
         navigator.clipboard.writeText(text)
-            .then(() => showToast('已複製 ISAC 格式完整戰績文字！', 'success'))
+            .then(() => showToast('已複製完整特工戰績文字！', 'success'))
             .catch(() => showToast('複製失敗', 'error'));
     }
 
@@ -972,40 +978,47 @@
         if (!currentReport) return;
         const p = currentReport.player;
         const sc = currentReport.scoring || {};
+        const riskMap = {
+            'CLEAN': '🟢 正常 (CLEAN)',
+            'WATCHLIST': '🟡 觀察名單 (WATCHLIST)',
+            'SUSPICIOUS': '🟠 高度可疑 (SUSPICIOUS)',
+            'HIGH_RISK': '🔴 極高風險 (HIGH_RISK)'
+        };
+        const riskText = riskMap[sc.risk_level] || (sc.risk_level || '🟢 正常');
 
-        let md = `**【《全境封鎖 2》特工三軌/四軌數據稽核報告】**\n`;
+        let md = `**【《全境封鎖 2》SHD-Audit 特工數據稽核報告】**\n`;
         md += `> **特工名稱**：\`${p.username}\`（平台：\`${p.platform.toUpperCase()}\`）\n`;
-        md += `> **Profile ID**：\`${p.profile_id}\`\n`;
-        md += `> **風險總分**：\`${sc.total_score?.toFixed(1) || 0} / 100\`（評定：**${sc.risk_level || 'CLEAN'}**）\n\n`;
+        md += `> **特工編號 (Profile ID)**：\`${p.profile_id}\`\n`;
+        md += `> **綜合風險評分**：\`${sc.total_score?.toFixed(1) || 0} / 100 分\`（評定：**${riskText}**）\n\n`;
 
         if (sc.filter_tags && sc.filter_tags.length > 0) {
-            md += `**防誤判標籤**：\n`;
+            md += `**重點判定與防誤判標籤**：\n`;
             sc.filter_tags.forEach(t => {
-                md += `- ${t.badge_text}\n`;
+                md += `- **${t.badge_text}**：${t.description}\n`;
             });
             md += `\n`;
         }
 
-        md += `**核心戰績**：\n`;
-        md += `• SHD 手錶：\`${p.shd_level.toLocaleString()}\` 級 ｜ 功勳：\`${p.commendation_score.toLocaleString()}\` 分\n`;
-        md += `• 總時數：\`${p.total_playtime_hours.toFixed(1)}h\`（PvE: \`${p.pve_playtime_hours.toFixed(1)}h\` ｜ 暗區: \`${p.dz_playtime_hours.toFixed(1)}h\`）\n`;
-        md += `• 擊殺概況：NPC \`${p.npc_kills.toLocaleString()}\` 殺 ｜ PvP \`${p.pvp_kills.toLocaleString()}\` 殺（暗區 XP: \`${p.dz_xp.toLocaleString()}\`）\n`;
-        md += `• 爆頭擊殺：\`${p.headshot_kills.toLocaleString()}\` 次（佔比: \`${(p.hsk_to_total_ratio * 100).toFixed(1)}%\`）\n`;
-        md += `• 真實爆頭率：\`${p.real_hs_hit_rate.toFixed(2)}%\`（命中 \`${p.weapon_hits.toLocaleString()}\` ｜ 爆頭 \`${p.headshot_hits.toLocaleString()}\`）\n`;
-        md += `• 時均速率：爆頭 \`${(p.headshots_per_hour || 0).toFixed(1)}/h\` ｜ 擊殺 \`${(p.kills_per_hour || 0).toFixed(1)}/h\` ｜ 命中 \`${(p.hits_per_hour || 0).toFixed(1)}/h\` ｜ 暴擊率 \`${(p.critical_hit_rate || 0).toFixed(1)}%\`\n\n`;
+        md += `**核心戰績摘要**：\n`;
+        md += `• SHD 手錶：\`${p.shd_level.toLocaleString()}\` 級 ｜ 功勳分數：\`${p.commendation_score.toLocaleString()}\` 分 ｜ 懸賞完成：\`${(p.bounties_completed || 0).toLocaleString()}\`\n`;
+        md += `• 總遊玩時間：\`${p.total_playtime_hours.toFixed(1)}h\`（PvE: \`${p.pve_playtime_hours.toFixed(1)}h\` ｜ 暗區: \`${p.dz_playtime_hours.toFixed(1)}h\`）\n`;
+        md += `• 擊殺統計：NPC \`${p.npc_kills.toLocaleString()}\` 殺 ｜ PvP \`${p.pvp_kills.toLocaleString()}\` 殺（暗區經驗: \`${p.dz_xp.toLocaleString()}\`）\n`;
+        md += `• 爆頭擊殺：\`${p.headshot_kills.toLocaleString()}\` 次（佔總擊殺比: \`${(p.hsk_to_total_ratio * 100).toFixed(1)}%\`）\n`;
+        md += `• 真實爆頭率：\`${p.real_hs_hit_rate.toFixed(2)}%\`（總命中 \`${p.weapon_hits.toLocaleString()}\` ｜ 爆頭 \`${p.headshot_hits.toLocaleString()}\` ｜ 打身／爆頭比 \`${(p.bs_to_hs_ratio || 0).toFixed(2)}\`）\n`;
+        md += `• 時均速率：每小時爆頭 \`${(p.headshots_per_hour || 0).toFixed(1)}/h\` ｜ 擊殺 \`${(p.kills_per_hour || 0).toFixed(1)}/h\` ｜ 命中 \`${(p.hits_per_hour || 0).toFixed(1)}/h\` ｜ 暴擊率 \`${(p.critical_hit_rate || 0).toFixed(1)}%\`\n\n`;
 
         if (sc.tracks) {
-            md += `**四軌道評分**：\n`;
+            md += `**四軌道風險評分明細**：\n`;
             sc.tracks.forEach(trk => {
                 md += `• **[軌道 ${trk.track_id}] ${trk.name}**：\`${trk.score.toFixed(0)}/${trk.max_score.toFixed(0)} 分\` ｜ ${trk.formula}\n`;
             });
             md += `\n`;
         }
 
-        md += `※ 本工具為第三方統計數據分析，僅供異常風險提醒，不作為直接停權依據。`;
+        md += `※ 本報告由 SHD-Audit 第三方數據分析產生（已納入毒性暗區 PvE 過濾與舊版 T10 / Y8S4 新 T4 戰鬥升級複核提醒），僅供社群參考，不作為直接停權依據。`;
 
         navigator.clipboard.writeText(md).then(() => {
-            showToast('已成功複製 Discord Markdown 報告！', 'success');
+            showToast('已成功複製繁體中文 Discord 報告！', 'success');
         }).catch(() => {
             showToast('複製至剪貼簿失敗，請手動複製', 'error');
         });

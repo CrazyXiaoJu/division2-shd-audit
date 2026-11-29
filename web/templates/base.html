@@ -72,7 +72,7 @@
                     </div>
                     <div>
                         <span class="text-lg font-black tracking-wider text-white">SHD<span class="text-orange-500">·AUDIT</span></span>
-                        <span class="text-[10px] block text-gray-400 -mt-1 font-mono tracking-widest">DIVISION 2 DATA AUDITOR</span>
+                        <span class="text-[10px] block text-gray-400 -mt-1 font-mono tracking-widest">全境封鎖 2 戰績稽核系統</span>
                     </div>
                 </div>
 
@@ -115,7 +115,7 @@
                     <span class="text-gray-600">|</span>
                     <div class="flex items-center space-x-1.5 text-gray-400">
                         <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span>{{ 'Oracle 24/7 Cloud' if is_cloud else '127.0.0.1' }}</span>
+                        <span>{{ '雲端 24/7 公開版' if is_cloud else '本機模式 (127.0.0.1)' }}</span>
                     </div>
                 </div>
             </div>
@@ -196,12 +196,12 @@
                     if (data.cloud_maintenance) {
                         if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block ml-0.5';
                         indicator.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-                        text.textContent = '憑證維護中 (歷史快取)';
+                        text.textContent = '系統維護中 (僅歷史快取)';
                         text.className = 'text-amber-300 font-bold';
                     } else if (data.is_authenticated) {
                         if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block ml-0.5 shadow-sm shadow-emerald-500/50';
                         indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-500/50';
-                        text.textContent = '公開免登入模式 (就緒)';
+                        text.textContent = '憑證有效 · 免登入就緒';
                         text.className = 'text-emerald-300 font-bold';
                     }
                     return;

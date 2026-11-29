@@ -240,11 +240,13 @@
                     const cls = isRed
                         ? 'bg-red-500/20 text-red-300 border border-red-500/50'
                         : (isBlue ? 'bg-blue-500/10 text-blue-300 border border-blue-500/30' : 'bg-amber-500/10 text-amber-300 border border-amber-500/30');
-                    const label = isRed ? 'CHEATER_RULE' : (isBlue ? 'TOXIC_DZ' : (t.flag === 'HEADSHOT_RATE_SUSPECT' ? 'SUSPECT' : 'DATA_ANOMALY'));
+                    const label = isRed
+                        ? '作弊紅線'
+                        : (isBlue ? '毒性暗區' : (t.flag === 'HEADSHOT_RATE_SUSPECT' ? '爆頭嫌疑' : '數據倒掛'));
                     tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold mr-1 mb-0.5 ${cls}">${label}</span>`;
                 });
             } else {
-                tagsHtml = '<span class="text-gray-600 text-[10px] font-mono">None</span>';
+                tagsHtml = '<span class="text-gray-600 text-[10px] font-mono">無異常</span>';
             }
 
             // 風險分數標籤
