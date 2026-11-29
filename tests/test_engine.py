@@ -237,9 +237,18 @@ async def test_discord_embed_generation():
 # 6. FastAPI Web 路由整合測試
 # ==============================================================================
 
-def test_web_routes_and_api(monkeypatch):
-    """驗證 FastAPI Web 各頁面與 API 運作正常（且公開網頁不含測試快捷按鈕與模式下拉選單）"""
+def test_web_routes_and_api(monkeypatch, tmp_path):
+    """驗證 FastAPI Web 各頁面與 API 運作正常（使用隔離暫存憑證避免覆蓋本機 local_session.json）"""
+    import src.core.browser_auth as browser_auth_mod
+    import web.routes as web_routes
+
     monkeypatch.setenv("MOCK_MODE", "true")
+    isolated_mgr = browser_auth_mod.BrowserAuthManager(
+        session_file=tmp_path / "local_session.json",
+        profile_dir=tmp_path / "ubi_profile",
+    )
+    monkeypatch.setattr(browser_auth_mod, "_browser_auth_manager", isolated_mgr)
+    monkeypatch.setattr(web_routes, "get_browser_auth_manager", lambda: isolated_mgr)
     client = TestClient(app)
 
     # 1. 頁面訪問與乾淨介面確認

@@ -76,15 +76,26 @@ def main() -> int:
 
     mgr = BrowserAuthManager()
 
-    # 1. 優先嘗試從本機桌面版 Ubisoft Connect 快取同步最新 Ticket
-    try:
-        synced_launcher = mgr.try_sync_from_launcher()
-        if synced_launcher:
-            logger.info("已從本機 Ubisoft Connect 桌面版擷取到最新快取憑證。")
-    except Exception as exc:
-        logger.warning("讀取本機 Ubisoft Connect 快取時略過異常: %s", exc)
-
+    # 1. 優先檢查現有 local_session.json 是否已具 Ubisoft 有效 Ticket（避免被舊版桌面快取覆蓋）
     session = mgr.get_session_data()
+    valid_existing = False
+    if session and session.get("ticket"):
+        valid_existing = _verify_ticket_with_ubisoft(
+            session["ticket"],
+            session.get("session_id", ""),
+            session.get("ubi_app_id", ""),
+        )
+
+    # 2. 僅在現有憑證缺失或已過期時，嘗試從本機桌面版 Ubisoft Connect 快取擷取最新 Ticket
+    if not valid_existing:
+        try:
+            synced_launcher = mgr.try_sync_from_launcher()
+            if synced_launcher:
+                logger.info("已從本機 Ubisoft Connect 桌面版擷取到最新快取憑證。")
+                session = mgr.get_session_data()
+        except Exception as exc:
+            logger.warning("讀取本機 Ubisoft Connect 快取時略過異常: %s", exc)
+
     if not session or not session.get("ticket"):
         logger.warning("本機尚無可用 Ticket，請開啟 Ubisoft Connect 或於 /auth 登入一次。")
         return 2
@@ -93,8 +104,8 @@ def main() -> int:
     session_id = session.get("session_id", "")
     app_id = session.get("ubi_app_id", "")
 
-    # 2. 先實測確認 Ticket 尚未被 Ubisoft 伺服器宣告過期
-    if not _verify_ticket_with_ubisoft(ticket, session_id, app_id):
+    # 3. 確認最終要推送的 Ticket 尚未於 Ubisoft 端過期
+    if not valid_existing and not _verify_ticket_with_ubisoft(ticket, session_id, app_id):
         logger.warning(
             "本機 Ticket 已於 Ubisoft 端過期（略過推送，避免覆蓋雲端狀態）。"
             "請開啟一次 Ubisoft Connect 客戶端或於本機 /auth 登入更新。"

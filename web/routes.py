@@ -650,6 +650,7 @@ async def api_save_cloud_sync_config(req: CloudSyncConfigRequest):
     return {"status": "ok", "message": "已成功保存雲端同步設定至本機 .env！"}
 
 
+@router.post("/api/auth/push-cloud")
 @router.post("/api/auth/cloud-sync/push")
 async def api_push_session_to_cloud(req: CloudSyncPushRequest):
     """本機端：一鍵將最新本機 Ubisoft Ticket 推送至 Oracle 雲端主機"""
