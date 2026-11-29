@@ -3,9 +3,12 @@ FastAPI 路由模組 (web/routes.py)
 支援本機 (DEPLOY_MODE=local) 與 Oracle Cloud 24/7 公開免登入 (DEPLOY_MODE=cloud) 雙模式架構
 """
 
+import base64
 from collections import deque
 from datetime import datetime, timezone, timedelta
 import hashlib
+import hmac
+import json
 import logging
 import os
 from pathlib import Path
@@ -157,6 +160,7 @@ def _extract_client_ip(request: Request) -> str:
     return "unknown"
 
 
+SESSION_COOKIE_NAME = "shd_session"
 ADMIN_COOKIE_NAME = "shd_admin_key"
 REVIEW_COOKIE_NAME = "shd_review_key"
 
@@ -174,13 +178,93 @@ VALID_RECORD_TYPES = {
 }
 
 
+class LoginBruteForceGuard:
+    """管理員登入防暴力破解：同一 IP 連續失敗 5 次鎖定 15 分鐘 (900 秒)"""
+
+    def __init__(self, max_failures: int = 5, lock_seconds: int = 900):
+        self.max_failures = max_failures
+        self.lock_seconds = lock_seconds
+        self._state: Dict[str, Dict[str, float]] = {}
+
+    def check_locked(self, client_ip: str) -> int:
+        entry = self._state.get(client_ip)
+        if not entry:
+            return 0
+        locked_until = entry.get("locked_until", 0.0)
+        now = time.monotonic()
+        if locked_until > now:
+            return max(1, int(locked_until - now))
+        if locked_until > 0.0:
+            self._state.pop(client_ip, None)
+        return 0
+
+    def record_failure(self, client_ip: str) -> int:
+        now = time.monotonic()
+        entry = self._state.get(client_ip)
+        if not entry or entry.get("locked_until", 0.0) > 0.0:
+            entry = {"failures": 0, "locked_until": 0.0}
+            self._state[client_ip] = entry
+        entry["failures"] = int(entry["failures"]) + 1
+        if entry["failures"] >= self.max_failures:
+            entry["locked_until"] = now + self.lock_seconds
+            return self.lock_seconds
+        return 0
+
+    def record_success(self, client_ip: str) -> None:
+        self._state.pop(client_ip, None)
+
+    def reset(self) -> None:
+        self._state.clear()
+
+
+_login_brute_force_guard = LoginBruteForceGuard(max_failures=5, lock_seconds=900)
+
+
+def _hash_admin_key(raw_key: str) -> str:
+    """以 SHA-256 雜湊保存專屬金鑰（絕不明文存庫）"""
+    return hashlib.sha256(raw_key.strip().encode("utf-8")).hexdigest()
+
+
+def _get_session_signing_secret() -> bytes:
+    secret = get_admin_sync_key() or get_test_review_key() or "shd-audit-fallback-signing-key"
+    return hashlib.sha256(f"shd-session-hmac:{secret}".encode("utf-8")).digest()
+
+
+def _sign_session_token(payload: dict) -> str:
+    body_bytes = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(body_bytes).decode("ascii").rstrip("=")
+    sig = hmac.new(_get_session_signing_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+
+def _verify_session_token(token: str) -> Optional[dict]:
+    if not token or "." not in token:
+        return None
+    try:
+        b64, sig = token.rsplit(".", 1)
+        expected_sig = hmac.new(_get_session_signing_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+        if not secrets.compare_digest(sig, expected_sig):
+            return None
+        pad = "=" * ((4 - len(b64) % 4) % 4)
+        data = json.loads(base64.urlsafe_b64decode(b64 + pad).decode("utf-8"))
+        if not isinstance(data, dict) or float(data.get("exp", 0)) <= time.time():
+            return None
+        return data
+    except Exception:
+        return None
+
+
 def _is_admin_authorized(request: Request) -> bool:
-    """常數時間比對 X-Admin-Key Header 或 HttpOnly 管理員 Cookie（僅限 ADMIN_SYNC_KEY）"""
+    """常數時間比對站長權限（僅限 ADMIN_SYNC_KEY Header 或簽章 owner Session Cookie）"""
     expected = get_admin_sync_key()
     if not expected:
         return False
     provided_header = request.headers.get("X-Admin-Key", "").strip()
     if provided_header and secrets.compare_digest(provided_header, expected):
+        return True
+    sess_token = request.cookies.get(SESSION_COOKIE_NAME, "").strip()
+    sess = _verify_session_token(sess_token)
+    if sess and sess.get("role") == "owner":
         return True
     provided_cookie = request.cookies.get(ADMIN_COOKIE_NAME, "").strip()
     if provided_cookie and secrets.compare_digest(provided_cookie, expected):
@@ -188,28 +272,55 @@ def _is_admin_authorized(request: Request) -> bool:
     return False
 
 
-def _is_reviewer_authorized(request: Request) -> bool:
-    """允許 ADMIN_SYNC_KEY 或 TEST_REVIEW_KEY（僅供 /admin/reports 審核與建檔，不可改權重或推憑證）"""
-    if _is_admin_authorized(request):
-        return True
+async def _resolve_auth_identity(request: Request) -> Optional[dict]:
+    """解析目前請求的操作者身分（支援 owner / TEST_REVIEW_KEY / 資料庫有效 admin_keys，撤銷立即失效）"""
+    admin_key = get_admin_sync_key()
     review_key = get_test_review_key()
-    if not review_key:
-        return False
     provided_header = request.headers.get("X-Admin-Key", "").strip()
-    if provided_header and secrets.compare_digest(provided_header, review_key):
-        return True
-    provided_cookie = request.cookies.get(REVIEW_COOKIE_NAME, "").strip()
-    if provided_cookie and secrets.compare_digest(provided_cookie, review_key):
-        return True
-    return False
+
+    if provided_header:
+        if admin_key and secrets.compare_digest(provided_header, admin_key):
+            return {"role": "owner", "actor": "key:owner", "key_id": None}
+        if review_key and secrets.compare_digest(provided_header, review_key):
+            return {"role": "reviewer", "actor": "key:test_review", "key_id": None}
+        client = get_ubi_client()
+        db_key = await client.cache_db.get_active_admin_key_by_hash(_hash_admin_key(provided_header))
+        if db_key:
+            await client.cache_db.touch_admin_key_last_used(db_key["id"])
+            return {"role": db_key["role"], "actor": f"key:{db_key['label']}", "key_id": db_key["id"]}
+        return None
+
+    # 驗證簽章 Session Cookie
+    sess_token = request.cookies.get(SESSION_COOKIE_NAME, "").strip()
+    sess = _verify_session_token(sess_token)
+    if sess:
+        role = sess.get("role")
+        key_id = sess.get("key_id")
+        if role == "owner" and admin_key:
+            return {"role": "owner", "actor": "key:owner", "key_id": None}
+        if key_id is not None:
+            client = get_ubi_client()
+            rec = await client.cache_db.get_admin_key_by_id(int(key_id))
+            if rec and rec["is_active"]:
+                return {"role": rec["role"], "actor": f"key:{rec['label']}", "key_id": rec["id"]}
+            return None
+        if role == "reviewer" and review_key:
+            return {"role": "reviewer", "actor": "key:test_review", "key_id": None}
+
+    return None
 
 
-def _require_reviewer_or_admin(request: Request) -> None:
-    """要求具備管理員或審核員金鑰（僅供舉報審核與認證名單管理使用）"""
-    if not get_admin_sync_key() and not get_test_review_key():
-        raise HTTPException(status_code=403, detail="伺服器尚未設定審核或管理金鑰。")
-    if not _is_reviewer_authorized(request):
-        raise HTTPException(status_code=403, detail="審核金鑰無效或缺失！")
+async def _require_reviewer_identity(request: Request) -> dict:
+    """要求具備站長或審核員身分（供 /api/admin/reports 與 /api/admin/verified 使用）"""
+    ident = await _resolve_auth_identity(request)
+    if not ident:
+        raise HTTPException(status_code=403, detail="審核金鑰無效、已撤銷或尚未登入！")
+    return ident
+
+
+def _require_owner(request: Request) -> None:
+    """嚴格要求站長 (owner) 權限（供金鑰管理、修改權重與同步憑證使用）"""
+    _require_admin_key(request)
 
 
 def _hash_reporter_ip(client_ip: str) -> str:
@@ -318,6 +429,10 @@ class WeightsUpdateRequest(BaseModel):
 
 class AdminLoginRequest(BaseModel):
     admin_key: str
+
+
+class AdminKeyCreateRequest(BaseModel):
+    label: str
 
 
 class CommunityReportSubmitRequest(BaseModel):
@@ -456,9 +571,12 @@ async def page_report(request: Request, u: Optional[str] = None, p: Optional[str
 
 @router.get("/admin/reports", response_class=HTMLResponse)
 async def page_admin_reports(request: Request):
-    """管理員／審核員舉報審核與改名追蹤後台"""
+    """管理員／審核員舉報審核、改名追蹤與專屬金鑰管理後台"""
+    ident = await _resolve_auth_identity(request)
     ctx = _base_page_context(request, "admin_reports")
-    ctx["is_reviewer"] = _is_reviewer_authorized(request)
+    ctx["is_reviewer"] = ident is not None
+    ctx["auth_role"] = ident["role"] if ident else ""
+    ctx["auth_actor"] = ident["actor"] if ident else ""
     return templates.TemplateResponse(
         request=request,
         name="admin_reports.html",
@@ -954,64 +1072,150 @@ async def api_submit_community_report(request: Request, req: CommunityReportSubm
 
 @router.post("/api/admin/login")
 async def api_admin_login(request: Request, req: AdminLoginRequest):
-    """以 ADMIN_SYNC_KEY 或 TEST_REVIEW_KEY 登入審核後台並簽發分級 HttpOnly Cookie"""
+    """
+    特定金鑰登入（支援 ADMIN_SYNC_KEY / TEST_REVIEW_KEY / admin_keys 資料庫有效金鑰），
+    含防暴力破解鎖定（連續失敗 5 次鎖定 15 分鐘）並核發簽章 HttpOnly Cookie。
+    """
+    client_ip = _extract_client_ip(request)
+    locked_sec = _login_brute_force_guard.check_locked(client_ip)
+    if locked_sec > 0:
+        raise HTTPException(
+            status_code=429,
+            detail=f"登入失敗次數過多，已暫時鎖定，請於 {locked_sec} 秒後再試。",
+            headers={"Retry-After": str(locked_sec)},
+        )
+
     admin_key = get_admin_sync_key()
     review_key = get_test_review_key()
     provided = (req.admin_key or "").strip()
-    if not provided:
-        raise HTTPException(status_code=403, detail="請輸入金鑰！")
 
+    matched_identity: Optional[dict] = None
+    if provided:
+        if admin_key and secrets.compare_digest(provided, admin_key):
+            matched_identity = {"role": "owner", "actor": "key:owner", "key_id": None}
+        elif review_key and secrets.compare_digest(provided, review_key):
+            matched_identity = {"role": "reviewer", "actor": "key:test_review", "key_id": None}
+        else:
+            client = get_ubi_client()
+            db_key = await client.cache_db.get_active_admin_key_by_hash(_hash_admin_key(provided))
+            if db_key:
+                await client.cache_db.touch_admin_key_last_used(db_key["id"])
+                matched_identity = {
+                    "role": db_key["role"],
+                    "actor": f"key:{db_key['label']}",
+                    "key_id": db_key["id"],
+                }
+
+    if not matched_identity:
+        lock_for = _login_brute_force_guard.record_failure(client_ip)
+        if lock_for > 0:
+            raise HTTPException(
+                status_code=429,
+                detail=f"連續輸錯金鑰達 5 次，已強制鎖定此 IP 15 分鐘（剩餘 {lock_for} 秒）。",
+                headers={"Retry-After": str(lock_for)},
+            )
+        raise HTTPException(status_code=403, detail="金鑰無效或已被停用！")
+
+    _login_brute_force_guard.record_success(client_ip)
     is_https = (
         request.url.scheme == "https"
         or request.headers.get("X-Forwarded-Proto", "").lower() == "https"
     )
-
-    if admin_key and secrets.compare_digest(provided, admin_key):
-        resp = JSONResponse({"status": "ok", "role": "admin", "message": "管理員登入成功！"})
-        resp.set_cookie(
-            key=ADMIN_COOKIE_NAME,
-            value=admin_key,
-            httponly=True,
-            samesite="lax",
-            secure=is_https,
-            max_age=86400,
-        )
-        resp.delete_cookie(key=REVIEW_COOKIE_NAME)
-        return resp
-
-    if review_key and secrets.compare_digest(provided, review_key):
-        resp = JSONResponse({"status": "ok", "role": "reviewer", "message": "審核員登入成功（僅限舉報審核與建檔）！"})
-        resp.set_cookie(
-            key=REVIEW_COOKIE_NAME,
-            value=review_key,
-            httponly=True,
-            samesite="lax",
-            secure=is_https,
-            max_age=86400,
-        )
-        resp.delete_cookie(key=ADMIN_COOKIE_NAME)
-        return resp
-
-    raise HTTPException(status_code=403, detail="金鑰無效！")
-
-
-@router.post("/api/admin/logout")
-async def api_admin_logout():
-    """登出並清除管理員／審核員 HttpOnly Cookie"""
-    resp = JSONResponse({"status": "ok", "message": "已登出審核後台。"})
+    session_payload = {
+        "role": matched_identity["role"],
+        "actor": matched_identity["actor"],
+        "key_id": matched_identity["key_id"],
+        "exp": int(time.time()) + 86400,
+    }
+    signed_token = _sign_session_token(session_payload)
+    role_label = "站長 (owner)" if matched_identity["role"] == "owner" else "審核員 (reviewer)"
+    resp = JSONResponse({
+        "status": "ok",
+        "role": matched_identity["role"],
+        "actor": matched_identity["actor"],
+        "message": f"登入成功！目前身分：{role_label} ({matched_identity['actor']})",
+    })
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=signed_token,
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+        max_age=86400,
+    )
     resp.delete_cookie(key=ADMIN_COOKIE_NAME)
     resp.delete_cookie(key=REVIEW_COOKIE_NAME)
     return resp
 
 
+@router.post("/api/admin/logout")
+async def api_admin_logout():
+    """登出並清除簽章 Session Cookie"""
+    resp = JSONResponse({"status": "ok", "message": "已登出管理後台。"})
+    resp.delete_cookie(key=SESSION_COOKIE_NAME)
+    resp.delete_cookie(key=ADMIN_COOKIE_NAME)
+    resp.delete_cookie(key=REVIEW_COOKIE_NAME)
+    return resp
+
+
+@router.get("/api/admin/keys")
+async def api_admin_list_keys(request: Request):
+    """站長專屬：列出所有已發放之特定審核金鑰"""
+    _require_owner(request)
+    client = get_ubi_client()
+    keys = await client.cache_db.list_admin_keys()
+    return {"keys": keys}
+
+
+@router.post("/api/admin/keys")
+async def api_admin_create_key(request: Request, req: AdminKeyCreateRequest):
+    """站長專屬：產生一組高強度特定審核金鑰（明文僅於建立當下回傳一次）"""
+    _require_owner(request)
+    label = (req.label or "").strip()
+    if not label or len(label) > 40:
+        raise HTTPException(status_code=400, detail="請輸入 1–40 字的金鑰備註名稱（例如：TiM試用）。")
+
+    raw_key = f"shd_rev_{secrets.token_urlsafe(24)}"
+    key_hash = _hash_admin_key(raw_key)
+    key_prefix = raw_key[:8]
+
+    client = get_ubi_client()
+    rec = await client.cache_db.create_admin_key(
+        label=label,
+        key_hash=key_hash,
+        key_prefix=key_prefix,
+        role="reviewer",
+    )
+    return {
+        "status": "ok",
+        "message": f"已建立特定審核金鑰「{label}」，明文僅顯示這一次，請立即複製保存！",
+        "raw_key": raw_key,
+        "key": rec,
+    }
+
+
+@router.post("/api/admin/keys/{key_id}/revoke")
+@router.delete("/api/admin/keys/{key_id}")
+async def api_admin_revoke_key(request: Request, key_id: int):
+    """站長專屬：立即停用並撤銷指定特定金鑰"""
+    _require_owner(request)
+    client = get_ubi_client()
+    revoked = await client.cache_db.revoke_admin_key(key_id)
+    if not revoked:
+        raise HTTPException(status_code=404, detail="找不到指定的金鑰紀錄。")
+    return {"status": "ok", "message": f"已立即停用並撤銷金鑰 #{key_id}。"}
+
+
 @router.get("/api/admin/reports")
 async def api_admin_list_reports(request: Request, status: Optional[str] = None):
-    """取得舉報佇列與所有已認證作弊紀錄（允許 ADMIN_SYNC_KEY 或 TEST_REVIEW_KEY）"""
-    _require_reviewer_or_admin(request)
+    """取得舉報佇列與所有已認證作弊紀錄"""
+    ident = await _require_reviewer_identity(request)
     client = get_ubi_client()
     reports = await client.cache_db.list_community_reports(status=status)
     verified = await client.cache_db.list_verified_records()
     return {
+        "role": ident["role"],
+        "actor": ident["actor"],
         "reports": reports,
         "verified_records": verified,
         "pending_count": sum(1 for r in reports if r["status"] == "pending"),
@@ -1021,8 +1225,8 @@ async def api_admin_list_reports(request: Request, status: Optional[str] = None)
 
 @router.post("/api/admin/reports/{report_id}/approve")
 async def api_admin_approve_report(request: Request, report_id: int, req: ReportApproveRequest):
-    """核准舉報並自動建檔至 verified_records"""
-    _require_reviewer_or_admin(request)
+    """核准舉報並自動建檔至 verified_records（記錄操作者）"""
+    ident = await _require_reviewer_identity(request)
     if req.record_type not in VALID_RECORD_TYPES:
         raise HTTPException(status_code=400, detail="無效的認證分類！")
 
@@ -1065,12 +1269,14 @@ async def api_admin_approve_report(request: Request, report_id: int, req: Report
         evidence_urls=evidence_urls,
         summary=summary,
         merge_evidence=True,
+        updated_by=ident["actor"],
     )
     updated_rep = await client.cache_db.update_community_report_status(
         report_id=report_id,
         status="approved",
         admin_note=(req.admin_note or "").strip(),
         profile_id=profile_id,
+        reviewed_by=ident["actor"],
     )
     return {
         "status": "ok",
@@ -1083,7 +1289,7 @@ async def api_admin_approve_report(request: Request, report_id: int, req: Report
 @router.post("/api/admin/reports/{report_id}/reject")
 async def api_admin_reject_report(request: Request, report_id: int, req: ReportRejectRequest):
     """駁回舉報"""
-    _require_reviewer_or_admin(request)
+    ident = await _require_reviewer_identity(request)
     client = get_ubi_client()
     rep = await client.cache_db.get_community_report(report_id)
     if not rep:
@@ -1092,6 +1298,7 @@ async def api_admin_reject_report(request: Request, report_id: int, req: ReportR
         report_id=report_id,
         status="rejected",
         admin_note=(req.admin_note or "").strip(),
+        reviewed_by=ident["actor"],
     )
     return {"status": "ok", "message": f"已駁回舉報 #{report_id}。", "report": updated_rep}
 
@@ -1099,7 +1306,7 @@ async def api_admin_reject_report(request: Request, report_id: int, req: ReportR
 @router.post("/api/admin/verified")
 async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertRequest):
     """直接手動建檔或編輯已認證作弊紀錄"""
-    _require_reviewer_or_admin(request)
+    ident = await _require_reviewer_identity(request)
     if req.record_type not in VALID_RECORD_TYPES:
         raise HTTPException(status_code=400, detail="無效的認證分類！")
 
@@ -1137,6 +1344,7 @@ async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertR
         evidence_urls=evidence_urls,
         summary=(req.summary or "").strip(),
         merge_evidence=False,
+        updated_by=ident["actor"],
     )
     return {"status": "ok", "message": f"已儲存 {rec['current_username']} 的社群認證紀錄！", "verified_record": rec}
 
@@ -1144,7 +1352,7 @@ async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertR
 @router.delete("/api/admin/verified/{profile_id}")
 async def api_admin_delete_verified(request: Request, profile_id: str):
     """撤銷並刪除指定 profile_id 之認證紀錄"""
-    _require_reviewer_or_admin(request)
+    await _require_reviewer_identity(request)
     client = get_ubi_client()
     deleted = await client.cache_db.delete_verified_record(profile_id)
     if not deleted:
@@ -1155,7 +1363,7 @@ async def api_admin_delete_verified(request: Request, profile_id: str):
 @router.post("/api/admin/verified/refresh-names")
 async def api_admin_refresh_verified_names(request: Request):
     """一鍵檢查所有已認證名單是否改名，並自動更新 username_history"""
-    _require_reviewer_or_admin(request)
+    await _require_reviewer_identity(request)
     client = get_ubi_client()
     records = await client.cache_db.list_verified_records()
     if not records:

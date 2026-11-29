@@ -116,7 +116,8 @@ class CacheDB:
                     status TEXT NOT NULL DEFAULT 'pending',
                     created_at TEXT NOT NULL,
                     reviewed_at TEXT,
-                    admin_note TEXT DEFAULT ''
+                    admin_note TEXT DEFAULT '',
+                    reviewed_by TEXT DEFAULT ''
                 )
             """)
             await db.execute("""
@@ -140,13 +141,39 @@ class CacheDB:
                     evidence_urls TEXT NOT NULL,
                     summary TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL
+                    updated_at TEXT NOT NULL,
+                    updated_by TEXT DEFAULT ''
                 )
             """)
             await db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_verified_username
                 ON verified_records(current_username COLLATE NOCASE)
             """)
+
+            # 8. admin_keys: 可發放與撤銷之專屬審核金鑰（僅存 SHA-256 雜湊與前 8 碼）
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS admin_keys (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    label TEXT NOT NULL,
+                    key_hash TEXT NOT NULL UNIQUE,
+                    key_prefix TEXT NOT NULL,
+                    role TEXT NOT NULL DEFAULT 'reviewer',
+                    is_active INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL,
+                    last_used_at TEXT
+                )
+            """)
+
+            # 既有資料庫平滑補欄位（向後相容）
+            async with db.execute("PRAGMA table_info(community_reports)") as cur:
+                rep_cols = {row[1] for row in await cur.fetchall()}
+            if "reviewed_by" not in rep_cols:
+                await db.execute("ALTER TABLE community_reports ADD COLUMN reviewed_by TEXT DEFAULT ''")
+
+            async with db.execute("PRAGMA table_info(verified_records)") as cur:
+                ver_cols = {row[1] for row in await cur.fetchall()}
+            if "updated_by" not in ver_cols:
+                await db.execute("ALTER TABLE verified_records ADD COLUMN updated_by TEXT DEFAULT ''")
 
             await db.commit()
 
@@ -414,6 +441,7 @@ class CacheDB:
             "created_at": row[10],
             "reviewed_at": row[11],
             "admin_note": row[12] or "",
+            "reviewed_by": row[13] or "" if len(row) > 13 else "",
         }
 
     async def count_recent_reports_by_ip(self, ip_hash: str, window_seconds: int = 3600) -> int:
@@ -475,7 +503,7 @@ class CacheDB:
                 """
                 SELECT id, target_username, platform, profile_id, category,
                        evidence_urls, description, reporter_note, reporter_ip_hash,
-                       status, created_at, reviewed_at, admin_note
+                       status, created_at, reviewed_at, admin_note, reviewed_by
                 FROM community_reports WHERE id = ?
                 """,
                 (report_id,),
@@ -491,7 +519,7 @@ class CacheDB:
                 sql = """
                     SELECT id, target_username, platform, profile_id, category,
                            evidence_urls, description, reporter_note, reporter_ip_hash,
-                           status, created_at, reviewed_at, admin_note
+                           status, created_at, reviewed_at, admin_note, reviewed_by
                     FROM community_reports WHERE status = ?
                     ORDER BY created_at DESC LIMIT ?
                 """
@@ -500,7 +528,7 @@ class CacheDB:
                 sql = """
                     SELECT id, target_username, platform, profile_id, category,
                            evidence_urls, description, reporter_note, reporter_ip_hash,
-                           status, created_at, reviewed_at, admin_note
+                           status, created_at, reviewed_at, admin_note, reviewed_by
                     FROM community_reports
                     ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
                              created_at DESC
@@ -517,8 +545,9 @@ class CacheDB:
         status: str,
         admin_note: str = "",
         profile_id: Optional[str] = None,
+        reviewed_by: str = "",
     ) -> Optional[dict]:
-        """更新舉報審核狀態（approved / rejected）"""
+        """更新舉報審核狀態（approved / rejected）並記錄審核操作者"""
         await self.init_db()
         now_iso = datetime.now(timezone.utc).isoformat()
         async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
@@ -526,19 +555,19 @@ class CacheDB:
                 await db.execute(
                     """
                     UPDATE community_reports
-                    SET status = ?, reviewed_at = ?, admin_note = ?, profile_id = ?
+                    SET status = ?, reviewed_at = ?, admin_note = ?, profile_id = ?, reviewed_by = ?
                     WHERE id = ?
                     """,
-                    (status, now_iso, admin_note, profile_id, report_id),
+                    (status, now_iso, admin_note, profile_id, reviewed_by, report_id),
                 )
             else:
                 await db.execute(
                     """
                     UPDATE community_reports
-                    SET status = ?, reviewed_at = ?, admin_note = ?
+                    SET status = ?, reviewed_at = ?, admin_note = ?, reviewed_by = ?
                     WHERE id = ?
                     """,
-                    (status, now_iso, admin_note, report_id),
+                    (status, now_iso, admin_note, reviewed_by, report_id),
                 )
             await db.commit()
         return await self.get_community_report(report_id)
@@ -567,6 +596,7 @@ class CacheDB:
             "summary": row[7] or "",
             "created_at": row[8],
             "updated_at": row[9],
+            "updated_by": row[10] or "" if len(row) > 10 else "",
         }
 
     @staticmethod
@@ -597,7 +627,7 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, profile_id, current_username, username_history,
-                       platform, record_type, evidence_urls, summary, created_at, updated_at
+                       platform, record_type, evidence_urls, summary, created_at, updated_at, updated_by
                 FROM verified_records WHERE profile_id = ?
                 """,
                 (profile_id.strip(),),
@@ -617,14 +647,14 @@ class CacheDB:
             if platform:
                 sql = """
                     SELECT id, profile_id, current_username, username_history,
-                           platform, record_type, evidence_urls, summary, created_at, updated_at
+                           platform, record_type, evidence_urls, summary, created_at, updated_at, updated_by
                     FROM verified_records WHERE platform = ?
                 """
                 params = (platform.lower(),)
             else:
                 sql = """
                     SELECT id, profile_id, current_username, username_history,
-                           platform, record_type, evidence_urls, summary, created_at, updated_at
+                           platform, record_type, evidence_urls, summary, created_at, updated_at, updated_by
                     FROM verified_records
                 """
                 params = ()
@@ -648,6 +678,7 @@ class CacheDB:
         evidence_urls: List[str],
         summary: str = "",
         merge_evidence: bool = True,
+        updated_by: str = "",
     ) -> dict:
         """新增或更新人工認證作弊紀錄，自動保留並擴充 username_history"""
         await self.init_db()
@@ -664,7 +695,7 @@ class CacheDB:
                     """
                     UPDATE verified_records
                     SET current_username = ?, username_history = ?, platform = ?,
-                        record_type = ?, evidence_urls = ?, summary = ?, updated_at = ?
+                        record_type = ?, evidence_urls = ?, summary = ?, updated_at = ?, updated_by = ?
                     WHERE profile_id = ?
                     """,
                     (
@@ -675,6 +706,7 @@ class CacheDB:
                         json.dumps(merged_urls, ensure_ascii=False),
                         summary.strip(),
                         now_iso,
+                        updated_by,
                         profile_id.strip(),
                     ),
                 )
@@ -687,8 +719,8 @@ class CacheDB:
                     """
                     INSERT INTO verified_records (
                         profile_id, current_username, username_history, platform,
-                        record_type, evidence_urls, summary, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        record_type, evidence_urls, summary, created_at, updated_at, updated_by
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         profile_id.strip(),
@@ -700,6 +732,7 @@ class CacheDB:
                         summary.strip(),
                         now_iso,
                         now_iso,
+                        updated_by,
                     ),
                 )
                 await db.commit()
@@ -751,7 +784,7 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, profile_id, current_username, username_history,
-                       platform, record_type, evidence_urls, summary, created_at, updated_at
+                       platform, record_type, evidence_urls, summary, created_at, updated_at, updated_by
                 FROM verified_records
                 ORDER BY updated_at DESC LIMIT ?
                 """,
@@ -767,6 +800,103 @@ class CacheDB:
             cursor = await db.execute(
                 "DELETE FROM verified_records WHERE profile_id = ?",
                 (profile_id.strip(),),
+            )
+            await db.commit()
+            return cursor.rowcount > 0
+
+    # ==========================================
+    # 7. 專屬審核金鑰管理 (admin_keys)
+    # ==========================================
+    @staticmethod
+    def _row_to_admin_key_dict(row) -> dict:
+        return {
+            "id": row[0],
+            "label": row[1],
+            "key_prefix": row[2],
+            "role": row[3],
+            "is_active": bool(row[4]),
+            "created_at": row[5],
+            "last_used_at": row[6],
+        }
+
+    async def create_admin_key(
+        self, label: str, key_hash: str, key_prefix: str, role: str = "reviewer"
+    ) -> dict:
+        """新增一組專屬審核金鑰（僅存 SHA-256 雜湊與前 8 碼）"""
+        await self.init_db()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            cursor = await db.execute(
+                """
+                INSERT INTO admin_keys (label, key_hash, key_prefix, role, is_active, created_at)
+                VALUES (?, ?, ?, ?, 1, ?)
+                """,
+                (label.strip(), key_hash, key_prefix, role, now_iso),
+            )
+            key_id = int(cursor.lastrowid)
+            await db.commit()
+        return await self.get_admin_key_by_id(key_id)
+
+    async def get_admin_key_by_id(self, key_id: int) -> Optional[dict]:
+        """依 ID 取得金鑰資訊（不含雜湊）"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT id, label, key_prefix, role, is_active, created_at, last_used_at
+                FROM admin_keys WHERE id = ?
+                """,
+                (key_id,),
+            ) as cursor:
+                row = await cursor.fetchone()
+                return self._row_to_admin_key_dict(row) if row else None
+
+    async def get_active_admin_key_by_hash(self, key_hash: str) -> Optional[dict]:
+        """以 SHA-256 雜湊查詢啟用中的專屬金鑰"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT id, label, key_prefix, role, is_active, created_at, last_used_at
+                FROM admin_keys WHERE key_hash = ? AND is_active = 1
+                """,
+                (key_hash,),
+            ) as cursor:
+                row = await cursor.fetchone()
+                return self._row_to_admin_key_dict(row) if row else None
+
+    async def touch_admin_key_last_used(self, key_id: int) -> None:
+        """更新金鑰最後使用時間"""
+        await self.init_db()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            await db.execute(
+                "UPDATE admin_keys SET last_used_at = ? WHERE id = ?",
+                (now_iso, key_id),
+            )
+            await db.commit()
+
+    async def list_admin_keys(self) -> List[dict]:
+        """列出所有已發放之專屬金鑰（不回傳雜湊與明文）"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT id, label, key_prefix, role, is_active, created_at, last_used_at
+                FROM admin_keys
+                ORDER BY is_active DESC, created_at DESC
+                """
+            ) as cursor:
+                rows = await cursor.fetchall()
+                return [self._row_to_admin_key_dict(r) for r in rows]
+
+    async def revoke_admin_key(self, key_id: int) -> bool:
+        """停用並撤銷指定 ID 的專屬金鑰"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            cursor = await db.execute(
+                "UPDATE admin_keys SET is_active = 0 WHERE id = ?",
+                (key_id,),
             )
             await db.commit()
             return cursor.rowcount > 0

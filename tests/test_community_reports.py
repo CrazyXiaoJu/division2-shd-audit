@@ -38,6 +38,7 @@ def _setup_test_env(monkeypatch, tmp_path: Path, admin_key: str = "admin-test-se
     monkeypatch.setattr(web_routes, "get_ubi_client", lambda: client)
     monkeypatch.setattr(web_routes, "get_browser_auth_manager", lambda: auth_mgr)
     web_routes._ip_rate_limiter.reset()
+    web_routes._login_brute_force_guard.reset()
     return client, cache_db
 
 
@@ -180,7 +181,7 @@ def test_admin_auth_approve_rename_tracking_and_revoke(monkeypatch, tmp_path):
 
         good_login = tc.post("/api/admin/login", json={"admin_key": "super-admin-999"})
         assert good_login.status_code == 200
-        assert "shd_admin_key" in tc.cookies
+        assert "shd_session" in tc.cookies
 
         ap = tc.post(
             f"/api/admin/reports/{report_id}/approve",
@@ -274,3 +275,67 @@ def test_review_key_only_allows_reports_not_weights_or_sync(monkeypatch, tmp_pat
             json={"ticket": "fake-ticket"},
             headers={"X-Admin-Key": "reviewer-only-secret"},
         ).status_code == 403
+
+
+def test_owner_issue_revoke_dedicated_key_and_bruteforce_lockout(monkeypatch, tmp_path):
+    """驗證 owner 發放／撤銷專屬金鑰、操作者紀錄、reviewer 越權攔截，以及連續失敗 5 次鎖定 15 分鐘"""
+    _setup_test_env(monkeypatch, tmp_path, admin_key="owner-master-key")
+
+    with TestClient(app) as tc_owner, TestClient(app) as tc_rev, TestClient(app) as tc_attacker:
+        # 1. owner 登入並發放特定審核金鑰
+        r_login = tc_owner.post("/api/admin/login", json={"admin_key": "owner-master-key"})
+        assert r_login.status_code == 200
+        assert r_login.json()["role"] == "owner"
+        assert "shd_session" in tc_owner.cookies
+
+        created = tc_owner.post("/api/admin/keys", json={"label": "TiM測試用"})
+        assert created.status_code == 200
+        raw_key = created.json()["raw_key"]
+        key_id = created.json()["key"]["id"]
+        assert raw_key.startswith("shd_rev_")
+        assert created.json()["key"]["key_prefix"] == raw_key[:8]
+
+        # 2. reviewer 以該專屬金鑰登入，可手動建檔並記錄 updated_by == "key:TiM測試用"
+        rev_login = tc_rev.post("/api/admin/login", json={"admin_key": raw_key})
+        assert rev_login.status_code == 200
+        assert rev_login.json()["role"] == "reviewer"
+        assert rev_login.json()["actor"] == "key:TiM測試用"
+
+        up = tc_rev.post(
+            "/api/admin/verified",
+            json={
+                "username": "case_tim_test",
+                "platform": "uplay",
+                "profile_id": "tim-pid-001",
+                "record_type": "confirmed_cheater",
+                "evidence_urls": ["https://imgur.com/a/tim1"],
+                "summary": "測試建檔",
+            },
+        )
+        assert up.status_code == 200
+        assert up.json()["verified_record"]["updated_by"] == "key:TiM測試用"
+
+        # 3. reviewer 嚴禁修改 /weights 或管理金鑰 (403)
+        assert tc_rev.post("/api/weights", json={"yaml": "tracks: {}"}).status_code == 403
+        assert tc_rev.get("/api/admin/keys").status_code == 403
+        assert tc_rev.post("/api/admin/keys", json={"label": "unauthorized"}).status_code == 403
+
+        # 4. owner 撤銷該金鑰後，reviewer 既有 Cookie 與重新登入皆立即失效 (403)
+        revoke = tc_owner.post(f"/api/admin/keys/{key_id}/revoke")
+        assert revoke.status_code == 200
+        assert tc_rev.get("/api/admin/reports").status_code == 403
+        assert tc_rev.post("/api/admin/login", json={"admin_key": raw_key}).status_code == 403
+
+        # 5. 防暴力破解：同一 IP 連續輸錯 5 次 -> 第 5 次立即鎖定 15 分鐘 (429 + Retry-After)
+        atk_hdr = {"X-Real-IP": "198.51.100.77"}
+        for _ in range(4):
+            bad = tc_attacker.post("/api/admin/login", json={"admin_key": "wrong-key"}, headers=atk_hdr)
+            assert bad.status_code == 403
+
+        r5 = tc_attacker.post("/api/admin/login", json={"admin_key": "wrong-key"}, headers=atk_hdr)
+        assert r5.status_code == 429
+        assert int(r5.headers["Retry-After"]) >= 890
+
+        # 鎖定期間即使輸入正確金鑰亦維持 429
+        r6 = tc_attacker.post("/api/admin/login", json={"admin_key": "owner-master-key"}, headers=atk_hdr)
+        assert r6.status_code == 429
