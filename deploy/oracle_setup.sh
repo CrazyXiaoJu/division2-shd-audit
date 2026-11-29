@@ -6,7 +6,11 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-REPO_ROOT="$(cd "${APP_DIR}/.." && pwd)"
+if [ -d "${APP_DIR}/.git" ]; then
+    REPO_ROOT="${APP_DIR}"
+else
+    REPO_ROOT="$(cd "${APP_DIR}/.." && pwd)"
+fi
 SERVICE_NAME="shd-audit.service"
 SERVICE_USER="${SUDO_USER:-$(whoami)}"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
