@@ -233,3 +233,44 @@ def test_admin_auth_approve_rename_tracking_and_revoke(monkeypatch, tmp_path):
         )
         assert q_after.status_code == 200
         assert q_after.json()["verified_record"] is None
+
+
+def test_review_key_only_allows_reports_not_weights_or_sync(monkeypatch, tmp_path):
+    """驗證 TEST_REVIEW_KEY 僅可登入 /admin/reports 審核與建檔，嚴禁改權重或同步憑證"""
+    _setup_test_env(monkeypatch, tmp_path, admin_key="main-admin-secret")
+    monkeypatch.setenv("TEST_REVIEW_KEY", "reviewer-only-secret")
+
+    with TestClient(app) as tc:
+        # 1. 以 TEST_REVIEW_KEY 登入審核後台 -> 200 (role == reviewer)
+        login = tc.post("/api/admin/login", json={"admin_key": "reviewer-only-secret"})
+        assert login.status_code == 200
+        assert login.json()["role"] == "reviewer"
+
+        # 2. 可正常讀取 /api/admin/reports 並手動建檔與撤銷
+        assert tc.get("/api/admin/reports").status_code == 200
+        up = tc.post(
+            "/api/admin/verified",
+            json={
+                "username": "case_review_01",
+                "platform": "uplay",
+                "profile_id": "rev-pid-001",
+                "record_type": "watchlist",
+                "evidence_urls": ["https://imgur.com/a/rev1"],
+                "summary": "審核員建檔測試",
+            },
+        )
+        assert up.status_code == 200
+        assert tc.delete("/api/admin/verified/rev-pid-001").status_code == 200
+
+        # 3. 嚴禁使用 TEST_REVIEW_KEY 修改 /api/weights 或同步憑證 /api/admin/sync-session (一律 403)
+        assert tc.post("/api/weights", json={"yaml": "tracks: {}"}).status_code == 403
+        assert tc.post(
+            "/api/weights",
+            json={"yaml": "tracks: {}"},
+            headers={"X-Admin-Key": "reviewer-only-secret"},
+        ).status_code == 403
+        assert tc.post(
+            "/api/admin/sync-session",
+            json={"ticket": "fake-ticket"},
+            headers={"X-Admin-Key": "reviewer-only-secret"},
+        ).status_code == 403

@@ -4,27 +4,27 @@
 
 {% block content %}
 <div class="space-y-6">
-    <!-- 未登入：管理員金鑰登入門檻 -->
-    <div id="admin-login-box" class="{% if is_admin %}hidden {% endif %}max-w-md mx-auto bg-gray-900/90 border border-gray-800 rounded-2xl p-6 shadow-2xl space-y-4">
+    <!-- 未登入：審核／管理員金鑰登入門檻 -->
+    <div id="admin-login-box" class="{% if is_reviewer %}hidden {% endif %}max-w-md mx-auto bg-gray-900/90 border border-gray-800 rounded-2xl p-6 shadow-2xl space-y-4">
         <div class="space-y-1">
             <h1 class="text-xl font-black text-white flex items-center space-x-2">
                 <i class="fa-solid fa-user-shield text-orange-500"></i>
-                <span>管理員審核後台登入</span>
+                <span>舉報審核後台登入</span>
             </h1>
-            <p class="text-xs text-gray-400">請輸入伺服器設定的 <code class="font-mono text-orange-400">ADMIN_SYNC_KEY</code> 以檢視舉報佇列與管理認證名單。</p>
+            <p class="text-xs text-gray-400">請輸入 <code class="font-mono text-orange-400">ADMIN_SYNC_KEY</code> 或審核專用 <code class="font-mono text-cyan-400">TEST_REVIEW_KEY</code>。</p>
         </div>
         <form id="admin-login-form" class="space-y-3">
-            <input type="password" id="admin-key-input" required placeholder="輸入管理員金鑰 (ADMIN_SYNC_KEY)"
+            <input type="password" id="admin-key-input" required placeholder="輸入管理或審核金鑰"
                 class="w-full px-4 py-2.5 bg-[#0d1322] border border-gray-700 rounded-xl text-white font-mono text-sm focus:outline-none focus:border-orange-500">
             <button type="submit"
                 class="w-full py-2.5 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 text-white font-bold text-sm rounded-xl transition">
-                登入管理後台
+                登入審核後台
             </button>
         </form>
     </div>
 
     <!-- 已登入：完整審核與建檔控制台 -->
-    <div id="admin-dashboard" class="{% if not is_admin %}hidden {% endif %}space-y-6">
+    <div id="admin-dashboard" class="{% if not is_reviewer %}hidden {% endif %}space-y-6">
         <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 shadow-xl flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-black text-white flex items-center space-x-2">
@@ -127,7 +127,7 @@
 
 {% block scripts %}
 <script>
-    const IS_ADMIN_INIT = {{ 'true' if is_admin else 'false' }};
+    const IS_ADMIN_INIT = {{ 'true' if is_reviewer else 'false' }};
     const TYPE_LABELS = {
         confirmed_cheater: '確認作弊者',
         cheater_companion: '確認外掛同夥',

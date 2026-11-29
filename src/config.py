@@ -24,6 +24,11 @@ def get_admin_sync_key() -> str:
     return os.getenv("ADMIN_SYNC_KEY", "").strip()
 
 
+def get_test_review_key() -> str:
+    """取得審核專用金鑰（僅允許存取 /admin/reports 審核與建檔，禁止修改權重與同步憑證）"""
+    return os.getenv("TEST_REVIEW_KEY", "").strip()
+
+
 def get_cloud_sync_url() -> str:
     """取得本機推送憑證的目標 Oracle 雲端網址"""
     return os.getenv("CLOUD_SYNC_URL", "").strip().rstrip("/")

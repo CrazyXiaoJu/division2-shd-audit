@@ -271,7 +271,7 @@ def test_web_routes_and_api(monkeypatch, tmp_path):
     resp_weights = client.get("/weights")
     assert resp_weights.status_code == 200
     assert "權重設定檢視" in resp_weights.text
-    assert "500 分水嶺" in resp_weights.text
+    assert "500/hr" in resp_weights.text
 
     # 2. 權重 API
     resp_get_w = client.get("/api/weights")

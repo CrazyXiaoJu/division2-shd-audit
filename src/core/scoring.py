@@ -554,7 +554,7 @@ class AuditScorer:
                 f"戰隊經驗 {clan_xp_ph:,.0f} XP/h ({clan_score:.0f}分)，取較高分: {t2_score:.0f}/{t2_max:.0f}"
             )
             t2_desc = (
-                f"每小時開放世界經驗為 {ow_xp_ph:,.0f} XP/h、戰隊經驗為 {clan_xp_ph:,.0f} XP/h（本軌道已完全取代功勳分數檢查）。"
+                f"每小時開放世界經驗為 {ow_xp_ph:,.0f} XP/h、戰隊經驗為 {clan_xp_ph:,.0f} XP/h。"
             )
 
         tracks.append(
