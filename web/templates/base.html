@@ -112,24 +112,24 @@
                     </a>
                 </div>
 
-                <!-- 模式提示與本機驗證小指示 -->
+                <!-- 系統運作狀態與管理員入口 -->
                 <div class="hidden md:flex items-center space-x-3 text-xs font-mono">
                     {% if is_cloud and not is_admin %}
                     <div id="nav-auth-pill" class="px-2.5 py-1 rounded-full border border-gray-800 bg-gray-900/80 text-gray-400 transition flex items-center space-x-1.5">
                         <span id="nav-auth-indicator" class="w-2 h-2 rounded-full bg-gray-500"></span>
-                        <span id="nav-auth-text">檢測公開服務中...</span>
+                        <span id="nav-auth-text">檢測中...</span>
                     </div>
                     {% else %}
                     <a href="/auth" id="nav-auth-pill" class="px-2.5 py-1 rounded-full border border-gray-800 bg-gray-900/80 text-gray-400 hover:border-gray-700 transition flex items-center space-x-1.5">
                         <span id="nav-auth-indicator" class="w-2 h-2 rounded-full bg-gray-500"></span>
-                        <span id="nav-auth-text">檢測憑證中...</span>
+                        <span id="nav-auth-text">檢測中...</span>
                     </a>
                     {% endif %}
-                    <span class="text-gray-600">|</span>
-                    <div class="flex items-center space-x-1.5 text-gray-400">
-                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span>{{ '雲端 24/7 公開版' if is_cloud else '本機模式 (127.0.0.1)' }}</span>
-                    </div>
+                    <a href="/admin/reports"
+                        class="px-3 py-1.5 rounded-lg border font-sans font-bold text-xs transition flex items-center space-x-1.5 shadow-sm {% if active_page == 'admin_reports' %}bg-orange-500 text-white border-orange-400 shadow-orange-500/30{% else %}border-orange-500/60 bg-orange-500/15 text-orange-300 hover:bg-orange-500 hover:text-white hover:border-orange-400 shadow-orange-500/10{% endif %}">
+                        <i class="fa-solid fa-user-shield text-xs"></i>
+                        <span>{{ '管理員後台' if is_admin_logged_in else '管理員入口' }}</span>
+                    </a>
                 </div>
             </div>
         </div>
@@ -153,7 +153,7 @@
     <footer class="border-t border-gray-800/80 bg-[#080b12] py-6 text-center text-xs text-gray-500">
         <div class="max-w-7xl mx-auto px-4 space-y-1">
             <p class="font-mono text-gray-400">※ 本工具為第三方統計數據分析，僅供社群異常風險提醒，不作為直接停權依據。</p>
-            <p>The Division 2 SHD Audit Tool · Powered by FastAPI & Ubisoft Services Client <a href="/admin/reports" class="text-gray-600 hover:text-gray-400 transition ml-2">· 管理員入口</a></p>
+            <p>The Division 2 SHD Audit Tool · Powered by FastAPI & Ubisoft Services Client</p>
         </div>
     </footer>
 
@@ -209,12 +209,12 @@
                     if (data.cloud_maintenance) {
                         if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block ml-0.5';
                         indicator.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-                        text.textContent = '系統維護中 (僅歷史快取)';
+                        text.textContent = '維護中';
                         text.className = 'text-amber-300 font-bold';
                     } else if (data.is_authenticated) {
                         if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block ml-0.5 shadow-sm shadow-emerald-500/50';
                         indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-500/50';
-                        text.textContent = '憑證有效 · 免登入就緒';
+                        text.textContent = '運作中';
                         text.className = 'text-emerald-300 font-bold';
                     }
                     return;

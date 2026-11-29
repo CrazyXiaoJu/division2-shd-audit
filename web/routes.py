@@ -500,11 +500,14 @@ def _base_page_context(request: Request, active_page: str) -> dict:
     """組裝所有 HTML 頁面的共同模板參數（含雲端雙模式與維護提示狀態）"""
     cloud = is_cloud_mode()
     auth_status = get_browser_auth_manager().get_status()
+    is_admin = _is_admin_authorized(request)
+    sess = _verify_session_token(request.cookies.get(SESSION_COOKIE_NAME, "").strip())
     return {
         "active_page": active_page,
         "is_cloud": cloud,
         "deploy_mode": get_deploy_mode(),
-        "is_admin": _is_admin_authorized(request),
+        "is_admin": is_admin,
+        "is_admin_logged_in": is_admin or (sess is not None),
         "cloud_maintenance": cloud and not bool(auth_status.get("is_authenticated")),
         "batch_max_ids": get_batch_max_ids_cloud() if cloud else 100,
     }
@@ -575,6 +578,7 @@ async def page_admin_reports(request: Request):
     ident = await _resolve_auth_identity(request)
     ctx = _base_page_context(request, "admin_reports")
     ctx["is_reviewer"] = ident is not None
+    ctx["is_admin_logged_in"] = ident is not None
     ctx["auth_role"] = ident["role"] if ident else ""
     ctx["auth_actor"] = ident["actor"] if ident else ""
     return templates.TemplateResponse(
