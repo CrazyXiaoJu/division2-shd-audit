@@ -149,7 +149,10 @@ _ip_rate_limiter = IPRateLimiter()
 
 
 def _extract_client_ip(request: Request) -> str:
-    """從反向代理標頭（優先 X-Real-IP / X-Forwarded-For）或連線取得真實用戶端 IP"""
+    """從反向代理標頭（優先 Cloudflare CF-Connecting-IP，次 X-Real-IP / X-Forwarded-For）取得真實用戶端 IP"""
+    cf_ip = request.headers.get("CF-Connecting-IP", "").strip()
+    if cf_ip:
+        return cf_ip
     real_ip = request.headers.get("X-Real-IP", "").strip()
     if real_ip:
         return real_ip

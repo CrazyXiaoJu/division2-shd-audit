@@ -166,13 +166,18 @@ async def test_force_refresh_3min_cooldown_and_bypass_cache(monkeypatch, tmp_pat
             await conn.commit()
 
         # 超過 3 分鐘強制刷新 -> 成功繞過快取拉取最新數據 (SHD 1050)
-        r_ok = tc.post("/api/audit", json={"username": "RefreshAgent", "platform": "uplay", "force_refresh": True})
+        r_ok = tc.post(
+            "/api/audit",
+            json={"username": "RefreshAgent", "platform": "uplay", "force_refresh": True},
+            headers={"CF-Connecting-IP": "203.0.113.77", "X-Real-IP": "127.0.0.1"},
+        )
         assert r_ok.status_code == 200
         body = r_ok.json()
         assert live_calls["count"] == 1
         assert body["player"]["shd_level"] == 1050
         assert body["force_refreshed"] is True
         assert body["refresh_cooldown_seconds"] > 150
+        assert "203.0.113.77" in web_routes._ip_rate_limiter._hits
 
 
 def test_cloud_mode_guest_access_protection_and_sync_session(monkeypatch, tmp_path):
