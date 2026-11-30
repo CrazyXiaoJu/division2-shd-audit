@@ -339,3 +339,98 @@ def test_owner_issue_revoke_dedicated_key_and_bruteforce_lockout(monkeypatch, tm
         # 鎖定期間即使輸入正確金鑰亦維持 429
         r6 = tc_attacker.post("/api/admin/login", json={"admin_key": "owner-master-key"}, headers=atk_hdr)
         assert r6.status_code == 429
+
+
+def test_verified_clean_whitelist_workflow(monkeypatch, tmp_path):
+    """驗證人工複核白名單 (verified_clean) 建檔檢核、選填佐證、前台查詢回傳與撤銷流程"""
+    client, _ = _setup_test_env(monkeypatch, tmp_path, admin_key="wl-admin-key")
+    pid = "whitelist-uuid-7777"
+
+    async def fake_get_stats(username, platform=Platform.UPLAY, mode="live", force_refresh=False):
+        return PlayerStats(
+            username="CleanProAgent",
+            profile_id=pid,
+            platform=platform,
+            total_playtime_hours=100.0,
+            headshot_hits=80000,   # 800/hr 觀察區，確保不竄改原始客觀分數
+            weapon_hits=500000,
+            npc_kills=20000,
+        )
+
+    monkeypatch.setattr(client, "get_player_stats", fake_get_stats)
+
+    with TestClient(app) as tc:
+        assert tc.post("/api/admin/login", json={"admin_key": "wl-admin-key"}).status_code == 200
+
+        # 1. 缺驗收人簽名或驗證日期 -> 400
+        bad1 = tc.post(
+            "/api/admin/verified",
+            json={
+                "username": "CleanProAgent",
+                "platform": "uplay",
+                "profile_id": pid,
+                "record_type": "verified_clean",
+                "evidence_urls": [],
+                "verifier_name": "",
+                "verified_date": "2026-11-30",
+            },
+        )
+        assert bad1.status_code == 400
+
+        bad2 = tc.post(
+            "/api/admin/verified",
+            json={
+                "username": "CleanProAgent",
+                "platform": "uplay",
+                "profile_id": pid,
+                "record_type": "verified_clean",
+                "evidence_urls": [],
+                "verifier_name": "TiM",
+                "verified_date": "2026/11/30",
+            },
+        )
+        assert bad2.status_code == 400
+
+        # 2. 正確建檔（佐證連結選填可留空）
+        ok = tc.post(
+            "/api/admin/verified",
+            json={
+                "username": "CleanProAgent",
+                "platform": "uplay",
+                "profile_id": pid,
+                "record_type": "verified_clean",
+                "evidence_urls": [],
+                "summary": "已透過實戰畫面與手部錄影確認為正常高玩",
+                "verifier_name": "TiM",
+                "verified_date": "2026-11-30",
+            },
+        )
+        assert ok.status_code == 200
+        vr = ok.json()["verified_record"]
+        assert vr["record_type"] == "verified_clean"
+        assert vr["verifier_name"] == "TiM"
+        assert vr["verified_date"] == "2026-11-30"
+        assert vr["evidence_urls"] == []
+
+        # 3. 前台查詢命中白名單，且客觀原始數據與風險分數不被竄改
+        q = tc.post(
+            "/api/audit",
+            json={"username": "CleanProAgent", "platform": "uplay"},
+            headers={"X-Real-IP": "198.51.100.88"},
+        )
+        assert q.status_code == 200
+        q_data = q.json()
+        assert q_data["verified_record"]["record_type"] == "verified_clean"
+        assert q_data["verified_record"]["verifier_name"] == "TiM"
+        assert q_data["verified_record"]["verified_date"] == "2026-11-30"
+        assert q_data["scoring"]["total_score"] == 30.0  # 客觀數據未遭竄改
+
+        # 4. 撤銷白名單後即不再顯示
+        assert tc.delete(f"/api/admin/verified/{pid}").status_code == 200
+        q2 = tc.post(
+            "/api/audit",
+            json={"username": "CleanProAgent", "platform": "uplay"},
+            headers={"X-Real-IP": "198.51.100.89"},
+        )
+        assert q2.status_code == 200
+        assert q2.json()["verified_record"] is None

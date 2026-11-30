@@ -179,6 +179,7 @@ VALID_RECORD_TYPES = {
     "confirmed_cheater",
     "cheater_companion",
     "watchlist",
+    "verified_clean",
 }
 
 
@@ -473,6 +474,8 @@ class VerifiedRecordUpsertRequest(BaseModel):
     record_type: str = "confirmed_cheater"
     evidence_urls: List[str] = []
     summary: Optional[str] = ""
+    verifier_name: Optional[str] = ""
+    verified_date: Optional[str] = ""
 
 
 # ==============================================================================
@@ -1400,7 +1403,7 @@ async def api_admin_reject_report(request: Request, report_id: int, req: ReportR
 
 @router.post("/api/admin/verified")
 async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertRequest):
-    """直接手動建檔或編輯已認證作弊紀錄"""
+    """直接手動建檔或編輯已認證紀錄（含作弊者／同夥／觀察／人工複核白名單）"""
     ident = await _require_reviewer_identity(request)
     if req.record_type not in VALID_RECORD_TYPES:
         raise HTTPException(status_code=400, detail="無效的認證分類！")
@@ -1411,6 +1414,23 @@ async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertR
     platform_str = (req.platform or "uplay").strip().lower()
     if platform_str not in ("uplay", "psn", "xbl"):
         platform_str = "uplay"
+
+    verifier_name = (req.verifier_name or "").strip()[:60]
+    verified_date = (req.verified_date or "").strip()
+    if req.record_type == "verified_clean":
+        if not verifier_name:
+            raise HTTPException(status_code=400, detail="人工複核白名單必須填寫「驗收人簽名」！")
+        if not verified_date:
+            raise HTTPException(status_code=400, detail="人工複核白名單必須填寫「驗證日期」（YYYY-MM-DD）！")
+        try:
+            datetime.strptime(verified_date, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="驗證日期格式錯誤，請使用 YYYY-MM-DD。")
+    elif verified_date:
+        try:
+            datetime.strptime(verified_date, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="驗證日期格式錯誤，請使用 YYYY-MM-DD。")
 
     evidence_urls = _validate_evidence_urls(req.evidence_urls, require_at_least_one=False)
     client = get_ubi_client()
@@ -1440,6 +1460,8 @@ async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertR
         summary=(req.summary or "").strip(),
         merge_evidence=False,
         updated_by=ident["actor"],
+        verifier_name=verifier_name,
+        verified_date=verified_date,
     )
     return {"status": "ok", "message": f"已儲存 {rec['current_username']} 的社群認證紀錄！", "verified_record": rec}
 

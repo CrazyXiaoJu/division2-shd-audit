@@ -92,32 +92,33 @@
     <!-- 稽核報告三層式極簡 HUD 區塊 -->
     <div id="report-container" class="hidden space-y-6">
 
-        <!-- 社群人工認證紀錄警報條（置頂） -->
+        <!-- 社群人工認證紀錄警報條／白名單認證卡片（置頂） -->
         <div id="verified-record-card" class="hidden p-6 rounded border border-red-500 bg-red-950/40 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center space-x-3.5">
-                    <div class="relative w-12 h-12 rounded overflow-hidden bg-red-950 border border-red-500/70 flex-shrink-0 flex items-center justify-center">
+                    <div id="vr-avatar-box" class="relative w-12 h-12 rounded overflow-hidden bg-red-950 border border-red-500/70 flex-shrink-0 flex items-center justify-center">
                         <img id="vr-avatar" src="" alt="Verified Avatar" class="w-full h-full object-cover hidden"
                             onerror="this.classList.add('hidden'); document.getElementById('vr-avatar-fallback').classList.remove('hidden');">
                         <div id="vr-avatar-fallback" class="flex items-center justify-center w-full h-full text-red-400">
-                            <i class="fa-solid fa-shield-virus text-lg"></i>
+                            <i id="vr-avatar-icon" class="fa-solid fa-shield-virus text-lg"></i>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2.5">
-                        <span class="text-lg font-black text-white tracking-wide">社群人工認證紀錄</span>
+                        <span id="vr-title" class="text-lg font-black text-white tracking-wide">社群人工認證紀錄</span>
                         <span id="vr-type-badge" class="px-2.5 py-0.5 rounded text-sm font-bold bg-red-600 text-white"></span>
                     </div>
                 </div>
                 <span id="vr-updated-at" class="text-sm font-mono text-red-200/80 tabular-nums"></span>
             </div>
+            <div id="vr-whitelist-meta" class="hidden px-4 py-2.5 rounded bg-emerald-950/60 border border-emerald-500/50 text-emerald-200 text-sm sm:text-base font-bold flex flex-wrap items-center gap-x-4 gap-y-1"></div>
             <div id="vr-old-name-notice" class="hidden text-sm text-amber-300 font-agent-id"></div>
             <p id="vr-summary" class="text-base text-red-100 leading-relaxed"></p>
             <div class="flex flex-wrap items-center gap-2 text-sm">
-                <span class="font-bold text-red-200/90">歷史名稱時間軸：</span>
+                <span id="vr-history-label" class="font-bold text-red-200/90">歷史名稱時間軸：</span>
                 <div id="vr-history-timeline" class="flex flex-wrap gap-2 font-agent-id"></div>
             </div>
             <div id="vr-evidence-wrap" class="flex flex-wrap items-center gap-2 text-sm">
-                <span class="font-bold text-red-200/90">外部佐證：</span>
+                <span id="vr-evidence-label" class="font-bold text-red-200/90">外部佐證：</span>
                 <div id="vr-evidence-links" class="flex flex-wrap gap-2 font-mono"></div>
             </div>
         </div>
@@ -777,23 +778,106 @@
         document.getElementById('report-container').classList.remove('hidden');
     }
 
+    function formatVerifiedDateSlash(dateStr) {
+        return String(dateStr || '').trim().replace(/-/g, '/');
+    }
+
     function renderVerifiedRecordCard(vr, matchedViaOldName) {
         const card = document.getElementById('verified-record-card');
         if (!vr) { card.classList.add('hidden'); return; }
-        const typeLabels = { confirmed_cheater: '確認作弊者', cheater_companion: '確認外掛同夥', watchlist: '社群觀察名單' };
-        document.getElementById('vr-type-badge').textContent = typeLabels[vr.record_type] || vr.record_type;
-        document.getElementById('vr-updated-at').textContent = vr.updated_at ? `更新: ${new Date(vr.updated_at).toLocaleString('zh-TW', {hour12:false})}` : '';
-        document.getElementById('vr-summary').textContent = vr.summary || '（無公開備註）';
+        const isClean = vr.record_type === 'verified_clean';
+        const typeLabels = {
+            confirmed_cheater: '確認作弊者',
+            cheater_companion: '確認外掛同夥',
+            watchlist: '社群觀察名單',
+            verified_clean: '人工確認清白'
+        };
+
+        const avatarBox = document.getElementById('vr-avatar-box');
+        const avatarFb = document.getElementById('vr-avatar-fallback');
+        const avatarIcon = document.getElementById('vr-avatar-icon');
+        const titleEl = document.getElementById('vr-title');
+        const badgeEl = document.getElementById('vr-type-badge');
+        const updatedEl = document.getElementById('vr-updated-at');
+        const summaryEl = document.getElementById('vr-summary');
+        const histLabel = document.getElementById('vr-history-label');
+        const evLabel = document.getElementById('vr-evidence-label');
+        const wlMeta = document.getElementById('vr-whitelist-meta');
+
+        if (isClean) {
+            card.className = 'p-6 rounded border border-emerald-500 bg-emerald-950/40 space-y-3';
+            avatarBox.className = 'relative w-12 h-12 rounded overflow-hidden bg-emerald-950 border border-emerald-500/70 flex-shrink-0 flex items-center justify-center';
+            avatarFb.className = 'flex items-center justify-center w-full h-full text-emerald-400';
+            avatarIcon.className = 'fa-solid fa-circle-check text-xl';
+            titleEl.textContent = '[社群人工複核白名單]';
+            badgeEl.className = 'px-2.5 py-0.5 rounded text-sm font-bold bg-emerald-600 text-white';
+            updatedEl.className = 'text-sm font-mono text-emerald-200/80 tabular-nums';
+            summaryEl.className = 'text-base text-emerald-100 leading-relaxed';
+            histLabel.className = 'font-bold text-emerald-200/90';
+            evLabel.className = 'font-bold text-emerald-200/90';
+
+            const dateSlash = formatVerifiedDateSlash(vr.verified_date) || (vr.updated_at ? formatVerifiedDateSlash(vr.updated_at.slice(0, 10)) : '');
+            wlMeta.textContent = '';
+            const dateSpan = document.createElement('span');
+            dateSpan.className = 'flex items-center space-x-2';
+            const checkIcon = document.createElement('i');
+            checkIcon.className = 'fa-solid fa-circle-check text-emerald-400';
+            const dateTxt = document.createElement('span');
+            dateTxt.textContent = `已於 ${dateSlash} 完成驗證`;
+            dateSpan.appendChild(checkIcon);
+            dateSpan.appendChild(dateTxt);
+            wlMeta.appendChild(dateSpan);
+
+            if (vr.verifier_name) {
+                const verSpan = document.createElement('span');
+                verSpan.textContent = '驗收人：';
+                const verBold = document.createElement('b');
+                verBold.className = 'text-white';
+                verBold.textContent = vr.verifier_name;
+                verSpan.appendChild(verBold);
+                wlMeta.appendChild(verSpan);
+            }
+            const noteSpan = document.createElement('span');
+            noteSpan.className = 'text-xs sm:text-sm font-normal text-emerald-200/85';
+            noteSpan.textContent = '（此帳號已經人工複核確認清白，下方仍保留客觀原始數據供查閱）';
+            wlMeta.appendChild(noteSpan);
+            wlMeta.classList.remove('hidden');
+        } else {
+            card.className = 'p-6 rounded border border-red-500 bg-red-950/40 space-y-3';
+            avatarBox.className = 'relative w-12 h-12 rounded overflow-hidden bg-red-950 border border-red-500/70 flex-shrink-0 flex items-center justify-center';
+            avatarFb.className = 'flex items-center justify-center w-full h-full text-red-400';
+            avatarIcon.className = 'fa-solid fa-shield-virus text-lg';
+            titleEl.textContent = '社群人工認證紀錄';
+            badgeEl.className = 'px-2.5 py-0.5 rounded text-sm font-bold bg-red-600 text-white';
+            updatedEl.className = 'text-sm font-mono text-red-200/80 tabular-nums';
+            summaryEl.className = 'text-base text-red-100 leading-relaxed';
+            histLabel.className = 'font-bold text-red-200/90';
+            evLabel.className = 'font-bold text-red-200/90';
+            wlMeta.classList.add('hidden');
+            wlMeta.innerHTML = '';
+        }
+
+        badgeEl.textContent = typeLabels[vr.record_type] || vr.record_type;
+        updatedEl.textContent = vr.updated_at ? `更新: ${new Date(vr.updated_at).toLocaleString('zh-TW', {hour12:false})}` : '';
+        if (vr.summary) {
+            summaryEl.textContent = vr.summary;
+            summaryEl.classList.remove('hidden');
+        } else if (isClean) {
+            summaryEl.textContent = '';
+            summaryEl.classList.add('hidden');
+        } else {
+            summaryEl.textContent = '（無公開備註）';
+            summaryEl.classList.remove('hidden');
+        }
 
         const vrAvatar = document.getElementById('vr-avatar');
-        const vrAvatarFb = document.getElementById('vr-avatar-fallback');
         if (vr.profile_id) {
             vrAvatar.src = `https://ubisoft-avatars.akamaized.net/${vr.profile_id}/default_256_256.png`;
             vrAvatar.classList.remove('hidden');
-            vrAvatarFb.classList.add('hidden');
+            avatarFb.classList.add('hidden');
         } else {
             vrAvatar.classList.add('hidden');
-            vrAvatarFb.classList.remove('hidden');
+            avatarFb.classList.remove('hidden');
         }
 
         const oldNotice = document.getElementById('vr-old-name-notice');
@@ -808,7 +892,7 @@
             const isCurrent = item.username.toLowerCase() === (vr.current_username || '').toLowerCase();
             const span = document.createElement('span');
             span.className = isCurrent
-                ? 'px-2.5 py-1 rounded bg-red-600/40 text-white border border-red-400 font-bold'
+                ? (isClean ? 'px-2.5 py-1 rounded bg-emerald-600/40 text-white border border-emerald-400 font-bold' : 'px-2.5 py-1 rounded bg-red-600/40 text-white border border-red-400 font-bold')
                 : 'px-2.5 py-1 rounded bg-[#0C1016] text-slate-200 border border-white/15';
             const first = (item.first_seen || '').slice(0, 10);
             const last = (item.last_seen || '').slice(0, 10);
@@ -863,13 +947,23 @@
         md += `> **綜合風險評分**：\`${(sc.total_score || 0).toFixed(1)} / 100 分\`（${riskText}）\n\n`;
 
         if (vr) {
-            const vrTypeMap = { confirmed_cheater: '🔴 確認作弊者', cheater_companion: '🟠 確認外掛同夥', watchlist: '🟡 社群觀察名單' };
             const histNames = (vr.username_history || []).map(h => `\`${h.username}\``).join(' → ');
-            md += `**🚨 社群人工認證紀錄**：**${vrTypeMap[vr.record_type] || vr.record_type}**\n`;
-            if (histNames) md += `• 歷史名稱：${histNames}\n`;
-            if (vr.summary) md += `• 管理員備註：${vr.summary}\n`;
-            if (vr.evidence_urls && vr.evidence_urls.length > 0) md += `• 佐證連結：${vr.evidence_urls.join(' ｜ ')}\n`;
-            md += `\n`;
+            if (vr.record_type === 'verified_clean') {
+                const dateSlash = formatVerifiedDateSlash(vr.verified_date) || (vr.updated_at ? formatVerifiedDateSlash(vr.updated_at.slice(0, 10)) : '');
+                md += `**✅ 白名單（已於 ${dateSlash} 完成驗證）**\n`;
+                if (vr.verifier_name) md += `• 驗收人：\`${vr.verifier_name}\`\n`;
+                if (vr.summary) md += `• 管理員備註：${vr.summary}\n`;
+                if (histNames) md += `• 歷史名稱：${histNames}\n`;
+                if (vr.evidence_urls && vr.evidence_urls.length > 0) md += `• 佐證連結：${vr.evidence_urls.join(' ｜ ')}\n`;
+                md += `\n`;
+            } else {
+                const vrTypeMap = { confirmed_cheater: '🔴 確認作弊者', cheater_companion: '🟠 確認外掛同夥', watchlist: '🟡 社群觀察名單' };
+                md += `**🚨 社群人工認證紀錄**：**${vrTypeMap[vr.record_type] || vr.record_type}**\n`;
+                if (histNames) md += `• 歷史名稱：${histNames}\n`;
+                if (vr.summary) md += `• 管理員備註：${vr.summary}\n`;
+                if (vr.evidence_urls && vr.evidence_urls.length > 0) md += `• 佐證連結：${vr.evidence_urls.join(' ｜ ')}\n`;
+                md += `\n`;
+            }
         }
 
         if (sc.filter_tags && sc.filter_tags.length > 0) {

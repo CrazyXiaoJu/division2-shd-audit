@@ -71,7 +71,7 @@
         <div class="hud-panel p-6 sm:p-7 space-y-5">
             <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                 <i class="fa-solid fa-user-plus text-red-400"></i>
-                <span>手動建檔／編輯已認證作弊紀錄</span>
+                <span>手動建檔／編輯已認證紀錄（黑名單／白名單）</span>
             </h2>
             <form id="manual-verified-form" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-base">
                 <div>
@@ -89,11 +89,25 @@
                 </div>
                 <div>
                     <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">認證分類 *</label>
-                    <select id="mv-type" class="hud-input w-full h-[48px] px-4 text-base cursor-pointer">
+                    <select id="mv-type" onchange="toggleWhitelistFields()" class="hud-input w-full h-[48px] px-4 text-base cursor-pointer">
                         <option value="confirmed_cheater">確認作弊者 (confirmed_cheater)</option>
                         <option value="cheater_companion">確認外掛同夥 (cheater_companion)</option>
                         <option value="watchlist">社群觀察名單 (watchlist)</option>
+                        <option value="verified_clean">人工複核白名單 (verified_clean)</option>
                     </select>
+                </div>
+                <!-- 白名單專屬必填欄位（僅選擇 verified_clean 時顯示） -->
+                <div id="mv-whitelist-fields" class="hidden md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded bg-emerald-950/30 border border-emerald-500/50">
+                    <div>
+                        <label class="block text-sm sm:text-base text-emerald-300 font-mono font-bold mb-1.5">驗收人簽名 *</label>
+                        <input type="text" id="mv-verifier-name" maxlength="60" placeholder="例如：TiM、Jerry"
+                            class="hud-input w-full h-[48px] px-4 text-base">
+                    </div>
+                    <div>
+                        <label class="block text-sm sm:text-base text-emerald-300 font-mono font-bold mb-1.5">驗證日期 *</label>
+                        <input type="date" id="mv-verified-date"
+                            class="hud-input w-full h-[48px] px-4 text-base font-mono">
+                    </div>
                 </div>
                 <div>
                     <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">Profile ID（選填，留白自動查詢）</label>
@@ -101,17 +115,17 @@
                         class="hud-input w-full h-[48px] px-4 text-base font-mono">
                 </div>
                 <div class="md:col-span-2">
-                    <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">公開佐證連結（每行一個 http/https 網址）</label>
+                    <label id="mv-urls-label" class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">公開佐證連結（每行一個 http/https 網址）</label>
                     <textarea id="mv-urls" rows="2" placeholder="https://imgur.com/...&#10;https://youtu.be/..."
                         class="hud-input w-full px-4 py-2.5 text-base font-mono leading-relaxed"></textarea>
                 </div>
                 <div class="md:col-span-3">
                     <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">管理員公開備註（將顯示於查詢頁認證卡片）</label>
-                    <input type="text" id="mv-summary" placeholder="例如：2026/11 實戰錄影確認自瞄鎖頭與穿牆"
+                    <input type="text" id="mv-summary" placeholder="例如：2026/11 實戰錄影確認自瞄鎖頭與穿牆，或已通過人工檢視確認清白"
                         class="hud-input w-full h-[48px] px-4 text-base">
                 </div>
                 <div class="md:col-span-3 flex justify-end pt-1">
-                    <button type="submit" class="h-[48px] px-7 bg-red-600 hover:bg-red-500 text-white text-base font-bold rounded transition">
+                    <button type="submit" id="mv-submit-btn" class="h-[48px] px-7 bg-red-600 hover:bg-red-500 text-white text-base font-bold rounded transition">
                         儲存認證建檔
                     </button>
                 </div>
@@ -122,7 +136,7 @@
         <div class="hud-panel p-6 sm:p-7 space-y-4">
             <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                 <i class="fa-solid fa-address-book text-emerald-400"></i>
-                <span>已認證作弊者／同夥名單與歷史名稱追蹤</span>
+                <span>已認證名單（黑名單／白名單）與歷史名稱追蹤</span>
             </h2>
             <div id="verified-list" class="space-y-4 text-base"></div>
         </div>
@@ -173,8 +187,47 @@
     const TYPE_LABELS = {
         confirmed_cheater: '確認作弊者',
         cheater_companion: '確認外掛同夥',
-        watchlist: '社群觀察名單'
+        watchlist: '社群觀察名單',
+        verified_clean: '人工複核白名單'
     };
+
+    function todayLocalDateStr() {
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function formatDateSlash(dateStr) {
+        return String(dateStr || '').trim().replace(/-/g, '/');
+    }
+
+    function toggleWhitelistFields() {
+        const isClean = document.getElementById('mv-type').value === 'verified_clean';
+        const wrap = document.getElementById('mv-whitelist-fields');
+        const verifierInput = document.getElementById('mv-verifier-name');
+        const dateInput = document.getElementById('mv-verified-date');
+        const urlsLabel = document.getElementById('mv-urls-label');
+        const submitBtn = document.getElementById('mv-submit-btn');
+
+        if (isClean) {
+            wrap.classList.remove('hidden');
+            verifierInput.required = true;
+            dateInput.required = true;
+            if (!dateInput.value) dateInput.value = todayLocalDateStr();
+            urlsLabel.textContent = '公開佐證連結（選填，每行一個 http/https 網址）';
+            submitBtn.className = 'h-[48px] px-7 bg-emerald-600 hover:bg-emerald-500 text-white text-base font-bold rounded transition';
+            submitBtn.textContent = '儲存白名單認證';
+        } else {
+            wrap.classList.add('hidden');
+            verifierInput.required = false;
+            dateInput.required = false;
+            urlsLabel.textContent = '公開佐證連結（每行一個 http/https 網址）';
+            submitBtn.className = 'h-[48px] px-7 bg-red-600 hover:bg-red-500 text-white text-base font-bold rounded transition';
+            submitBtn.textContent = '儲存認證建檔';
+        }
+    }
 
     function esc(str) {
         return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
@@ -363,21 +416,27 @@
     function renderVerified(records) {
         const box = document.getElementById('verified-list');
         if (!records.length) {
-            box.innerHTML = '<div class="text-gray-500 font-mono">目前尚無已認證作弊紀錄。</div>';
+            box.innerHTML = '<div class="text-gray-500 font-mono">目前尚無已認證紀錄。</div>';
             return;
         }
         box.innerHTML = records.map(rec => {
+            const isClean = rec.record_type === 'verified_clean';
+            const borderCls = isClean ? 'border-l-emerald-500' : 'border-l-red-500';
+            const badgeCls = isClean ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white';
             const histHtml = (rec.username_history || []).map(h =>
                 `<span class="inline-block px-2 py-0.5 rounded bg-gray-800 text-gray-200 border border-gray-700 mr-1 mb-1">${esc(h.username)} <span class="text-gray-500">(${(h.first_seen || '').slice(0,10)})</span></span>`
             ).join('');
             const urlsHtml = (rec.evidence_urls || []).map(u =>
                 `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline mr-3 break-all">🔗 ${esc(u)}</a>`
             ).join('');
+            const whitelistMeta = isClean
+                ? `<div class="text-emerald-300 text-sm sm:text-base font-bold font-mono">✅ 已於 ${esc(formatDateSlash(rec.verified_date) || 'N/A')} 完成驗證 ｜ 驗收人：${esc(rec.verifier_name || '管理員')}</div>`
+                : '';
             return `
-                <div class="hud-inset p-5 border-l-2 border-l-red-500 space-y-2.5">
+                <div class="hud-inset p-5 border-l-2 ${borderCls} space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div class="flex flex-wrap items-center gap-2.5">
-                            <span class="px-2.5 py-0.5 rounded bg-red-600 text-white text-sm font-bold">${TYPE_LABELS[rec.record_type] || rec.record_type}</span>
+                            <span class="px-2.5 py-0.5 rounded ${badgeCls} text-sm font-bold">${TYPE_LABELS[rec.record_type] || rec.record_type}</span>
                             <span class="text-white font-black text-lg font-agent-id">${esc(rec.current_username)}</span>
                             <span class="text-slate-400 font-mono text-sm">${esc(rec.profile_id)}</span>
                         </div>
@@ -386,10 +445,11 @@
                             <button type="button" onclick="deleteVerified('${esc(rec.profile_id)}')" class="h-[42px] px-4 bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-500/50 text-sm font-bold">撤銷</button>
                         </div>
                     </div>
-                    <div class="text-slate-200 text-base">${esc(rec.summary)}</div>
+                    ${whitelistMeta}
+                    ${rec.summary ? `<div class="text-slate-200 text-base">${esc(rec.summary)}</div>` : ''}
                     <div class="text-slate-400 text-sm">歷史名稱時間軸：${histHtml}</div>
                     ${rec.updated_by ? `<div class="text-sky-300 font-mono text-sm">最後操作者：${esc(rec.updated_by)}</div>` : ''}
-                    <div class="text-sm sm:text-base">${urlsHtml}</div>
+                    ${urlsHtml ? `<div class="text-sm sm:text-base">${urlsHtml}</div>` : ''}
                 </div>
             `;
         }).join('');
@@ -399,6 +459,9 @@
         document.getElementById('mv-username').value = rec.current_username || '';
         document.getElementById('mv-platform').value = rec.platform || 'uplay';
         document.getElementById('mv-type').value = rec.record_type || 'confirmed_cheater';
+        toggleWhitelistFields();
+        document.getElementById('mv-verifier-name').value = rec.verifier_name || '';
+        document.getElementById('mv-verified-date').value = rec.verified_date || (rec.record_type === 'verified_clean' ? todayLocalDateStr() : '');
         document.getElementById('mv-profile-id').value = rec.profile_id || '';
         document.getElementById('mv-urls').value = (rec.evidence_urls || []).join('\n');
         document.getElementById('mv-summary').value = rec.summary || '';
@@ -445,6 +508,7 @@
     document.getElementById('manual-verified-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const urls = document.getElementById('mv-urls').value.split('\n').map(s => s.trim()).filter(Boolean);
+        const recType = document.getElementById('mv-type').value;
         try {
             const resp = await fetch('/api/admin/verified', {
                 method: 'POST',
@@ -453,15 +517,18 @@
                     username: document.getElementById('mv-username').value.trim(),
                     platform: document.getElementById('mv-platform').value,
                     profile_id: document.getElementById('mv-profile-id').value.trim(),
-                    record_type: document.getElementById('mv-type').value,
+                    record_type: recType,
                     evidence_urls: urls,
-                    summary: document.getElementById('mv-summary').value.trim()
+                    summary: document.getElementById('mv-summary').value.trim(),
+                    verifier_name: recType === 'verified_clean' ? document.getElementById('mv-verifier-name').value.trim() : '',
+                    verified_date: recType === 'verified_clean' ? document.getElementById('mv-verified-date').value.trim() : ''
                 })
             });
             const data = await resp.json();
             if (!resp.ok) throw new Error(data.detail || '建檔失敗');
             showToast(data.message, 'success');
             document.getElementById('manual-verified-form').reset();
+            toggleWhitelistFields();
             loadAdminData();
         } catch (err) {
             showToast(err.message, 'error');

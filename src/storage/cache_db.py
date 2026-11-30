@@ -129,7 +129,7 @@ class CacheDB:
                 ON community_reports(reporter_ip_hash, created_at DESC)
             """)
 
-            # 7. verified_records: 人工認證作弊者／同夥紀錄（以 profile_id 為唯一鍵，僅追蹤已認證名單之歷史名稱）
+            # 7. verified_records: 人工認證紀錄（作弊者／同夥／觀察／白名單，以 profile_id 為唯一鍵，追蹤歷史名稱）
             await db.execute("""
                 CREATE TABLE IF NOT EXISTS verified_records (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -142,7 +142,9 @@ class CacheDB:
                     summary TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
-                    updated_by TEXT DEFAULT ''
+                    updated_by TEXT DEFAULT '',
+                    verifier_name TEXT DEFAULT '',
+                    verified_date TEXT DEFAULT ''
                 )
             """)
             await db.execute("""
@@ -174,6 +176,10 @@ class CacheDB:
                 ver_cols = {row[1] for row in await cur.fetchall()}
             if "updated_by" not in ver_cols:
                 await db.execute("ALTER TABLE verified_records ADD COLUMN updated_by TEXT DEFAULT ''")
+            if "verifier_name" not in ver_cols:
+                await db.execute("ALTER TABLE verified_records ADD COLUMN verifier_name TEXT DEFAULT ''")
+            if "verified_date" not in ver_cols:
+                await db.execute("ALTER TABLE verified_records ADD COLUMN verified_date TEXT DEFAULT ''")
 
             await db.commit()
 
@@ -597,6 +603,8 @@ class CacheDB:
             "created_at": row[8],
             "updated_at": row[9],
             "updated_by": row[10] or "" if len(row) > 10 else "",
+            "verifier_name": row[11] or "" if len(row) > 11 else "",
+            "verified_date": row[12] or "" if len(row) > 12 else "",
         }
 
     @staticmethod
@@ -627,7 +635,8 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, profile_id, current_username, username_history,
-                       platform, record_type, evidence_urls, summary, created_at, updated_at, updated_by
+                       platform, record_type, evidence_urls, summary, created_at, updated_at, updated_by,
+                       verifier_name, verified_date
                 FROM verified_records WHERE profile_id = ?
                 """,
                 (profile_id.strip(),),
@@ -647,14 +656,16 @@ class CacheDB:
             if platform:
                 sql = """
                     SELECT id, profile_id, current_username, username_history,
-                           platform, record_type, evidence_urls, summary, created_at, updated_at, updated_by
+                           platform, record_type, evidence_urls, summary, created_at, updated_at, updated_by,
+                           verifier_name, verified_date
                     FROM verified_records WHERE platform = ?
                 """
                 params = (platform.lower(),)
             else:
                 sql = """
                     SELECT id, profile_id, current_username, username_history,
-                           platform, record_type, evidence_urls, summary, created_at, updated_at, updated_by
+                           platform, record_type, evidence_urls, summary, created_at, updated_at, updated_by,
+                           verifier_name, verified_date
                     FROM verified_records
                 """
                 params = ()
@@ -679,8 +690,10 @@ class CacheDB:
         summary: str = "",
         merge_evidence: bool = True,
         updated_by: str = "",
+        verifier_name: str = "",
+        verified_date: str = "",
     ) -> dict:
-        """新增或更新人工認證作弊紀錄，自動保留並擴充 username_history"""
+        """新增或更新人工認證紀錄（含作弊者／同夥／觀察／白名單），自動保留並擴充 username_history"""
         await self.init_db()
         now_iso = datetime.now(timezone.utc).isoformat()
         existing = await self.get_verified_record_by_profile_id(profile_id)
@@ -695,7 +708,8 @@ class CacheDB:
                     """
                     UPDATE verified_records
                     SET current_username = ?, username_history = ?, platform = ?,
-                        record_type = ?, evidence_urls = ?, summary = ?, updated_at = ?, updated_by = ?
+                        record_type = ?, evidence_urls = ?, summary = ?, updated_at = ?, updated_by = ?,
+                        verifier_name = ?, verified_date = ?
                     WHERE profile_id = ?
                     """,
                     (
@@ -707,6 +721,8 @@ class CacheDB:
                         summary.strip(),
                         now_iso,
                         updated_by,
+                        (verifier_name or "").strip(),
+                        (verified_date or "").strip(),
                         profile_id.strip(),
                     ),
                 )
@@ -719,8 +735,9 @@ class CacheDB:
                     """
                     INSERT INTO verified_records (
                         profile_id, current_username, username_history, platform,
-                        record_type, evidence_urls, summary, created_at, updated_at, updated_by
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        record_type, evidence_urls, summary, created_at, updated_at, updated_by,
+                        verifier_name, verified_date
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         profile_id.strip(),
@@ -733,6 +750,8 @@ class CacheDB:
                         now_iso,
                         now_iso,
                         updated_by,
+                        (verifier_name or "").strip(),
+                        (verified_date or "").strip(),
                     ),
                 )
                 await db.commit()
@@ -784,7 +803,8 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, profile_id, current_username, username_history,
-                       platform, record_type, evidence_urls, summary, created_at, updated_at, updated_by
+                       platform, record_type, evidence_urls, summary, created_at, updated_at, updated_by,
+                       verifier_name, verified_date
                 FROM verified_records
                 ORDER BY updated_at DESC LIMIT ?
                 """,
