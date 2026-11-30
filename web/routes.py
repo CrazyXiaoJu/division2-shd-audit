@@ -31,6 +31,7 @@ from src.config import (
     get_deploy_mode,
     get_force_refresh_cooldown_seconds,
     get_ip_rate_limit_per_minute,
+    get_owner_display_name,
     get_public_base_url,
     get_test_review_key,
     is_cloud_mode,
@@ -279,22 +280,45 @@ def _is_admin_authorized(request: Request) -> bool:
     return False
 
 
+def _today_tw_date_str() -> str:
+    """取得台灣時區 (UTC+8) 當日日期字串 YYYY-MM-DD"""
+    return datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+
+
+def _resolve_verified_date(raw_date: Optional[str]) -> str:
+    """解析驗證日期：留白自動帶入當日 YYYY-MM-DD，若有填寫則嚴格驗證格式"""
+    cleaned = (raw_date or "").strip()
+    if not cleaned:
+        return _today_tw_date_str()
+    try:
+        datetime.strptime(cleaned, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="驗證日期格式錯誤，請使用 YYYY-MM-DD。")
+    return cleaned
+
+
 async def _resolve_auth_identity(request: Request) -> Optional[dict]:
     """解析目前請求的操作者身分（支援 owner / TEST_REVIEW_KEY / 資料庫有效 admin_keys，撤銷立即失效）"""
     admin_key = get_admin_sync_key()
     review_key = get_test_review_key()
+    owner_sig = get_owner_display_name()
     provided_header = request.headers.get("X-Admin-Key", "").strip()
 
     if provided_header:
         if admin_key and secrets.compare_digest(provided_header, admin_key):
-            return {"role": "owner", "actor": "key:owner", "key_id": None}
+            return {"role": "owner", "actor": "key:owner", "key_id": None, "signature_name": owner_sig}
         if review_key and secrets.compare_digest(provided_header, review_key):
-            return {"role": "reviewer", "actor": "key:test_review", "key_id": None}
+            return {"role": "reviewer", "actor": "key:test_review", "key_id": None, "signature_name": "測試審核員"}
         client = get_ubi_client()
         db_key = await client.cache_db.get_active_admin_key_by_hash(_hash_admin_key(provided_header))
         if db_key:
             await client.cache_db.touch_admin_key_last_used(db_key["id"])
-            return {"role": db_key["role"], "actor": f"key:{db_key['label']}", "key_id": db_key["id"]}
+            return {
+                "role": db_key["role"],
+                "actor": f"key:{db_key['label']}",
+                "key_id": db_key["id"],
+                "signature_name": db_key.get("signature_name") or db_key["label"],
+            }
         return None
 
     # 驗證簽章 Session Cookie
@@ -304,15 +328,20 @@ async def _resolve_auth_identity(request: Request) -> Optional[dict]:
         role = sess.get("role")
         key_id = sess.get("key_id")
         if role == "owner" and admin_key:
-            return {"role": "owner", "actor": "key:owner", "key_id": None}
+            return {"role": "owner", "actor": "key:owner", "key_id": None, "signature_name": owner_sig}
         if key_id is not None:
             client = get_ubi_client()
             rec = await client.cache_db.get_admin_key_by_id(int(key_id))
             if rec and rec["is_active"]:
-                return {"role": rec["role"], "actor": f"key:{rec['label']}", "key_id": rec["id"]}
+                return {
+                    "role": rec["role"],
+                    "actor": f"key:{rec['label']}",
+                    "key_id": rec["id"],
+                    "signature_name": rec.get("signature_name") or rec["label"],
+                }
             return None
         if role == "reviewer" and review_key:
-            return {"role": "reviewer", "actor": "key:test_review", "key_id": None}
+            return {"role": "reviewer", "actor": "key:test_review", "key_id": None, "signature_name": "測試審核員"}
 
     return None
 
@@ -446,6 +475,7 @@ class AdminLoginRequest(BaseModel):
 
 class AdminKeyCreateRequest(BaseModel):
     label: str
+    signature_name: Optional[str] = ""
 
 
 class AlertTestRequest(BaseModel):
@@ -467,6 +497,7 @@ class ReportApproveRequest(BaseModel):
     admin_note: Optional[str] = ""
     profile_id: Optional[str] = ""
     evidence_urls: Optional[List[str]] = None
+    verified_date: Optional[str] = ""
 
 
 class ReportRejectRequest(BaseModel):
@@ -663,6 +694,7 @@ async def page_admin_reports(request: Request):
     ctx["is_admin_logged_in"] = ident is not None
     ctx["auth_role"] = ident["role"] if ident else ""
     ctx["auth_actor"] = ident["actor"] if ident else ""
+    ctx["auth_signature_name"] = ident["signature_name"] if ident else ""
     return templates.TemplateResponse(
         request=request,
         name="admin_reports.html",
@@ -1249,9 +1281,19 @@ async def api_admin_login(request: Request, req: AdminLoginRequest):
     matched_identity: Optional[dict] = None
     if provided:
         if admin_key and secrets.compare_digest(provided, admin_key):
-            matched_identity = {"role": "owner", "actor": "key:owner", "key_id": None}
+            matched_identity = {
+                "role": "owner",
+                "actor": "key:owner",
+                "key_id": None,
+                "signature_name": get_owner_display_name(),
+            }
         elif review_key and secrets.compare_digest(provided, review_key):
-            matched_identity = {"role": "reviewer", "actor": "key:test_review", "key_id": None}
+            matched_identity = {
+                "role": "reviewer",
+                "actor": "key:test_review",
+                "key_id": None,
+                "signature_name": "測試審核員",
+            }
         else:
             client = get_ubi_client()
             db_key = await client.cache_db.get_active_admin_key_by_hash(_hash_admin_key(provided))
@@ -1261,6 +1303,7 @@ async def api_admin_login(request: Request, req: AdminLoginRequest):
                     "role": db_key["role"],
                     "actor": f"key:{db_key['label']}",
                     "key_id": db_key["id"],
+                    "signature_name": db_key.get("signature_name") or db_key["label"],
                 }
 
     if not matched_identity:
@@ -1282,6 +1325,7 @@ async def api_admin_login(request: Request, req: AdminLoginRequest):
         "role": matched_identity["role"],
         "actor": matched_identity["actor"],
         "key_id": matched_identity["key_id"],
+        "signature_name": matched_identity["signature_name"],
         "exp": int(time.time()) + 86400,
     }
     signed_token = _sign_session_token(session_payload)
@@ -1290,7 +1334,8 @@ async def api_admin_login(request: Request, req: AdminLoginRequest):
         "status": "ok",
         "role": matched_identity["role"],
         "actor": matched_identity["actor"],
-        "message": f"登入成功！目前身分：{role_label} ({matched_identity['actor']})",
+        "signature_name": matched_identity["signature_name"],
+        "message": f"登入成功！目前身分：{role_label} · 簽署：{matched_identity['signature_name']}",
     })
     resp.set_cookie(
         key=SESSION_COOKIE_NAME,
@@ -1326,11 +1371,14 @@ async def api_admin_list_keys(request: Request):
 
 @router.post("/api/admin/keys")
 async def api_admin_create_key(request: Request, req: AdminKeyCreateRequest):
-    """站長專屬：產生一組高強度特定審核金鑰（明文僅於建立當下回傳一次）"""
+    """站長專屬：產生一組高強度特定審核金鑰並綁定專屬簽名（明文僅於建立當下回傳一次）"""
     _require_owner(request)
     label = (req.label or "").strip()
     if not label or len(label) > 40:
-        raise HTTPException(status_code=400, detail="請輸入 1–40 字的金鑰備註名稱（例如：TiM試用）。")
+        raise HTTPException(status_code=400, detail="請輸入 1–40 字的內部備註名稱（例如：TiM 試用金鑰）。")
+    sig_name = (req.signature_name or "").strip() or label
+    if len(sig_name) > 40:
+        raise HTTPException(status_code=400, detail="專屬簽名不可超過 40 字。")
 
     raw_key = f"shd_rev_{secrets.token_urlsafe(24)}"
     key_hash = _hash_admin_key(raw_key)
@@ -1342,10 +1390,11 @@ async def api_admin_create_key(request: Request, req: AdminKeyCreateRequest):
         key_hash=key_hash,
         key_prefix=key_prefix,
         role="reviewer",
+        signature_name=sig_name,
     )
     return {
         "status": "ok",
-        "message": f"已建立特定審核金鑰「{label}」，明文僅顯示這一次，請立即複製保存！",
+        "message": f"已建立特定審核金鑰「{label}」（綁定簽名：{sig_name}），明文僅顯示這一次，請立即複製保存！",
         "raw_key": raw_key,
         "key": rec,
     }
@@ -1401,6 +1450,7 @@ async def api_admin_list_reports(request: Request, status: Optional[str] = None)
     return {
         "role": ident["role"],
         "actor": ident["actor"],
+        "signature_name": ident["signature_name"],
         "reports": reports,
         "verified_records": verified,
         "pending_count": sum(1 for r in reports if r["status"] == "pending"),
@@ -1445,6 +1495,8 @@ async def api_admin_approve_report(request: Request, report_id: int, req: Report
         else rep["evidence_urls"]
     )
     summary = (req.summary or "").strip() or rep["description"]
+    verified_date = _resolve_verified_date(req.verified_date)
+    verifier_name = ident["signature_name"]
 
     verified_rec = await client.cache_db.upsert_verified_record(
         profile_id=profile_id,
@@ -1455,6 +1507,8 @@ async def api_admin_approve_report(request: Request, report_id: int, req: Report
         summary=summary,
         merge_evidence=True,
         updated_by=ident["actor"],
+        verifier_name=verifier_name,
+        verified_date=verified_date,
     )
     updated_rep = await client.cache_db.update_community_report_status(
         report_id=report_id,
@@ -1502,22 +1556,12 @@ async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertR
     if platform_str not in ("uplay", "psn", "xbl"):
         platform_str = "uplay"
 
-    verifier_name = (req.verifier_name or "").strip()[:60]
-    verified_date = (req.verified_date or "").strip()
-    if req.record_type == "verified_clean":
-        if not verifier_name:
-            raise HTTPException(status_code=400, detail="人工複核白名單必須填寫「驗收人簽名」！")
-        if not verified_date:
-            raise HTTPException(status_code=400, detail="人工複核白名單必須填寫「驗證日期」（YYYY-MM-DD）！")
-        try:
-            datetime.strptime(verified_date, "%Y-%m-%d")
-        except ValueError:
-            raise HTTPException(status_code=400, detail="驗證日期格式錯誤，請使用 YYYY-MM-DD。")
-    elif verified_date:
-        try:
-            datetime.strptime(verified_date, "%Y-%m-%d")
-        except ValueError:
-            raise HTTPException(status_code=400, detail="驗證日期格式錯誤，請使用 YYYY-MM-DD。")
+    # 防冒名：reviewer 一律強制採用 Session 綁定之 signature_name，忽略前端偽造值；owner 預設帶入站長簽名
+    if ident["role"] != "owner":
+        verifier_name = ident["signature_name"]
+    else:
+        verifier_name = (req.verifier_name or "").strip()[:60] or ident["signature_name"]
+    verified_date = _resolve_verified_date(req.verified_date)
 
     evidence_urls = _validate_evidence_urls(req.evidence_urls, require_at_least_one=False)
     client = get_ubi_client()

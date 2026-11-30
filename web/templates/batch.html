@@ -454,12 +454,13 @@
             if (item.data.verified_record) {
                 const vr = item.data.verified_record;
                 const vt = vr.record_type;
+                const dSlash = String(vr.verified_date || (vr.updated_at || '').slice(0, 10)).replace(/-/g, '/');
+                const vSigner = vr.verifier_name || '管理員';
                 if (vt === 'verified_clean') {
-                    const dSlash = String(vr.verified_date || (vr.updated_at || '').slice(0, 10)).replace(/-/g, '/');
-                    tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold mr-1 mb-0.5 bg-emerald-600/90 text-white border border-emerald-400">✅ 白名單（已於 ${escHtml(dSlash)} 完成驗證）</span>`;
+                    tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold mr-1 mb-0.5 bg-emerald-600/90 text-white border border-emerald-400">✅ 白名單（審核簽署：${escHtml(vSigner)} · 已於 ${escHtml(dSlash)} 完成驗證）</span>`;
                 } else {
                     const vLabel = vt === 'confirmed_cheater' ? '人工認證作弊' : (vt === 'cheater_companion' ? '認證外掛同夥' : '社群觀察');
-                    tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold mr-1 mb-0.5 bg-red-600 text-white border border-red-400">${vLabel}</span>`;
+                    tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold mr-1 mb-0.5 bg-red-600 text-white border border-red-400">${vLabel}（審核簽署：${escHtml(vSigner)} · 已於 ${escHtml(dSlash)} 完成驗證）</span>`;
                 }
             }
             if (sc.filter_tags && sc.filter_tags.length > 0) {

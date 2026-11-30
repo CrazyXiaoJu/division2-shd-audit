@@ -96,16 +96,18 @@
                         <option value="verified_clean">人工複核白名單 (verified_clean)</option>
                     </select>
                 </div>
-                <!-- 白名單專屬必填欄位（僅選擇 verified_clean 時顯示） -->
-                <div id="mv-whitelist-fields" class="hidden md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded bg-emerald-950/30 border border-emerald-500/50">
+                <!-- 審核簽署（自動帶入當前金鑰專屬簽名，唯讀防冒名）與驗證日期 -->
+                <div id="mv-signature-fields" class="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded bg-[#0C1016] border border-white/15">
                     <div>
-                        <label class="block text-sm sm:text-base text-emerald-300 font-mono font-bold mb-1.5">驗收人簽名 *</label>
-                        <input type="text" id="mv-verifier-name" maxlength="60" placeholder="例如：TiM、Jerry"
-                            class="hud-input w-full h-[48px] px-4 text-base">
+                        <label class="block text-sm sm:text-base text-slate-300 font-mono font-bold mb-1.5">
+                            審核簽署（自動帶入，唯讀）
+                        </label>
+                        <input type="text" id="mv-verifier-name" readonly value="{{ auth_signature_name or '' }}"
+                            class="hud-input w-full h-[48px] px-4 text-base font-bold text-sky-300 opacity-90 cursor-not-allowed">
                     </div>
                     <div>
-                        <label class="block text-sm sm:text-base text-emerald-300 font-mono font-bold mb-1.5">驗證日期 *</label>
-                        <input type="date" id="mv-verified-date"
+                        <label class="block text-sm sm:text-base text-slate-300 font-mono font-bold mb-1.5">驗證日期 *</label>
+                        <input type="date" id="mv-verified-date" required
                             class="hud-input w-full h-[48px] px-4 text-base font-mono">
                     </div>
                 </div>
@@ -158,12 +160,14 @@
                 </button>
             </div>
 
-            <form id="create-key-form" class="flex flex-col sm:flex-row gap-3 text-base">
-                <input type="text" id="new-key-label" required maxlength="40" placeholder="輸入金鑰備註名稱（例如：TiM試用）"
-                    class="hud-input flex-grow h-[48px] px-4 text-base">
+            <form id="create-key-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-base">
+                <input type="text" id="new-key-label" required maxlength="40" placeholder="內部備註（例如：TiM 試用金鑰）"
+                    class="hud-input sm:col-span-5 h-[48px] px-4 text-base">
+                <input type="text" id="new-key-signature" maxlength="40" placeholder="專屬簽名（留白自動沿用內部備註，如：TiM）"
+                    class="hud-input sm:col-span-5 h-[48px] px-4 text-base">
                 <button type="submit"
-                    class="h-[48px] px-6 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] text-base font-black rounded transition whitespace-nowrap">
-                    <i class="fa-solid fa-plus mr-1.5"></i>產生特定金鑰
+                    class="sm:col-span-2 h-[48px] px-5 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] text-base font-black rounded transition whitespace-nowrap">
+                    <i class="fa-solid fa-plus mr-1.5"></i>產生金鑰
                 </button>
             </form>
 
@@ -189,6 +193,7 @@
 <script>
     const IS_ADMIN_INIT = {{ 'true' if is_reviewer else 'false' }};
     let currentAuthRole = "{{ auth_role or '' }}";
+    let currentAuthSignature = {{ (auth_signature_name or '') | tojson }};
     const TYPE_LABELS = {
         confirmed_cheater: '確認作弊者',
         cheater_companion: '確認外掛同夥',
@@ -208,26 +213,27 @@
         return String(dateStr || '').trim().replace(/-/g, '/');
     }
 
-    function toggleWhitelistFields() {
-        const isClean = document.getElementById('mv-type').value === 'verified_clean';
-        const wrap = document.getElementById('mv-whitelist-fields');
+    function syncSignatureFields() {
         const verifierInput = document.getElementById('mv-verifier-name');
         const dateInput = document.getElementById('mv-verified-date');
+        if (verifierInput) verifierInput.value = currentAuthSignature || '';
+        if (dateInput && !dateInput.value) dateInput.value = todayLocalDateStr();
+    }
+
+    function toggleWhitelistFields() {
+        const isClean = document.getElementById('mv-type').value === 'verified_clean';
+        const wrap = document.getElementById('mv-signature-fields');
         const urlsLabel = document.getElementById('mv-urls-label');
         const submitBtn = document.getElementById('mv-submit-btn');
+        syncSignatureFields();
 
         if (isClean) {
-            wrap.classList.remove('hidden');
-            verifierInput.required = true;
-            dateInput.required = true;
-            if (!dateInput.value) dateInput.value = todayLocalDateStr();
+            if (wrap) wrap.className = 'md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded bg-emerald-950/30 border border-emerald-500/50';
             urlsLabel.textContent = '公開佐證連結（選填，每行一個 http/https 網址）';
             submitBtn.className = 'h-[48px] px-7 bg-emerald-600 hover:bg-emerald-500 text-white text-base font-bold rounded transition';
             submitBtn.textContent = '儲存白名單認證';
         } else {
-            wrap.classList.add('hidden');
-            verifierInput.required = false;
-            dateInput.required = false;
+            if (wrap) wrap.className = 'md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded bg-[#0C1016] border border-white/15';
             urlsLabel.textContent = '公開佐證連結（每行一個 http/https 網址）';
             submitBtn.className = 'h-[48px] px-7 bg-red-600 hover:bg-red-500 text-white text-base font-bold rounded transition';
             submitBtn.textContent = '儲存認證建檔';
@@ -250,7 +256,9 @@
             const data = await resp.json();
             if (!resp.ok) throw new Error(data.detail || '登入失敗');
             currentAuthRole = data.role || '';
-            document.getElementById('auth-identity-badge').textContent = `${data.role === 'owner' ? '站長' : '審核員'} · ${data.actor || ''}`;
+            currentAuthSignature = data.signature_name || '';
+            document.getElementById('auth-identity-badge').textContent = `${data.role === 'owner' ? '站長' : '審核員'} · 簽署：${currentAuthSignature || data.actor || ''}`;
+            syncSignatureFields();
             document.getElementById('admin-login-box').classList.add('hidden');
             document.getElementById('admin-dashboard').classList.remove('hidden');
             if (currentAuthRole === 'owner') {
@@ -281,9 +289,11 @@
             }
             const data = await resp.json();
             currentAuthRole = data.role || currentAuthRole;
-            if (data.actor) {
-                document.getElementById('auth-identity-badge').textContent = `${currentAuthRole === 'owner' ? '站長' : '審核員'} · ${data.actor}`;
+            currentAuthSignature = data.signature_name || currentAuthSignature;
+            if (data.actor || currentAuthSignature) {
+                document.getElementById('auth-identity-badge').textContent = `${currentAuthRole === 'owner' ? '站長' : '審核員'} · 簽署：${currentAuthSignature || data.actor}`;
             }
+            syncSignatureFields();
             document.getElementById('stat-pending').textContent = data.pending_count || 0;
             document.getElementById('stat-verified').textContent = data.verified_count || 0;
             renderReports(data.reports || []);
@@ -313,7 +323,8 @@
                     <div class="flex flex-wrap items-center gap-2.5">
                         <span class="px-2.5 py-0.5 rounded text-xs sm:text-sm font-bold ${k.is_active ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-gray-800 text-gray-500 border border-gray-700'}">${k.is_active ? '啟用中' : '已撤銷'}</span>
                         <span class="text-white font-bold">${esc(k.label)}</span>
-                        <span class="text-sky-300">${esc(k.key_prefix)}...</span>
+                        <span class="px-2 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-500/40 text-xs sm:text-sm">簽名：${esc(k.signature_name || k.label)}</span>
+                        <span class="text-slate-300">${esc(k.key_prefix)}...</span>
                         <span class="text-slate-400">建立: ${(k.created_at || '').slice(0,10)}</span>
                         <span class="text-slate-400">最後使用: ${k.last_used_at ? new Date(k.last_used_at).toLocaleString('zh-TW', {hour12:false}) : '尚未使用'}</span>
                     </div>
@@ -326,18 +337,20 @@
     document.getElementById('create-key-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const label = document.getElementById('new-key-label').value.trim();
+        const signature_name = document.getElementById('new-key-signature').value.trim();
         if (!label) return;
         try {
             const resp = await fetch('/api/admin/keys', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ label })
+                body: JSON.stringify({ label, signature_name })
             });
             const data = await resp.json();
             if (!resp.ok) throw new Error(data.detail || '建立失敗');
             document.getElementById('new-key-plaintext').textContent = data.raw_key;
             document.getElementById('new-key-reveal').classList.remove('hidden');
             document.getElementById('new-key-label').value = '';
+            document.getElementById('new-key-signature').value = '';
             showToast(data.message, 'success');
             loadAdminKeys();
         } catch (err) {
@@ -460,9 +473,9 @@
             const urlsHtml = (rec.evidence_urls || []).map(u =>
                 `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline mr-3 break-all">🔗 ${esc(u)}</a>`
             ).join('');
-            const whitelistMeta = isClean
-                ? `<div class="text-emerald-300 text-sm sm:text-base font-bold font-mono">✅ 已於 ${esc(formatDateSlash(rec.verified_date) || 'N/A')} 完成驗證 ｜ 驗收人：${esc(rec.verifier_name || '管理員')}</div>`
-                : '';
+            const dSlash = formatDateSlash(rec.verified_date) || (rec.updated_at ? formatDateSlash(rec.updated_at.slice(0, 10)) : 'N/A');
+            const sigName = rec.verifier_name || '管理員';
+            const sigMeta = `<div class="${isClean ? 'text-emerald-300' : 'text-red-200'} text-sm sm:text-base font-bold font-mono">${isClean ? '✅ ' : ''}審核簽署：${esc(sigName)} · 已於 ${esc(dSlash)} 完成驗證</div>`;
             return `
                 <div class="hud-inset p-5 border-l-2 ${borderCls} space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -476,7 +489,7 @@
                             <button type="button" onclick="deleteVerified('${esc(rec.profile_id)}')" class="h-[42px] px-4 bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-500/50 text-sm font-bold">撤銷</button>
                         </div>
                     </div>
-                    ${whitelistMeta}
+                    ${sigMeta}
                     ${rec.summary ? `<div class="text-slate-200 text-base">${esc(rec.summary)}</div>` : ''}
                     <div class="text-slate-400 text-sm">歷史名稱時間軸：${histHtml}</div>
                     ${rec.updated_by ? `<div class="text-sky-300 font-mono text-sm">最後操作者：${esc(rec.updated_by)}</div>` : ''}
@@ -491,8 +504,8 @@
         document.getElementById('mv-platform').value = rec.platform || 'uplay';
         document.getElementById('mv-type').value = rec.record_type || 'confirmed_cheater';
         toggleWhitelistFields();
-        document.getElementById('mv-verifier-name').value = rec.verifier_name || '';
-        document.getElementById('mv-verified-date').value = rec.verified_date || (rec.record_type === 'verified_clean' ? todayLocalDateStr() : '');
+        document.getElementById('mv-verifier-name').value = currentAuthSignature || rec.verifier_name || '';
+        document.getElementById('mv-verified-date').value = rec.verified_date || todayLocalDateStr();
         document.getElementById('mv-profile-id').value = rec.profile_id || '';
         document.getElementById('mv-urls').value = (rec.evidence_urls || []).join('\n');
         document.getElementById('mv-summary').value = rec.summary || '';
@@ -551,8 +564,8 @@
                     record_type: recType,
                     evidence_urls: urls,
                     summary: document.getElementById('mv-summary').value.trim(),
-                    verifier_name: recType === 'verified_clean' ? document.getElementById('mv-verifier-name').value.trim() : '',
-                    verified_date: recType === 'verified_clean' ? document.getElementById('mv-verified-date').value.trim() : ''
+                    verifier_name: document.getElementById('mv-verifier-name').value.trim(),
+                    verified_date: document.getElementById('mv-verified-date').value.trim() || todayLocalDateStr()
                 })
             });
             const data = await resp.json();
@@ -598,8 +611,9 @@
         }
     }
 
-    if (IS_ADMIN_INIT) {
-        document.addEventListener('DOMContentLoaded', loadAdminData);
-    }
+    document.addEventListener('DOMContentLoaded', () => {
+        syncSignatureFields();
+        if (IS_ADMIN_INIT) loadAdminData();
+    });
 </script>
 {% endblock %}

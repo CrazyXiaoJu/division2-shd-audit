@@ -823,6 +823,9 @@
         const evLabel = document.getElementById('vr-evidence-label');
         const wlMeta = document.getElementById('vr-whitelist-meta');
 
+        const dateSlash = formatVerifiedDateSlash(vr.verified_date) || (vr.updated_at ? formatVerifiedDateSlash(vr.updated_at.slice(0, 10)) : '');
+        const verifierLabel = vr.verifier_name || '管理員';
+
         if (isClean) {
             card.className = 'p-6 rounded border border-emerald-500 bg-emerald-950/40 space-y-3';
             avatarBox.className = 'relative w-12 h-12 rounded overflow-hidden bg-emerald-950 border border-emerald-500/70 flex-shrink-0 flex items-center justify-center';
@@ -835,27 +838,17 @@
             histLabel.className = 'font-bold text-emerald-200/90';
             evLabel.className = 'font-bold text-emerald-200/90';
 
-            const dateSlash = formatVerifiedDateSlash(vr.verified_date) || (vr.updated_at ? formatVerifiedDateSlash(vr.updated_at.slice(0, 10)) : '');
+            wlMeta.className = 'px-4 py-2.5 rounded bg-emerald-950/60 border border-emerald-500/50 text-emerald-200 text-sm sm:text-base font-bold flex flex-wrap items-center gap-x-3 gap-y-1';
             wlMeta.textContent = '';
-            const dateSpan = document.createElement('span');
-            dateSpan.className = 'flex items-center space-x-2';
+            const mainSpan = document.createElement('span');
+            mainSpan.className = 'flex items-center space-x-2';
             const checkIcon = document.createElement('i');
             checkIcon.className = 'fa-solid fa-circle-check text-emerald-400';
-            const dateTxt = document.createElement('span');
-            dateTxt.textContent = `已於 ${dateSlash} 完成驗證`;
-            dateSpan.appendChild(checkIcon);
-            dateSpan.appendChild(dateTxt);
-            wlMeta.appendChild(dateSpan);
-
-            if (vr.verifier_name) {
-                const verSpan = document.createElement('span');
-                verSpan.textContent = '驗收人：';
-                const verBold = document.createElement('b');
-                verBold.className = 'text-white';
-                verBold.textContent = vr.verifier_name;
-                verSpan.appendChild(verBold);
-                wlMeta.appendChild(verSpan);
-            }
+            const txt = document.createElement('span');
+            txt.textContent = `審核簽署：${verifierLabel} · 已於 ${dateSlash} 完成驗證`;
+            mainSpan.appendChild(checkIcon);
+            mainSpan.appendChild(txt);
+            wlMeta.appendChild(mainSpan);
             const noteSpan = document.createElement('span');
             noteSpan.className = 'text-xs sm:text-sm font-normal text-emerald-200/85';
             noteSpan.textContent = '（此帳號已經人工複核確認清白，下方仍保留客觀原始數據供查閱）';
@@ -872,8 +865,16 @@
             summaryEl.className = 'text-base text-red-100 leading-relaxed';
             histLabel.className = 'font-bold text-red-200/90';
             evLabel.className = 'font-bold text-red-200/90';
-            wlMeta.classList.add('hidden');
-            wlMeta.innerHTML = '';
+
+            wlMeta.className = 'px-4 py-2 rounded bg-red-950/60 border border-red-500/50 text-red-200 text-sm sm:text-base font-bold flex flex-wrap items-center gap-x-2';
+            wlMeta.textContent = '';
+            const sigIcon = document.createElement('i');
+            sigIcon.className = 'fa-solid fa-signature text-red-400';
+            const sigTxt = document.createElement('span');
+            sigTxt.textContent = `審核簽署：${verifierLabel} · 已於 ${dateSlash} 完成驗證`;
+            wlMeta.appendChild(sigIcon);
+            wlMeta.appendChild(sigTxt);
+            wlMeta.classList.remove('hidden');
         }
 
         badgeEl.textContent = typeLabels[vr.record_type] || vr.record_type;
@@ -967,10 +968,10 @@
 
         if (vr) {
             const histNames = (vr.username_history || []).map(h => `\`${h.username}\``).join(' → ');
+            const dateSlash = formatVerifiedDateSlash(vr.verified_date) || (vr.updated_at ? formatVerifiedDateSlash(vr.updated_at.slice(0, 10)) : '');
+            const verifierLabel = vr.verifier_name || '管理員';
             if (vr.record_type === 'verified_clean') {
-                const dateSlash = formatVerifiedDateSlash(vr.verified_date) || (vr.updated_at ? formatVerifiedDateSlash(vr.updated_at.slice(0, 10)) : '');
-                md += `**✅ 白名單（已於 ${dateSlash} 完成驗證）**\n`;
-                if (vr.verifier_name) md += `• 驗收人：\`${vr.verifier_name}\`\n`;
+                md += `**✅ 白名單（審核簽署：${verifierLabel} · 已於 ${dateSlash} 完成驗證）**\n`;
                 if (vr.summary) md += `• 管理員備註：${vr.summary}\n`;
                 if (histNames) md += `• 歷史名稱：${histNames}\n`;
                 if (vr.evidence_urls && vr.evidence_urls.length > 0) md += `• 佐證連結：${vr.evidence_urls.join(' ｜ ')}\n`;
@@ -978,6 +979,7 @@
             } else {
                 const vrTypeMap = { confirmed_cheater: '🔴 確認作弊者', cheater_companion: '🟠 確認外掛同夥', watchlist: '🟡 社群觀察名單' };
                 md += `**🚨 社群人工認證紀錄**：**${vrTypeMap[vr.record_type] || vr.record_type}**\n`;
+                md += `• 審核簽署：${verifierLabel} · 已於 ${dateSlash} 完成驗證\n`;
                 if (histNames) md += `• 歷史名稱：${histNames}\n`;
                 if (vr.summary) md += `• 管理員備註：${vr.summary}\n`;
                 if (vr.evidence_urls && vr.evidence_urls.length > 0) md += `• 佐證連結：${vr.evidence_urls.join(' ｜ ')}\n`;

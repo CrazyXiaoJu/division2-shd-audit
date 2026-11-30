@@ -152,11 +152,12 @@ class CacheDB:
                 ON verified_records(current_username COLLATE NOCASE)
             """)
 
-            # 8. admin_keys: 可發放與撤銷之專屬審核金鑰（僅存 SHA-256 雜湊與前 8 碼）
+            # 8. admin_keys: 可發放與撤銷之專屬審核金鑰（僅存 SHA-256 雜湊、前 8 碼與綁定專屬簽名）
             await db.execute("""
                 CREATE TABLE IF NOT EXISTS admin_keys (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     label TEXT NOT NULL,
+                    signature_name TEXT NOT NULL DEFAULT '',
                     key_hash TEXT NOT NULL UNIQUE,
                     key_prefix TEXT NOT NULL,
                     role TEXT NOT NULL DEFAULT 'reviewer',
@@ -180,6 +181,12 @@ class CacheDB:
                 await db.execute("ALTER TABLE verified_records ADD COLUMN verifier_name TEXT DEFAULT ''")
             if "verified_date" not in ver_cols:
                 await db.execute("ALTER TABLE verified_records ADD COLUMN verified_date TEXT DEFAULT ''")
+
+            async with db.execute("PRAGMA table_info(admin_keys)") as cur:
+                ak_cols = {row[1] for row in await cur.fetchall()}
+            if "signature_name" not in ak_cols:
+                await db.execute("ALTER TABLE admin_keys ADD COLUMN signature_name TEXT NOT NULL DEFAULT ''")
+                await db.execute("UPDATE admin_keys SET signature_name = label WHERE signature_name = '' OR signature_name IS NULL")
 
             await db.commit()
 
@@ -829,9 +836,12 @@ class CacheDB:
     # ==========================================
     @staticmethod
     def _row_to_admin_key_dict(row) -> dict:
+        label = row[1]
+        sig = (row[7] or "").strip() if len(row) > 7 else ""
         return {
             "id": row[0],
-            "label": row[1],
+            "label": label,
+            "signature_name": sig or label,
             "key_prefix": row[2],
             "role": row[3],
             "is_active": bool(row[4]),
@@ -840,18 +850,25 @@ class CacheDB:
         }
 
     async def create_admin_key(
-        self, label: str, key_hash: str, key_prefix: str, role: str = "reviewer"
+        self,
+        label: str,
+        key_hash: str,
+        key_prefix: str,
+        role: str = "reviewer",
+        signature_name: str = "",
     ) -> dict:
-        """新增一組專屬審核金鑰（僅存 SHA-256 雜湊與前 8 碼）"""
+        """新增一組專屬審核金鑰（僅存 SHA-256 雜湊、前 8 碼與綁定專屬簽名）"""
         await self.init_db()
         now_iso = datetime.now(timezone.utc).isoformat()
+        clean_label = label.strip()
+        clean_sig = (signature_name or "").strip() or clean_label
         async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
             cursor = await db.execute(
                 """
-                INSERT INTO admin_keys (label, key_hash, key_prefix, role, is_active, created_at)
-                VALUES (?, ?, ?, ?, 1, ?)
+                INSERT INTO admin_keys (label, signature_name, key_hash, key_prefix, role, is_active, created_at)
+                VALUES (?, ?, ?, ?, ?, 1, ?)
                 """,
-                (label.strip(), key_hash, key_prefix, role, now_iso),
+                (clean_label, clean_sig, key_hash, key_prefix, role, now_iso),
             )
             key_id = int(cursor.lastrowid)
             await db.commit()
@@ -863,7 +880,7 @@ class CacheDB:
         async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
             async with db.execute(
                 """
-                SELECT id, label, key_prefix, role, is_active, created_at, last_used_at
+                SELECT id, label, key_prefix, role, is_active, created_at, last_used_at, signature_name
                 FROM admin_keys WHERE id = ?
                 """,
                 (key_id,),
@@ -877,7 +894,7 @@ class CacheDB:
         async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
             async with db.execute(
                 """
-                SELECT id, label, key_prefix, role, is_active, created_at, last_used_at
+                SELECT id, label, key_prefix, role, is_active, created_at, last_used_at, signature_name
                 FROM admin_keys WHERE key_hash = ? AND is_active = 1
                 """,
                 (key_hash,),
@@ -902,7 +919,7 @@ class CacheDB:
         async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
             async with db.execute(
                 """
-                SELECT id, label, key_prefix, role, is_active, created_at, last_used_at
+                SELECT id, label, key_prefix, role, is_active, created_at, last_used_at, signature_name
                 FROM admin_keys
                 ORDER BY is_active DESC, created_at DESC
                 """

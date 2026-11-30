@@ -342,8 +342,9 @@ def test_owner_issue_revoke_dedicated_key_and_bruteforce_lockout(monkeypatch, tm
 
 
 def test_verified_clean_whitelist_workflow(monkeypatch, tmp_path):
-    """驗證人工複核白名單 (verified_clean) 建檔檢核、選填佐證、前台查詢回傳與撤銷流程"""
+    """驗證人工複核白名單 (verified_clean) 簽名自動帶入、日期格式檢核、前台查詢回傳與撤銷流程"""
     client, _ = _setup_test_env(monkeypatch, tmp_path, admin_key="wl-admin-key")
+    monkeypatch.setenv("OWNER_DISPLAY_NAME", "站長阿橘")
     pid = "whitelist-uuid-7777"
 
     async def fake_get_stats(username, platform=Platform.UPLAY, mode="live", force_refresh=False):
@@ -360,10 +361,12 @@ def test_verified_clean_whitelist_workflow(monkeypatch, tmp_path):
     monkeypatch.setattr(client, "get_player_stats", fake_get_stats)
 
     with TestClient(app) as tc:
-        assert tc.post("/api/admin/login", json={"admin_key": "wl-admin-key"}).status_code == 200
+        login_res = tc.post("/api/admin/login", json={"admin_key": "wl-admin-key"})
+        assert login_res.status_code == 200
+        assert login_res.json()["signature_name"] == "站長阿橘"
 
-        # 1. 缺驗收人簽名或驗證日期 -> 400
-        bad1 = tc.post(
+        # 1. 驗證日期格式錯誤 -> 400
+        bad_date = tc.post(
             "/api/admin/verified",
             json={
                 "username": "CleanProAgent",
@@ -372,26 +375,12 @@ def test_verified_clean_whitelist_workflow(monkeypatch, tmp_path):
                 "record_type": "verified_clean",
                 "evidence_urls": [],
                 "verifier_name": "",
-                "verified_date": "2026-11-30",
-            },
-        )
-        assert bad1.status_code == 400
-
-        bad2 = tc.post(
-            "/api/admin/verified",
-            json={
-                "username": "CleanProAgent",
-                "platform": "uplay",
-                "profile_id": pid,
-                "record_type": "verified_clean",
-                "evidence_urls": [],
-                "verifier_name": "TiM",
                 "verified_date": "2026/11/30",
             },
         )
-        assert bad2.status_code == 400
+        assert bad_date.status_code == 400
 
-        # 2. 正確建檔（佐證連結選填可留空）
+        # 2. 正確建檔（佐證連結選填可留空；留白 verifier_name 自動帶入站長簽名，留白日期自動帶入今日）
         ok = tc.post(
             "/api/admin/verified",
             json={
@@ -401,14 +390,14 @@ def test_verified_clean_whitelist_workflow(monkeypatch, tmp_path):
                 "record_type": "verified_clean",
                 "evidence_urls": [],
                 "summary": "已透過實戰畫面與手部錄影確認為正常高玩",
-                "verifier_name": "TiM",
+                "verifier_name": "",
                 "verified_date": "2026-11-30",
             },
         )
         assert ok.status_code == 200
         vr = ok.json()["verified_record"]
         assert vr["record_type"] == "verified_clean"
-        assert vr["verifier_name"] == "TiM"
+        assert vr["verifier_name"] == "站長阿橘"
         assert vr["verified_date"] == "2026-11-30"
         assert vr["evidence_urls"] == []
 
@@ -421,7 +410,7 @@ def test_verified_clean_whitelist_workflow(monkeypatch, tmp_path):
         assert q.status_code == 200
         q_data = q.json()
         assert q_data["verified_record"]["record_type"] == "verified_clean"
-        assert q_data["verified_record"]["verifier_name"] == "TiM"
+        assert q_data["verified_record"]["verifier_name"] == "站長阿橘"
         assert q_data["verified_record"]["verified_date"] == "2026-11-30"
         assert q_data["scoring"]["total_score"] == 30.0  # 客觀數據未遭竄改
 
@@ -434,3 +423,93 @@ def test_verified_clean_whitelist_workflow(monkeypatch, tmp_path):
         )
         assert q2.status_code == 200
         assert q2.json()["verified_record"] is None
+
+
+def test_reviewer_bound_signature_cannot_be_spoofed(monkeypatch, tmp_path):
+    """驗證專屬審核金鑰綁定 signature_name：無論手動建檔或核准舉報皆強制寫入綁定簽名，忽略前端偽造"""
+    _setup_test_env(monkeypatch, tmp_path, admin_key="sig-owner-key")
+
+    with TestClient(app) as tc_owner, TestClient(app) as tc_rev:
+        assert tc_owner.post("/api/admin/login", json={"admin_key": "sig-owner-key"}).status_code == 200
+
+        # 1. 站長發放金鑰：內部備註與專屬簽名不同；另發一組留白簽名驗證自動沿用內部備註
+        k1 = tc_owner.post(
+            "/api/admin/keys",
+            json={"label": "TiM 試用金鑰", "signature_name": "TiM"},
+        )
+        assert k1.status_code == 200
+        assert k1.json()["key"]["label"] == "TiM 試用金鑰"
+        assert k1.json()["key"]["signature_name"] == "TiM"
+        tim_raw_key = k1.json()["raw_key"]
+
+        k2 = tc_owner.post("/api/admin/keys", json={"label": "管理員 Jerry", "signature_name": ""})
+        assert k2.status_code == 200
+        assert k2.json()["key"]["signature_name"] == "管理員 Jerry"
+
+        # 2. TiM 登入 -> Session 綁定 signature_name == "TiM"
+        rev_login = tc_rev.post("/api/admin/login", json={"admin_key": tim_raw_key})
+        assert rev_login.status_code == 200
+        assert rev_login.json()["signature_name"] == "TiM"
+
+        # 3. TiM 嘗試在手動建檔偽造 verifier_name="冒充站長" -> 後端強制覆寫為 "TiM" 且自動帶入今日日期
+        spoof_wl = tc_rev.post(
+            "/api/admin/verified",
+            json={
+                "username": "AgentSignedWL",
+                "platform": "uplay",
+                "profile_id": "sig-wl-001",
+                "record_type": "verified_clean",
+                "evidence_urls": [],
+                "summary": "實戰確認正常",
+                "verifier_name": "冒充站長",
+                "verified_date": "",
+            },
+        )
+        assert spoof_wl.status_code == 200
+        vr_wl = spoof_wl.json()["verified_record"]
+        assert vr_wl["verifier_name"] == "TiM"
+        assert len(vr_wl["verified_date"]) == 10 and vr_wl["verified_date"].count("-") == 2
+
+        spoof_cheat = tc_rev.post(
+            "/api/admin/verified",
+            json={
+                "username": "AgentSignedCheat",
+                "platform": "uplay",
+                "profile_id": "sig-cheat-001",
+                "record_type": "confirmed_cheater",
+                "evidence_urls": ["https://imgur.com/a/sig1"],
+                "summary": "確認鎖頭",
+                "verifier_name": "冒充其他人",
+                "verified_date": "2026-12-01",
+            },
+        )
+        assert spoof_cheat.status_code == 200
+        assert spoof_cheat.json()["verified_record"]["verifier_name"] == "TiM"
+        assert spoof_cheat.json()["verified_record"]["verified_date"] == "2026-12-01"
+
+        # 4. 訪客舉報經 TiM 核准 -> 自動帶入 verifier_name == "TiM" 與 verified_date
+        sub = tc_owner.post(
+            "/api/reports",
+            json={
+                "target_username": "ReportedTarget",
+                "platform": "uplay",
+                "category": "實戰外掛（自瞄／改射速／透視）",
+                "evidence_urls": ["https://youtu.be/sigtest123"],
+                "description": "暗區瞬殺測試",
+            },
+            headers={"X-Real-IP": "198.51.100.99"},
+        )
+        assert sub.status_code == 200
+        rep_id = sub.json()["report_id"]
+
+        app_res = tc_rev.post(
+            f"/api/admin/reports/{rep_id}/approve",
+            json={
+                "record_type": "confirmed_cheater",
+                "profile_id": "sig-rep-pid-001",
+                "summary": "核實外掛",
+            },
+        )
+        assert app_res.status_code == 200
+        assert app_res.json()["verified_record"]["verifier_name"] == "TiM"
+        assert len(app_res.json()["verified_record"]["verified_date"]) == 10

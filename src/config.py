@@ -29,6 +29,11 @@ def get_test_review_key() -> str:
     return os.getenv("TEST_REVIEW_KEY", "").strip()
 
 
+def get_owner_display_name() -> str:
+    """取得站長專屬對外審核簽名（預設「站長」）"""
+    return os.getenv("OWNER_DISPLAY_NAME", "站長").strip() or "站長"
+
+
 def get_cloud_sync_url() -> str:
     """取得本機推送憑證的目標 Oracle 雲端網址"""
     return os.getenv("CLOUD_SYNC_URL", "").strip().rstrip("/")
