@@ -54,6 +54,23 @@ class AuditScorer:
         """獲取當前記憶體中的權重設定字典"""
         return self._weights
 
+    def get_raw_yaml(self) -> str:
+        """讀取 config/weights.yaml 原文（保留註解），檔案不存在時以記憶體設定序列化回傳"""
+        p = Path(self.config_path)
+        if not p.is_absolute():
+            base_dir = Path(__file__).resolve().parent.parent.parent
+            candidate = base_dir / self.config_path
+            if candidate.exists():
+                p = candidate
+        if p.exists():
+            try:
+                content = p.read_text(encoding="utf-8")
+                if content.strip():
+                    return content
+            except Exception:
+                pass
+        return yaml.safe_dump(self._weights, allow_unicode=True, sort_keys=False)
+
     def update_weights(self, new_weights: Dict[str, Any]) -> None:
         """更新並寫入 weights.yaml 儲存設定"""
         p = Path(self.config_path)
@@ -277,13 +294,13 @@ class AuditScorer:
         elif hs_ph >= hs_suspect:
             alerts.append({
                 "code": "HEADSHOTS_PER_HOUR_SUSPECT",
-                "title": "[嫌疑] 每小時爆頭次數偏高（700–999/hr）",
+                "title": f"[爆頭速率偏高] 每小時爆頭達 {hs_ph:,.1f} 次/小時（700–999/hr 觀察區，+30 分）",
                 "level": "WARNING",
                 "value": f"{hs_ph:,.1f} 次/小時",
                 "threshold": f"{hs_suspect:,.0f}–999 次/小時",
                 "formula": f"爆頭次數 ({player.headshot_hits:,}) / 總時數 ({player.total_playtime_hours:,.1f}h) = {hs_ph:,.1f} 次/小時 (+30 分)",
                 "description": (
-                    "每小時爆頭數偏高（700–999/hr），可能受舊版 T10 戰鬥升級或 Y8S4 新 T4 戰鬥升級影響，建議人工複核。"
+                    "此區間可能受舊版 T10 或 Y8S4 新 T4 高難度戰鬥升級影響，建議搭配其他指標與實戰表現人工複核。"
                 ),
             })
         elif hs_ph > hs_normal_max:
@@ -378,17 +395,16 @@ class AuditScorer:
                 )
             elif hs_ph >= hs_suspect_min:
                 t1_score += hs_suspect_score
-                t1_parts.append(f"時均爆頭 {hs_ph:,.1f}/hr (700–999 嫌疑 +{hs_suspect_score:.0f}分)")
+                t1_parts.append(f"時均爆頭 {hs_ph:,.1f}/hr (700–999 觀察區 +{hs_suspect_score:.0f}分)")
                 filter_tags.append(
                     FilterTag(
                         flag=FilterFlag.HEADSHOT_RATE_SUSPECT,
-                        title="每小時爆頭數嫌疑（700–999/hr）",
+                        title="爆頭速率偏高（700–999/hr 觀察區）",
                         description=(
-                            f"特工每小時爆頭次數為 {hs_ph:,.1f} 次/小時，加計 {hs_suspect_score:.0f} 分。"
-                            "可能受舊版 T10 戰鬥升級或 Y8S4 新 T4 戰鬥升級影響，建議人工複核。"
+                            "此區間可能受舊版 T10 或 Y8S4 新 T4 高難度戰鬥升級影響，建議搭配其他指標與實戰表現人工複核。"
                         ),
                         color="yellow",
-                        badge_text="[嫌疑] 每小時爆頭數偏高（700–999/hr），可能受舊版 T10 戰鬥升級或 Y8S4 新 T4 戰鬥升級影響，建議人工複核",
+                        badge_text=f"[爆頭速率偏高] 每小時爆頭達 {hs_ph:,.1f} 次/小時（700–999/hr 觀察區，+{hs_suspect_score:.0f} 分）",
                     )
                 )
             elif hs_ph > hs_normal_max:

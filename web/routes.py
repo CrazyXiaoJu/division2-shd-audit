@@ -573,10 +573,12 @@ async def page_auth(request: Request):
 @router.get("/weights", response_class=HTMLResponse)
 async def page_weights(request: Request):
     """權重檢視與熱重載設定頁面（雲端模式預設為唯讀檢視）"""
+    ctx = _base_page_context(request, "weights")
+    ctx["yaml_content"] = get_scorer().get_raw_yaml()
     return templates.TemplateResponse(
         request=request,
         name="weights.html",
-        context=_base_page_context(request, "weights"),
+        context=ctx,
     )
 
 
@@ -1072,7 +1074,7 @@ async def api_get_weights():
     """獲取當前 weights.yaml 內容"""
     scorer = get_scorer()
     weights_dict = scorer.get_weights()
-    yaml_text = yaml.safe_dump(weights_dict, allow_unicode=True, sort_keys=False)
+    yaml_text = scorer.get_raw_yaml()
     return {"yaml": yaml_text, "weights": weights_dict}
 
 

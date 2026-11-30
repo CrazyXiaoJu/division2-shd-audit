@@ -186,5 +186,16 @@
             btn.innerHTML = originalText;
         }
     }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        const editor = document.getElementById('yaml-editor');
+        if (editor && !editor.value.trim()) {
+            try {
+                const resp = await fetch('/api/weights');
+                const data = await resp.json();
+                if (resp.ok && data.yaml) editor.value = data.yaml;
+            } catch (_) {}
+        }
+    });
 </script>
 {% endblock %}

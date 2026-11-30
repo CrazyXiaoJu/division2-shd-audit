@@ -125,6 +125,24 @@ async def test_case_cheater_redline():
     assert sc.risk_level == RiskLevel.HIGH_RISK
 
 
+def test_headshot_rate_suspect_warning_wording():
+    """驗證 700–999/hr 觀察區警告標題與內文精簡且不重複"""
+    player = PlayerStats(
+        username="SuspectHsAgent",
+        profile_id="22222222-3333-4444-5555-666666666666",
+        platform=Platform.UPLAY,
+        total_playtime_hours=100.0,
+        headshot_hits=85000,   # 850.0 /hr -> 700–999/hr 觀察區
+        weapon_hits=500000,    # 17.0% 正常爆頭率
+        npc_kills=20000,
+    )
+    report = AnalysisEngine.analyze(player)
+    assert report.scoring is not None
+    tag = next(t for t in report.scoring.filter_tags if t.flag == FilterFlag.HEADSHOT_RATE_SUSPECT)
+    assert tag.badge_text == "[爆頭速率偏高] 每小時爆頭達 850.0 次/小時（700–999/hr 觀察區，+30 分）"
+    assert tag.description == "此區間可能受舊版 T10 或 Y8S4 新 T4 高難度戰鬥升級影響，建議搭配其他指標與實戰表現人工複核。"
+
+
 # ==============================================================================
 # 2. SQLite 快取機制與 TTL 測試
 # ==============================================================================
@@ -276,6 +294,8 @@ def test_web_routes_and_api(monkeypatch, tmp_path):
     assert resp_weights.status_code == 200
     assert "四項主要判斷標準" in resp_weights.text
     assert "500/hr" in resp_weights.text
+    assert "track1_headshot_and_hits:" in resp_weights.text
+    assert "real_hs_hit_rate_tiers:" in resp_weights.text
 
     # 2. 權重 API
     resp_get_w = client.get("/api/weights")

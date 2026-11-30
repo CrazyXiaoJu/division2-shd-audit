@@ -874,7 +874,13 @@
 
         if (sc.filter_tags && sc.filter_tags.length > 0) {
             md += `**重點標籤**：\n`;
-            sc.filter_tags.forEach(t => { md += `• ${t.badge_text}\n`; });
+            sc.filter_tags.forEach(t => {
+                if (t.flag === 'HEADSHOT_RATE_SUSPECT' && t.description) {
+                    md += `• ${t.badge_text}\n  ${t.description}\n`;
+                } else {
+                    md += `• ${t.badge_text}\n`;
+                }
+            });
             md += `\n`;
         }
 

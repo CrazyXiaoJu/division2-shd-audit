@@ -89,7 +89,9 @@ def test_headshots_per_hour_warn_and_critical():
     assert "HEADSHOTS_PER_HOUR_SUSPECT" in codes_warn
     suspect_tag = next(t for t in r_suspect.scoring.filter_tags if t.flag == FilterFlag.HEADSHOT_RATE_SUSPECT)
     assert suspect_tag.color == "yellow"
-    assert "Y8S4" in suspect_tag.badge_text
+    assert "[爆頭速率偏高]" in suspect_tag.badge_text
+    assert "700–999/hr 觀察區" in suspect_tag.badge_text
+    assert "Y8S4" in suspect_tag.description
 
     # 4. >= 1,000 /hr -> 硬紅線作弊者 (>= 85 分) + 紅色標籤
     p_cheater = PlayerStats(
