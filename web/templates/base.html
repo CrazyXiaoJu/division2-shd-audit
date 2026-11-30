@@ -249,13 +249,13 @@
 <body class="min-h-screen flex flex-col justify-between antialiased">
     <!-- 頂部 SHD 戰術導覽列（桌面單列 / 手機漢堡折疊） -->
     <nav class="border-b border-white/10 bg-[#090C10]/95 backdrop-blur sticky top-0 z-50">
-        <div class="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16 gap-3">
+        <div class="max-w-[1280px] mx-auto px-2.5 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 gap-1.5 sm:gap-3">
                 <!-- 左側品牌（透明底 SHD 鳳凰徽章） -->
-                <a href="/" class="flex items-center space-x-2.5 flex-shrink-0 group">
-                    <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="w-10 h-10 object-contain flex-shrink-0">
+                <a href="/" class="flex items-center space-x-2 sm:space-x-2.5 flex-shrink-0 group">
+                    <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="w-8 h-8 sm:w-10 sm:h-10 object-contain flex-shrink-0">
                     <div class="leading-tight whitespace-nowrap">
-                        <span class="text-lg font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
+                        <span class="text-base sm:text-lg font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
                         <span class="hidden sm:block text-xs text-slate-400 font-mono tracking-widest uppercase">全境封鎖 2 戰績稽核</span>
                     </div>
                 </a>
@@ -287,29 +287,30 @@
                     </a>
                 </div>
 
-                <!-- 右側狀態與管理員入口（全裝置常駐，絕不換行破版） -->
-                <div class="flex items-center space-x-2.5 flex-shrink-0">
+                <!-- 右側狀態與管理員入口（全裝置常駐，窄螢幕簡化避免裁切） -->
+                <div class="flex items-center space-x-1.5 sm:space-x-2.5 flex-shrink-0">
                     {% if is_cloud and not is_admin %}
-                    <div id="nav-auth-pill" class="px-3 py-1.5 rounded border border-white/10 bg-[#11161D] text-slate-400 text-sm font-mono flex items-center space-x-2 whitespace-nowrap">
-                        <span id="nav-auth-indicator" class="w-2.5 h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
+                    <div id="nav-auth-pill" class="px-2 sm:px-3 py-1.5 rounded border border-white/10 bg-[#11161D] text-slate-400 text-xs sm:text-sm font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap">
+                        <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
                         <span id="nav-auth-text">檢測中</span>
                     </div>
                     {% else %}
-                    <a href="/auth" id="nav-auth-pill" class="px-3 py-1.5 rounded border border-white/10 bg-[#11161D] text-slate-400 hover:border-white/25 text-sm font-mono flex items-center space-x-2 whitespace-nowrap transition">
-                        <span id="nav-auth-indicator" class="w-2.5 h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
+                    <a href="/auth" id="nav-auth-pill" class="px-2 sm:px-3 py-1.5 rounded border border-white/10 bg-[#11161D] text-slate-400 hover:border-white/25 text-xs sm:text-sm font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition">
+                        <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
                         <span id="nav-auth-text">檢測中</span>
                     </a>
                     {% endif %}
 
                     <a href="/admin/reports"
-                        class="px-3.5 py-2 rounded border text-sm font-bold transition flex items-center space-x-2 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
+                        class="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded border text-xs sm:text-sm font-bold transition flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
                         <i class="fa-solid fa-user-shield text-xs"></i>
-                        <span>{{ '管理員後台' if is_admin_logged_in else '管理員入口' }}</span>
+                        <span class="sm:hidden">後台</span>
+                        <span class="hidden sm:inline">{{ '管理員後台' if is_admin_logged_in else '管理員入口' }}</span>
                     </a>
 
                     <!-- 手機版漢堡選單按鈕 (< 768px) -->
                     <button type="button" id="btn-mobile-menu" onclick="toggleMobileNav()" aria-label="展開選單"
-                        class="md:hidden w-10 h-10 rounded border border-white/15 bg-[#11161D] text-slate-200 hover:border-[#FF6B00] hover:text-[#FF6B00] flex items-center justify-center transition">
+                        class="md:hidden w-9 h-9 rounded border border-white/15 bg-[#11161D] text-slate-200 hover:border-[#FF6B00] hover:text-[#FF6B00] flex items-center justify-center transition flex-shrink-0">
                         <i id="mobile-menu-icon" class="fa-solid fa-bars text-base"></i>
                     </button>
                 </div>

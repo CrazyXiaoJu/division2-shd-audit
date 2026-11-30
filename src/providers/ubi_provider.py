@@ -208,6 +208,7 @@ class UbiServicesProvider(StatsProvider):
         self,
         auth_header: str,
         is_remember_me: bool = False,
+        ubi_app_id: Optional[str] = None,
     ) -> Optional[Tuple[str, str, str]]:
         """
         向 POST /v3/profiles/sessions 請求新 Session（共用核心：內建 auth 熔斷保護與 2FA/風控偵測）
@@ -218,9 +219,10 @@ class UbiServicesProvider(StatsProvider):
             raise CircuitBreakerError("auth", rem_sec, reason)
 
         await self._throttle()
+        effective_app_id = (ubi_app_id or "").strip() or UBI_AUTH_APP_ID
         headers = {
             "Content-Type": "application/json",
-            "Ubi-AppId": UBI_AUTH_APP_ID,
+            "Ubi-AppId": effective_app_id,
             "Authorization": auth_header,
             "User-Agent": SDK_USER_AGENT,
         }
@@ -247,14 +249,18 @@ class UbiServicesProvider(StatsProvider):
             expiration = data.get("expiration")
             profile_id = data.get("profileId", "")
             new_rm = (data.get("rememberMeTicket") or "").strip()
-            logger.info("已成功透過 %s 取得最新 Ubisoft Session！", "RememberMe 續期" if is_remember_me else "服務空殼小號登入")
+            logger.info(
+                "已成功透過 %s 取得最新 Ubisoft Session (Ubi-AppId=%s)！",
+                "RememberMe 續期" if is_remember_me else "服務空殼小號登入",
+                effective_app_id,
+            )
             return await self._persist_authenticated_session(
                 ticket=ticket,
                 session_id=session_id,
                 expiration=expiration,
                 profile_id=profile_id,
                 remember_me_ticket=new_rm,
-                app_id=UBI_AUTH_APP_ID,
+                app_id=effective_app_id,
             )
 
         if resp.status_code == 429:
@@ -262,9 +268,15 @@ class UbiServicesProvider(StatsProvider):
             await self.cache_db.trip_circuit_breaker("auth", AUTH_CIRCUIT_TIMEOUT_MINUTES, reason)
             raise CircuitBreakerError("auth", AUTH_CIRCUIT_TIMEOUT_MINUTES * 60, reason)
 
-        # RememberMe 過期失效時清掉舊票，讓上層改走帳密重新登入
+        # RememberMe 過期失效時清掉舊票，避免後續無限重試
         if is_remember_me and resp.status_code in (401, 403):
-            logger.warning("RememberMeTicket 已失效或被拒 (狀態碼 %s)，嘗試改用其他授權方式...", resp.status_code)
+            err_excerpt = (resp.text or "")[:160].replace("\n", " ")
+            logger.warning(
+                "RememberMeTicket 已失效或被拒 (狀態碼 %s, Ubi-AppId=%s, 回應=%s)，已停止重試並清除舊票。",
+                resp.status_code,
+                effective_app_id,
+                err_excerpt,
+            )
             try:
                 from src.core.browser_auth import get_browser_auth_manager
                 get_browser_auth_manager().clear_remember_me_ticket()
@@ -384,8 +396,17 @@ class UbiServicesProvider(StatsProvider):
             if not rm_ticket:
                 return None
 
+            session_data = auth_mgr.get_session_data() or {}
+            stored_aid = (session_data.get("ubi_app_id") or "").strip()
+            ticket_aid = parse_ticket_claims(session_data.get("ticket") or "").get("aid", "").strip()
+            rm_app_id = stored_aid or ticket_aid or UBI_AUTH_APP_ID
+
             try:
-                return await self._request_session_endpoint(f"rm_v1 t={rm_ticket}", is_remember_me=True)
+                return await self._request_session_endpoint(
+                    f"rm_v1 t={rm_ticket}",
+                    is_remember_me=True,
+                    ubi_app_id=rm_app_id,
+                )
             except (CircuitBreakerError, UbisoftAuthError) as exc:
                 logger.warning("RememberMe 滾動續票失敗，立即停止重試並切入維護備援: %s", exc)
                 return None

@@ -393,6 +393,7 @@ class ManualTokenRequest(BaseModel):
     expiration: Optional[str] = None
     remember_me_ticket: Optional[str] = None
     profile_id: Optional[str] = None
+    ubi_app_id: Optional[str] = None
     auto_push_cloud: bool = False
 
 
@@ -886,6 +887,7 @@ async def api_auth_manual_token(request: Request, req: ManualTokenRequest):
     session_id = (req.session_id or "").strip()
     expiration = (req.expiration or "").strip() or None
     profile_id = (req.profile_id or "").strip() or None
+    ubi_app_id = (req.ubi_app_id or "").strip() or None
 
     auth_mgr = get_browser_auth_manager()
     auth_mgr.save_session(
@@ -893,6 +895,7 @@ async def api_auth_manual_token(request: Request, req: ManualTokenRequest):
         session_id=session_id,
         expiration=expiration,
         profile_id=profile_id,
+        ubi_app_id=ubi_app_id,
         remember_me_ticket=rm_ticket or None,
     )
     saved = auth_mgr.get_session_data() or {}

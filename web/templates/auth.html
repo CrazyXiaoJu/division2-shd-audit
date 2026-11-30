@@ -352,10 +352,10 @@
 <script>
     let pollInterval = null;
 
-    // 一秒同步代碼模板（同時擷取 ticket、rememberMeTicket、sessionId 與官方真實 expiration，並透過本機後端轉發雲端）
+    // 一秒同步代碼模板（同時擷取 ticket、rememberMeTicket、sessionId、ubi_app_id 與官方真實 expiration，並透過本機後端轉發雲端）
     const SYNC_CODE = `(function(){
   try {
-    let found = { ticket: "", remember_me_ticket: "", session_id: "", expiration: "", profile_id: "" };
+    let found = { ticket: "", remember_me_ticket: "", session_id: "", expiration: "", profile_id: "", ubi_app_id: "" };
     function inspectObj(obj, depth) {
       if (!obj || typeof obj !== "object" || depth > 5) return;
       if (!found.ticket && typeof obj.ticket === "string" && obj.ticket.length > 20) found.ticket = obj.ticket;
@@ -365,6 +365,8 @@
       if (!found.session_id && typeof obj.sessionId === "string" && obj.sessionId.length > 8) found.session_id = obj.sessionId;
       if (!found.expiration && typeof obj.expiration === "string" && obj.expiration.includes("T")) found.expiration = obj.expiration;
       if (!found.profile_id && typeof obj.profileId === "string" && obj.profileId.length > 8) found.profile_id = obj.profileId;
+      if (!found.ubi_app_id && typeof obj.applicationId === "string" && obj.applicationId.length > 20) found.ubi_app_id = obj.applicationId;
+      if (!found.ubi_app_id && typeof obj.appId === "string" && obj.appId.length > 20) found.ubi_app_id = obj.appId;
       Object.values(obj).forEach(v => { if (v && typeof v === "object") inspectObj(v, depth + 1); });
     }
     [localStorage, sessionStorage].forEach(store => {
@@ -379,6 +381,13 @@
       let m = document.cookie.match(/(?:ubi_ticket|ticket|ubi_token)=([^;]+)/i);
       if (m) found.ticket = decodeURIComponent(m[1]);
     }
+    if (found.ticket && !found.ubi_app_id && found.ticket.includes(".")) {
+      try {
+        let b64 = found.ticket.split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
+        let hdr = JSON.parse(atob(b64));
+        if (hdr && hdr.aid) found.ubi_app_id = hdr.aid;
+      } catch(e) {}
+    }
     if (!found.ticket) {
       alert("❌ 未找到登入憑證！請確認您已在 connect.ubisoft.com 登入（並勾選記住我）。");
       return;
@@ -391,7 +400,7 @@
     })
     .then(r => r.json())
     .then(d => {
-      alert("🎉 同步完成！\\n" + (d.message || "已保存") + "\\nRememberMe: " + (d.has_remember_me ? "已擷取 (支援 24/7 自動續票)" : "未找到（請確認登入時已勾選記住我）") + "\\n到期時間: " + (d.expiration || "未知"));
+      alert("🎉 同步完成！\\n" + (d.message || "已保存") + "\\nRememberMe: " + (d.has_remember_me ? "已擷取 (支援 24/7 自動續票)" : "未找到（請確認登入時已勾選記住我）") + "\\nAppId: " + (found.ubi_app_id || "自動解析") + "\\n到期時間: " + (d.expiration || "未知"));
     })
     .catch(e => {
       alert("⚠️ 連線至本機 SHD-Audit (127.0.0.1:8000) 失敗: " + e.message);

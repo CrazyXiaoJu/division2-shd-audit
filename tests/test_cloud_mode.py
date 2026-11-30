@@ -185,22 +185,24 @@ async def test_cloud_rm_v1_single_rolling_renewal_and_stop_on_failure(monkeypatc
     await cache_db.init_db()
     monkeypatch.setattr("src.providers.ubi_provider.REQUEST_THROTTLE_SECONDS", 0.0)
 
-    # 1. 設定即將到期（剩餘 10 分鐘）且帶有 rememberMeTicket 的憑證
+    # 1. 設定即將到期（剩餘 10 分鐘）且帶有 rememberMeTicket 與特定 Ubi-AppId 的憑證
     soon_exp = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
     auth_mgr.save_session(
         ticket="old_ticket_soon",
         session_id="old_sid",
         expiration=soon_exp,
+        ubi_app_id="f35adcb5-1911-440c-b1c9-48fdc1701c68",
         remember_me_ticket="rm_initial_token",
     )
 
     new_exp = (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
-    calls = {"sessions": 0, "auth_headers": []}
+    calls = {"sessions": 0, "auth_headers": [], "app_ids": []}
 
     def ok_handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v3/profiles/sessions":
             calls["sessions"] += 1
             calls["auth_headers"].append(request.headers.get("Authorization"))
+            calls["app_ids"].append(request.headers.get("Ubi-AppId"))
             return httpx.Response(
                 200,
                 json={
@@ -220,6 +222,7 @@ async def test_cloud_rm_v1_single_rolling_renewal_and_stop_on_failure(monkeypatc
     assert sid == "rolled_sid_new"
     assert calls["sessions"] == 1
     assert calls["auth_headers"][0] == "rm_v1 t=rm_initial_token"
+    assert calls["app_ids"][0] == "f35adcb5-1911-440c-b1c9-48fdc1701c68"
     assert auth_mgr.get_remember_me_ticket() == "rm_rolled_next"
 
     # 2. 若 rm_v1 換票失敗 (401)，立即清除 rememberMeTicket、最多嘗試 1 次並拋出維護中錯誤

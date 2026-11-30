@@ -3,11 +3,11 @@ FastAPI 應用程式主入口 (web/app.py)
 《全境封鎖 2》特工數據稽核網頁工具 (SHD-Audit Web)
 """
 
+import asyncio
 import logging
 import os
 import sys
 from contextlib import asynccontextmanager
-
 from pathlib import Path
 
 import uvicorn
@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 
+from src.core.browser_auth import get_browser_auth_manager
 from src.core.scoring import get_scorer
 from src.core.ubi_client import get_ubi_client
 from web.routes import router
@@ -29,6 +30,43 @@ logging.basicConfig(
 logger = logging.getLogger("shd_audit.web")
 
 
+async def _background_session_renewer(client) -> None:
+    """
+    極輕量背景主動續票排程（預設每 25 分鐘檢查一次）：
+    只要存有 rememberMeTicket 且距離到期不到 35 分鐘（或已過期），
+    即由主機主動執行單次 rm_v1 滾動換票；單次失敗即清除失效票並停手，絕不無限重試。
+    """
+    interval_sec = max(60, int(os.getenv("SESSION_RENEW_CHECK_INTERVAL_SECONDS", "1500")))
+    proactive_window_sec = int(os.getenv("SESSION_RENEW_PROACTIVE_SECONDS", "2100"))
+    try:
+        await asyncio.sleep(5)
+        while True:
+            try:
+                auth_mgr = get_browser_auth_manager()
+                status = auth_mgr.get_status()
+                has_rm = bool(status.get("has_remember_me"))
+                is_valid = bool(status.get("is_authenticated"))
+                rem_sec = int(status.get("remaining_seconds", 0))
+                if has_rm and (not is_valid or rem_sec < proactive_window_sec):
+                    logger.info(
+                        "背景排程偵測憑證剩餘 %s 秒 (< %s 秒) 且具備 rememberMeTicket，執行單次 rm_v1 主動滾動續票...",
+                        rem_sec,
+                        proactive_window_sec,
+                    )
+                    res = await client.renew_via_remember_me()
+                    if res:
+                        logger.info("背景排程主動續票成功，服務持續維持綠燈運作中。")
+                    else:
+                        logger.warning("背景排程主動續票失敗，已停止重試並靜待管理員重新同步。")
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.warning("背景主動續票檢查發生例外: %s", exc)
+            await asyncio.sleep(interval_sec)
+    except asyncio.CancelledError:
+        return
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """應用程式生命週期管理"""
@@ -37,11 +75,17 @@ async def lifespan(app: FastAPI):
     get_scorer()
     client = get_ubi_client()
     await client.cache_db.init_db()
-    logger.info("SHD-Audit Web 核心模組就緒，伺服器已啟動。")
+    renew_task = asyncio.create_task(_background_session_renewer(client))
+    logger.info("SHD-Audit Web 核心模組就緒，伺服器已啟動（已啟用每 25 分鐘主動續票排程）。")
 
     yield
 
     logger.info("正在關閉 SHD-Audit Web 服務與釋放連線資源...")
+    renew_task.cancel()
+    try:
+        await renew_task
+    except asyncio.CancelledError:
+        pass
     await client.close()
 
 
