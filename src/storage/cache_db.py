@@ -117,7 +117,9 @@ class CacheDB:
                     created_at TEXT NOT NULL,
                     reviewed_at TEXT,
                     admin_note TEXT DEFAULT '',
-                    reviewed_by TEXT DEFAULT ''
+                    reviewed_by TEXT DEFAULT '',
+                    triage_note TEXT DEFAULT '',
+                    triage_by TEXT DEFAULT ''
                 )
             """)
             await db.execute("""
@@ -172,6 +174,10 @@ class CacheDB:
                 rep_cols = {row[1] for row in await cur.fetchall()}
             if "reviewed_by" not in rep_cols:
                 await db.execute("ALTER TABLE community_reports ADD COLUMN reviewed_by TEXT DEFAULT ''")
+            if "triage_note" not in rep_cols:
+                await db.execute("ALTER TABLE community_reports ADD COLUMN triage_note TEXT DEFAULT ''")
+            if "triage_by" not in rep_cols:
+                await db.execute("ALTER TABLE community_reports ADD COLUMN triage_by TEXT DEFAULT ''")
 
             async with db.execute("PRAGMA table_info(verified_records)") as cur:
                 ver_cols = {row[1] for row in await cur.fetchall()}
@@ -455,6 +461,8 @@ class CacheDB:
             "reviewed_at": row[11],
             "admin_note": row[12] or "",
             "reviewed_by": row[13] or "" if len(row) > 13 else "",
+            "triage_note": row[14] or "" if len(row) > 14 else "",
+            "triage_by": row[15] or "" if len(row) > 15 else "",
         }
 
     async def count_recent_reports_by_ip(self, ip_hash: str, window_seconds: int = 3600) -> int:
@@ -516,7 +524,8 @@ class CacheDB:
                 """
                 SELECT id, target_username, platform, profile_id, category,
                        evidence_urls, description, reporter_note, reporter_ip_hash,
-                       status, created_at, reviewed_at, admin_note, reviewed_by
+                       status, created_at, reviewed_at, admin_note, reviewed_by,
+                       triage_note, triage_by
                 FROM community_reports WHERE id = ?
                 """,
                 (report_id,),
@@ -532,7 +541,8 @@ class CacheDB:
                 sql = """
                     SELECT id, target_username, platform, profile_id, category,
                            evidence_urls, description, reporter_note, reporter_ip_hash,
-                           status, created_at, reviewed_at, admin_note, reviewed_by
+                           status, created_at, reviewed_at, admin_note, reviewed_by,
+                           triage_note, triage_by
                     FROM community_reports WHERE status = ?
                     ORDER BY created_at DESC LIMIT ?
                 """
@@ -541,7 +551,8 @@ class CacheDB:
                 sql = """
                     SELECT id, target_username, platform, profile_id, category,
                            evidence_urls, description, reporter_note, reporter_ip_hash,
-                           status, created_at, reviewed_at, admin_note, reviewed_by
+                           status, created_at, reviewed_at, admin_note, reviewed_by,
+                           triage_note, triage_by
                     FROM community_reports
                     ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
                              created_at DESC
@@ -582,6 +593,26 @@ class CacheDB:
                     """,
                     (status, now_iso, admin_note, reviewed_by, report_id),
                 )
+            await db.commit()
+        return await self.get_community_report(report_id)
+
+    async def update_community_report_triage(
+        self,
+        report_id: int,
+        triage_note: str,
+        triage_by: str,
+    ) -> Optional[dict]:
+        """更新待審舉報之初審內部備註與初審簽署人"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            await db.execute(
+                """
+                UPDATE community_reports
+                SET triage_note = ?, triage_by = ?
+                WHERE id = ?
+                """,
+                (triage_note.strip(), triage_by.strip(), report_id),
+            )
             await db.commit()
         return await self.get_community_report(report_id)
 

@@ -29,6 +29,12 @@ def get_test_review_key() -> str:
     return os.getenv("TEST_REVIEW_KEY", "").strip()
 
 
+def get_test_review_key_role() -> str:
+    """取得 TEST_REVIEW_KEY 對應之權限組（預設 senior_admin，可設 senior_admin / reviewer / triage_viewer）"""
+    role = os.getenv("TEST_REVIEW_KEY_ROLE", "senior_admin").strip().lower()
+    return role if role in ("senior_admin", "reviewer", "triage_viewer") else "senior_admin"
+
+
 def get_owner_display_name() -> str:
     """取得站長專屬對外審核簽名（預設「站長」）"""
     return os.getenv("OWNER_DISPLAY_NAME", "站長").strip() or "站長"

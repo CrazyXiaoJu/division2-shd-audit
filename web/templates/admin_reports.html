@@ -68,7 +68,7 @@
         </div>
 
         <!-- 區塊二：手動建檔／編輯 -->
-        <div class="hud-panel p-6 sm:p-7 space-y-5">
+        <div id="manual-verified-section" class="{% if auth_role == 'triage_viewer' %}hidden {% endif %}hud-panel p-6 sm:p-7 space-y-5">
             <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                 <i class="fa-solid fa-user-plus text-red-400"></i>
                 <span>手動建檔／編輯已認證紀錄（黑名單／白名單）</span>
@@ -93,7 +93,7 @@
                         <option value="confirmed_cheater">確認作弊者 (confirmed_cheater)</option>
                         <option value="cheater_companion">確認外掛同夥 (cheater_companion)</option>
                         <option value="watchlist">社群觀察名單 (watchlist)</option>
-                        <option value="verified_clean">人工複核白名單 (verified_clean)</option>
+                        <option value="verified_clean" id="mv-opt-verified-clean">人工複核白名單 (verified_clean)</option>
                     </select>
                 </div>
                 <!-- 審核簽署（自動帶入當前金鑰專屬簽名，唯讀防冒名）與驗證日期 -->
@@ -151,7 +151,7 @@
                         <i class="fa-solid fa-key text-[#FF6B00]"></i>
                         <span>站長專屬：特定審核金鑰發放／撤銷</span>
                     </h2>
-                    <p class="text-sm sm:text-base text-slate-400 mt-1">所發放之專屬金鑰角色為 <code class="font-mono text-sky-300">reviewer</code>（僅可審核舉報與建檔，不可改權重或同步憑證），資料庫僅存 SHA-256 雜湊。</p>
+                    <p class="text-sm sm:text-base text-slate-400 mt-1">支援三級權限指派：<code class="font-mono text-amber-300">senior_admin</code>（高階管理員，含白名單與撤銷）／ <code class="font-mono text-sky-300">reviewer</code>（一般審核員，禁白名單與撤銷）／ <code class="font-mono text-slate-300">triage_viewer</code>（初審觀察員，唯讀＋初審備註），資料庫僅存 SHA-256 雜湊。</p>
                 </div>
                 <button type="button" id="btn-test-alerts" onclick="sendTestAlerts()"
                     class="h-[44px] px-4 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded transition flex items-center space-x-2 whitespace-nowrap">
@@ -162,9 +162,14 @@
 
             <form id="create-key-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-base">
                 <input type="text" id="new-key-label" required maxlength="40" placeholder="內部備註（例如：TiM 試用金鑰）"
-                    class="hud-input sm:col-span-5 h-[48px] px-4 text-base">
-                <input type="text" id="new-key-signature" maxlength="40" placeholder="專屬簽名（留白自動沿用內部備註，如：TiM）"
-                    class="hud-input sm:col-span-5 h-[48px] px-4 text-base">
+                    class="hud-input sm:col-span-4 h-[48px] px-4 text-base">
+                <input type="text" id="new-key-signature" maxlength="40" placeholder="專屬簽名（留白沿用備註，如：TiM）"
+                    class="hud-input sm:col-span-3 h-[48px] px-4 text-base">
+                <select id="new-key-role" class="hud-input sm:col-span-3 h-[48px] px-3.5 text-base cursor-pointer">
+                    <option value="senior_admin">高階管理員 (senior_admin)</option>
+                    <option value="reviewer" selected>一般審核員 (reviewer)</option>
+                    <option value="triage_viewer">初審觀察員 (triage_viewer)</option>
+                </select>
                 <button type="submit"
                     class="sm:col-span-2 h-[48px] px-5 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] text-base font-black rounded transition whitespace-nowrap">
                     <i class="fa-solid fa-plus mr-1.5"></i>產生金鑰
@@ -200,6 +205,50 @@
         watchlist: '社群觀察名單',
         verified_clean: '人工複核白名單'
     };
+    const ROLE_LABELS = {
+        owner: '站長',
+        senior_admin: '高階管理員',
+        reviewer: '一般審核員',
+        triage_viewer: '初審觀察員'
+    };
+
+    function roleBadgeHtml(role) {
+        const label = ROLE_LABELS[role] || role;
+        if (role === 'senior_admin') {
+            return `<span class="px-2 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-500/50 text-xs sm:text-sm font-bold">${label}</span>`;
+        }
+        if (role === 'triage_viewer') {
+            return `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-600 text-xs sm:text-sm font-bold">${label}</span>`;
+        }
+        return `<span class="px-2 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-500/50 text-xs sm:text-sm font-bold">${label}</span>`;
+    }
+
+    function applyRolePermissionsUI(role) {
+        const isOwner = role === 'owner';
+        const isSenior = role === 'senior_admin';
+        const isTriage = role === 'triage_viewer';
+        const canWhitelist = isOwner || isSenior;
+
+        const ownerSec = document.getElementById('owner-keys-section');
+        if (ownerSec) ownerSec.classList.toggle('hidden', !isOwner);
+
+        const manualSec = document.getElementById('manual-verified-section');
+        if (manualSec) manualSec.classList.toggle('hidden', isTriage);
+
+        const refreshBtn = document.getElementById('btn-refresh-names');
+        if (refreshBtn) refreshBtn.classList.toggle('hidden', isTriage);
+
+        const optWl = document.getElementById('mv-opt-verified-clean');
+        const mvType = document.getElementById('mv-type');
+        if (optWl) {
+            optWl.hidden = !canWhitelist;
+            optWl.disabled = !canWhitelist;
+            if (!canWhitelist && mvType && mvType.value === 'verified_clean') {
+                mvType.value = 'confirmed_cheater';
+                toggleWhitelistFields();
+            }
+        }
+    }
 
     function todayLocalDateStr() {
         const d = new Date();
@@ -257,15 +306,13 @@
             if (!resp.ok) throw new Error(data.detail || '登入失敗');
             currentAuthRole = data.role || '';
             currentAuthSignature = data.signature_name || '';
-            document.getElementById('auth-identity-badge').textContent = `${data.role === 'owner' ? '站長' : '審核員'} · 簽署：${currentAuthSignature || data.actor || ''}`;
+            document.getElementById('auth-identity-badge').textContent = `${ROLE_LABELS[currentAuthRole] || currentAuthRole} · ${currentAuthSignature || data.actor || ''}`;
             syncSignatureFields();
+            applyRolePermissionsUI(currentAuthRole);
             document.getElementById('admin-login-box').classList.add('hidden');
             document.getElementById('admin-dashboard').classList.remove('hidden');
             if (currentAuthRole === 'owner') {
-                document.getElementById('owner-keys-section').classList.remove('hidden');
                 loadAdminKeys();
-            } else {
-                document.getElementById('owner-keys-section').classList.add('hidden');
             }
             showToast(data.message || '登入成功！', 'success');
             loadAdminData();
@@ -291,15 +338,15 @@
             currentAuthRole = data.role || currentAuthRole;
             currentAuthSignature = data.signature_name || currentAuthSignature;
             if (data.actor || currentAuthSignature) {
-                document.getElementById('auth-identity-badge').textContent = `${currentAuthRole === 'owner' ? '站長' : '審核員'} · 簽署：${currentAuthSignature || data.actor}`;
+                document.getElementById('auth-identity-badge').textContent = `${ROLE_LABELS[currentAuthRole] || currentAuthRole} · ${currentAuthSignature || data.actor}`;
             }
             syncSignatureFields();
+            applyRolePermissionsUI(currentAuthRole);
             document.getElementById('stat-pending').textContent = data.pending_count || 0;
             document.getElementById('stat-verified').textContent = data.verified_count || 0;
             renderReports(data.reports || []);
             renderVerified(data.verified_records || []);
             if (currentAuthRole === 'owner') {
-                document.getElementById('owner-keys-section').classList.remove('hidden');
                 loadAdminKeys();
             }
         } catch (err) {
@@ -322,6 +369,7 @@
                 <div class="hud-inset p-4 flex flex-wrap items-center justify-between gap-3 font-mono text-sm sm:text-base">
                     <div class="flex flex-wrap items-center gap-2.5">
                         <span class="px-2.5 py-0.5 rounded text-xs sm:text-sm font-bold ${k.is_active ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-gray-800 text-gray-500 border border-gray-700'}">${k.is_active ? '啟用中' : '已撤銷'}</span>
+                        ${roleBadgeHtml(k.role)}
                         <span class="text-white font-bold">${esc(k.label)}</span>
                         <span class="px-2 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-500/40 text-xs sm:text-sm">簽名：${esc(k.signature_name || k.label)}</span>
                         <span class="text-slate-300">${esc(k.key_prefix)}...</span>
@@ -338,12 +386,13 @@
         e.preventDefault();
         const label = document.getElementById('new-key-label').value.trim();
         const signature_name = document.getElementById('new-key-signature').value.trim();
+        const role = document.getElementById('new-key-role').value;
         if (!label) return;
         try {
             const resp = await fetch('/api/admin/keys', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ label, signature_name })
+                body: JSON.stringify({ label, signature_name, role })
             });
             const data = await resp.json();
             if (!resp.ok) throw new Error(data.detail || '建立失敗');
@@ -419,7 +468,22 @@
             const urlsHtml = (r.evidence_urls || []).map(u =>
                 `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline break-all block">🔗 ${esc(u)}</a>`
             ).join('');
-            const actionsHtml = r.status === 'pending' ? `
+            const isTriageViewer = currentAuthRole === 'triage_viewer';
+            const triageBoxHtml = r.triage_note ? `
+                <div class="px-3.5 py-2.5 rounded bg-sky-950/40 border border-sky-500/40 text-sky-200 text-sm">
+                    <span class="font-bold">初審內部備註（${esc(r.triage_by || '初審員')}）：</span>${esc(r.triage_note)}
+                </div>` : '';
+            const triageInputHtml = r.status === 'pending' ? `
+                <div class="mt-3 pt-3 border-t border-white/10 flex flex-col sm:flex-row gap-2.5">
+                    <input type="text" id="triage-note-${r.id}" value="${esc(r.triage_note)}" maxlength="500"
+                        placeholder="填寫初審內部備註（供上級管理員複核，自動帶入您的專屬簽名）"
+                        class="hud-input flex-grow h-[44px] px-3.5 text-sm sm:text-base">
+                    <button type="button" onclick="saveTriageNote(${r.id})"
+                        class="h-[44px] px-5 bg-sky-600 hover:bg-sky-500 text-white text-sm sm:text-base font-bold rounded whitespace-nowrap">
+                        儲存初審備註
+                    </button>
+                </div>` : '';
+            const actionsHtml = (r.status === 'pending' && !isTriageViewer) ? `
                 <div class="mt-4 pt-4 border-t border-white/10 grid grid-cols-1 md:grid-cols-3 gap-3">
                     <select id="ap-type-${r.id}" class="hud-input h-[46px] px-3.5 text-sm sm:text-base">
                         <option value="confirmed_cheater">確認作弊者</option>
@@ -450,7 +514,9 @@
                     <div class="text-slate-200 text-base leading-relaxed">${esc(r.description)}</div>
                     <div class="space-y-1 text-sm sm:text-base">${urlsHtml}</div>
                     ${r.reporter_note ? `<div class="text-slate-400 text-sm">舉報人備註：${esc(r.reporter_note)}</div>` : ''}
+                    ${triageBoxHtml}
                     ${r.reviewed_by ? `<div class="text-sky-300 font-mono text-sm">審核操作者：${esc(r.reviewed_by)}</div>` : ''}
+                    ${triageInputHtml}
                     ${actionsHtml}
                 </div>
             `;
@@ -476,6 +542,8 @@
             const dSlash = formatDateSlash(rec.verified_date) || (rec.updated_at ? formatDateSlash(rec.updated_at.slice(0, 10)) : 'N/A');
             const sigName = rec.verifier_name || '管理員';
             const sigMeta = `<div class="${isClean ? 'text-emerald-300' : 'text-red-200'} text-sm sm:text-base font-bold font-mono">${isClean ? '✅ ' : ''}審核簽署：${esc(sigName)} · 已於 ${esc(dSlash)} 完成驗證</div>`;
+            const canEdit = (currentAuthRole === 'owner' || currentAuthRole === 'senior_admin' || (currentAuthRole === 'reviewer' && !isClean));
+            const canDelete = (currentAuthRole === 'owner' || currentAuthRole === 'senior_admin');
             return `
                 <div class="hud-inset p-5 border-l-2 ${borderCls} space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -485,8 +553,8 @@
                             <span class="text-slate-400 font-mono text-sm">${esc(rec.profile_id)}</span>
                         </div>
                         <div class="flex items-center space-x-2">
-                            <button type="button" onclick='prefillEdit(${JSON.stringify(rec)})' class="h-[42px] px-4 bg-[#0C1016] hover:bg-white/10 text-amber-300 rounded border border-white/15 text-sm font-bold">編輯</button>
-                            <button type="button" onclick="deleteVerified('${esc(rec.profile_id)}')" class="h-[42px] px-4 bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-500/50 text-sm font-bold">撤銷</button>
+                            ${canEdit ? `<button type="button" onclick='prefillEdit(${JSON.stringify(rec)})' class="h-[42px] px-4 bg-[#0C1016] hover:bg-white/10 text-amber-300 rounded border border-white/15 text-sm font-bold">編輯</button>` : ''}
+                            ${canDelete ? `<button type="button" onclick="deleteVerified('${esc(rec.profile_id)}')" class="h-[42px] px-4 bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-500/50 text-sm font-bold">撤銷</button>` : ''}
                         </div>
                     </div>
                     ${sigMeta}
@@ -510,6 +578,24 @@
         document.getElementById('mv-urls').value = (rec.evidence_urls || []).join('\n');
         document.getElementById('mv-summary').value = rec.summary || '';
         window.scrollTo({ top: document.getElementById('manual-verified-form').offsetTop - 90, behavior: 'smooth' });
+    }
+
+    async function saveTriageNote(id) {
+        const input = document.getElementById(`triage-note-${id}`);
+        const note = input ? input.value.trim() : '';
+        try {
+            const resp = await fetch(`/api/admin/reports/${id}/triage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ triage_note: note })
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || '儲存初審備註失敗');
+            showToast(data.message, 'success');
+            loadAdminData();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
     }
 
     async function approveReport(id) {
@@ -613,6 +699,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         syncSignatureFields();
+        applyRolePermissionsUI(currentAuthRole);
         if (IS_ADMIN_INIT) loadAdminData();
     });
 </script>

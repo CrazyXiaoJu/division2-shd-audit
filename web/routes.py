@@ -34,6 +34,7 @@ from src.config import (
     get_owner_display_name,
     get_public_base_url,
     get_test_review_key,
+    get_test_review_key_role,
     is_cloud_mode,
 )
 from src.core.alerts import get_owner_alert_notifier
@@ -185,6 +186,19 @@ VALID_RECORD_TYPES = {
     "verified_clean",
 }
 
+VALID_ASSIGNABLE_ROLES = {
+    "senior_admin",
+    "reviewer",
+    "triage_viewer",
+}
+
+ROLE_DISPLAY_LABELS = {
+    "owner": "站長",
+    "senior_admin": "高階管理員",
+    "reviewer": "一般審核員",
+    "triage_viewer": "初審觀察員",
+}
+
 
 class LoginBruteForceGuard:
     """管理員登入防暴力破解：同一 IP 連續失敗 5 次鎖定 15 分鐘 (900 秒)"""
@@ -308,7 +322,7 @@ async def _resolve_auth_identity(request: Request) -> Optional[dict]:
         if admin_key and secrets.compare_digest(provided_header, admin_key):
             return {"role": "owner", "actor": "key:owner", "key_id": None, "signature_name": owner_sig}
         if review_key and secrets.compare_digest(provided_header, review_key):
-            return {"role": "reviewer", "actor": "key:test_review", "key_id": None, "signature_name": "測試審核員"}
+            return {"role": get_test_review_key_role(), "actor": "key:test_review", "key_id": None, "signature_name": "測試審核員"}
         client = get_ubi_client()
         db_key = await client.cache_db.get_active_admin_key_by_hash(_hash_admin_key(provided_header))
         if db_key:
@@ -340,8 +354,8 @@ async def _resolve_auth_identity(request: Request) -> Optional[dict]:
                     "signature_name": rec.get("signature_name") or rec["label"],
                 }
             return None
-        if role == "reviewer" and review_key:
-            return {"role": "reviewer", "actor": "key:test_review", "key_id": None, "signature_name": "測試審核員"}
+        if role in VALID_ASSIGNABLE_ROLES and review_key:
+            return {"role": get_test_review_key_role(), "actor": "key:test_review", "key_id": None, "signature_name": "測試審核員"}
 
     return None
 
@@ -476,6 +490,11 @@ class AdminLoginRequest(BaseModel):
 class AdminKeyCreateRequest(BaseModel):
     label: str
     signature_name: Optional[str] = ""
+    role: str = "reviewer"
+
+
+class ReportTriageRequest(BaseModel):
+    triage_note: str
 
 
 class AlertTestRequest(BaseModel):
@@ -1289,7 +1308,7 @@ async def api_admin_login(request: Request, req: AdminLoginRequest):
             }
         elif review_key and secrets.compare_digest(provided, review_key):
             matched_identity = {
-                "role": "reviewer",
+                "role": get_test_review_key_role(),
                 "actor": "key:test_review",
                 "key_id": None,
                 "signature_name": "測試審核員",
@@ -1329,13 +1348,14 @@ async def api_admin_login(request: Request, req: AdminLoginRequest):
         "exp": int(time.time()) + 86400,
     }
     signed_token = _sign_session_token(session_payload)
-    role_label = "站長 (owner)" if matched_identity["role"] == "owner" else "審核員 (reviewer)"
+    role_label = ROLE_DISPLAY_LABELS.get(matched_identity["role"], matched_identity["role"])
     resp = JSONResponse({
         "status": "ok",
         "role": matched_identity["role"],
+        "role_label": role_label,
         "actor": matched_identity["actor"],
         "signature_name": matched_identity["signature_name"],
-        "message": f"登入成功！目前身分：{role_label} · 簽署：{matched_identity['signature_name']}",
+        "message": f"登入成功！目前身分：{role_label} · {matched_identity['signature_name']}",
     })
     resp.set_cookie(
         key=SESSION_COOKIE_NAME,
@@ -1379,6 +1399,9 @@ async def api_admin_create_key(request: Request, req: AdminKeyCreateRequest):
     sig_name = (req.signature_name or "").strip() or label
     if len(sig_name) > 40:
         raise HTTPException(status_code=400, detail="專屬簽名不可超過 40 字。")
+    role = (req.role or "reviewer").strip().lower()
+    if role not in VALID_ASSIGNABLE_ROLES:
+        raise HTTPException(status_code=400, detail="無效的權限組，僅支援 senior_admin / reviewer / triage_viewer。")
 
     raw_key = f"shd_rev_{secrets.token_urlsafe(24)}"
     key_hash = _hash_admin_key(raw_key)
@@ -1389,12 +1412,13 @@ async def api_admin_create_key(request: Request, req: AdminKeyCreateRequest):
         label=label,
         key_hash=key_hash,
         key_prefix=key_prefix,
-        role="reviewer",
+        role=role,
         signature_name=sig_name,
     )
+    role_cn = ROLE_DISPLAY_LABELS.get(role, role)
     return {
         "status": "ok",
-        "message": f"已建立特定審核金鑰「{label}」（綁定簽名：{sig_name}），明文僅顯示這一次，請立即複製保存！",
+        "message": f"已建立特定金鑰「{label}」（{role_cn} · 簽名：{sig_name}），明文僅顯示這一次，請立即複製保存！",
         "raw_key": raw_key,
         "key": rec,
     }
@@ -1458,12 +1482,39 @@ async def api_admin_list_reports(request: Request, status: Optional[str] = None)
     }
 
 
+@router.post("/api/admin/reports/{report_id}/triage")
+async def api_admin_triage_report(request: Request, report_id: int, req: ReportTriageRequest):
+    """儲存待審舉報之初審內部備註（所有後台角色含 triage_viewer 皆可使用，自動帶入專屬簽名）"""
+    ident = await _require_reviewer_identity(request)
+    note = (req.triage_note or "").strip()
+    if len(note) > 500:
+        raise HTTPException(status_code=400, detail="初審內部備註不可超過 500 字。")
+    client = get_ubi_client()
+    rep = await client.cache_db.get_community_report(report_id)
+    if not rep:
+        raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
+    updated = await client.cache_db.update_community_report_triage(
+        report_id=report_id,
+        triage_note=note,
+        triage_by=ident["signature_name"],
+    )
+    return {
+        "status": "ok",
+        "message": f"已儲存舉報 #{report_id} 的初審內部備註（簽署：{ident['signature_name']}）。",
+        "report": updated,
+    }
+
+
 @router.post("/api/admin/reports/{report_id}/approve")
 async def api_admin_approve_report(request: Request, report_id: int, req: ReportApproveRequest):
-    """核准舉報並自動建檔至 verified_records（記錄操作者）"""
+    """核准舉報並自動建檔至 verified_records（依三級權限組嚴格驗證）"""
     ident = await _require_reviewer_identity(request)
+    if ident["role"] == "triage_viewer":
+        raise HTTPException(status_code=403, detail="初審觀察員僅能唯讀瀏覽與填寫初審備註，無權核准舉報！")
     if req.record_type not in VALID_RECORD_TYPES:
         raise HTTPException(status_code=400, detail="無效的認證分類！")
+    if ident["role"] == "reviewer" and req.record_type == "verified_clean":
+        raise HTTPException(status_code=403, detail="一般審核員無權建立或編輯「人工複核白名單」，請洽高階管理員或站長。")
 
     client = get_ubi_client()
     rep = await client.cache_db.get_community_report(report_id)
@@ -1488,6 +1539,11 @@ async def api_admin_approve_report(request: Request, report_id: int, req: Report
             status_code=400,
             detail="無法自動解析此特工的 Ubisoft Profile ID（可能憑證維護中或 ID 不存在），請手動填入 Profile ID 或先同步憑證後再核准。",
         )
+
+    if ident["role"] == "reviewer":
+        existing_rec = await client.cache_db.get_verified_record_by_profile_id(profile_id)
+        if existing_rec and existing_rec.get("record_type") == "verified_clean":
+            raise HTTPException(status_code=403, detail="一般審核員無權覆寫既有的「人工複核白名單」紀錄！")
 
     evidence_urls = (
         _validate_evidence_urls(req.evidence_urls, require_at_least_one=False)
@@ -1527,8 +1583,10 @@ async def api_admin_approve_report(request: Request, report_id: int, req: Report
 
 @router.post("/api/admin/reports/{report_id}/reject")
 async def api_admin_reject_report(request: Request, report_id: int, req: ReportRejectRequest):
-    """駁回舉報"""
+    """駁回舉報（triage_viewer 無權駁回）"""
     ident = await _require_reviewer_identity(request)
+    if ident["role"] == "triage_viewer":
+        raise HTTPException(status_code=403, detail="初審觀察員僅能唯讀瀏覽與填寫初審備註，無權駁回舉報！")
     client = get_ubi_client()
     rep = await client.cache_db.get_community_report(report_id)
     if not rep:
@@ -1544,10 +1602,14 @@ async def api_admin_reject_report(request: Request, report_id: int, req: ReportR
 
 @router.post("/api/admin/verified")
 async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertRequest):
-    """直接手動建檔或編輯已認證紀錄（含作弊者／同夥／觀察／人工複核白名單）"""
+    """直接手動建檔或編輯已認證紀錄（依三級權限組嚴格驗證）"""
     ident = await _require_reviewer_identity(request)
+    if ident["role"] == "triage_viewer":
+        raise HTTPException(status_code=403, detail="初審觀察員僅能唯讀瀏覽與填寫初審備註，無權手動建檔或編輯名單！")
     if req.record_type not in VALID_RECORD_TYPES:
         raise HTTPException(status_code=400, detail="無效的認證分類！")
+    if ident["role"] == "reviewer" and req.record_type == "verified_clean":
+        raise HTTPException(status_code=403, detail="一般審核員無權建立或編輯「人工複核白名單」，請洽高階管理員或站長。")
 
     username = req.username.strip()
     if not username:
@@ -1582,6 +1644,11 @@ async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertR
             detail="無法自動查詢到此特工的 Profile ID，請確認 ID 拼字或手動填入 Profile ID。",
         )
 
+    if ident["role"] == "reviewer":
+        existing_rec = await client.cache_db.get_verified_record_by_profile_id(profile_id)
+        if existing_rec and existing_rec.get("record_type") == "verified_clean":
+            raise HTTPException(status_code=403, detail="一般審核員無權修改既有的「人工複核白名單」紀錄！")
+
     rec = await client.cache_db.upsert_verified_record(
         profile_id=profile_id,
         current_username=username,
@@ -1599,8 +1666,10 @@ async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertR
 
 @router.delete("/api/admin/verified/{profile_id}")
 async def api_admin_delete_verified(request: Request, profile_id: str):
-    """撤銷並刪除指定 profile_id 之認證紀錄"""
-    await _require_reviewer_identity(request)
+    """撤銷並刪除指定 profile_id 之認證紀錄（僅限 owner 與 senior_admin）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] not in ("owner", "senior_admin"):
+        raise HTTPException(status_code=403, detail="僅站長與高階管理員有權撤銷已認證紀錄！")
     client = get_ubi_client()
     deleted = await client.cache_db.delete_verified_record(profile_id)
     if not deleted:
@@ -1610,8 +1679,10 @@ async def api_admin_delete_verified(request: Request, profile_id: str):
 
 @router.post("/api/admin/verified/refresh-names")
 async def api_admin_refresh_verified_names(request: Request):
-    """一鍵檢查所有已認證名單是否改名，並自動更新 username_history"""
-    await _require_reviewer_identity(request)
+    """一鍵檢查所有已認證名單是否改名，並自動更新 username_history（triage_viewer 無權執行）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] == "triage_viewer":
+        raise HTTPException(status_code=403, detail="初審觀察員無權執行批次改名更新！")
     client = get_ubi_client()
     records = await client.cache_db.list_verified_records()
     if not records:

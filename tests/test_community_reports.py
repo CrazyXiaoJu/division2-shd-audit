@@ -242,10 +242,10 @@ def test_review_key_only_allows_reports_not_weights_or_sync(monkeypatch, tmp_pat
     monkeypatch.setenv("TEST_REVIEW_KEY", "reviewer-only-secret")
 
     with TestClient(app) as tc:
-        # 1. 以 TEST_REVIEW_KEY 登入審核後台 -> 200 (role == reviewer)
+        # 1. 以 TEST_REVIEW_KEY 登入審核後台 -> 200 (預設對應 senior_admin)
         login = tc.post("/api/admin/login", json={"admin_key": "reviewer-only-secret"})
         assert login.status_code == 200
-        assert login.json()["role"] == "reviewer"
+        assert login.json()["role"] == "senior_admin"
 
         # 2. 可正常讀取 /api/admin/reports 並手動建檔與撤銷
         assert tc.get("/api/admin/reports").status_code == 200
@@ -435,7 +435,7 @@ def test_reviewer_bound_signature_cannot_be_spoofed(monkeypatch, tmp_path):
         # 1. 站長發放金鑰：內部備註與專屬簽名不同；另發一組留白簽名驗證自動沿用內部備註
         k1 = tc_owner.post(
             "/api/admin/keys",
-            json={"label": "TiM 試用金鑰", "signature_name": "TiM"},
+            json={"label": "TiM 試用金鑰", "signature_name": "TiM", "role": "senior_admin"},
         )
         assert k1.status_code == 200
         assert k1.json()["key"]["label"] == "TiM 試用金鑰"
@@ -513,3 +513,154 @@ def test_reviewer_bound_signature_cannot_be_spoofed(monkeypatch, tmp_path):
         assert app_res.status_code == 200
         assert app_res.json()["verified_record"]["verifier_name"] == "TiM"
         assert len(app_res.json()["verified_record"]["verified_date"]) == 10
+
+
+def test_three_tier_rbac_boundaries(monkeypatch, tmp_path):
+    """完整驗證三級可指派權限組 (senior_admin / reviewer / triage_viewer) 之所有 API 權限邊界"""
+    _setup_test_env(monkeypatch, tmp_path, admin_key="rbac-owner-key")
+
+    with (
+        TestClient(app) as tc_owner,
+        TestClient(app) as tc_senior,
+        TestClient(app) as tc_reviewer,
+        TestClient(app) as tc_triage,
+    ):
+        assert tc_owner.post("/api/admin/login", json={"admin_key": "rbac-owner-key"}).status_code == 200
+
+        # 發放三組不同權限的金鑰
+        k_senior = tc_owner.post(
+            "/api/admin/keys",
+            json={"label": "高階TiM", "signature_name": "TiM", "role": "senior_admin"},
+        )
+        k_rev = tc_owner.post(
+            "/api/admin/keys",
+            json={"label": "協審心腹A", "signature_name": "心腹A", "role": "reviewer"},
+        )
+        k_tri = tc_owner.post(
+            "/api/admin/keys",
+            json={"label": "志工B", "signature_name": "志工B", "role": "triage_viewer"},
+        )
+        assert k_senior.status_code == 200 and k_senior.json()["key"]["role"] == "senior_admin"
+        assert k_rev.status_code == 200 and k_rev.json()["key"]["role"] == "reviewer"
+        assert k_tri.status_code == 200 and k_tri.json()["key"]["role"] == "triage_viewer"
+
+        assert tc_senior.post("/api/admin/login", json={"admin_key": k_senior.json()["raw_key"]}).status_code == 200
+        assert tc_reviewer.post("/api/admin/login", json={"admin_key": k_rev.json()["raw_key"]}).status_code == 200
+        assert tc_triage.post("/api/admin/login", json={"admin_key": k_tri.json()["raw_key"]}).status_code == 200
+
+        # 建立一筆訪客待審舉報供測試
+        sub = tc_owner.post(
+            "/api/reports",
+            json={
+                "target_username": "RbacTarget01",
+                "platform": "uplay",
+                "category": "實戰外掛（自瞄／改射速／透視）",
+                "evidence_urls": ["https://youtu.be/rbactest01"],
+                "description": "權限測試舉報",
+            },
+            headers={"X-Real-IP": "198.51.100.120"},
+        )
+        assert sub.status_code == 200
+        rep_id = sub.json()["report_id"]
+
+        # === 1. triage_viewer（初審觀察員）===
+        assert tc_triage.get("/api/admin/reports").status_code == 200
+        tri_ok = tc_triage.post(
+            f"/api/admin/reports/{rep_id}/triage",
+            json={"triage_note": "影片 0:20 疑似透視，建議高階複核"},
+        )
+        assert tri_ok.status_code == 200
+        assert tri_ok.json()["report"]["triage_by"] == "志工B"
+        assert "疑似透視" in tri_ok.json()["report"]["triage_note"]
+
+        # triage_viewer 禁止核准、駁回、建檔、刪除、改名更新
+        assert tc_triage.post(
+            f"/api/admin/reports/{rep_id}/approve",
+            json={"record_type": "confirmed_cheater", "profile_id": "t-pid-1"},
+        ).status_code == 403
+        assert tc_triage.post(f"/api/admin/reports/{rep_id}/reject", json={"admin_note": "no"}).status_code == 403
+        assert tc_triage.post(
+            "/api/admin/verified",
+            json={
+                "username": "NoPermAgent",
+                "platform": "uplay",
+                "profile_id": "t-pid-2",
+                "record_type": "confirmed_cheater",
+                "evidence_urls": ["https://imgur.com/a/x"],
+            },
+        ).status_code == 403
+        assert tc_triage.delete("/api/admin/verified/any-pid").status_code == 403
+        assert tc_triage.post("/api/admin/verified/refresh-names").status_code == 403
+
+        # === 2. senior_admin（高階管理員）===
+        # 可建立與編輯白名單，但禁止改權重、管理金鑰、測試告警
+        wl_ok = tc_senior.post(
+            "/api/admin/verified",
+            json={
+                "username": "SeniorWLAgent",
+                "platform": "uplay",
+                "profile_id": "wl-senior-01",
+                "record_type": "verified_clean",
+                "evidence_urls": [],
+                "summary": "高階確認清白",
+            },
+        )
+        assert wl_ok.status_code == 200
+        assert wl_ok.json()["verified_record"]["verifier_name"] == "TiM"
+        assert tc_senior.post("/api/weights", json={"yaml": "tracks: {}"}).status_code == 403
+        assert tc_senior.get("/api/admin/keys").status_code == 403
+        assert tc_senior.post("/api/admin/alerts/test", json={"kind": "both"}).status_code == 403
+
+        # === 3. reviewer（一般審核員）===
+        # 可建檔 confirmed_cheater
+        rev_cheat = tc_reviewer.post(
+            "/api/admin/verified",
+            json={
+                "username": "RevCheatAgent",
+                "platform": "uplay",
+                "profile_id": "rev-cheat-01",
+                "record_type": "confirmed_cheater",
+                "evidence_urls": ["https://imgur.com/a/rc1"],
+                "summary": "心腹建檔",
+            },
+        )
+        assert rev_cheat.status_code == 200
+        assert rev_cheat.json()["verified_record"]["verifier_name"] == "心腹A"
+
+        # 嚴禁建立 verified_clean 白名單 -> 403
+        assert tc_reviewer.post(
+            "/api/admin/verified",
+            json={
+                "username": "IllegalWL",
+                "platform": "uplay",
+                "profile_id": "rev-wl-forbidden",
+                "record_type": "verified_clean",
+                "evidence_urls": [],
+            },
+        ).status_code == 403
+
+        # 嚴禁覆寫既有的 verified_clean 白名單 -> 403
+        assert tc_reviewer.post(
+            "/api/admin/verified",
+            json={
+                "username": "SeniorWLAgent",
+                "platform": "uplay",
+                "profile_id": "wl-senior-01",
+                "record_type": "watchlist",
+                "evidence_urls": [],
+            },
+        ).status_code == 403
+
+        # 嚴禁核准舉報為 verified_clean -> 403
+        assert tc_reviewer.post(
+            f"/api/admin/reports/{rep_id}/approve",
+            json={"record_type": "verified_clean", "profile_id": "rep-wl-forbidden"},
+        ).status_code == 403
+
+        # 嚴禁刪除／撤銷任何已認證紀錄 -> 403
+        assert tc_reviewer.delete("/api/admin/verified/rev-cheat-01").status_code == 403
+        assert tc_reviewer.delete("/api/admin/verified/wl-senior-01").status_code == 403
+
+        # senior_admin 可正常撤銷已認證紀錄 -> 200
+        assert tc_senior.delete("/api/admin/verified/rev-cheat-01").status_code == 200
+        assert tc_senior.delete("/api/admin/verified/wl-senior-01").status_code == 200
