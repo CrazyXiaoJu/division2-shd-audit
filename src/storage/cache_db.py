@@ -55,19 +55,24 @@ class CacheDB:
                 ON player_cache(username_lower, platform)
             """)
 
-            # 3. player_snapshots: 歷史戰績快照（比對數據暴衝）
+            # 3. player_snapshots: 歷史戰績快照（比對老帳號近期區間暴衝，24 小時節流寫入）
             await db.execute("""
                 CREATE TABLE IF NOT EXISTS player_snapshots (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     profile_id TEXT NOT NULL,
                     username TEXT NOT NULL,
                     platform TEXT NOT NULL,
-                    shd_level INTEGER,
-                    total_playtime_hours REAL,
-                    npc_kills INTEGER,
-                    pvp_kills INTEGER,
-                    stats_json TEXT NOT NULL,
-                    recorded_at TEXT NOT NULL
+                    shd_level INTEGER DEFAULT 0,
+                    total_playtime_hours REAL DEFAULT 0,
+                    npc_kills INTEGER DEFAULT 0,
+                    pvp_kills INTEGER DEFAULT 0,
+                    stats_json TEXT NOT NULL DEFAULT '{}',
+                    recorded_at TEXT NOT NULL,
+                    playtime_hours REAL DEFAULT 0,
+                    headshots INTEGER DEFAULT 0,
+                    open_world_xp INTEGER DEFAULT 0,
+                    clan_xp INTEGER DEFAULT 0,
+                    captured_at TEXT DEFAULT ''
                 )
             """)
             await db.execute("""
@@ -169,7 +174,41 @@ class CacheDB:
                 )
             """)
 
+            # 9. admin_audit_logs: 不可竄改之管理員操作稽核日誌 (Append-only，僅允許新增與查詢)
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS admin_audit_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    actor_signature TEXT NOT NULL,
+                    actor_role TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    target_username TEXT DEFAULT '',
+                    target_profile_id TEXT DEFAULT '',
+                    summary TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                )
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_audit_logs_created
+                ON admin_audit_logs(created_at DESC)
+            """)
+
             # 既有資料庫平滑補欄位（向後相容）
+            async with db.execute("PRAGMA table_info(player_snapshots)") as cur:
+                snap_cols = {row[1] for row in await cur.fetchall()}
+            if "playtime_hours" not in snap_cols:
+                await db.execute("ALTER TABLE player_snapshots ADD COLUMN playtime_hours REAL DEFAULT 0")
+            if "headshots" not in snap_cols:
+                await db.execute("ALTER TABLE player_snapshots ADD COLUMN headshots INTEGER DEFAULT 0")
+            if "open_world_xp" not in snap_cols:
+                await db.execute("ALTER TABLE player_snapshots ADD COLUMN open_world_xp INTEGER DEFAULT 0")
+            if "clan_xp" not in snap_cols:
+                await db.execute("ALTER TABLE player_snapshots ADD COLUMN clan_xp INTEGER DEFAULT 0")
+            if "captured_at" not in snap_cols:
+                await db.execute("ALTER TABLE player_snapshots ADD COLUMN captured_at TEXT DEFAULT ''")
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_snapshots_profile_captured
+                ON player_snapshots(profile_id, captured_at)
+            """)
             async with db.execute("PRAGMA table_info(community_reports)") as cur:
                 rep_cols = {row[1] for row in await cur.fetchall()}
             if "reviewed_by" not in rep_cols:
@@ -300,14 +339,14 @@ class CacheDB:
                 return int(row[0]) if row else 0
 
     async def set_cached_player(self, player: PlayerStats) -> None:
-        """寫入玩家查詢快取，並同步寫入歷史快照與更名紀錄"""
+        """寫入玩家查詢快取，並依 24 小時節流條件寫入歷史快照與更名紀錄"""
         await self.init_db()
         now_utc = datetime.now(timezone.utc)
         now_str = now_utc.isoformat()
         platform_str = player.platform.value if isinstance(player.platform, Platform) else str(player.platform)
         stats_json = player.model_dump_json()
 
-        async with aiosqlite.connect(self.db_path) as db:
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
             # 寫入快取表
             await db.execute("""
                 INSERT OR REPLACE INTO player_cache 
@@ -315,22 +354,52 @@ class CacheDB:
                 VALUES (?, ?, ?, ?, ?)
             """, (player.profile_id, player.username.lower(), platform_str, stats_json, now_str))
 
-            # 寫入歷史快照
-            await db.execute("""
-                INSERT INTO player_snapshots 
-                (profile_id, username, platform, shd_level, total_playtime_hours, npc_kills, pvp_kills, stats_json, recorded_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                player.profile_id,
-                player.username,
-                platform_str,
-                player.shd_level,
-                player.total_playtime_hours,
-                player.npc_kills,
-                player.pvp_kills,
-                stats_json,
-                now_str
-            ))
+            # 檢查距離上次快照是否超過 24 小時（尚無快照或 >= 24h 才寫入新快照）
+            should_capture = True
+            async with db.execute(
+                """
+                SELECT COALESCE(NULLIF(captured_at, ''), recorded_at) AS ts
+                FROM player_snapshots
+                WHERE profile_id = ?
+                ORDER BY ts DESC
+                LIMIT 1
+                """,
+                (player.profile_id,),
+            ) as cursor:
+                last_row = await cursor.fetchone()
+                if last_row and last_row[0]:
+                    try:
+                        last_dt = datetime.fromisoformat(last_row[0])
+                        if last_dt.tzinfo is None:
+                            last_dt = last_dt.replace(tzinfo=timezone.utc)
+                        if (now_utc - last_dt) < timedelta(hours=24):
+                            should_capture = False
+                    except Exception:
+                        pass
+
+            if should_capture:
+                await db.execute("""
+                    INSERT INTO player_snapshots (
+                        profile_id, username, platform, shd_level, total_playtime_hours,
+                        npc_kills, pvp_kills, stats_json, recorded_at,
+                        playtime_hours, headshots, open_world_xp, clan_xp, captured_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    player.profile_id,
+                    player.username,
+                    platform_str,
+                    player.shd_level,
+                    player.total_playtime_hours,
+                    player.npc_kills,
+                    player.pvp_kills,
+                    stats_json,
+                    now_str,
+                    player.total_playtime_hours,
+                    player.headshot_hits,
+                    player.xp_ow,
+                    player.clan_xp,
+                    now_str,
+                ))
 
             # 寫入或更新更名紀錄
             await db.execute("""
@@ -341,6 +410,170 @@ class CacheDB:
             """, (player.profile_id, player.username, platform_str, now_str, now_str))
 
             await db.commit()
+
+    async def insert_player_snapshot(
+        self,
+        player: PlayerStats,
+        captured_at: Optional[datetime] = None,
+    ) -> None:
+        """明確寫入一筆玩家歷史快照（供測試或手動補錄使用）"""
+        await self.init_db()
+        ts = (captured_at or datetime.now(timezone.utc))
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        ts_str = ts.isoformat()
+        platform_str = player.platform.value if isinstance(player.platform, Platform) else str(player.platform)
+        stats_json = player.model_dump_json()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            await db.execute("""
+                INSERT INTO player_snapshots (
+                    profile_id, username, platform, shd_level, total_playtime_hours,
+                    npc_kills, pvp_kills, stats_json, recorded_at,
+                    playtime_hours, headshots, open_world_xp, clan_xp, captured_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                player.profile_id,
+                player.username,
+                platform_str,
+                player.shd_level,
+                player.total_playtime_hours,
+                player.npc_kills,
+                player.pvp_kills,
+                stats_json,
+                ts_str,
+                player.total_playtime_hours,
+                player.headshot_hits,
+                player.xp_ow,
+                player.clan_xp,
+                ts_str,
+            ))
+            await db.commit()
+
+    async def compute_snapshot_delta(
+        self,
+        profile_id: str,
+        current_player: Optional[PlayerStats] = None,
+    ) -> Optional[dict]:
+        """
+        計算歷史快照區間增量趨勢（Snapshot Delta）：
+        當該特工有 >= 2 筆快照且比對區間遊玩時數差 >= 1.0 小時時回傳增量統計與近期暴衝警示。
+        """
+        if not profile_id:
+            return None
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT playtime_hours, total_playtime_hours, headshots, npc_kills,
+                       open_world_xp, clan_xp, stats_json,
+                       COALESCE(NULLIF(captured_at, ''), recorded_at) AS ts
+                FROM player_snapshots
+                WHERE profile_id = ?
+                ORDER BY ts DESC
+                LIMIT 60
+                """,
+                (profile_id.strip(),),
+            ) as cursor:
+                rows = await cursor.fetchall()
+
+        if len(rows) < 2:
+            return None
+
+        parsed = []
+        for r in rows:
+            pt = float(r[0] or r[1] or 0.0)
+            hs = int(r[2] or 0)
+            kills = int(r[3] or 0)
+            ow_xp = int(r[4] or 0)
+            cl_xp = int(r[5] or 0)
+            # 若為舊版快照（新欄位為 0），嘗試從 stats_json 補讀 headshots / xp
+            if hs == 0 and r[6]:
+                try:
+                    raw = json.loads(r[6])
+                    hs = int(raw.get("headshot_hits", 0) or 0)
+                    ow_xp = ow_xp or int(raw.get("xp_ow", 0) or 0)
+                    cl_xp = cl_xp or int(raw.get("clan_xp", 0) or 0)
+                except Exception:
+                    pass
+            try:
+                dt = datetime.fromisoformat(r[7])
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+            except Exception:
+                continue
+            parsed.append({
+                "pt": pt,
+                "hs": hs,
+                "kills": kills,
+                "ow_xp": ow_xp,
+                "clan_xp": cl_xp,
+                "dt": dt,
+            })
+
+        if len(parsed) < 2:
+            return None
+
+        latest = parsed[0]
+        # 優先挑選 7–30 天內且 delta_playtime >= 1.0h 的最遠基準點；若無則挑最近一筆 delta_playtime >= 1.0h 的歷史快照
+        baseline = None
+        for cand in parsed[1:]:
+            days_diff = (latest["dt"] - cand["dt"]).total_seconds() / 86400.0
+            delta_pt = latest["pt"] - cand["pt"]
+            if 7.0 <= days_diff <= 30.0 and delta_pt >= 1.0:
+                baseline = cand  # 持續往更早找，落在 7–30 天內最遠者
+        if baseline is None:
+            for cand in parsed[1:]:
+                if (latest["pt"] - cand["pt"]) >= 1.0:
+                    baseline = cand
+                    break
+
+        if baseline is None:
+            return None
+
+        delta_pt = round(latest["pt"] - baseline["pt"], 2)
+        if delta_pt < 1.0:
+            return None
+
+        delta_hs = max(0, latest["hs"] - baseline["hs"])
+        delta_kills = max(0, latest["kills"] - baseline["kills"])
+        delta_ow_xp = max(0, latest["ow_xp"] - baseline["ow_xp"])
+        delta_clan_xp = max(0, latest["clan_xp"] - baseline["clan_xp"])
+
+        hs_ph = round(delta_hs / delta_pt, 1)
+        kills_ph = round(delta_kills / delta_pt, 1)
+        ow_xp_ph = round(delta_ow_xp / delta_pt, 0)
+        clan_xp_ph = round(delta_clan_xp / delta_pt, 0)
+
+        lifetime_hs_ph = (
+            float(current_player.headshots_per_hour)
+            if current_player is not None
+            else (latest["hs"] / latest["pt"] if latest["pt"] > 0 else 0.0)
+        )
+        is_recent_spike = (hs_ph >= 1000.0) and (lifetime_hs_ph < 1000.0)
+        spike_warning = (
+            f"[近期暴衝警示] 該特工全生涯平均看似正常，但近期區間時均爆頭飆升至 {hs_ph:,.1f} 次/小時，疑似老號近期開掛或找代刷"
+            if is_recent_spike
+            else ""
+        )
+
+        tw_tz = timezone(timedelta(hours=8))
+        return {
+            "snapshot_count": len(parsed),
+            "from_date": baseline["dt"].astimezone(tw_tz).strftime("%Y/%m/%d"),
+            "to_date": latest["dt"].astimezone(tw_tz).strftime("%Y/%m/%d"),
+            "from_iso": baseline["dt"].isoformat(),
+            "to_iso": latest["dt"].isoformat(),
+            "delta_playtime_hours": delta_pt,
+            "delta_headshots": delta_hs,
+            "delta_npc_kills": delta_kills,
+            "delta_headshots_per_hour": hs_ph,
+            "delta_npc_kills_per_hour": kills_ph,
+            "delta_open_world_xp_per_hour": ow_xp_ph,
+            "delta_clan_xp_per_hour": clan_xp_ph,
+            "lifetime_headshots_per_hour": round(lifetime_hs_ph, 1),
+            "is_recent_spike": is_recent_spike,
+            "spike_warning": spike_warning,
+        }
 
     # ==========================================
     # 3. 曾用名歷史追蹤
@@ -615,6 +848,41 @@ class CacheDB:
             )
             await db.commit()
         return await self.get_community_report(report_id)
+
+    async def find_matching_pending_reports(
+        self,
+        profile_id: str,
+        target_username: str,
+        platform: Optional[str] = None,
+    ) -> List[dict]:
+        """查詢同目標（依 profile_id 或不分大小寫 target_username）之所有待審舉報"""
+        await self.init_db()
+        clean_pid = (profile_id or "").strip()
+        clean_name = (target_username or "").strip().lower()
+        clean_plat = (platform or "").strip().lower()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT id, target_username, platform, profile_id, category,
+                       evidence_urls, description, reporter_note, reporter_ip_hash,
+                       status, created_at, reviewed_at, admin_note, reviewed_by,
+                       triage_note, triage_by
+                FROM community_reports
+                WHERE status = 'pending'
+                ORDER BY created_at DESC
+                """
+            ) as cursor:
+                rows = await cursor.fetchall()
+        matched: List[dict] = []
+        for r in rows:
+            rep = self._row_to_report_dict(r)
+            if clean_pid and rep["profile_id"] and rep["profile_id"].strip() == clean_pid:
+                matched.append(rep)
+                continue
+            if clean_name and rep["target_username"].strip().lower() == clean_name:
+                if not clean_plat or rep["platform"].strip().lower() == clean_plat:
+                    matched.append(rep)
+        return matched
 
     # ==========================================
     # 6. 人工認證作弊紀錄與歷史名稱追蹤 (verified_records)
@@ -968,4 +1236,86 @@ class CacheDB:
             )
             await db.commit()
             return cursor.rowcount > 0
+
+    # ==========================================
+    # 8. 不可竄改之管理員操作稽核日誌 (admin_audit_logs, Append-only)
+    # ==========================================
+    async def append_admin_audit_log(
+        self,
+        actor_signature: str,
+        actor_role: str,
+        action: str,
+        target_username: str = "",
+        target_profile_id: str = "",
+        summary: str = "",
+    ) -> int:
+        """寫入一筆不可竄改之管理員操作稽核日誌（Append-only，絕不提供修改或刪除）"""
+        await self.init_db()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            cursor = await db.execute(
+                """
+                INSERT INTO admin_audit_logs (
+                    actor_signature, actor_role, action,
+                    target_username, target_profile_id, summary, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    (actor_signature or "未知").strip(),
+                    (actor_role or "unknown").strip(),
+                    (action or "unknown").strip(),
+                    (target_username or "").strip(),
+                    (target_profile_id or "").strip(),
+                    (summary or "").strip(),
+                    now_iso,
+                ),
+            )
+            log_id = int(cursor.lastrowid)
+            await db.commit()
+            return log_id
+
+    async def list_admin_audit_logs(
+        self,
+        actor_signature: Optional[str] = None,
+        action: Optional[str] = None,
+        limit: int = 200,
+    ) -> List[dict]:
+        """查詢管理員操作稽核日誌（支援依操作者簽名與動作類型篩選）"""
+        await self.init_db()
+        clauses = []
+        params: list = []
+        if actor_signature and actor_signature.strip():
+            clauses.append("actor_signature LIKE ?")
+            params.append(f"%{actor_signature.strip()}%")
+        if action and action.strip():
+            clauses.append("action = ?")
+            params.append(action.strip())
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(max(1, min(int(limit), 500)))
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                f"""
+                SELECT id, actor_signature, actor_role, action,
+                       target_username, target_profile_id, summary, created_at
+                FROM admin_audit_logs
+                {where_sql}
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                tuple(params),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [
+            {
+                "id": r[0],
+                "actor_signature": r[1],
+                "actor_role": r[2],
+                "action": r[3],
+                "target_username": r[4] or "",
+                "target_profile_id": r[5] or "",
+                "summary": r[6] or "",
+                "created_at": r[7],
+            }
+            for r in rows
+        ]
 

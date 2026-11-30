@@ -75,3 +75,24 @@ if [ -n "${OCI_BACKUP_PAR_URL}" ]; then
 else
     log "[INFO] 未設定 OCI_BACKUP_PAR_URL，僅保留本機 14 天輪替備份。"
 fi
+
+# 5. 自動瘦身：清理超過 30 天的舊 query_logs（若資料表存在）並執行 PRAGMA optimize;
+PYTHON_BIN="${APP_DIR}/.venv/bin/python"
+[ -x "${PYTHON_BIN}" ] || PYTHON_BIN="python3"
+SLIM_OUT="$("${PYTHON_BIN}" -c "
+import sqlite3, sys
+from datetime import datetime, timezone, timedelta
+conn = sqlite3.connect(sys.argv[1], timeout=10)
+cur = conn.cursor()
+cur.execute(\"SELECT name FROM sqlite_master WHERE type='table' AND name='query_logs'\")
+deleted = 0
+if cur.fetchone():
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    cur.execute('DELETE FROM query_logs WHERE created_at < ?', (cutoff,))
+    deleted = cur.rowcount
+    conn.commit()
+cur.execute('PRAGMA optimize;')
+conn.close()
+print(f'deleted_query_logs={deleted}')
+" "${DB_FILE}" 2>&1 || true)"
+log "[INFO] 資料庫維護瘦身完成 (${SLIM_OUT})"

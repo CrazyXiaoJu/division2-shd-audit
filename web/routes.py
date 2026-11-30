@@ -521,6 +521,7 @@ class ReportApproveRequest(BaseModel):
 
 class ReportRejectRequest(BaseModel):
     admin_note: Optional[str] = ""
+    reject_group: bool = False
 
 
 class VerifiedRecordUpsertRequest(BaseModel):
@@ -837,6 +838,12 @@ async def _execute_single_audit(
         report_data["verified_record"] = verified_record
         if matched_via_old_name:
             report_data["matched_via_old_name"] = matched_via_old_name
+        try:
+            report_data["snapshot_delta"] = await client.cache_db.compute_snapshot_delta(
+                player_stats.profile_id, player_stats
+            )
+        except Exception:
+            report_data["snapshot_delta"] = None
         report_data["raw_api_data"] = player_stats.raw_data or {}
         report_data["field_mappings"] = {
             "pve_playtime_hours": {"name": "PvE 遊玩時數", "source": "timeplayed / pve_time", "mapped_to": "軌道 2 (擊殺速率時數母數)"},
@@ -1201,6 +1208,15 @@ async def api_update_weights(request: Request, req: WeightsUpdateRequest):
 
         scorer = get_scorer()
         scorer.update_weights(parsed_yaml)
+        try:
+            await get_ubi_client().cache_db.append_admin_audit_log(
+                actor_signature=get_owner_display_name(),
+                actor_role="owner",
+                action="update_weights",
+                summary="透過後台更新並熱重載 config/weights.yaml 權重設定",
+            )
+        except Exception:
+            pass
         logger.info("weights.yaml 已透過 Web 介面成功更新並熱重載。")
         return {"status": "ok", "message": "權重已更新並即時套用！"}
 
@@ -1416,6 +1432,13 @@ async def api_admin_create_key(request: Request, req: AdminKeyCreateRequest):
         signature_name=sig_name,
     )
     role_cn = ROLE_DISPLAY_LABELS.get(role, role)
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=get_owner_display_name(),
+        actor_role="owner",
+        action="create_key",
+        target_username=sig_name,
+        summary=f"發放專屬金鑰「{label}」（權限組：{role_cn}，專屬簽名：{sig_name}，前綴：{key_prefix}...）",
+    )
     return {
         "status": "ok",
         "message": f"已建立特定金鑰「{label}」（{role_cn} · 簽名：{sig_name}），明文僅顯示這一次，請立即複製保存！",
@@ -1430,10 +1453,39 @@ async def api_admin_revoke_key(request: Request, key_id: int):
     """站長專屬：立即停用並撤銷指定特定金鑰"""
     _require_owner(request)
     client = get_ubi_client()
+    key_info = await client.cache_db.get_admin_key_by_id(key_id)
     revoked = await client.cache_db.revoke_admin_key(key_id)
     if not revoked:
         raise HTTPException(status_code=404, detail="找不到指定的金鑰紀錄。")
+    key_desc = f"「{key_info['label']}」（簽名：{key_info['signature_name']}）" if key_info else f"#{key_id}"
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=get_owner_display_name(),
+        actor_role="owner",
+        action="revoke_key",
+        target_username=key_info["signature_name"] if key_info else "",
+        summary=f"停用並撤銷專屬金鑰 {key_desc}",
+    )
     return {"status": "ok", "message": f"已立即停用並撤銷金鑰 #{key_id}。"}
+
+
+@router.get("/api/admin/audit-logs")
+async def api_admin_list_audit_logs(
+    request: Request,
+    actor_signature: Optional[str] = None,
+    action: Optional[str] = None,
+    limit: int = 200,
+):
+    """查詢不可竄改之管理員操作稽核日誌（僅開放 owner 與 senior_admin，其餘回傳 403）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] not in ("owner", "senior_admin"):
+        raise HTTPException(status_code=403, detail="僅站長與高階管理員有權查閱團隊操作稽核日誌！")
+    client = get_ubi_client()
+    logs = await client.cache_db.list_admin_audit_logs(
+        actor_signature=actor_signature,
+        action=action,
+        limit=limit,
+    )
+    return {"logs": logs, "count": len(logs)}
 
 
 @router.post("/api/admin/alerts/test")
@@ -1498,6 +1550,14 @@ async def api_admin_triage_report(request: Request, report_id: int, req: ReportT
         triage_note=note,
         triage_by=ident["signature_name"],
     )
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="add_triage_note",
+        target_username=rep["target_username"],
+        target_profile_id=rep.get("profile_id", ""),
+        summary=f"於舉報 #{report_id} 寫入初審備註：{note[:120]}",
+    )
     return {
         "status": "ok",
         "message": f"已儲存舉報 #{report_id} 的初審內部備註（簽署：{ident['signature_name']}）。",
@@ -1545,11 +1605,23 @@ async def api_admin_approve_report(request: Request, report_id: int, req: Report
         if existing_rec and existing_rec.get("record_type") == "verified_clean":
             raise HTTPException(status_code=403, detail="一般審核員無權覆寫既有的「人工複核白名單」紀錄！")
 
-    evidence_urls = (
-        _validate_evidence_urls(req.evidence_urls, require_at_least_one=False)
-        if req.evidence_urls is not None
-        else rep["evidence_urls"]
+    # 自動找出同目標之所有 pending 舉報並合併去重佐證網址
+    group_pending = await client.cache_db.find_matching_pending_reports(
+        profile_id=profile_id,
+        target_username=target_username,
+        platform=platform_str,
     )
+    if not any(item["id"] == report_id for item in group_pending):
+        group_pending.insert(0, rep)
+
+    combined_urls: List[str] = []
+    if req.evidence_urls is not None:
+        combined_urls.extend(_validate_evidence_urls(req.evidence_urls, require_at_least_one=False))
+    for item in group_pending:
+        for u in item.get("evidence_urls") or []:
+            if u not in combined_urls:
+                combined_urls.append(u)
+
     summary = (req.summary or "").strip() or rep["description"]
     verified_date = _resolve_verified_date(req.verified_date)
     verifier_name = ident["signature_name"]
@@ -1559,31 +1631,49 @@ async def api_admin_approve_report(request: Request, report_id: int, req: Report
         current_username=target_username,
         platform=platform_str,
         record_type=req.record_type,
-        evidence_urls=evidence_urls,
+        evidence_urls=combined_urls,
         summary=summary,
         merge_evidence=True,
         updated_by=ident["actor"],
         verifier_name=verifier_name,
         verified_date=verified_date,
     )
-    updated_rep = await client.cache_db.update_community_report_status(
-        report_id=report_id,
-        status="approved",
-        admin_note=(req.admin_note or "").strip(),
-        profile_id=profile_id,
-        reviewed_by=ident["actor"],
+    merged_ids: List[int] = []
+    updated_rep = None
+    for item in group_pending:
+        res_item = await client.cache_db.update_community_report_status(
+            report_id=item["id"],
+            status="approved",
+            admin_note=(req.admin_note or "").strip(),
+            profile_id=profile_id,
+            reviewed_by=ident["actor"],
+        )
+        merged_ids.append(item["id"])
+        if item["id"] == report_id:
+            updated_rep = res_item
+
+    merge_note = f"（合併同目標 {len(merged_ids)} 筆舉報，共 {len(combined_urls)} 筆佐證）" if len(merged_ids) > 1 else ""
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="approve_report",
+        target_username=target_username,
+        target_profile_id=profile_id,
+        summary=f"核准舉報 #{report_id}{merge_note}，分類：{req.record_type}，備註：{summary[:100]}",
     )
     return {
         "status": "ok",
-        "message": f"已核准舉報 #{report_id} 並完成社群認證建檔！",
+        "message": f"已核准舉報 #{report_id}{merge_note}並完成社群認證建檔！",
         "report": updated_rep,
         "verified_record": verified_rec,
+        "merged_report_ids": merged_ids,
+        "merged_count": len(merged_ids),
     }
 
 
 @router.post("/api/admin/reports/{report_id}/reject")
 async def api_admin_reject_report(request: Request, report_id: int, req: ReportRejectRequest):
-    """駁回舉報（triage_viewer 無權駁回）"""
+    """駁回舉報（triage_viewer 無權駁回；支援 reject_group=True 一鍵駁回同目標全部待審舉報）"""
     ident = await _require_reviewer_identity(request)
     if ident["role"] == "triage_viewer":
         raise HTTPException(status_code=403, detail="初審觀察員僅能唯讀瀏覽與填寫初審備註，無權駁回舉報！")
@@ -1591,13 +1681,47 @@ async def api_admin_reject_report(request: Request, report_id: int, req: ReportR
     rep = await client.cache_db.get_community_report(report_id)
     if not rep:
         raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
-    updated_rep = await client.cache_db.update_community_report_status(
-        report_id=report_id,
-        status="rejected",
-        admin_note=(req.admin_note or "").strip(),
-        reviewed_by=ident["actor"],
+
+    targets = [rep]
+    if req.reject_group:
+        group_pending = await client.cache_db.find_matching_pending_reports(
+            profile_id=rep.get("profile_id", ""),
+            target_username=rep["target_username"],
+            platform=rep["platform"],
+        )
+        if group_pending:
+            targets = group_pending
+            if not any(item["id"] == report_id for item in targets):
+                targets.insert(0, rep)
+
+    rejected_ids: List[int] = []
+    updated_rep = None
+    for item in targets:
+        res_item = await client.cache_db.update_community_report_status(
+            report_id=item["id"],
+            status="rejected",
+            admin_note=(req.admin_note or "").strip(),
+            reviewed_by=ident["actor"],
+        )
+        rejected_ids.append(item["id"])
+        if item["id"] == report_id:
+            updated_rep = res_item
+
+    grp_txt = f"（同目標共 {len(rejected_ids)} 筆一併駁回）" if len(rejected_ids) > 1 else ""
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="reject_report",
+        target_username=rep["target_username"],
+        target_profile_id=rep.get("profile_id", ""),
+        summary=f"駁回舉報 #{report_id}{grp_txt}" + (f"：{req.admin_note.strip()[:100]}" if req.admin_note and req.admin_note.strip() else ""),
     )
-    return {"status": "ok", "message": f"已駁回舉報 #{report_id}。", "report": updated_rep}
+    return {
+        "status": "ok",
+        "message": f"已駁回舉報 #{report_id}{grp_txt}。",
+        "report": updated_rep,
+        "rejected_report_ids": rejected_ids,
+    }
 
 
 @router.post("/api/admin/verified")
@@ -1661,6 +1785,14 @@ async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertR
         verifier_name=verifier_name,
         verified_date=verified_date,
     )
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="upsert_record",
+        target_username=rec["current_username"],
+        target_profile_id=profile_id,
+        summary=f"手動建檔／編輯分類：{req.record_type}，日期：{verified_date}" + (f"，備註：{rec['summary'][:100]}" if rec["summary"] else ""),
+    )
     return {"status": "ok", "message": f"已儲存 {rec['current_username']} 的社群認證紀錄！", "verified_record": rec}
 
 
@@ -1671,9 +1803,18 @@ async def api_admin_delete_verified(request: Request, profile_id: str):
     if ident["role"] not in ("owner", "senior_admin"):
         raise HTTPException(status_code=403, detail="僅站長與高階管理員有權撤銷已認證紀錄！")
     client = get_ubi_client()
+    existing = await client.cache_db.get_verified_record_by_profile_id(profile_id)
     deleted = await client.cache_db.delete_verified_record(profile_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="找不到對應的認證紀錄。")
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="revoke_record",
+        target_username=existing["current_username"] if existing else "",
+        target_profile_id=profile_id,
+        summary=f"撤銷已認證紀錄（原分類：{existing['record_type']}）" if existing else f"撤銷認證紀錄 {profile_id}",
+    )
     return {"status": "ok", "message": "已撤銷並移除該筆社群認證紀錄。"}
 
 

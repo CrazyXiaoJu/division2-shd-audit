@@ -91,6 +91,11 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            <button type="button" id="btn-compare-1v1" onclick="openCompareModal()" disabled
+                class="px-4 py-2 bg-[#0C1016] text-slate-400 border border-white/15 rounded text-sm font-bold transition flex items-center space-x-2 whitespace-nowrap cursor-not-allowed">
+                <i class="fa-solid fa-scale-balanced"></i>
+                <span id="compare-1v1-label">⚖️ 1v1 並排對照 (0/2)</span>
+            </button>
             <button type="button" id="btn-retry-failed" onclick="retryFailedTargets()"
                 class="hidden px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] rounded text-sm font-black transition flex items-center space-x-2 whitespace-nowrap">
                 <i class="fa-solid fa-arrows-rotate"></i>
@@ -110,6 +115,7 @@
             <table id="batch-table" class="w-full text-sm sm:text-base text-left tabular-nums">
                 <thead class="bg-[#0C1016] text-slate-300 font-mono text-sm border-b border-white/10 select-none whitespace-nowrap">
                     <tr>
+                        <th class="px-3 py-3.5 text-center w-11" title="勾選 2 位特工進行 1v1 對照">對照</th>
                         <th class="sticky left-0 z-10 bg-[#0C1016] px-4 py-3.5 cursor-pointer hover:text-white border-r border-white/10" onclick="sortTable(0)">Player <i class="fa-solid fa-sort ml-1"></i></th>
                         <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(1)">Playtime <i class="fa-solid fa-sort ml-1"></i></th>
                         <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(2)">NPC Kills <i class="fa-solid fa-sort ml-1"></i></th>
@@ -125,13 +131,32 @@
                 </thead>
                 <tbody id="batch-tbody" class="divide-y divide-white/5 text-slate-200">
                     <tr id="empty-row">
-                        <td colspan="11" class="text-center py-12 text-slate-400 font-mono text-sm">
+                        <td colspan="12" class="text-center py-12 text-slate-400 font-mono text-sm">
                             尚無掃描數據，請在上方欄位輸入或貼上特工 ID 後點擊「開始批次掃描」
                         </td>
                     </tr>
                 </tbody>
             </table>
         </div>
+    </div>
+</div>
+
+<!-- 1v1 並排對照截圖視窗（適合直接截圖貼進 Discord） -->
+<div id="compare-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this) closeCompareModal()">
+    <div class="w-full max-w-4xl hud-panel p-6 sm:p-7 space-y-5 bg-[#0D1117] border border-[#FF6B00]/50 shadow-2xl">
+        <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+            <div class="flex items-center space-x-2.5">
+                <img src="/static/shd-phoenix.png" alt="SHD" class="w-7 h-7 object-contain">
+                <div>
+                    <h3 class="text-xl font-black text-white tracking-wide">SHD-Audit｜1v1 特工戰績並排對照</h3>
+                    <p class="text-xs font-mono text-slate-400">https://shd-audit1.com · 專為 Discord 社群討論截圖優化</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeCompareModal()" class="w-9 h-9 rounded bg-[#0C1016] hover:bg-white/10 text-slate-300 hover:text-white border border-white/15 flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+        <div id="compare-modal-body" class="space-y-4"></div>
     </div>
 </div>
 {% endblock %}
@@ -142,8 +167,117 @@
     const MAX_SLOTS = Math.min(15, {{ batch_max_ids | default(15) }});
     const DEFAULT_SLOTS = 3;
     let batchResults = [];
+    let selectedCompareKeys = new Set();
     let isScanning = false;
     let lastPlatform = 'uplay';
+
+    function getCompareKey(item) {
+        if (!item || !item.success || !item.data || !item.data.player) return '';
+        const p = item.data.player;
+        return `${(p.profile_id || p.username).toLowerCase()}::${(p.platform || 'uplay').toLowerCase()}`;
+    }
+
+    function updateCompareButton() {
+        const btn = document.getElementById('btn-compare-1v1');
+        const label = document.getElementById('compare-1v1-label');
+        if (!btn || !label) return;
+        const n = selectedCompareKeys.size;
+        label.textContent = `⚖️ 1v1 並排對照 (${n}/2)`;
+        if (n === 2) {
+            btn.disabled = false;
+            btn.className = 'px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] rounded text-sm font-black transition flex items-center space-x-2 whitespace-nowrap cursor-pointer';
+        } else {
+            btn.disabled = true;
+            btn.className = 'px-4 py-2 bg-[#0C1016] text-slate-400 border border-white/15 rounded text-sm font-bold transition flex items-center space-x-2 whitespace-nowrap cursor-not-allowed';
+        }
+    }
+
+    function toggleCompareSelect(key, checkboxEl) {
+        if (checkboxEl.checked) {
+            if (selectedCompareKeys.size >= 2) {
+                checkboxEl.checked = false;
+                showToast('1v1 並排對照最多只能勾選 2 位特工', 'info');
+                return;
+            }
+            selectedCompareKeys.add(key);
+        } else {
+            selectedCompareKeys.delete(key);
+        }
+        updateCompareButton();
+    }
+
+    function closeCompareModal() {
+        document.getElementById('compare-modal').classList.add('hidden');
+    }
+
+    function openCompareModal() {
+        const chosen = batchResults.filter(item => item.success && selectedCompareKeys.has(getCompareKey(item)));
+        if (chosen.length !== 2) {
+            showToast('請先勾選剛好 2 位掃描成功的特工', 'info');
+            return;
+        }
+        const [a, b] = chosen.map(x => x.data);
+        const renderHeader = (d) => {
+            const p = d.player;
+            const sc = d.scoring || { total_score: 0, risk_level: 'CLEAN' };
+            const avatarUrl = p.avatar_url || (p.profile_id ? `https://ubisoft-avatars.akamaized.net/${p.profile_id}/default_256_256.png` : '');
+            const riskColor = sc.risk_level === 'HIGH_RISK' ? 'text-red-400' : (sc.risk_level === 'SUSPICIOUS' ? 'text-[#FF6B00]' : (sc.risk_level === 'WATCHLIST' ? 'text-amber-400' : 'text-emerald-400'));
+            let vrBadge = '<span class="text-xs font-mono text-slate-500">無社群認證紀錄</span>';
+            if (d.verified_record) {
+                const vr = d.verified_record;
+                const dSlash = String(vr.verified_date || (vr.updated_at || '').slice(0, 10)).replace(/-/g, '/');
+                const signer = vr.verifier_name || '管理員';
+                if (vr.record_type === 'verified_clean') {
+                    vrBadge = `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold bg-emerald-600/90 text-white">✅ 白名單（${escHtml(signer)} · ${escHtml(dSlash)}）</span>`;
+                } else {
+                    const map = { confirmed_cheater: '🔴 確認作弊者', cheater_companion: '🟠 確認外掛同夥', watchlist: '🟡 社群觀察名單' };
+                    vrBadge = `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold bg-red-600 text-white">${map[vr.record_type] || vr.record_type}（${escHtml(signer)}）</span>`;
+                }
+            }
+            return `
+                <div class="hud-inset p-4 space-y-2.5">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-12 h-12 rounded overflow-hidden bg-[#0C1016] border border-white/15 flex-shrink-0 flex items-center justify-center">
+                            ${avatarUrl ? `<img src="${avatarUrl}" class="w-full h-full object-cover" onerror="this.style.display='none'">` : '<i class="fa-solid fa-user-secret text-slate-500"></i>'}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-lg font-black text-white font-agent-id truncate">${escHtml(p.username)}</div>
+                            <div class="text-xs font-mono text-slate-400 uppercase">${escHtml(p.platform)} · ${(p.total_playtime_hours || 0).toFixed(1)}h</div>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline justify-between pt-1 border-t border-white/10">
+                        <span class="text-xs font-mono text-slate-400">綜合風險分</span>
+                        <span class="text-2xl font-black font-mono ${riskColor}">${sc.total_score.toFixed(1)} <span class="text-xs text-slate-500">/ 100 (${sc.risk_level})</span></span>
+                    </div>
+                    <div>${vrBadge}</div>
+                </div>
+            `;
+        };
+        const metrics = [
+            ['每小時爆頭數', `${(a.player.headshots_per_hour || 0).toFixed(1)} /h`, `${(b.player.headshots_per_hour || 0).toFixed(1)} /h`, (a.player.headshots_per_hour || 0), (b.player.headshots_per_hour || 0)],
+            ['真實爆頭命中率', `${(a.player.real_hs_hit_rate || 0).toFixed(2)}%`, `${(b.player.real_hs_hit_rate || 0).toFixed(2)}%`, (a.player.real_hs_hit_rate || 0), (b.player.real_hs_hit_rate || 0)],
+            ['每小時 NPC 擊殺', `${(a.player.kills_per_hour || 0).toFixed(1)} /h`, `${(b.player.kills_per_hour || 0).toFixed(1)} /h`, (a.player.kills_per_hour || 0), (b.player.kills_per_hour || 0)],
+            ['開放世界 XP 速率', `${Math.round(a.player.xp_per_hour || 0).toLocaleString()} /h`, `${Math.round(b.player.xp_per_hour || 0).toLocaleString()} /h`, (a.player.xp_per_hour || 0), (b.player.xp_per_hour || 0)],
+            ['戰隊 XP 速率', `${Math.round(a.player.clan_xp_per_hour || 0).toLocaleString()} /h`, `${Math.round(b.player.clan_xp_per_hour || 0).toLocaleString()} /h`, (a.player.clan_xp_per_hour || 0), (b.player.clan_xp_per_hour || 0)],
+            ['總遊玩時數 / 暗區', `${(a.player.total_playtime_hours || 0).toFixed(1)}h / ${(a.player.dz_playtime_hours || 0).toFixed(1)}h`, `${(b.player.total_playtime_hours || 0).toFixed(1)}h / ${(b.player.dz_playtime_hours || 0).toFixed(1)}h`, 0, 0],
+        ];
+        const rowsHtml = metrics.map(([label, va, vb, na, nb]) => `
+            <div class="grid grid-cols-12 items-center py-2.5 px-3 border-b border-white/5 last:border-0 font-mono text-sm sm:text-base tabular-nums">
+                <div class="col-span-4 text-right pr-3 font-bold ${na > nb && na > 0 ? 'text-[#FF6B00]' : 'text-slate-100'}">${va}</div>
+                <div class="col-span-4 text-center text-xs sm:text-sm text-slate-400 font-sans">${label}</div>
+                <div class="col-span-4 text-left pl-3 font-bold ${nb > na && nb > 0 ? 'text-[#FF6B00]' : 'text-slate-100'}">${vb}</div>
+            </div>
+        `).join('');
+
+        document.getElementById('compare-modal-body').innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                ${renderHeader(a)}
+                ${renderHeader(b)}
+            </div>
+            <div class="hud-inset overflow-hidden">${rowsHtml}</div>
+        `;
+        document.getElementById('compare-modal').classList.remove('hidden');
+    }
 
     function escHtml(str) {
         return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
@@ -340,6 +474,8 @@
         lastPlatform = document.getElementById('batch-platform').value;
         isScanning = true;
         batchResults = [];
+        selectedCompareKeys.clear();
+        updateCompareButton();
         updateRetryButton();
 
         const startBtn = document.getElementById('btn-start-batch');
@@ -435,6 +571,7 @@
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-white/[0.03] font-mono";
                 tr.innerHTML = `
+                    <td class="px-3 py-3.5 text-center text-slate-600">—</td>
                     <td class="sticky left-0 z-10 bg-[#11161D] px-4 py-3.5 font-bold font-agent-id border-r border-white/10 whitespace-nowrap ${isNotFound ? 'text-slate-400' : 'text-amber-300'}">${escHtml(item.username)}</td>
                     <td colspan="9" class="px-4 py-3.5">${badgeHtml}</td>
                     <td class="px-4 py-3.5 text-right text-slate-500 font-bold">N/A</td>
@@ -490,9 +627,15 @@
                 ? `<span class="relative inline-flex w-7 h-7 rounded overflow-hidden bg-[#0C1016] border border-white/15 flex-shrink-0 items-center justify-center"><img src="${avatarUrl}" alt="" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');"><i class="fa-solid fa-user-secret text-xs text-slate-500 hidden"></i></span>`
                 : `<span class="inline-flex w-7 h-7 rounded bg-[#0C1016] border border-white/15 flex-shrink-0 items-center justify-center"><i class="fa-solid fa-user-secret text-xs text-slate-500"></i></span>`;
 
+            const cmpKey = getCompareKey(item);
+            const isChecked = selectedCompareKeys.has(cmpKey);
             const tr = document.createElement('tr');
             tr.className = "hover:bg-white/[0.03] font-mono transition whitespace-nowrap";
             tr.innerHTML = `
+                <td class="px-3 py-3.5 text-center">
+                    <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleCompareSelect('${escHtml(cmpKey)}', this)"
+                        class="w-4 h-4 rounded bg-[#0C1016] border-white/25 text-[#FF6B00] focus:ring-0 cursor-pointer">
+                </td>
                 <td class="sticky left-0 z-10 bg-[#11161D] px-4 py-3.5 font-bold text-white border-r border-white/10">
                     <a href="/?u=${encodeURIComponent(p.username)}&p=${p.platform}" class="hover:text-[#FF6B00] hover:underline flex items-center space-x-2">
                         ${avatarHtml}

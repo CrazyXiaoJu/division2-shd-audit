@@ -221,6 +221,36 @@
             </div>
         </div>
 
+        <!-- 近期區間增量趨勢卡片（Snapshot Delta：累積 >= 2 筆快照且時數差 >= 1.0h 時自動顯示） -->
+        <div id="snapshot-delta-card" class="hidden hud-panel p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                <div class="flex items-center space-x-2.5">
+                    <i class="fa-solid fa-chart-line text-[#FF6B00] text-lg"></i>
+                    <h3 class="text-lg font-black text-white">📈 近期區間增量趨勢</h3>
+                </div>
+                <span id="delta-range-label" class="text-sm font-mono text-slate-300 tabular-nums"></span>
+            </div>
+            <div id="delta-spike-alert" class="hidden px-4 py-3.5 rounded border border-orange-500/80 bg-orange-950/45 text-orange-100 text-sm sm:text-base font-bold leading-relaxed flex items-start space-x-3">
+                <i class="fa-solid fa-fire text-orange-400 text-lg mt-0.5 flex-shrink-0"></i>
+                <span id="delta-spike-text"></span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono tabular-nums">
+                <div class="hud-inset p-4 space-y-1">
+                    <div class="text-sm text-slate-400">區間新增時數</div>
+                    <div id="delta-playtime-val" class="text-2xl font-black text-white">+0.0h</div>
+                </div>
+                <div class="hud-inset p-4 space-y-1">
+                    <div class="text-sm text-slate-400">區間時均爆頭</div>
+                    <div id="delta-hs-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
+                </div>
+                <div class="hud-inset p-4 space-y-1">
+                    <div class="text-sm text-slate-400">區間時均 NPC 擊殺</div>
+                    <div id="delta-kills-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
+                </div>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-400">※ 本區間增量僅作為老帳號近期異動之輔助趨勢警示，不影響上方四項全生涯總分計算。</p>
+        </div>
+
         <!-- 第三層：可折疊詳細戰績抽屜（預設收合，全繁體中文副標） -->
         <div class="hud-panel overflow-hidden">
             <button type="button" id="btn-toggle-details" onclick="toggleDetailsDrawer()"
@@ -720,6 +750,32 @@
             `;
             tracksCards.appendChild(card);
         });
+
+        // 4b. 近期區間增量趨勢卡片 (Snapshot Delta)
+        const deltaCard = document.getElementById('snapshot-delta-card');
+        const delta = report.snapshot_delta || null;
+        if (delta && deltaCard) {
+            document.getElementById('delta-range-label').textContent = `比對區間：${delta.from_date} → ${delta.to_date}（共 ${delta.snapshot_count} 筆快照）`;
+            document.getElementById('delta-playtime-val').textContent = `+${Number(delta.delta_playtime_hours || 0).toFixed(1)}h`;
+            const dHsEl = document.getElementById('delta-hs-ph-val');
+            const dHsVal = Number(delta.delta_headshots_per_hour || 0);
+            dHsEl.textContent = `${dHsVal.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} /h`;
+            dHsEl.className = `text-2xl font-black ${dHsVal >= 1000 ? 'text-orange-400' : (dHsVal >= 700 ? 'text-amber-300' : 'text-emerald-400')}`;
+            const dKillsVal = Number(delta.delta_npc_kills_per_hour || 0);
+            document.getElementById('delta-kills-ph-val').textContent = `${dKillsVal.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} /h`;
+
+            const spikeBox = document.getElementById('delta-spike-alert');
+            const spikeTxt = document.getElementById('delta-spike-text');
+            if (delta.is_recent_spike && delta.spike_warning) {
+                spikeTxt.textContent = delta.spike_warning;
+                spikeBox.classList.remove('hidden');
+            } else {
+                spikeBox.classList.add('hidden');
+            }
+            deltaCard.classList.remove('hidden');
+        } else if (deltaCard) {
+            deltaCard.classList.add('hidden');
+        }
 
         // 5. 第三層：詳細戰績抽屜內容
         const hsPh = p.headshots_per_hour || 0;
