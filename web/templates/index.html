@@ -833,6 +833,15 @@
         card.classList.remove('hidden');
     }
 
+    function cleanTrackFormulaForDiscord(formula) {
+        return String(formula || '')
+            .replace(/[（(](?:判斷依據\s*\d+\s*)?得分\s*[:：]\s*[\d.]+\s*\/\s*[\d.]+[）)]/g, '')
+            .replace(/[，,]\s*取較高分\s*[:：]\s*[\d.]+\s*\/\s*[\d.]+/g, '')
+            .replace(/\s*[（(][\d.]+\s*\/\s*[\d.]+[）)]\s*$/g, '')
+            .replace(/[；;、\s]+$/, '')
+            .trim();
+    }
+
     function copyDiscordReport() {
         if (!currentReport) return;
         const p = currentReport.player;
@@ -844,56 +853,67 @@
             SUSPICIOUS: '🟠 高度可疑 (SUSPICIOUS)',
             HIGH_RISK: '🔴 極高風險 (HIGH_RISK)'
         };
+        const platMap = { uplay: 'PC', psn: 'PSN', xbl: 'Xbox' };
         const riskText = riskMap[sc.risk_level] || '🟢 正常';
+        const platLabel = platMap[(p.platform || 'uplay').toLowerCase()] || String(p.platform || 'PC').toUpperCase();
+        const shortPid = p.profile_id ? String(p.profile_id).slice(0, 8) : 'N/A';
 
-        let md = `**【《全境封鎖 2》SHD-Audit 特工數據稽核報告】**\n`;
-        md += `> **特工名稱**：\`${p.username}\`（平台：\`${p.platform.toUpperCase()}\`）\n`;
-        md += `> **特工編號 (Profile ID)**：\`${p.profile_id}\`\n`;
-        md += `> **綜合風險評分**：\`${(sc.total_score || 0).toFixed(1)} / 100 分\`（評定：**${riskText}**）\n\n`;
+        let md = `**【《全境封鎖 2》SHD-Audit 數據稽核報告】**\n`;
+        md += `> **特工**：\`${p.username}\`（#${shortPid} · ${platLabel}）\n`;
+        md += `> **綜合風險評分**：\`${(sc.total_score || 0).toFixed(1)} / 100 分\`（${riskText}）\n\n`;
 
         if (vr) {
             const vrTypeMap = { confirmed_cheater: '🔴 確認作弊者', cheater_companion: '🟠 確認外掛同夥', watchlist: '🟡 社群觀察名單' };
             const histNames = (vr.username_history || []).map(h => `\`${h.username}\``).join(' → ');
             md += `**🚨 社群人工認證紀錄**：**${vrTypeMap[vr.record_type] || vr.record_type}**\n`;
-            if (histNames) md += `• 歷史曾用名：${histNames}\n`;
+            if (histNames) md += `• 歷史名稱：${histNames}\n`;
             if (vr.summary) md += `• 管理員備註：${vr.summary}\n`;
-            if (vr.evidence_urls && vr.evidence_urls.length > 0) md += `• 外部佐證：${vr.evidence_urls.join(' ｜ ')}\n`;
+            if (vr.evidence_urls && vr.evidence_urls.length > 0) md += `• 佐證連結：${vr.evidence_urls.join(' ｜ ')}\n`;
             md += `\n`;
         }
 
         if (sc.filter_tags && sc.filter_tags.length > 0) {
-            md += `**前置過濾與重點標籤**：\n`;
-            sc.filter_tags.forEach(t => { md += `- **${t.badge_text}**：${t.description}\n`; });
+            md += `**重點標籤**：\n`;
+            sc.filter_tags.forEach(t => { md += `• ${t.badge_text}\n`; });
             md += `\n`;
         }
 
         const dcPveHours = Math.max(0, (p.total_playtime_hours || 0) - (p.dz_playtime_hours || 0));
         md += `**核心戰績摘要**：\n`;
-        md += `• 角色等級 (Level)：\`${p.shd_level.toLocaleString()}\` 級 ｜ 功勳分數：\`${p.commendation_score.toLocaleString()}\` 分（不計分） ｜ 懸賞完成：\`${(p.bounties_completed || 0).toLocaleString()}\`\n`;
-        md += `• 遊玩時數：總計 \`${p.total_playtime_hours.toFixed(1)}h\`（PvE: \`${dcPveHours.toFixed(1)}h\` ｜ 暗區: \`${(p.dz_playtime_hours || 0).toFixed(1)}h\`）\n`;
-        md += `• 擊殺統計：NPC \`${p.npc_kills.toLocaleString()}\` 殺 ｜ PvP \`${p.pvp_kills.toLocaleString()}\` 殺（叛變殺: \`${p.rogue_kills.toLocaleString()}\`）\n`;
-        md += `• 真實爆頭率：\`${p.real_hs_hit_rate.toFixed(2)}%\`（總命中 \`${p.weapon_hits.toLocaleString()}\` ｜ 爆頭 \`${p.headshot_hits.toLocaleString()}\`）\n`;
-        md += `• 時均速率：每小時爆頭 \`${(p.headshots_per_hour || 0).toFixed(1)}/h\` ｜ NPC 擊殺 \`${(p.kills_per_hour || 0).toFixed(1)}/h\` ｜ 武器命中 \`${(p.hits_per_hour || 0).toFixed(1)}/h\`（僅供參考）\n\n`;
+        md += `• 角色等級：\`Lv.${p.shd_level.toLocaleString()}\` ｜ 功勳：\`${p.commendation_score.toLocaleString()}\`（不計分） ｜ 懸賞：\`${(p.bounties_completed || 0).toLocaleString()}\`\n`;
+        md += `• 遊玩時數：\`${p.total_playtime_hours.toFixed(1)}h\`（PvE \`${dcPveHours.toFixed(1)}h\` ｜ 暗區 \`${(p.dz_playtime_hours || 0).toFixed(1)}h\`）\n`;
+        md += `• 擊殺統計：NPC \`${p.npc_kills.toLocaleString()}\` ｜ PvP \`${p.pvp_kills.toLocaleString()}\`（叛變 \`${p.rogue_kills.toLocaleString()}\`）\n`;
+        md += `• 真實爆頭率：\`${p.real_hs_hit_rate.toFixed(2)}%\`（命中 \`${p.weapon_hits.toLocaleString()}\` ｜ 爆頭 \`${p.headshot_hits.toLocaleString()}\`）\n`;
+        md += `• 時均速率：爆頭 \`${(p.headshots_per_hour || 0).toFixed(1)}/h\` ｜ 擊殺 \`${(p.kills_per_hour || 0).toFixed(1)}/h\` ｜ 命中 \`${(p.hits_per_hour || 0).toFixed(1)}/h\`（僅供參考）\n\n`;
 
         if (sc.tracks) {
-            md += `**四項主要判斷標準明細**：\n`;
+            md += `**四項主要判斷標準**：\n`;
             sc.tracks.forEach(trk => {
-                md += `• **[判斷依據 ${trk.track_id}] ${trk.name}**：\`${trk.score.toFixed(0)}/${trk.max_score.toFixed(0)} 分\` ｜ ${trk.formula}\n`;
+                const cleanFormula = cleanTrackFormulaForDiscord(trk.formula);
+                md += `• **依據 ${trk.track_id}｜${trk.name}**：\`${trk.score.toFixed(0)}/${trk.max_score.toFixed(0)} 分\`${cleanFormula ? ' · ' + cleanFormula : ''}\n`;
             });
             md += `\n`;
         }
 
-        md += `※ 本報告由 SHD-Audit 第三方數據分析產生，僅供社群風險參考，不作為直接停權依據。`;
+        const queryTs = currentReport.cache_updated_at || currentReport.query_time || new Date().toISOString();
+        const dt = new Date(queryTs);
+        const tsStr = isNaN(dt.getTime()) ? new Date().toLocaleString('zh-TW', { hour12: false }) : dt.toLocaleString('zh-TW', { hour12: false });
+        const directUrl = `https://shd-audit1.com/?username=${encodeURIComponent(p.username)}&platform=${encodeURIComponent(p.platform)}`;
+        md += `🕒 查詢時間：${tsStr}\n`;
+        md += `🔗 報告直達：${directUrl}\n`;
+        md += `※ 非官方第三方統計分析，與 Ubisoft / Massive 無關，數據僅供技術研究與社群參考。`;
 
         navigator.clipboard.writeText(md)
             .then(() => showToast('已成功複製繁體中文 Discord 報告！', 'success'))
             .catch(() => showToast('複製至剪貼簿失敗，請手動複製', 'error'));
     }
 
-    // 支援 URL 參數 /?u=...&p=... 自動查詢
+    // 支援 URL 參數 /?username=...&platform=... 與 /?u=...&p=... 自動填入並查詢
     document.addEventListener('DOMContentLoaded', () => {
-        const initUser = {{ (init_user or '') | tojson }};
-        const initPlatform = {{ (init_platform or 'uplay') | tojson }};
+        const params = new URLSearchParams(window.location.search);
+        const initUser = ({{ (init_user or '') | tojson }}) || (params.get('username') || params.get('u') || '').trim();
+        const rawPlat = (({{ (init_platform or '') | tojson }}) || (params.get('platform') || params.get('p') || 'uplay')).trim().toLowerCase();
+        const initPlatform = ['uplay', 'psn', 'xbl'].includes(rawPlat) ? rawPlat : 'uplay';
         if (initUser) {
             document.getElementById('username').value = initUser;
             document.getElementById('platform').value = initPlatform;

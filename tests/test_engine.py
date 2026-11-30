@@ -252,10 +252,13 @@ def test_web_routes_and_api(monkeypatch, tmp_path):
     monkeypatch.setattr(web_routes, "get_browser_auth_manager", lambda: isolated_mgr)
     client = TestClient(app)
 
-    # 1. 頁面訪問與乾淨介面確認
-    resp_index = client.get("/")
+    # 1. 頁面訪問與乾淨介面確認（含 ?username=...&platform=... 自動查詢參數）
+    resp_index = client.get("/?username=TestAgent_01&platform=psn")
     assert resp_index.status_code == 200
     assert "輸入 Ubisoft 特工 ID" in resp_index.text
+    assert '"TestAgent_01"' in resp_index.text
+    assert '"psn"' in resp_index.text
+    assert "https://shd-audit1.com/?username=" in resp_index.text
     assert 'id="mode"' not in resp_index.text
     assert "focus_0571" not in resp_index.text
     assert "LiTanGunMann_" not in resp_index.text

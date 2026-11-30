@@ -525,10 +525,19 @@ def _base_page_context(request: Request, active_page: str) -> dict:
 
 
 @router.get("/", response_class=HTMLResponse)
-async def page_index(request: Request, u: Optional[str] = None, p: Optional[str] = "uplay"):
-    """單人 ID 數據稽核頁面"""
+async def page_index(
+    request: Request,
+    username: Optional[str] = None,
+    platform: Optional[str] = None,
+    u: Optional[str] = None,
+    p: Optional[str] = None,
+):
+    """單人 ID 數據稽核頁面（支援 ?username=...&platform=... 與 ?u=...&p=... 自動查詢）"""
     ctx = _base_page_context(request, "single")
-    ctx.update({"init_user": u, "init_platform": p})
+    init_user = (username or u or "").strip() or None
+    raw_plat = (platform or p or "uplay").strip().lower()
+    init_platform = raw_plat if raw_plat in ("uplay", "psn", "xbl") else "uplay"
+    ctx.update({"init_user": init_user, "init_platform": init_platform})
     return templates.TemplateResponse(
         request=request,
         name="index.html",
