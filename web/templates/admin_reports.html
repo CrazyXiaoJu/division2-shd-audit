@@ -59,59 +59,59 @@
         </div>
 
         <!-- 區塊一：待審舉報佇列 -->
-        <div class="hud-panel p-6 space-y-4">
-            <h2 class="text-lg font-bold text-white flex items-center space-x-2">
+        <div class="hud-panel p-6 sm:p-7 space-y-4">
+            <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                 <i class="fa-solid fa-inbox text-amber-400"></i>
                 <span>訪客舉報審核佇列</span>
             </h2>
-            <div id="reports-list" class="space-y-3 text-sm"></div>
+            <div id="reports-list" class="space-y-4 text-base"></div>
         </div>
 
         <!-- 區塊二：手動建檔／編輯 -->
-        <div class="hud-panel p-6 space-y-4">
-            <h2 class="text-lg font-bold text-white flex items-center space-x-2">
+        <div class="hud-panel p-6 sm:p-7 space-y-5">
+            <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                 <i class="fa-solid fa-user-plus text-red-400"></i>
                 <span>手動建檔／編輯已認證作弊紀錄</span>
             </h2>
-            <form id="manual-verified-form" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <form id="manual-verified-form" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-base">
                 <div>
-                    <label class="block text-gray-400 font-mono mb-1">Ubisoft 特工 ID *</label>
+                    <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">Ubisoft 特工 ID *</label>
                     <input type="text" id="mv-username" required placeholder="輸入特工名稱"
-                        class="w-full px-3.5 py-2 bg-[#0d1322] border border-gray-700 rounded-xl text-white font-agent-id">
+                        class="hud-input w-full h-[48px] px-4 text-base font-agent-id">
                 </div>
                 <div>
-                    <label class="block text-gray-400 font-mono mb-1">平台</label>
-                    <select id="mv-platform" class="w-full px-3.5 py-2 bg-[#0d1322] border border-gray-700 rounded-xl text-white">
+                    <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">平台</label>
+                    <select id="mv-platform" class="hud-input w-full h-[48px] px-4 text-base cursor-pointer">
                         <option value="uplay">PC (Ubisoft)</option>
                         <option value="psn">PlayStation (PSN)</option>
                         <option value="xbl">Xbox Live (XBL)</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-gray-400 font-mono mb-1">認證分類 *</label>
-                    <select id="mv-type" class="w-full px-3.5 py-2 bg-[#0d1322] border border-gray-700 rounded-xl text-white">
+                    <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">認證分類 *</label>
+                    <select id="mv-type" class="hud-input w-full h-[48px] px-4 text-base cursor-pointer">
                         <option value="confirmed_cheater">確認作弊者 (confirmed_cheater)</option>
                         <option value="cheater_companion">確認外掛同夥 (cheater_companion)</option>
                         <option value="watchlist">社群觀察名單 (watchlist)</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-gray-400 font-mono mb-1">Profile ID（選填，留白自動查詢）</label>
+                    <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">Profile ID（選填，留白自動查詢）</label>
                     <input type="text" id="mv-profile-id" placeholder="UUID（有連線時可留白）"
-                        class="w-full px-3.5 py-2 bg-[#0d1322] border border-gray-700 rounded-xl text-white font-mono">
+                        class="hud-input w-full h-[48px] px-4 text-base font-mono">
                 </div>
                 <div class="md:col-span-2">
-                    <label class="block text-gray-400 font-mono mb-1">公開佐證連結（每行一個 http/https 網址）</label>
+                    <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">公開佐證連結（每行一個 http/https 網址）</label>
                     <textarea id="mv-urls" rows="2" placeholder="https://imgur.com/...&#10;https://youtu.be/..."
-                        class="w-full px-3.5 py-2 bg-[#0d1322] border border-gray-700 rounded-xl text-white font-mono"></textarea>
+                        class="hud-input w-full px-4 py-2.5 text-base font-mono leading-relaxed"></textarea>
                 </div>
                 <div class="md:col-span-3">
-                    <label class="block text-gray-400 font-mono mb-1">管理員公開備註（將顯示於查詢頁認證卡片）</label>
+                    <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">管理員公開備註（將顯示於查詢頁認證卡片）</label>
                     <input type="text" id="mv-summary" placeholder="例如：2026/11 實戰錄影確認自瞄鎖頭與穿牆"
-                        class="w-full px-3.5 py-2 bg-[#0d1322] border border-gray-700 rounded-xl text-white">
+                        class="hud-input w-full h-[48px] px-4 text-base">
                 </div>
-                <div class="md:col-span-3 flex justify-end">
-                    <button type="submit" class="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl transition">
+                <div class="md:col-span-3 flex justify-end pt-1">
+                    <button type="submit" class="h-[48px] px-7 bg-red-600 hover:bg-red-500 text-white text-base font-bold rounded transition">
                         儲存認證建檔
                     </button>
                 </div>
@@ -119,48 +119,48 @@
         </div>
 
         <!-- 區塊三：已認證名單與改名時間軸 -->
-        <div class="hud-panel p-5 space-y-4">
-            <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
+        <div class="hud-panel p-6 sm:p-7 space-y-4">
+            <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                 <i class="fa-solid fa-address-book text-emerald-400"></i>
                 <span>已認證作弊者／同夥名單與歷史名稱追蹤</span>
             </h2>
-            <div id="verified-list" class="space-y-3 text-xs"></div>
+            <div id="verified-list" class="space-y-4 text-base"></div>
         </div>
 
         <!-- 區塊四（僅站長 owner 可見）：特定金鑰發放／撤銷面板 -->
-        <div id="owner-keys-section" class="{% if auth_role != 'owner' %}hidden {% endif %}hud-panel p-5 border-l-2 border-l-[#FF6B00] space-y-4">
+        <div id="owner-keys-section" class="{% if auth_role != 'owner' %}hidden {% endif %}hud-panel p-6 sm:p-7 border-l-2 border-l-[#FF6B00] space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-base font-bold text-white flex items-center space-x-2">
-                        <i class="fa-solid fa-key text-orange-400"></i>
+                    <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
+                        <i class="fa-solid fa-key text-[#FF6B00]"></i>
                         <span>站長專屬：特定審核金鑰發放／撤銷</span>
                     </h2>
-                    <p class="text-xs text-gray-400 mt-0.5">所發放之專屬金鑰角色為 <code class="font-mono text-cyan-300">reviewer</code>（僅可審核舉報與建檔，不可改權重或同步憑證），資料庫僅存 SHA-256 雜湊。</p>
+                    <p class="text-sm sm:text-base text-slate-400 mt-1">所發放之專屬金鑰角色為 <code class="font-mono text-sky-300">reviewer</code>（僅可審核舉報與建檔，不可改權重或同步憑證），資料庫僅存 SHA-256 雜湊。</p>
                 </div>
             </div>
 
-            <form id="create-key-form" class="flex flex-col sm:flex-row gap-3 text-xs">
+            <form id="create-key-form" class="flex flex-col sm:flex-row gap-3 text-base">
                 <input type="text" id="new-key-label" required maxlength="40" placeholder="輸入金鑰備註名稱（例如：TiM試用）"
-                    class="flex-grow px-4 py-2.5 bg-[#0d1322] border border-gray-700 rounded-xl text-white focus:outline-none focus:border-orange-500">
+                    class="hud-input flex-grow h-[48px] px-4 text-base">
                 <button type="submit"
-                    class="px-5 py-2.5 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 text-white font-bold rounded-xl transition whitespace-nowrap">
-                    <i class="fa-solid fa-plus mr-1"></i>產生特定金鑰
+                    class="h-[48px] px-6 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] text-base font-black rounded transition whitespace-nowrap">
+                    <i class="fa-solid fa-plus mr-1.5"></i>產生特定金鑰
                 </button>
             </form>
 
             <!-- 單次明文顯示盒 -->
-            <div id="new-key-reveal" class="hidden p-4 rounded-xl bg-amber-950/50 border border-amber-500/70 space-y-2 text-xs">
-                <div class="font-bold text-amber-300 flex items-center justify-between">
+            <div id="new-key-reveal" class="hidden p-5 rounded bg-amber-950/40 border border-amber-500/70 space-y-3 text-sm sm:text-base">
+                <div class="font-bold text-amber-300 flex items-center justify-between gap-2">
                     <span>⚠️ 此特定金鑰明文僅顯示一次，關閉後無法再查詢，請立即複製交給對方：</span>
-                    <button type="button" onclick="document.getElementById('new-key-reveal').classList.add('hidden')" class="text-gray-400 hover:text-white">✕</button>
+                    <button type="button" onclick="document.getElementById('new-key-reveal').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg">✕</button>
                 </div>
-                <div class="flex items-center gap-2">
-                    <code id="new-key-plaintext" class="flex-grow px-3 py-2 bg-[#090d16] border border-amber-700/60 rounded-lg text-emerald-300 font-mono break-all select-all"></code>
-                    <button type="button" onclick="copyNewKey()" class="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg whitespace-nowrap">複製金鑰</button>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <code id="new-key-plaintext" class="flex-grow px-4 py-3 hud-inset text-emerald-300 font-mono text-base break-all select-all"></code>
+                    <button type="button" onclick="copyNewKey()" class="h-[48px] px-5 bg-amber-600 hover:bg-amber-500 text-white text-base font-bold rounded whitespace-nowrap">複製金鑰</button>
                 </div>
             </div>
 
-            <div id="admin-keys-list" class="space-y-2 text-xs"></div>
+            <div id="admin-keys-list" class="space-y-3 text-sm sm:text-base"></div>
         </div>
     </div>
 </div>
@@ -251,15 +251,15 @@
                 return;
             }
             box.innerHTML = keys.map(k => `
-                <div class="p-3 rounded-xl bg-[#0a0f1c] border border-gray-800 flex flex-wrap items-center justify-between gap-2 font-mono">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${k.is_active ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-gray-800 text-gray-500 border border-gray-700'}">${k.is_active ? '啟用中' : '已撤銷'}</span>
+                <div class="hud-inset p-4 flex flex-wrap items-center justify-between gap-3 font-mono text-sm sm:text-base">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="px-2.5 py-0.5 rounded text-xs sm:text-sm font-bold ${k.is_active ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-gray-800 text-gray-500 border border-gray-700'}">${k.is_active ? '啟用中' : '已撤銷'}</span>
                         <span class="text-white font-bold">${esc(k.label)}</span>
-                        <span class="text-cyan-400">${esc(k.key_prefix)}...</span>
-                        <span class="text-gray-500">建立: ${(k.created_at || '').slice(0,10)}</span>
-                        <span class="text-gray-500">最後使用: ${k.last_used_at ? new Date(k.last_used_at).toLocaleString('zh-TW', {hour12:false}) : '尚未使用'}</span>
+                        <span class="text-sky-300">${esc(k.key_prefix)}...</span>
+                        <span class="text-slate-400">建立: ${(k.created_at || '').slice(0,10)}</span>
+                        <span class="text-slate-400">最後使用: ${k.last_used_at ? new Date(k.last_used_at).toLocaleString('zh-TW', {hour12:false}) : '尚未使用'}</span>
                     </div>
-                    ${k.is_active ? `<button type="button" onclick="revokeAdminKey(${k.id})" class="px-3 py-1 bg-red-950/70 hover:bg-red-900 text-red-200 rounded-lg border border-red-800 font-bold">停用／撤銷</button>` : ''}
+                    ${k.is_active ? `<button type="button" onclick="revokeAdminKey(${k.id})" class="h-[42px] px-4 bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-500/50 text-sm font-bold">停用／撤銷</button>` : ''}
                 </div>
             `).join('');
         } catch (e) {}
@@ -323,37 +323,37 @@
                 `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline break-all block">🔗 ${esc(u)}</a>`
             ).join('');
             const actionsHtml = r.status === 'pending' ? `
-                <div class="mt-3 pt-3 border-t border-gray-800 grid grid-cols-1 md:grid-cols-3 gap-2">
-                    <select id="ap-type-${r.id}" class="px-3 py-1.5 bg-[#090d16] border border-gray-700 rounded-lg text-white">
+                <div class="mt-4 pt-4 border-t border-white/10 grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <select id="ap-type-${r.id}" class="hud-input h-[46px] px-3.5 text-sm sm:text-base">
                         <option value="confirmed_cheater">確認作弊者</option>
                         <option value="cheater_companion">確認外掛同夥</option>
                         <option value="watchlist">社群觀察名單</option>
                     </select>
                     <input type="text" id="ap-pid-${r.id}" value="${esc(r.profile_id)}" placeholder="Profile ID（若空可補填）"
-                        class="px-3 py-1.5 bg-[#090d16] border border-gray-700 rounded-lg text-white font-mono">
+                        class="hud-input h-[46px] px-3.5 text-sm sm:text-base font-mono">
                     <input type="text" id="ap-sum-${r.id}" value="${esc(r.description)}" placeholder="公開備註"
-                        class="px-3 py-1.5 bg-[#090d16] border border-gray-700 rounded-lg text-white">
+                        class="hud-input h-[46px] px-3.5 text-sm sm:text-base">
                 </div>
-                <div class="mt-2 flex items-center justify-end space-x-2">
-                    <button type="button" onclick="rejectReport(${r.id})" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg border border-gray-700">駁回</button>
-                    <button type="button" onclick="approveReport(${r.id})" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg">核准並建檔</button>
+                <div class="mt-3 flex items-center justify-end space-x-2.5">
+                    <button type="button" onclick="rejectReport(${r.id})" class="h-[44px] px-5 bg-[#0C1016] hover:bg-white/10 text-slate-200 rounded border border-white/15 text-sm sm:text-base font-bold">駁回</button>
+                    <button type="button" onclick="approveReport(${r.id})" class="h-[44px] px-6 bg-emerald-600 hover:bg-emerald-500 text-white text-sm sm:text-base font-bold rounded">核准並建檔</button>
                 </div>` : '';
 
             return `
-                <div class="p-4 rounded-xl bg-[#0a0f1c] border border-gray-800 space-y-2">
+                <div class="hud-inset p-5 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center space-x-2">
-                            <span class="px-2 py-0.5 rounded border font-bold ${statusCls}">${statusText}</span>
-                            <span class="text-white font-bold text-sm font-agent-id">#${r.id} ${esc(r.target_username)}</span>
-                            <span class="text-gray-400 font-mono uppercase">(${esc(r.platform)})</span>
-                            <span class="px-2 py-0.5 rounded bg-red-950/60 text-red-300 border border-red-800/50">${esc(r.category)}</span>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <span class="px-2.5 py-0.5 rounded border text-sm font-bold ${statusCls}">${statusText}</span>
+                            <span class="text-white font-black text-lg font-agent-id">#${r.id} ${esc(r.target_username)}</span>
+                            <span class="text-slate-400 font-mono uppercase text-sm">(${esc(r.platform)})</span>
+                            <span class="px-2.5 py-0.5 rounded text-sm bg-red-950/60 text-red-300 border border-red-500/40">${esc(r.category)}</span>
                         </div>
-                        <span class="text-gray-500 font-mono">${new Date(r.created_at).toLocaleString('zh-TW', {hour12:false})}</span>
+                        <span class="text-slate-400 font-mono text-sm tabular-nums">${new Date(r.created_at).toLocaleString('zh-TW', {hour12:false})}</span>
                     </div>
-                    <div class="text-gray-300 leading-relaxed">${esc(r.description)}</div>
-                    <div class="space-y-0.5">${urlsHtml}</div>
-                    ${r.reporter_note ? `<div class="text-gray-500">舉報人備註：${esc(r.reporter_note)}</div>` : ''}
-                    ${r.reviewed_by ? `<div class="text-cyan-400/80 font-mono">審核操作者：${esc(r.reviewed_by)}</div>` : ''}
+                    <div class="text-slate-200 text-base leading-relaxed">${esc(r.description)}</div>
+                    <div class="space-y-1 text-sm sm:text-base">${urlsHtml}</div>
+                    ${r.reporter_note ? `<div class="text-slate-400 text-sm">舉報人備註：${esc(r.reporter_note)}</div>` : ''}
+                    ${r.reviewed_by ? `<div class="text-sky-300 font-mono text-sm">審核操作者：${esc(r.reviewed_by)}</div>` : ''}
                     ${actionsHtml}
                 </div>
             `;
@@ -374,22 +374,22 @@
                 `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline mr-3 break-all">🔗 ${esc(u)}</a>`
             ).join('');
             return `
-                <div class="p-4 rounded-xl bg-[#0a0f1c] border border-red-900/40 space-y-2">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center space-x-2">
-                            <span class="px-2 py-0.5 rounded bg-red-600 text-white font-bold">${TYPE_LABELS[rec.record_type] || rec.record_type}</span>
-                            <span class="text-white font-bold text-sm font-agent-id">${esc(rec.current_username)}</span>
-                            <span class="text-gray-400 font-mono text-[11px]">${esc(rec.profile_id)}</span>
+                <div class="hud-inset p-5 border-l-2 border-l-red-500 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <span class="px-2.5 py-0.5 rounded bg-red-600 text-white text-sm font-bold">${TYPE_LABELS[rec.record_type] || rec.record_type}</span>
+                            <span class="text-white font-black text-lg font-agent-id">${esc(rec.current_username)}</span>
+                            <span class="text-slate-400 font-mono text-sm">${esc(rec.profile_id)}</span>
                         </div>
                         <div class="flex items-center space-x-2">
-                            <button type="button" onclick='prefillEdit(${JSON.stringify(rec)})' class="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 text-amber-300 rounded-lg border border-gray-700">編輯</button>
-                            <button type="button" onclick="deleteVerified('${esc(rec.profile_id)}')" class="px-2.5 py-1 bg-red-950/70 hover:bg-red-900 text-red-200 rounded-lg border border-red-800">撤銷</button>
+                            <button type="button" onclick='prefillEdit(${JSON.stringify(rec)})' class="h-[42px] px-4 bg-[#0C1016] hover:bg-white/10 text-amber-300 rounded border border-white/15 text-sm font-bold">編輯</button>
+                            <button type="button" onclick="deleteVerified('${esc(rec.profile_id)}')" class="h-[42px] px-4 bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-500/50 text-sm font-bold">撤銷</button>
                         </div>
                     </div>
-                    <div class="text-gray-300">${esc(rec.summary)}</div>
-                    <div class="text-gray-400">歷史名稱時間軸：${histHtml}</div>
-                    ${rec.updated_by ? `<div class="text-cyan-400/80 font-mono">最後操作者：${esc(rec.updated_by)}</div>` : ''}
-                    <div>${urlsHtml}</div>
+                    <div class="text-slate-200 text-base">${esc(rec.summary)}</div>
+                    <div class="text-slate-400 text-sm">歷史名稱時間軸：${histHtml}</div>
+                    ${rec.updated_by ? `<div class="text-sky-300 font-mono text-sm">最後操作者：${esc(rec.updated_by)}</div>` : ''}
+                    <div class="text-sm sm:text-base">${urlsHtml}</div>
                 </div>
             `;
         }).join('');
