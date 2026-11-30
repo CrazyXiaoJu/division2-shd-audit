@@ -34,6 +34,16 @@ def get_cloud_sync_url() -> str:
     return os.getenv("CLOUD_SYNC_URL", "").strip().rstrip("/")
 
 
+def get_owner_alert_webhook_url() -> str:
+    """取得站長私人 Discord Webhook 告警網址（未設定時回傳空字串，靜默跳過）"""
+    return os.getenv("OWNER_ALERT_WEBHOOK_URL", "").strip()
+
+
+def get_public_base_url() -> str:
+    """取得公開網站基底網址（用於 OG 預覽卡與 Discord 告警連結）"""
+    return os.getenv("PUBLIC_BASE_URL", "https://shd-audit1.com").strip().rstrip("/")
+
+
 def get_cache_ttl_minutes() -> int:
     """取得快取 TTL（分鐘）：優先讀 CACHE_TTL_HOURS (預設 0.5 小時 = 30 分鐘)"""
     hours_env = os.getenv("CACHE_TTL_HOURS", "").strip()

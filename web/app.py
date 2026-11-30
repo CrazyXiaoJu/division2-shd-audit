@@ -11,11 +11,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 
+from src.core.alerts import get_owner_alert_notifier
 from src.core.browser_auth import get_browser_auth_manager
 from src.core.scoring import get_scorer
 from src.core.ubi_client import get_ubi_client
@@ -56,12 +57,19 @@ async def _background_session_renewer(client) -> None:
                     res = await client.renew_via_remember_me()
                     if res:
                         logger.info("背景排程主動續票成功，服務持續維持綠燈運作中。")
+                        get_owner_alert_notifier().reset_credential_outage_state()
                     else:
                         logger.warning("背景排程主動續票失敗，已停止重試並靜待管理員重新同步。")
+                        await get_owner_alert_notifier().notify_credential_outage(
+                            "背景 25 分鐘排程 rm_v1 主動續票失敗，網站可能進入維護模式。"
+                        )
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 logger.warning("背景主動續票檢查發生例外: %s", exc)
+                await get_owner_alert_notifier().notify_credential_outage(
+                    f"背景主動續票排程發生例外: {exc}"
+                )
             await asyncio.sleep(interval_sec)
     except asyncio.CancelledError:
         return
@@ -104,6 +112,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# 標準安全 HTTP 標頭中介軟體
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
 
 # 掛載靜態資源目錄（SHD 鳳凰徽章與 Favicon）
 _STATIC_DIR = Path(__file__).resolve().parent / "static"

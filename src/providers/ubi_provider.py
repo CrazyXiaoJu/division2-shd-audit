@@ -198,6 +198,11 @@ class UbiServicesProvider(StatsProvider):
                 remember_me_ticket=remember_me_ticket or None,
             )
             self.app_id = final_app_id
+            try:
+                from src.core.alerts import get_owner_alert_notifier
+                get_owner_alert_notifier().reset_credential_outage_state()
+            except Exception:
+                pass
             return ticket, final_sid, final_app_id
         except Exception as e:
             logger.debug("同步憑證至 BrowserAuthManager 失敗 (已存入 SQLite): %s", e)
@@ -280,6 +285,13 @@ class UbiServicesProvider(StatsProvider):
             try:
                 from src.core.browser_auth import get_browser_auth_manager
                 get_browser_auth_manager().clear_remember_me_ticket()
+            except Exception:
+                pass
+            try:
+                from src.core.alerts import get_owner_alert_notifier
+                await get_owner_alert_notifier().notify_credential_outage(
+                    f"rm_v1 續票遭拒 (HTTP {resp.status_code}, Ubi-AppId={effective_app_id}): {err_excerpt}"
+                )
             except Exception:
                 pass
             return None
@@ -454,6 +466,11 @@ class UbiServicesProvider(StatsProvider):
             final_app_id = claims.get("aid") or self.app_id
             final_sid = session_id or claims.get("sid") or ""
             self.app_id = final_app_id
+            try:
+                from src.core.alerts import get_owner_alert_notifier
+                get_owner_alert_notifier().reset_credential_outage_state()
+            except Exception:
+                pass
             return ticket, final_sid, final_app_id
 
         # 3. 雲端公開模式 (DEPLOY_MODE=cloud)：僅允許單次 rm_v1 滾動續票，失敗立即切維護中

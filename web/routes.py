@@ -15,7 +15,7 @@ from pathlib import Path
 import secrets
 import time
 from typing import Deque, Dict, List, Optional, Tuple
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import aiosqlite
 from fastapi import APIRouter, HTTPException, Request
@@ -31,9 +31,11 @@ from src.config import (
     get_deploy_mode,
     get_force_refresh_cooldown_seconds,
     get_ip_rate_limit_per_minute,
+    get_public_base_url,
     get_test_review_key,
     is_cloud_mode,
 )
+from src.core.alerts import get_owner_alert_notifier
 from src.core.browser_auth import get_browser_auth_manager
 from src.core.scoring import get_scorer
 from src.core.ubi_client import get_ubi_client
@@ -446,6 +448,10 @@ class AdminKeyCreateRequest(BaseModel):
     label: str
 
 
+class AlertTestRequest(BaseModel):
+    kind: str = "both"
+
+
 class CommunityReportSubmitRequest(BaseModel):
     target_username: str
     platform: str = "uplay"
@@ -535,12 +541,63 @@ async def page_index(
     u: Optional[str] = None,
     p: Optional[str] = None,
 ):
-    """單人 ID 數據稽核頁面（支援 ?username=...&platform=... 與 ?u=...&p=... 自動查詢）"""
+    """單人 ID 數據稽核頁面（支援 ?username=...&platform=... 與 ?u=...&p=... 自動查詢與動態 OG 預覽卡）"""
     ctx = _base_page_context(request, "single")
     init_user = (username or u or "").strip() or None
     raw_plat = (platform or p or "uplay").strip().lower()
     init_platform = raw_plat if raw_plat in ("uplay", "psn", "xbl") else "uplay"
-    ctx.update({"init_user": init_user, "init_platform": init_platform})
+
+    public_base = get_public_base_url()
+    og = {
+        "site_name": "SHD-Audit",
+        "title": "SHD-Audit｜全境封鎖 2 戰績稽核系統",
+        "description": "《全境封鎖 2》非官方第三方數據稽核與異常評估工具，支援四項主要判斷標準、批次名單掃描與社群人工複核認證。",
+        "image": f"{public_base}/static/shd-phoenix.png",
+        "url": f"{public_base}/",
+        "theme_color": "#FF6B00",
+    }
+
+    if init_user:
+        try:
+            client = get_ubi_client()
+            cached = await client.cache_db.get_cached_player(
+                init_user, Platform(init_platform), allow_stale=True
+            )
+            if cached:
+                cached_stats, _ = cached
+                report = AnalysisEngine.analyze(cached_stats)
+                sc = report.scoring
+                risk_label_map = {
+                    "CLEAN": ("正常", "#10B981"),
+                    "WATCHLIST": ("觀察", "#F59E0B"),
+                    "SUSPICIOUS": ("可疑", "#FF6B00"),
+                    "HIGH_RISK": ("高危", "#EF4444"),
+                }
+                rk_key = sc.risk_level.value if sc else "CLEAN"
+                rk_label, rk_color = risk_label_map.get(rk_key, ("正常", "#FF6B00"))
+                score_val = sc.total_score if sc else 0.0
+                avatar = cached_stats.avatar_url or (
+                    f"https://ubisoft-avatars.akamaized.net/{cached_stats.profile_id}/default_256_256.png"
+                    if cached_stats.profile_id
+                    else f"{public_base}/static/shd-phoenix.png"
+                )
+                og = {
+                    "site_name": "SHD-Audit",
+                    "title": f"{cached_stats.username}｜SHD-Audit 戰績稽核（{score_val:.1f}/100 · {rk_label}）",
+                    "description": (
+                        f"綜合風險：{score_val:.1f}/100（{rk_label}）｜"
+                        f"時均爆頭：{cached_stats.headshots_per_hour:.1f}/h｜"
+                        f"NPC 擊殺：{cached_stats.kills_per_hour:.1f}/h｜"
+                        f"總時數：{cached_stats.total_playtime_hours:.1f}h"
+                    ),
+                    "image": avatar,
+                    "url": f"{public_base}/?username={quote(cached_stats.username)}&platform={init_platform}",
+                    "theme_color": rk_color,
+                }
+        except Exception as exc:
+            logger.debug("組裝動態 OG 預覽卡略過: %s", exc)
+
+    ctx.update({"init_user": init_user, "init_platform": init_platform, "og": og})
     return templates.TemplateResponse(
         request=request,
         name="index.html",
@@ -834,6 +891,7 @@ async def api_admin_sync_session(request: Request, req: AdminSyncSessionRequest)
     exp_iso = (req.expiration or "").strip() or (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
     await client.cache_db.save_ubi_session(ticket, (req.session_id or "").strip() or "cloud-synced", exp_iso)
     await client.reset_circuit_breaker()
+    get_owner_alert_notifier().reset_credential_outage_state()
 
     return {
         "status": "ok",
@@ -1161,6 +1219,7 @@ async def api_submit_community_report(request: Request, req: CommunityReportSubm
         reporter_note=reporter_note,
         reporter_ip_hash=ip_hash,
     )
+    await get_owner_alert_notifier().notify_new_report(created)
     return {
         "status": "ok",
         "report_id": created["id"],
@@ -1302,6 +1361,34 @@ async def api_admin_revoke_key(request: Request, key_id: int):
     if not revoked:
         raise HTTPException(status_code=404, detail="找不到指定的金鑰紀錄。")
     return {"status": "ok", "message": f"已立即停用並撤銷金鑰 #{key_id}。"}
+
+
+@router.post("/api/admin/alerts/test")
+async def api_admin_test_alerts(request: Request, req: AlertTestRequest = AlertTestRequest()):
+    """站長專屬：發送測試 Discord 告警通知（支援 kind: both | credential | report）"""
+    _require_owner(request)
+    kind = (req.kind or "both").strip().lower()
+    if kind not in ("both", "credential", "report"):
+        raise HTTPException(status_code=400, detail="無效的測試告警類型，僅支援 both / credential / report。")
+
+    notifier = get_owner_alert_notifier()
+    if not notifier.is_configured:
+        raise HTTPException(
+            status_code=400,
+            detail="尚未設定 OWNER_ALERT_WEBHOOK_URL 環境變數，無法發送測試告警。",
+        )
+
+    res = await notifier.send_test_alerts(kind=kind)
+    ok_cred = res["credential_sent"] in (True, None)
+    ok_rep = res["report_sent"] in (True, None)
+    if not (ok_cred and ok_rep):
+        raise HTTPException(status_code=502, detail="Discord Webhook 測試通知發送失敗，請檢查網址是否正確。")
+
+    return {
+        "status": "ok",
+        "message": "已成功發送測試告警通知至站長 Discord 頻道！",
+        "results": res,
+    }
 
 
 @router.get("/api/admin/reports")

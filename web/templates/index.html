@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}特工單人數據稽核 - SHD-Audit{% endblock %}
+{% block title %}{{ og.title if og else 'SHD-Audit｜全境封鎖 2 戰績稽核系統' }}{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
@@ -48,6 +48,22 @@
                 <span>立即稽核</span>
             </button>
         </form>
+
+        <!-- 本機最近查詢紀錄快捷膠囊（LocalStorage，最多 6 筆，無紀錄自動隱藏） -->
+        <div id="recent-searches-wrap" class="hidden mt-3.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span class="text-slate-400 font-mono text-xs sm:text-sm flex items-center space-x-1.5 flex-shrink-0">
+                    <i class="fa-solid fa-clock-rotate-left text-[#FF6B00]/80"></i>
+                    <span>最近查詢：</span>
+                </span>
+                <div id="recent-searches-list" class="flex flex-wrap items-center gap-1.5"></div>
+            </div>
+            <button type="button" onclick="clearRecentSearches()"
+                class="text-xs sm:text-sm text-slate-400 hover:text-red-400 font-mono transition flex items-center space-x-1 flex-shrink-0">
+                <i class="fa-solid fa-trash-can text-xs"></i>
+                <span>清除紀錄</span>
+            </button>
+        </div>
 
         <div class="mt-4 pt-3.5 border-t border-white/10 text-sm text-slate-400 flex items-center space-x-2">
             <i class="fa-solid fa-circle-info text-[#FF6B00]/80"></i>
@@ -496,6 +512,9 @@
 
             await finishLoadingTo100();
             currentReport = data;
+            if (data && data.player && data.player.username) {
+                saveRecentSearch(data.player.username, data.player.platform || platform);
+            }
             renderReport(data);
         } catch (err) {
             stopLoadingProgress();
@@ -1008,8 +1027,79 @@
             .catch(() => showToast('複製至剪貼簿失敗，請手動複製', 'error'));
     }
 
+    // 本機最近查詢紀錄（LocalStorage，最多 6 筆）
+    const RECENT_SEARCHES_KEY = 'shd_recent_searches_v1';
+    const RECENT_SEARCHES_MAX = 6;
+
+    function loadRecentSearches() {
+        try {
+            const raw = localStorage.getItem(RECENT_SEARCHES_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            if (!Array.isArray(parsed)) return [];
+            return parsed.filter(item => item && typeof item.username === 'string' && item.username.trim()).slice(0, RECENT_SEARCHES_MAX);
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function saveRecentSearch(username, platform) {
+        const cleanUser = String(username || '').trim();
+        const rawPlat = String(platform || 'uplay').trim().toLowerCase();
+        const cleanPlat = ['uplay', 'psn', 'xbl'].includes(rawPlat) ? rawPlat : 'uplay';
+        if (!cleanUser) return;
+        const list = loadRecentSearches().filter(
+            item => !(item.username.toLowerCase() === cleanUser.toLowerCase() && (item.platform || 'uplay').toLowerCase() === cleanPlat)
+        );
+        list.unshift({ username: cleanUser, platform: cleanPlat });
+        try {
+            localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(list.slice(0, RECENT_SEARCHES_MAX)));
+        } catch (_) {}
+        renderRecentSearches();
+    }
+
+    function clearRecentSearches() {
+        try { localStorage.removeItem(RECENT_SEARCHES_KEY); } catch (_) {}
+        renderRecentSearches();
+        showToast('已清除本機最近查詢紀錄', 'info');
+    }
+
+    function renderRecentSearches() {
+        const wrap = document.getElementById('recent-searches-wrap');
+        const container = document.getElementById('recent-searches-list');
+        if (!wrap || !container) return;
+        const list = loadRecentSearches();
+        if (!list.length) {
+            wrap.classList.add('hidden');
+            container.textContent = '';
+            return;
+        }
+        const platLabels = { uplay: 'PC', psn: 'PSN', xbl: 'XBL' };
+        container.textContent = '';
+        list.forEach(item => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'px-2.5 py-1 rounded-full bg-[#0C1016] hover:bg-[#FF6B00]/15 text-slate-200 hover:text-[#FF6B00] border border-white/15 hover:border-[#FF6B00]/60 transition flex items-center space-x-1.5 text-xs sm:text-sm cursor-pointer';
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'font-agent-id font-semibold';
+            nameSpan.textContent = item.username;
+            const platSpan = document.createElement('span');
+            platSpan.className = 'text-[11px] font-mono text-slate-400';
+            platSpan.textContent = platLabels[(item.platform || 'uplay').toLowerCase()] || 'PC';
+            btn.appendChild(nameSpan);
+            btn.appendChild(platSpan);
+            btn.addEventListener('click', () => {
+                document.getElementById('username').value = item.username;
+                document.getElementById('platform').value = item.platform || 'uplay';
+                document.getElementById('audit-form').dispatchEvent(new Event('submit'));
+            });
+            container.appendChild(btn);
+        });
+        wrap.classList.remove('hidden');
+    }
+
     // 支援 URL 參數 /?username=...&platform=... 與 /?u=...&p=... 自動填入並查詢
     document.addEventListener('DOMContentLoaded', () => {
+        renderRecentSearches();
         const params = new URLSearchParams(window.location.search);
         const initUser = ({{ (init_user or '') | tojson }}) || (params.get('username') || params.get('u') || '').trim();
         const rawPlat = (({{ (init_platform or '') | tojson }}) || (params.get('platform') || params.get('p') || 'uplay')).trim().toLowerCase();

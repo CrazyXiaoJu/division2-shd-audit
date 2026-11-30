@@ -105,7 +105,13 @@ class UbisoftClient:
             return stats
 
         except (CircuitBreakerError, UbisoftAuthError, CloudCredentialMaintenanceError) as err:
-            # 雲端模式憑證過期／未同步時，優先嘗試提供資料庫既有歷史快取 (allow_stale=True) 避免報錯
+            # 雲端模式憑證過期／未同步時，發送單次站長告警並優先嘗試提供歷史快取備援
+            if is_cloud_mode() and not isinstance(err, CircuitBreakerError):
+                try:
+                    from src.core.alerts import get_owner_alert_notifier
+                    await get_owner_alert_notifier().notify_credential_outage(str(err))
+                except Exception:
+                    pass
             if is_cloud_mode():
                 stale = await self.cache_db.get_cached_player(username, platform, allow_stale=True)
                 if stale:
