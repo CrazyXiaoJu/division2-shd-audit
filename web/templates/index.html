@@ -546,7 +546,7 @@
         document.getElementById('agent-profile-id').textContent = p.profile_id;
         document.getElementById('agent-pid-short').textContent = p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '';
         document.getElementById('btn-report-agent').href = `/report?u=${encodeURIComponent(p.username)}&p=${encodeURIComponent(p.platform)}`;
-        document.getElementById('quick-playtime-shd').textContent = `${p.total_playtime_hours.toFixed(1)}h · SHD ${fmtNum(p.shd_level)}`;
+        document.getElementById('quick-playtime-shd').textContent = `${p.total_playtime_hours.toFixed(1)}h · Lv.${fmtNum(p.shd_level)}`;
 
         const avatarImg = document.getElementById('agent-avatar');
         const avatarFb = document.getElementById('agent-avatar-fallback');
@@ -718,13 +718,14 @@
         document.getElementById('rate-xp-ph').textContent = `${fmtNum(Math.round(p.xp_per_hour || 0))} /h`;
         document.getElementById('rate-loot-ph').textContent = `每小時拾取: ${(p.items_looted_per_hour || 0).toFixed(1)} /h`;
 
+        const calcPveHours = Math.max(0, (p.total_playtime_hours || 0) - (p.dz_playtime_hours || 0));
         renderKvList('isac-col-account', [
             ['總遊玩時間', `${p.total_playtime_hours.toFixed(1)}h`],
-            ['PvE 遊玩時間', `${p.pve_playtime_hours.toFixed(1)}h`],
+            ['PvE 遊玩時間', `${calcPveHours.toFixed(1)}h`],
             ['暗區遊玩時間 (DZ)', `${(p.dz_playtime_hours || 0).toFixed(2)}h`],
             ['叛變時間 (Rogue)', fmtDur(p.rogue_playtime_sec)],
             ['最長叛變時間', fmtDur(p.longest_rogue_sec)],
-            ['SHD 手錶等級', fmtNum(p.shd_level)],
+            ['角色等級 (Level)', fmtNum(p.shd_level)],
             ['功勳分數 (不計分)', fmtNum(p.commendation_score)],
             ['衝突戰等級 / XP', `${p.conflict_rank} / ${fmtNum(p.conflict_xp)}`],
             ['暗區等級 / XP', `${p.dz_level} / ${fmtNum(p.dz_xp)}`],
@@ -866,9 +867,10 @@
             md += `\n`;
         }
 
+        const dcPveHours = Math.max(0, (p.total_playtime_hours || 0) - (p.dz_playtime_hours || 0));
         md += `**核心戰績摘要**：\n`;
-        md += `• SHD 手錶：\`${p.shd_level.toLocaleString()}\` 級 ｜ 功勳分數：\`${p.commendation_score.toLocaleString()}\` 分（不計分） ｜ 懸賞完成：\`${(p.bounties_completed || 0).toLocaleString()}\`\n`;
-        md += `• 遊玩時數：總計 \`${p.total_playtime_hours.toFixed(1)}h\`（PvE: \`${p.pve_playtime_hours.toFixed(1)}h\` ｜ 暗區: \`${(p.dz_playtime_hours || 0).toFixed(1)}h\`）\n`;
+        md += `• 角色等級 (Level)：\`${p.shd_level.toLocaleString()}\` 級 ｜ 功勳分數：\`${p.commendation_score.toLocaleString()}\` 分（不計分） ｜ 懸賞完成：\`${(p.bounties_completed || 0).toLocaleString()}\`\n`;
+        md += `• 遊玩時數：總計 \`${p.total_playtime_hours.toFixed(1)}h\`（PvE: \`${dcPveHours.toFixed(1)}h\` ｜ 暗區: \`${(p.dz_playtime_hours || 0).toFixed(1)}h\`）\n`;
         md += `• 擊殺統計：NPC \`${p.npc_kills.toLocaleString()}\` 殺 ｜ PvP \`${p.pvp_kills.toLocaleString()}\` 殺（叛變殺: \`${p.rogue_kills.toLocaleString()}\`）\n`;
         md += `• 真實爆頭率：\`${p.real_hs_hit_rate.toFixed(2)}%\`（總命中 \`${p.weapon_hits.toLocaleString()}\` ｜ 爆頭 \`${p.headshot_hits.toLocaleString()}\`）\n`;
         md += `• 時均速率：每小時爆頭 \`${(p.headshots_per_hour || 0).toFixed(1)}/h\` ｜ NPC 擊殺 \`${(p.kills_per_hour || 0).toFixed(1)}/h\` ｜ 武器命中 \`${(p.hits_per_hour || 0).toFixed(1)}/h\`（僅供參考）\n\n`;

@@ -84,7 +84,7 @@ def build_audit_embed(report: AnalysisReport) -> discord.Embed:
 
     # 3. 核心戰績統計
     stats_text = (
-        f"• **SHD 手錶等級**：`{p.shd_level:,}` 級（功勳分數：`{p.commendation_score:,}`）\n"
+        f"• **角色等級 (Level)**：`{p.shd_level:,}` 級（功勳分數：`{p.commendation_score:,}`）\n"
         f"• **遊玩時數**：總計 `{p.total_playtime_hours:,.1f}`h（PvE: `{p.pve_playtime_hours:,.1f}`h ｜ 暗區: `{p.dz_playtime_hours:,.1f}`h）\n"
         f"• **衝突戰進度**：等級 `{p.conflict_rank}`（經驗值: `{p.conflict_xp:,}`）\n"
         f"• **擊殺概況**：NPC `{p.npc_kills:,}` 殺 ｜ PvP `{p.pvp_kills:,}` 殺（暗區 XP: `{p.dz_xp:,}` ｜ 叛變殺: `{p.rogue_kills:,}`）\n"

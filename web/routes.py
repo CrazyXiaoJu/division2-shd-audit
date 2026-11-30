@@ -722,7 +722,7 @@ async def _execute_single_audit(
             "headshot_kills": {"name": "爆頭擊殺數", "source": "headshotKills", "mapped_to": "防誤判過濾器 2 (爆頭倒掛比值 HSK/Total)"},
             "weapon_hits": {"name": "武器總命中數", "source": "SumHits", "mapped_to": "判斷依據 1 (真實爆頭命中率分母)"},
             "headshot_hits": {"name": "爆頭命中數", "source": "SumHeadShots", "mapped_to": "判斷依據 1 / 每小時爆頭紅線判定"},
-            "shd_level": {"name": "SHD 手錶等級", "source": "LatestLevel.rankType.NormalXP", "mapped_to": "基本資料純顯示"},
+            "shd_level": {"name": "角色等級 (Level)", "source": "LatestLevel.rankType.NormalXP", "mapped_to": "基本資料純顯示"},
             "commendation_score": {"name": "功勳總分", "source": "LatestCommendationScore", "mapped_to": "基本資料純顯示（不列入作弊評分）"},
             "headshots_per_hour": {"name": "每小時爆頭次數", "source": "SumHeadShots / TotalAbsolutePlaytime", "mapped_to": "判斷依據 1（<=500 正常 / 501–699 +10 / 700–999 +30 嫌疑 / >=1000 作弊紅線）"},
             "kills_per_hour": {"name": "每小時 NPC 擊殺數", "source": "(SumNpcKills+SumPveKills) / TotalAbsolutePlaytime", "mapped_to": "判斷依據 3（501–1,000 +10 / >1,000 +20）"},

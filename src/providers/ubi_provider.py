@@ -744,12 +744,11 @@ class UbiServicesProvider(StatsProvider):
             total_playtime_hours = total_playtime_raw
             total_playtime_sec = round(total_playtime_raw * 3600.0, 1)
 
-        pve_playtime_hours = self._resolve_stat_field(stats_dict, "pve_playtime_hours", 0.0)
-        if pve_playtime_hours > 10000.0:
-            pve_playtime_hours = round(pve_playtime_hours / 3600.0, 2)
-
         dz_playtime_sec = self._resolve_stat_field(stats_dict, "dz_playtime_sec", 0.0)
         rogue_playtime_sec = self._resolve_stat_field(stats_dict, "rogue_playtime_sec", 0.0)
+        # PvE 遊玩時間改以 Total Playtime - Time played DZ 計算（避免 API 原始 PvE 欄位漏計白宮／安全屋時數）
+        dz_playtime_hours = dz_playtime_sec / 3600.0 if dz_playtime_sec > 0 else 0.0
+        pve_playtime_hours = round(max(0.0, total_playtime_hours - dz_playtime_hours), 2)
 
         shd_level = self._resolve_stat_field(stats_dict, "shd_level", 0)
         commendation_score = self._resolve_stat_field(stats_dict, "commendation_score", 0)
