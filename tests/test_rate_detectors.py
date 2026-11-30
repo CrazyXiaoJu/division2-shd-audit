@@ -239,6 +239,39 @@ def test_relaxed_toxic_dz_filter_and_track4_dz_playtime_denominator():
     assert t4_a.score == 10.0
 
 
+def test_real_hs_hit_rate_calibrated_25_and_40_tiers():
+    """驗證判斷依據 1 真實爆頭命中率新門檻：<25% (0分) / >=25% (+8分) / >=40% (+15分)"""
+    # 1. 19.8% -> 0 分
+    p_clean = PlayerStats(
+        username="hs_198",
+        profile_id="hs-1",
+        total_playtime_hours=200.0,
+        weapon_hits=100000,
+        headshot_hits=19800,  # 19.8%, 99/hr
+    )
+    assert next(t for t in AnalysisEngine.analyze(p_clean).scoring.tracks if t.track_id == 1).score == 0.0
+
+    # 2. 28.0% -> +8 分
+    p_mid = PlayerStats(
+        username="hs_280",
+        profile_id="hs-2",
+        total_playtime_hours=200.0,
+        weapon_hits=100000,
+        headshot_hits=28000,  # 28.0%, 140/hr
+    )
+    assert next(t for t in AnalysisEngine.analyze(p_mid).scoring.tracks if t.track_id == 1).score == 8.0
+
+    # 3. 42.0% -> +15 分
+    p_high = PlayerStats(
+        username="hs_420",
+        profile_id="hs-3",
+        total_playtime_hours=200.0,
+        weapon_hits=100000,
+        headshot_hits=42000,  # 42.0%, 210/hr
+    )
+    assert next(t for t in AnalysisEngine.analyze(p_high).scoring.tracks if t.track_id == 1).score == 15.0
+
+
 def test_xp_per_hour_and_daily_kills_detectors():
     """驗證每小時開放世界經驗暴衝與單日擊殺數警告"""
     p_xp = PlayerStats(

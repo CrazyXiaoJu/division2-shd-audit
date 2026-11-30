@@ -99,8 +99,8 @@ class AuditScorer:
                         "cheater_floor_score": 85.0,
                     },
                     "real_hs_hit_rate_tiers": [
-                        {"min_rate": 70.0, "score": 15.0},
-                        {"min_rate": 45.0, "score": 8.0},
+                        {"min_rate": 40.0, "score": 15.0},
+                        {"min_rate": 25.0, "score": 8.0},
                         {"min_rate": 0.0, "score": 0.0},
                     ],
                 },
@@ -404,7 +404,7 @@ class AuditScorer:
             rate = player.real_hs_hit_rate
             rate_tiers = t1_cfg.get(
                 "real_hs_hit_rate_tiers",
-                [{"min_rate": 70.0, "score": 15.0}, {"min_rate": 45.0, "score": 8.0}, {"min_rate": 0.0, "score": 0.0}],
+                [{"min_rate": 40.0, "score": 15.0}, {"min_rate": 25.0, "score": 8.0}, {"min_rate": 0.0, "score": 0.0}],
             )
             rate_pts = 0.0
             for tier in rate_tiers:
