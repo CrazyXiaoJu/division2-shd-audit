@@ -480,16 +480,18 @@ class UbiServicesProvider(StatsProvider):
         username: str,
         platform: Platform = Platform.UPLAY,
         debug_raw: bool = False,
+        force_refresh: bool = False,
     ) -> PlayerStats:
         """
-        獲取特工完整戰績數據（優先命中 12 小時快取；遇 401 Ticket 過期於 local 自動續期重試，於 cloud 進入維護備援）
+        獲取特工完整戰績數據（預設命中 30 分鐘快取；force_refresh=True 時強制直連 Ubisoft 並覆寫快取）
         """
-        # 1. 查詢本地 SQLite 快取（預設 TTL 12 小時）
-        cached_result = await self.cache_db.get_cached_player(username, platform)
-        if cached_result:
-            player_stats, updated_at = cached_result
-            logger.info("命中特工 [%s (%s)] 本地快取 (更新於: %s)", username, platform.value, updated_at.isoformat())
-            return player_stats
+        # 1. 查詢本地 SQLite 快取（預設 TTL 30 分鐘；force_refresh 時繞過快取）
+        if not force_refresh:
+            cached_result = await self.cache_db.get_cached_player(username, platform)
+            if cached_result:
+                player_stats, updated_at = cached_result
+                logger.info("命中特工 [%s (%s)] 本地快取 (更新於: %s)", username, platform.value, updated_at.isoformat())
+                return player_stats
 
         # 2. 檢查查詢端點熔斷狀態
         cb_status = await self.cache_db.check_circuit_breaker("query")

@@ -52,7 +52,7 @@
         <div class="mt-4 pt-3.5 border-t border-white/10 text-sm text-slate-400 flex items-center space-x-2">
             <i class="fa-solid fa-circle-info text-[#FF6B00]/80"></i>
             {% if is_cloud and not is_admin %}
-            <span>公開免登入查詢已啟用 · 直連 Ubisoft 官方統計並快取 <b class="text-slate-200 tabular-nums">12 小時</b>。</span>
+            <span>公開免登入查詢已啟用 · 直連 Ubisoft 官方統計並快取 <b class="text-slate-200 tabular-nums">30 分鐘</b>（可手動更新最新戰績）。</span>
             {% else %}
             <span>直連 Ubisoft 官方統計與 SQLite 快取；若尚未授權請先完成本機驗證。</span>
             {% endif %}
@@ -150,6 +150,11 @@
                             <span>狀態: <span id="agent-cache" class="text-slate-300"></span></span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2.5 pt-1.5">
+                            <button type="button" id="btn-force-refresh" onclick="forceRefreshAgent()"
+                                class="px-4 py-2 bg-[#FF6B00]/15 hover:bg-[#FF6B00]/25 text-[#FF6B00] border border-[#FF6B00]/50 rounded text-sm font-bold transition flex items-center space-x-2">
+                                <i id="refresh-icon" class="fa-solid fa-arrows-rotate"></i>
+                                <span id="refresh-label">更新最新戰績</span>
+                            </button>
                             <a id="btn-report-agent" href="/report"
                                 class="px-4 py-2 bg-red-950/60 hover:bg-red-900/80 text-red-200 border border-red-500/50 rounded text-sm font-bold transition flex items-center space-x-2">
                                 <i class="fa-solid fa-flag text-red-400"></i>
@@ -288,6 +293,87 @@
     let currentReport = null;
     let progressTimer = null;
     let currentPct = 1;
+    let refreshCooldownTimer = null;
+    let refreshCooldownRem = 0;
+
+    function updateRefreshBtnUI() {
+        const btn = document.getElementById('btn-force-refresh');
+        const label = document.getElementById('refresh-label');
+        if (!btn || !label) return;
+        if (refreshCooldownRem > 0) {
+            btn.className = 'px-4 py-2 bg-[#0C1016] text-slate-400 border border-white/10 rounded text-sm font-bold transition flex items-center space-x-2 cursor-not-allowed tabular-nums';
+            label.textContent = `剛剛已更新 (${refreshCooldownRem}s)`;
+        } else {
+            btn.className = 'px-4 py-2 bg-[#FF6B00]/15 hover:bg-[#FF6B00]/25 text-[#FF6B00] border border-[#FF6B00]/50 rounded text-sm font-bold transition flex items-center space-x-2 cursor-pointer';
+            label.textContent = '更新最新戰績';
+        }
+    }
+
+    function startRefreshCooldown(seconds) {
+        if (refreshCooldownTimer) {
+            clearInterval(refreshCooldownTimer);
+            refreshCooldownTimer = null;
+        }
+        refreshCooldownRem = Math.max(0, Math.ceil(Number(seconds || 0)));
+        updateRefreshBtnUI();
+        if (refreshCooldownRem > 0) {
+            refreshCooldownTimer = setInterval(() => {
+                refreshCooldownRem = Math.max(0, refreshCooldownRem - 1);
+                updateRefreshBtnUI();
+                if (refreshCooldownRem <= 0) {
+                    clearInterval(refreshCooldownTimer);
+                    refreshCooldownTimer = null;
+                }
+            }, 1000);
+        }
+    }
+
+    async function forceRefreshAgent() {
+        if (!currentReport || !currentReport.player) return;
+        if (refreshCooldownRem > 0) {
+            showToast(`剛剛已更新，請於 ${refreshCooldownRem} 秒後再試`, 'info');
+            return;
+        }
+        const p = currentReport.player;
+        const btn = document.getElementById('btn-force-refresh');
+        const icon = document.getElementById('refresh-icon');
+        const label = document.getElementById('refresh-label');
+        if (btn) btn.disabled = true;
+        if (icon) icon.classList.add('fa-spin');
+        if (label) label.textContent = '更新中...';
+
+        try {
+            const resp = await fetch('/api/audit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: p.username, platform: p.platform, mode: 'live', force_refresh: true })
+            });
+            const data = await resp.json();
+            if (resp.status === 429) {
+                const retry = parseInt(resp.headers.get('Retry-After') || '0', 10);
+                if (retry > 0) startRefreshCooldown(retry);
+                showToast(data.detail || '剛剛已更新，請稍後再試', 'info');
+                return;
+            }
+            if (!resp.ok) {
+                showToast(data.detail || '更新失敗，已保留目前顯示之戰績', 'error');
+                return;
+            }
+            currentReport = data;
+            renderReport(data);
+            if (data.is_stale_fallback) {
+                showToast('雲端憑證暫時維護中，已保留顯示歷史快取', 'info');
+            } else {
+                showToast('已取得最新 Ubisoft 戰績數據！', 'success');
+            }
+        } catch (err) {
+            showToast('更新失敗: ' + err.message, 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+            if (icon) icon.classList.remove('fa-spin');
+            updateRefreshBtnUI();
+        }
+    }
 
     function fmtNum(v) {
         return Number(v || 0).toLocaleString('en-US');
@@ -449,9 +535,10 @@
         const p = report.player;
         const sc = report.scoring || { total_score: 0, risk_level: 'CLEAN', filter_tags: [], tracks: [], rate_alerts: [] };
 
-        // 每次新查詢預設保持詳細抽屜收合
+        // 每次新查詢預設保持詳細抽屜收合，並同步手動更新按鈕冷卻狀態
         document.getElementById('details-drawer').classList.add('hidden');
         document.getElementById('details-chevron').style.transform = 'rotate(0deg)';
+        startRefreshCooldown(report.refresh_cooldown_seconds || 0);
 
         // 1. 特工識別
         document.getElementById('agent-username').textContent = p.username;

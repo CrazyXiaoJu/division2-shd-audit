@@ -61,11 +61,11 @@ def _setup_isolated_env(monkeypatch, tmp_path: Path, deploy_mode: str = "cloud",
 
 
 @pytest.mark.asyncio
-async def test_sqlite_wal_mode_and_12h_default_ttl(monkeypatch, tmp_path):
-    """驗證 SQLite 啟用 WAL 模式與預設 12 小時快取 TTL / 歷史快取備援"""
+async def test_sqlite_wal_mode_and_30m_default_ttl(monkeypatch, tmp_path):
+    """驗證 SQLite 啟用 WAL 模式與預設 30 分鐘 (0.5 小時) 快取 TTL / 歷史快取備援"""
     monkeypatch.delenv("CACHE_TTL_HOURS", raising=False)
     monkeypatch.delenv("CACHE_TTL_MINUTES", raising=False)
-    assert app_config.get_cache_ttl_minutes() == 720
+    assert app_config.get_cache_ttl_minutes() == 30
     assert app_config.get_outbound_min_interval_seconds() == 3.0
 
     db_file = tmp_path / "wal_check.db"
@@ -85,12 +85,12 @@ async def test_sqlite_wal_mode_and_12h_default_ttl(monkeypatch, tmp_path):
     )
     await db.set_cached_player(sample)
 
-    # 設為 10 小時前：仍在 12 小時有效 TTL 內
-    ten_hours_ago = (datetime.now(timezone.utc) - timedelta(hours=10)).isoformat()
+    # 設為 20 分鐘前：仍在 30 分鐘有效 TTL 內
+    twenty_min_ago = (datetime.now(timezone.utc) - timedelta(minutes=20)).isoformat()
     async with aiosqlite.connect(db_file) as conn:
         await conn.execute(
             "UPDATE player_cache SET updated_at = ? WHERE profile_id = ?",
-            (ten_hours_ago, sample.profile_id),
+            (twenty_min_ago, sample.profile_id),
         )
         await conn.commit()
 
@@ -98,12 +98,12 @@ async def test_sqlite_wal_mode_and_12h_default_ttl(monkeypatch, tmp_path):
     assert valid_hit is not None
     assert valid_hit[0].username == "WalAgent"
 
-    # 設為 13 小時前：一般查詢視同過期，allow_stale=True 仍可取回歷史備援
-    thirteen_hours_ago = (datetime.now(timezone.utc) - timedelta(hours=13)).isoformat()
+    # 設為 35 分鐘前：一般查詢視同過期，allow_stale=True 仍可取回歷史備援
+    thirty_five_min_ago = (datetime.now(timezone.utc) - timedelta(minutes=35)).isoformat()
     async with aiosqlite.connect(db_file) as conn:
         await conn.execute(
             "UPDATE player_cache SET updated_at = ? WHERE profile_id = ?",
-            (thirteen_hours_ago, sample.profile_id),
+            (thirty_five_min_ago, sample.profile_id),
         )
         await conn.commit()
 
@@ -111,6 +111,68 @@ async def test_sqlite_wal_mode_and_12h_default_ttl(monkeypatch, tmp_path):
     stale_hit = await db.get_cached_player("WalAgent", Platform.UPLAY, allow_stale=True)
     assert stale_hit is not None
     assert stale_hit[0].profile_id == "wal-uuid-001"
+
+
+@pytest.mark.asyncio
+async def test_force_refresh_3min_cooldown_and_bypass_cache(monkeypatch, tmp_path):
+    """驗證手動強制更新 (force_refresh=True)：未滿 3 分鐘 (180s) 擋回 429；超過 3 分鐘繞過快取直連更新"""
+    client, _, cache_db = _setup_isolated_env(monkeypatch, tmp_path, deploy_mode="cloud")
+    await cache_db.init_db()
+
+    # 1. 預先寫入一筆 30 秒前剛抓取的快取
+    old_stats = PlayerStats(
+        profile_id="refresh-uuid-01",
+        username="RefreshAgent",
+        platform=Platform.UPLAY,
+        total_playtime_hours=100.0,
+        shd_level=1000,
+    )
+    await cache_db.set_cached_player(old_stats)
+
+    live_calls = {"count": 0}
+
+    async def fake_live_fetch(username: str, platform: Platform = Platform.UPLAY, debug_raw: bool = True, force_refresh: bool = False):
+        if not force_refresh:
+            hit = await cache_db.get_cached_player(username, platform)
+            if hit:
+                return hit[0]
+        live_calls["count"] += 1
+        fresh = PlayerStats(
+            profile_id="refresh-uuid-01",
+            username="RefreshAgent",
+            platform=platform,
+            total_playtime_hours=105.0,
+            shd_level=1050,
+        )
+        await cache_db.set_cached_player(fresh)
+        return fresh
+
+    monkeypatch.setattr(client._ubi_provider, "get_player_stats", fake_live_fetch)
+
+    with TestClient(app) as tc:
+        # 未滿 3 分鐘強制刷新 -> 回傳 429 冷卻提示，不觸發即時抓取
+        r_cool = tc.post("/api/audit", json={"username": "RefreshAgent", "platform": "uplay", "force_refresh": True})
+        assert r_cool.status_code == 429
+        assert "剛剛已更新" in r_cool.json()["detail"]
+        assert live_calls["count"] == 0
+
+        # 將快取時間調回 200 秒前（超過 180 秒冷卻，但仍在 30 分鐘快取期內）
+        past_ts = (datetime.now(timezone.utc) - timedelta(seconds=200)).isoformat()
+        async with aiosqlite.connect(cache_db.db_path) as conn:
+            await conn.execute(
+                "UPDATE player_cache SET updated_at = ? WHERE profile_id = ?",
+                (past_ts, "refresh-uuid-01"),
+            )
+            await conn.commit()
+
+        # 超過 3 分鐘強制刷新 -> 成功繞過快取拉取最新數據 (SHD 1050)
+        r_ok = tc.post("/api/audit", json={"username": "RefreshAgent", "platform": "uplay", "force_refresh": True})
+        assert r_ok.status_code == 200
+        body = r_ok.json()
+        assert live_calls["count"] == 1
+        assert body["player"]["shd_level"] == 1050
+        assert body["force_refreshed"] is True
+        assert body["refresh_cooldown_seconds"] > 150
 
 
 def test_cloud_mode_guest_access_protection_and_sync_session(monkeypatch, tmp_path):
@@ -313,7 +375,7 @@ async def test_cloud_batch_limit_and_ip_rate_limiter(monkeypatch, tmp_path):
     await cache_db.init_db()
 
     # 讓 provider.get_player_stats 模擬回傳即時數據（模擬耗用上游額度）
-    async def fake_live_fetch(username: str, platform: Platform = Platform.UPLAY, debug_raw: bool = True):
+    async def fake_live_fetch(username: str, platform: Platform = Platform.UPLAY, debug_raw: bool = True, force_refresh: bool = False):
         return PlayerStats(
             profile_id=f"uuid-{username}",
             username=username,

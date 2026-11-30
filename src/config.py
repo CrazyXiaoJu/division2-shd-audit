@@ -35,7 +35,7 @@ def get_cloud_sync_url() -> str:
 
 
 def get_cache_ttl_minutes() -> int:
-    """取得快取 TTL（分鐘）：優先讀 CACHE_TTL_HOURS (預設 12 小時 = 720 分鐘)"""
+    """取得快取 TTL（分鐘）：優先讀 CACHE_TTL_HOURS (預設 0.5 小時 = 30 分鐘)"""
     hours_env = os.getenv("CACHE_TTL_HOURS", "").strip()
     if hours_env:
         try:
@@ -48,7 +48,15 @@ def get_cache_ttl_minutes() -> int:
             return max(1, int(mins_env))
         except ValueError:
             pass
-    return 12 * 60
+    return 30
+
+
+def get_force_refresh_cooldown_seconds() -> int:
+    """手動強制更新戰績的防刷冷卻時間（秒，預設 180 秒 = 3 分鐘）"""
+    try:
+        return max(0, int(os.getenv("FORCE_REFRESH_COOLDOWN_SECONDS", "180")))
+    except ValueError:
+        return 180
 
 
 def get_outbound_min_interval_seconds() -> float:
@@ -79,8 +87,9 @@ def get_batch_max_ids_cloud() -> int:
 
 
 # 向下相容模組層級常數
-CACHE_TTL_HOURS = int(os.getenv("CACHE_TTL_HOURS", "12"))
+CACHE_TTL_HOURS = float(os.getenv("CACHE_TTL_HOURS", "0.5"))
 CACHE_TTL_MINUTES = get_cache_ttl_minutes()
+FORCE_REFRESH_COOLDOWN_SECONDS = get_force_refresh_cooldown_seconds()
 CACHE_DB_PATH = os.getenv("CACHE_DB_PATH", "shd_cache.db")
 AUTH_CIRCUIT_TIMEOUT_MINUTES = int(os.getenv("AUTH_CIRCUIT_TIMEOUT_MINUTES", "60"))
 QUERY_CIRCUIT_TIMEOUT_MINUTES = int(os.getenv("QUERY_CIRCUIT_TIMEOUT_MINUTES", "15"))

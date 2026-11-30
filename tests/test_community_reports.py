@@ -132,7 +132,7 @@ def test_admin_auth_approve_rename_tracking_and_revoke(monkeypatch, tmp_path):
             return (pid, state["current_name"])
         return None
 
-    async def fake_get_stats(username: str, platform: Platform = Platform.UPLAY, debug_raw: bool = True):
+    async def fake_get_stats(username: str, platform: Platform = Platform.UPLAY, debug_raw: bool = True, force_refresh: bool = False):
         if username.lower() != state["current_name"].lower():
             raise PlayerNotFoundError(f"查無特工 {username}")
         return PlayerStats(

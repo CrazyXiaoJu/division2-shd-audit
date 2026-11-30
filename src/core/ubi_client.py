@@ -71,10 +71,12 @@ class UbisoftClient:
         platform: Platform = Platform.UPLAY,
         debug_raw: bool = True,
         mode: str = "auto",
+        force_refresh: bool = False,
     ) -> PlayerStats:
         """
         查詢玩家戰績
         :param mode: 'auto' (測試案例優先使用內建資料), 'mock' (強制離線), 'live' (強制官方直連)
+        :param force_refresh: True 時繞過快取直連 Ubisoft 拉取最新數據並覆寫快取
         """
         # 1. 僅於明確啟用 MOCK_MODE 環境變數或單元測試指定 use_mock/mode="mock" 時走離線模擬
         is_env_mock = os.getenv("MOCK_MODE", "false").lower() in ("true", "1", "yes")
@@ -91,6 +93,7 @@ class UbisoftClient:
                 username=username,
                 platform=platform,
                 debug_raw=debug_raw,
+                force_refresh=force_refresh,
             )
 
             # 同步儲存至 token_cache.json

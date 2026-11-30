@@ -29,6 +29,7 @@ from src.config import (
     get_admin_sync_key,
     get_batch_max_ids_cloud,
     get_deploy_mode,
+    get_force_refresh_cooldown_seconds,
     get_ip_rate_limit_per_minute,
     get_test_review_key,
     is_cloud_mode,
@@ -375,6 +376,7 @@ class AuditRequest(BaseModel):
     username: str
     platform: str = "uplay"
     mode: str = "live"  # 預設固定走 Ubisoft 真實查詢與快取
+    force_refresh: bool = False
 
 
 class BatchAuditRequest(BaseModel):
@@ -603,8 +605,9 @@ async def _execute_single_audit(
     username: str,
     platform_str: str,
     mode: str,
+    force_refresh: bool = False,
 ) -> dict:
-    """單筆特工查詢共用核心：含快取命中直通、單 IP 限流與四軌道分析報告組裝"""
+    """單筆特工查詢共用核心：含快取命中直通、手動強制更新 (3 分鐘冷卻)、單 IP 限流與分析報告組裝"""
     clean_name = username.strip()
     if not clean_name:
         raise HTTPException(status_code=400, detail="特工名稱不可為空！")
@@ -620,8 +623,22 @@ async def _execute_single_audit(
     effective_mode = "mock" if (client.use_mock or env_mock_enabled) else "live"
     is_mock_request = effective_mode == "mock"
 
-    # 先檢查是否命中 12 小時有效快取；僅在「未命中快取且非 Mock」的即時查詢才計入單 IP 每分鐘限流
-    pre_cached = await client.cache_db.get_cached_player(clean_name, platform_enum)
+    cooldown_sec = get_force_refresh_cooldown_seconds()
+    # 檢查既有快取（含防刷冷卻計算）
+    pre_cached = None if force_refresh else await client.cache_db.get_cached_player(clean_name, platform_enum)
+    if force_refresh and not is_mock_request:
+        latest_cached = await client.cache_db.get_cached_player(clean_name, platform_enum, allow_stale=True)
+        if latest_cached is not None:
+            age_sec = (datetime.now(timezone.utc) - latest_cached[1]).total_seconds()
+            if age_sec < cooldown_sec:
+                rem = max(1, int(cooldown_sec - age_sec))
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"剛剛已更新，請於 {rem} 秒後再試。",
+                    headers={"Retry-After": str(rem)},
+                )
+
+    # 僅在「未命中快取（或強制刷新）且非 Mock」的即時查詢才計入單 IP 每分鐘限流
     if not is_mock_request and pre_cached is None:
         client_ip = _extract_client_ip(request)
         allowed, retry_after = _ip_rate_limiter.check_and_consume(
@@ -641,6 +658,7 @@ async def _execute_single_audit(
                 username=clean_name,
                 platform=platform_enum,
                 mode=effective_mode,
+                force_refresh=force_refresh,
             )
         except PlayerNotFoundError:
             # 若玩家改名後訪客仍搜尋舊 ID，嘗試反查 verified_records 歷史名稱並改查新名稱
@@ -651,6 +669,7 @@ async def _execute_single_audit(
                     username=old_rec["current_username"],
                     platform=platform_enum,
                     mode=effective_mode,
+                    force_refresh=force_refresh,
                 )
             else:
                 raise
@@ -683,6 +702,13 @@ async def _execute_single_audit(
 
         report_data = report.model_dump(mode="json")
         report_data["is_stale_fallback"] = is_stale_fallback
+        report_data["force_refreshed"] = bool(force_refresh and not is_stale_fallback)
+        refresh_rem = 0
+        if cache_updated_at is not None and not is_stale_fallback:
+            age_now = (datetime.now(timezone.utc) - cache_updated_at).total_seconds()
+            if age_now < cooldown_sec:
+                refresh_rem = max(0, int(cooldown_sec - age_now))
+        report_data["refresh_cooldown_seconds"] = refresh_rem
         report_data["verified_record"] = verified_record
         if matched_via_old_name:
             report_data["matched_via_old_name"] = matched_via_old_name
@@ -724,8 +750,14 @@ async def _execute_single_audit(
 
 @router.post("/api/audit")
 async def api_audit_player(request: Request, req: AuditRequest):
-    """單人特工戰績與四軌道異常稽核 API"""
-    return await _execute_single_audit(request, req.username, req.platform, req.mode)
+    """單人特工戰績與四項主要判斷標準稽核 API（支援 force_refresh 強制更新）"""
+    return await _execute_single_audit(
+        request,
+        req.username,
+        req.platform,
+        req.mode,
+        force_refresh=req.force_refresh,
+    )
 
 
 @router.post("/api/audit/batch")
