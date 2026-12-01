@@ -8,7 +8,7 @@
     <meta property="og:site_name" content="{{ (og.site_name if og else 'SHD-Audit') }}">
     <meta property="og:title" content="{{ (og.title if og else 'SHD-Audit｜全境封鎖 2 戰績稽核系統') }}">
     <meta property="og:description" content="{{ (og.description if og else '《全境封鎖 2》非官方第三方數據稽核與異常評估工具，支援四項主要判斷標準、批次名單掃描與社群人工複核認證。') }}">
-    <meta property="og:image" content="{{ (og.image if og else 'https://shd-audit1.com/static/shd-phoenix.png') }}">
+    <meta property="og:image" content="{{ (og.image if og else ((public_base_url or 'http://localhost:8000') ~ '/static/shd-phoenix.png')) }}">
     {% if og and og.url %}<meta property="og:url" content="{{ og.url }}">{% endif %}
     <meta name="theme-color" content="{{ (og.theme_color if og else '#FF6B00') }}">
     <meta name="twitter:card" content="summary">

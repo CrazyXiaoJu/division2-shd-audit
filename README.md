@@ -1,193 +1,159 @@
-# 《全境封鎖 2》特工數據稽核系統 (SHD-Audit Web & Bot)
+# SHD-Audit — 《全境封鎖 2》玩家戰績查詢與透明化異常數據參考工具
 
-[![Python](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688.svg)](https://fastapi.tiangolo.com/)
-[![Playwright](https://img.shields.io/badge/Playwright-Chromium-2EAD33.svg)](https://playwright.dev/)
-[![TailwindCSS](https://img.shields.io/badge/Tailwind-CDN-38B2AC.svg)](https://tailwindcss.com/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Architecture](https://img.shields.io/badge/Architecture-Four--Track%20Scoring-orange.svg)]()
+## 1. 專案簡介與定位
 
-本專案為專為《全境封鎖 2》（The Division 2）打造的特工戰績即時查詢與四軌道異常數據稽核系統。  
-**核心準則：先執行獨立防誤判過濾器，再計算四軌道客觀風險評分（滿分 100 分），杜絕單一武斷的外掛標籤，100% 呈現原始算式與 API 對照。**
+**SHD-Audit** 是一套免費、開源、免登入即可查詢的《全境封鎖 2》（Tom Clancy's The Division 2）玩家公開統計分析工具，採用 Python + FastAPI + SQLite（WAL 模式）架構，可在一般個人電腦或 1GB RAM 的低階 VPS 上長期運行。
+
+- **定位**：透過公開可檢視的 YAML 權重設定（`config/weights.yaml`）與前置防誤判過濾器（毒性暗區 PvE 誤記排除、爆頭擊殺倒掛標記），將官方統計數據整理成具可解釋性的指標摘要，協助玩家與社群管理員快速檢視異常線索。
+- **非官方聲明**：本專案為非官方第三方開源專案，與 Ubisoft 或 Massive Entertainment 無任何關聯。所有評分門檻與演算法完全公開透明，**分析結果僅供技術研究與社群討論參考，不應作為單一封鎖、公審或處分依據**。
 
 ---
 
-## 🛡️ 本機官方驗證架構（零密碼接觸、根治 DataDome 封鎖）
+## 2. 主要功能
 
-為解決 Ubisoft API 後端全面啟用的 DataDome 人機驗證（HTTP 403 / Captcha）與第三方帳密儲存之資安風險，本專案全面採用 **「本機官方瀏覽器一鍵登入＋自動擷取 Ticket」** 機制：
-
-1. **密碼零接觸**：
-   本工具**絕不收集、接觸或儲存任何 Ubisoft 帳號與密碼**，徹底移除程式直連帳密登入（絕不向 `POST /v3/profiles/sessions` 發送帳密）。
-2. **官方真實頁面驗證 (`/auth`)**：
-   在 Web 介面點擊「啟動本機瀏覽器登入 Ubisoft」，後端將使用 Playwright 在您的本機電腦開啟真實官方 Chromium 視窗導向 `https://connect.ubisoft.com/`。您在真實官方介面輸入帳密並完成 2FA 或 Captcha 滑動。
-3. **自動攔截 Ticket**：
-   後端監聽本機發往 Ubisoft Gateway 的流量，自動擷取 `Authorization: Ubi_v1 t=<ticket>` 與 `sessionId`，成功取得後**立即自動關閉瀏覽器**並保存至本機 `data/local_session.json`。
-4. **2 秒快速續期與登出**：
-   - 瀏覽器快取有效時，點擊「重新整理憑證」可在 2 秒內於背景抓回新 Ticket 並自動關閉。
-   - 提供「清除本機憑證」與「重置本機瀏覽器紀錄（刪除 Profile 目錄）」按鈕，隨時清空本機登入狀態。
-5. **本地隔離保護**：
-   Web 伺服器嚴格綁定 `127.0.0.1`，憑證檔 `data/local_session.json` 與瀏覽器目錄 `data/ubi_browser_profile/` 均已被 `.gitignore` 排除，**絕不上傳至任何外部伺服器**。
-
----
-
-## 📌 系統核心評分模型
-
-### 1. 獨立防誤判過濾器（不灌水作弊總分，獨立標籤提示）
-- **毒性暗區 PvE 擊殺過濾 (`TOXIC_DZ_PVE_FILTERED`，🔵 藍色標籤)**：
-  - **條件**：`Conflict Level == 0`、`PVP XP == 0`、`Rogue Kills <= 5` 且 `PVP Kills > 0`。
-  - **公式**：計算 `dz_xp_per_pvp_kill = DZ XP / PVP Kills`。
-  - **判定**：若比值落在 `150 ~ 350` 區間（一般 PvE 玩家約 232~245），判定該 `PVP Kills` 來自毒性暗區 NPC（Ubisoft 後端將毒區 NPC 套用 PvP 規則誤記所致），**強制將軌道 4（PvP 異常分數）設為 0 分**，並標註：  
-    `[INFO] 偵測到毒性暗區 PvE 擊殺特徵，已排除 PvP 異常加權`。
-- **爆頭擊殺倒掛／資料源異常過濾 (`DATA_INTEGRITY_ANOMALY`，🟡 黃色標籤)**：
-  - **條件**：計算 `hsk_to_total_ratio = Headshot Kills / (NPC Kills + PVP Kills)`。
-  - **判定**：若 `hsk_to_total_ratio > 1.0`（爆頭擊殺數 > 總擊殺數）：**禁止判定為外掛**（因 100% 鎖頭外掛上限亦為 100%），改標記黃色警告標籤：  
-    `[DATA_ANOMALY] 爆頭擊殺數大於總擊殺數（疑似射擊場累計或 API 計數不同步）`。
-  - 觸發時，軌道 1 **完全改採真實爆頭命中率（`Headshots / Weapon Hits`）**計分，不額外加分。
-
-### 2. 四軌道加權評分模型與時均爆頭紅線（滿分 100 分，`config/weights.yaml` 可熱重載）
-- **軌道 1：真實爆頭命中率異常（滿分 35 分）**：
-  - 指標：`Headshots / Weapon Hits`（需 `Weapon Hits >= 10,000` 才計分）。
-  - `< 45%` 給 0 分；`45%–59.9%` 給 10 分；`60%–74.9%` 給 22 分；`>= 75%` 給 35 分。
-- **軌道 2：擊殺速率與時數合理性（滿分 25 分）**：
-  - 指標：`NPC Kills / Total Playtime (hr)`（需時數 `>= 20h` 才計分）。
-  - `<= 500/hr` 給 0 分；`501–800/hr` 給 10 分；`801–1200/hr` 給 18 分；`> 1200/hr` 給 25 分。
-- **軌道 3：帳號進度與功勳一致性（滿分 20 分）**：
-  - 檢查高擊殺數（`NPC Kills >= 100,000`）下，是否出現 `Commendation Score < 500`（+12 分）或拾取比 `Items Looted / NPC Kills < 0.05`（+8 分）的腳本刷等特徵。
-- **軌道 4：真實 PvP 異常（滿分 20 分）**：
-  - 僅在**未觸發** `TOXIC_DZ_PVE_FILTERED` 且（`PVP XP > 0` 或 `Rogue Kills >= 20`）時啟用。
-  - 檢查 `Rogue Kills / Time played rogue (hr)`，依梯度給予 0–20 分。
-- **每小時爆頭次數判定（`Average Headshots /hour`，門檻保留於 `config/weights.yaml`）**：
-  - **`<= 699 /hr`**：正常（0 分）。
-  - **`700 – 999 /hr`**：標記 **嫌疑（Suspect / Watchlist）**，給予 **+35 分** 並顯示黃色標籤：`[SUSPECT] 每小時爆頭數偏高（700–999/hr），可能受舊版 T10 戰鬥升級或 Y8S4 新 T4 戰鬥升級影響，建議人工複核`。
-  - **`>= 1,000 /hr`**：**直接觸發硬紅線判定為作弊者（Cheater / High Risk）**，強制將總風險分數下限拉至 **>= 85 分**，並顯示紅色標籤：`[CHEATER_RULE] 每小時爆頭次數 >= 1,000/hr，觸發作弊者紅線標準`。
-
-### 3. 風險分級標準
-| 分數區間 | 評定等級 | 代表顏色 | 說明 |
-| :---: | :---: | :---: | :--- |
-| **0 – 24** | **CLEAN** | 🟢 綠標 | 各項指標位於合理常規區間，未檢測出任何異常指標。 |
-| **25 – 49** | **WATCHLIST** | 🟡 黃標 | 戰鬥或時數指標略微偏高，建議進行人工複核。 |
-| **50 – 74** | **SUSPICIOUS** | 🟠 橘標 | 偵測到顯著數值偏離常理，具備高度異常特徵。 |
-| **75 – 100** | **HIGH_RISK** | 🔴 紅標 | 觸發極端高危指標，數據嚴重超出常規遊戲極限。 |
+- **單人查詢與透明化四項判斷標準（`/`）**
+  - 查詢 PC（Ubisoft）、PlayStation（PSN）、Xbox（XBL）特工公開統計，完整展開帳號資訊、戰鬥紀錄、戰鬥分析與原始 JSON。
+  - 依 `config/weights.yaml` 計算四項主要判斷標準（每小時爆頭數與真實爆頭率 40 分＋硬紅線、開放世界／戰隊 XP 速率 20 分、擊殺與產出效率 30 分、真實 PvP 異常 10 分），功勳分數與每小時總命中僅作展示參考不計分。
+  - 支援首頁 URL 參數直達查詢（`/?username=<ID>&platform=<uplay|psn|xbl>`）、本機最近 6 筆查詢快捷膠囊（`localStorage`）、光亮／黑暗模式切換，以及一鍵複製適合手機閱讀的 Discord Markdown 報告。
+- **批次名單掃描與 1v1 並排對照（`/batch`）**
+  - 支援最多 15 格動態特工輸入欄位（支援多行一次貼上自動拆分）、失敗目標分類與一鍵重掃暫時性錯誤（自動排除 404 查無此人）、CSV 匯出。
+  - 內建 **1v1 並排對照視窗**：勾選 2 位特工即可開啟專為 Discord 截圖設計的左右數據對比畫面。
+- **動態 Discord／社群分享預覽卡（Open Graph）**
+  - 首頁分享連結自動輸出 `og:title`、`og:description`、`og:image` 與 `theme-color`；帶查詢參數且命中 SQLite 快取時，動態渲染該特工的綜合風險分、時均爆頭、NPC 擊殺速率與官方頭貼（不為爬蟲額外消耗即時 API）。
+- **30 分鐘自動快取與手動強制更新**
+  - 預設快取 30 分鐘（`CACHE_TTL_HOURS=0.5`），並提供帶 3 分鐘防刷冷卻的「更新最新戰績」按鈕；對外直連 Ubisoft API 採全域 3 秒佇列與單 IP 限流、429/403 雙向熔斷保護。
+- **歷史快照區間增量趨勢（Snapshot Delta）**
+  - 每 24 小時節流紀錄一次特工快照（`player_snapshots`）；累積 2 筆以上且區間時數差 `>= 1.0` 小時時，自動計算近期區間時均爆頭與 NPC 擊殺速率，若全生涯看似正常但近期區間暴衝 `>= 1,000/hr` 則顯示輔助趨勢警示（不改動全生涯總分算式）。
+- **社群影片舉證檢舉與多層權限管理後台（`/report`、`/admin/reports`）**
+  - 訪客僅能提交外部截圖／影片連結舉報（單 IP 每小時上限 3 筆），後台自動將同目標多筆待審舉報分組並支援一鍵合併佐證建檔。
+  - 支援 **三級可指派專屬金鑰權限組（RBAC）**：`senior_admin`（高階管理員，含白名單與撤銷）、`reviewer`（一般審核員，不可碰白名單與撤銷）、`triage_viewer`（初審觀察員，唯讀＋初審備註）；站長（`owner`）可發放／撤銷金鑰並綁定不可冒名的專屬簽名。
+  - 支援 **人工複核白名單（`verified_clean`）**、**不可竄改之團隊操作稽核日誌（`admin_audit_logs`）**、以 `profile_id` 追蹤改名歷史，以及選用的站長私人 Discord Webhook 自動告警（憑證維護異常＋新舉報通知）。
 
 ---
 
-## 🌐 網頁介面四大功能頁面
+## 3. 依自身環境與工具選擇使用／開發方式
 
-系統採用 FastAPI + Jinja2 + Tailwind CDN + Chart.js CDN，**無需任何 Node.js 建置步驟，啟動即開即用**：
+不同背景的使用者不需要全部採用同一套部署流程，可依自己的環境與目標選擇最合適的方式：
 
-### 1. 單人 ID 數據稽核頁 (`/`)
-- 支援輸入特工名稱與平台（`uplay`、`psn`、`xbl`）。
-- 支援切換 **「自動」**、**「離線 Mock 模式 (免帳密)」** 與 **「Ubisoft 直連 (已驗證憑證)」**。
-- **離線動態特工生成**：在 Mock 模式輸入任意特工名稱（如您自己的 ID），系統自動動態生成合理展示數據，免登入也能完整體驗四軌道報告。
-- **🔍 原始 API 回傳 JSON 與權重對照檢視器**：
-  - 查詢結果下方提供可折疊檢視器，完整列出 Ubisoft API 原始字段、特工數值，以及如何映射至軌道 1~4 與防誤判過濾器。
-  - 提供格式化原始 JSON 檢視器與「一鍵複製原始 JSON」功能。
-- **一鍵複製 Discord Markdown 報告**：點擊直接產生排版美觀的 Markdown 報告至剪貼簿。
+### 方式 A：完全沒有程式或編譯經驗的使用者
+如果不熟悉終端機指令、Python 虛擬環境或伺服器設定，**不建議硬啃指令手打**。建議直接將本專案下載（或 Clone）到本機後，交由 AI 寫程式助手（例如 **Antigravity、Cursor、Claude Code、Gemini CLI** 等）讀取專案檔案，讓 AI 根據你的作業系統一步步協助安裝、設定 `.env`、啟動與排錯。
 
-### 2. 本機官方驗證頁 (`/auth`)
-- **啟動本機瀏覽器登入**：一鍵開啟 Chromium 視窗導向 Ubisoft Connect。
-- **即時輪詢狀態卡片**：顯示已驗證／未驗證狀態、憑證有效剩餘倒數（時:分:秒）。
-- **免重打密碼快速續期**：2 秒內自動更新過期憑證。
-- **清除與重置按鈕**：一鍵清空本機憑證與刪除瀏覽器 Profile。
-- **進階手動 Token 折疊區**：提供手動檢視與覆寫 Token。
+以下是一段**可直接複製貼給 AI 助手的萬用啟動提示詞範例**：
 
-### 3. 批次 ID 掃描與篩選頁 (`/batch`)
-- 多行文字框：支援一次貼入多個特工 ID（每行一個，如天梯排行榜名單）。
-- 依序排隊查詢，遵守 1.5 秒節流防風控與 SQLite 快取，顯示動態進度條。
-- **可排序表格**：點擊各欄位表頭進行升冪/降冪排序。
-- **異常篩選勾選框**：勾選「只顯示 Headshot Kills > Total Kills 的案例」，即時篩選倒掛帳號。
-- **匯出 CSV**：一鍵下載帶有 UTF-8 BOM 的 CSV 檔案，Excel 開啟不亂碼。
+```text
+我想在自己的環境啟動／部署這個 SHD-Audit 專案，我沒有太多程式或終端機經驗。
+請先閱讀專案裡的 README.md 與 .env.example，然後依序問我以下問題再帶我一步步操作：
+1. 我目前的作業系統（Windows / macOS / Linux）以及目標是「僅本機自己查戰績」還是「部署到 VPS 給社群 24/7 使用」？
+2. 幫我檢查電腦是否已安裝 Python 3.11+，並建立虛擬環境與安裝相依套件。
+3. 幫我由 .env.example 建立 .env，逐步引導我填入必要設定（如 ADMIN_SYNC_KEY、PUBLIC_BASE_URL）。
+4. 啟動服務並在瀏覽器確認首頁與 /health 正常運作；若過程中出現任何錯誤訊息，請直接幫我解讀並修復。
+```
 
-### 4. 權重設定與熱重載頁 (`/weights`)
-- 即時讀取 `config/weights.yaml` 的門檻與權重。
-- 線上編輯後點擊「儲存並套用權重」，即刻熱重載生效，無需重啟伺服器。
+### 方式 B：本機試跑／自用研究（Windows / macOS / Linux）
+若只需要在自己電腦查詢戰績、批次掃描或調整 `config/weights.yaml` 權重，**不需要租 VPS 也不用買網域**：
+
+- 只需 Python 3.11+ 與 `venv`，即可在 `http://127.0.0.1:8000` 啟動完整介面。
+- 使用 `DEPLOY_MODE=local` 時，可透過內建 `/auth`（或 `login_browser.py`）在本機完成一次 Ubisoft Connect 登入取票，憑證僅存於本機 `data/local_session.json`。
+- 若想先在不登入任何 Ubisoft 帳號的情況下體驗所有功能，可於 `.env` 暫時設定 `MOCK_MODE=true` 啟動離線模擬模式。
+
+### 方式 C：低成本／免費 VPS 24/7 部署（小群組／戰隊自架）
+本專案針對低記憶體環境最佳化，**單核 1GB RAM 等級主機**（如 Oracle Always Free ARM/AMD 或入門 VPS）即可穩定運作：
+
+- **推薦架構**：`systemd` 託管 `uvicorn`（`--host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 30`）＋ SQLite WAL 模式 ＋ **Caddy** 自動申請與續期 HTTPS 憑證（可參考 `deploy/shd-audit.service`、`deploy/Caddyfile.example` 與 `deploy/oracle_setup.sh`）。
+- **Ubisoft `rm_v1` 票券運作實務注意事項（重要）**：
+  1. **地區一致性（Geo-lock）**：Ubisoft 的 `rememberMeTicket`（`rm_v1`）綁定核發時的國家／地區。若你的 VPS 在日本或新加坡，在本機台灣 IP 登入取得的票券送到 VPS 換票時可能遭拒（`ClientIp country doesn't match`）；建議於首次取票時透過 VPS 的臨時 SSH SOCKS5 通道登入一次，取得與 VPS 同地區的長效票券，之後即由 VPS 背景排程每 25 分鐘自動滾動換票。
+  2. **單一實例滾動原則**：Ubisoft `rm_v1` 採單次消耗滾動機制（換發新票後舊票 Nonce 立即作廢）。**切勿讓本機排程與 VPS、或多台伺服器同時使用同一組小號票券**，否則會互相覆蓋導致 `Nonce was not found` 失效。
+
+### 方式 D：公開服務與進階整合（大型社群／開發者）
+- **網路安全與備份**：建議在 Caddy 前方掛上 **Cloudflare Proxy**（SSL Full Strict），FastAPI 限流器會自動優先讀取 `CF-Connecting-IP` 辨識真實訪客 IP；搭配 `uvicorn --host 127.0.0.1` 封鎖外部直連 8000 埠，並用 `cron` 每日執行 `deploy/backup_db.sh` 進行 SQLite WAL 熱備份與 `PRAGMA optimize;` 自動瘦身。
+- **自訂評分權重**：直接編輯 `config/weights.yaml`（或在 `/weights` 以 `owner` 身分熱重載），所有門檻立即生效且無須重啟。
+- **整合既有 Discord Bot**：除內建的 `src/bot/discord_bot.py` 外，也可直接呼叫 `POST /api/audit`（JSON）或 `GET /api/audit/{username}?platform=uplay` 串接至你現有的 Discord Bot 指令。
 
 ---
 
-## 🚀 本機快速啟動步驟
+## 4. 快速啟動與目錄結構
 
-### 1. 安裝環境與套件
+### 專案目錄結構
+
+```text
+shd-audit/
+├── config/
+│   └── weights.yaml              # 四項判斷標準與過濾器權重設定（支援熱重載）
+├── deploy/
+│   ├── Caddyfile.example         # Caddy 反向代理與自動 HTTPS 範例
+│   ├── backup_db.sh              # SQLite WAL 線上熱備份與自動瘦身腳本
+│   ├── enable_caddy_https.sh     # Caddy 安裝輔助腳本
+│   ├── oracle_setup.sh           # Ubuntu VPS 初始化部署腳本
+│   └── shd-audit.service         # systemd 服務設定（僅綁定 127.0.0.1:8000）
+├── scripts/
+│   └── auto_sync_cloud.py        # 選用：手動推送本機憑證至雲端工具
+├── src/
+│   ├── analyzer/                 # 規則評估與綜合風險分析引擎
+│   ├── bot/                      # 選用：Discord Bot 整合模組
+│   ├── core/                     # 評分器、Ubisoft 客戶端、瀏覽器憑證管理、Discord 告警
+│   ├── providers/                # Ubisoft API Provider 與離線 Mock Provider
+│   ├── storage/                  # SQLite WAL 快取、歷史快照、舉報、RBAC 金鑰與稽核日誌
+│   ├── cli.py                    # 命令列查詢工具
+│   ├── config.py                 # 環境變數讀取
+│   └── models.py                 # Pydantic 資料模型
+├── web/
+│   ├── app.py                    # FastAPI 主入口、安全標頭中介軟體與背景續票排程
+│   ├── routes.py                 # Web 頁面與 REST API 路由
+│   ├── static/                   # 靜態圖示與 Favicon
+│   └── templates/                # Jinja2 前端模板（SHD 戰術 HUD）
+├── tests/                        # pytest 單元測試套件
+├── .env.example                  # 環境變數設定範本
+├── .gitignore                    # Git 忽略清單（排除機密、資料庫與快取）
+├── Dockerfile                    # 容器化建置檔
+├── LICENSE                       # MIT 授權條款
+├── requirements.txt              # 本機完整相依套件
+└── requirements-cloud.txt        # 雲端輕量部署相依套件（不含 Playwright）
+```
+
+### 本機快速安裝與啟動
+
 ```bash
-# 進入專案目錄
-cd shd-audit
+# 1. 建立並啟用虛擬環境
+python -m venv .venv
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source .venv/bin/activate
 
-# 安裝 Python 核心與 Web 套件
+# 2. 安裝相依套件（若僅需雲端輕量模式可改裝 requirements-cloud.txt）
 pip install -r requirements.txt
 
-# 安裝 Playwright 專用 Chromium 核心（本機官方驗證所需）
-playwright install chromium
-```
-
-### 2. 環境變數設定 (`.env`)
-複製 `.env.example` 為 `.env`：
-```bash
+# 3. 複製並編輯環境變數
 cp .env.example .env
+
+# 4. 啟動 Web 服務（預設監聽 http://127.0.0.1:8000）
+uvicorn web.app:app --host 127.0.0.1 --port 8000
+
+# 5. 執行單元測試
+python -m pytest tests/ -q
 ```
-*(注意：`.env` 中不需要填入任何 Ubisoft 帳號密碼，所有驗證皆於瀏覽器安全完成)*
 
-### 3. 啟動 Web 服務
-```bash
-# 啟動 Web 服務 (綁定 127.0.0.1 保障本機安全性)
-uvicorn web.app:app --host 127.0.0.1 --port 8000 --reload
-```
-啟動後打開瀏覽器訪問：**`http://127.0.0.1:8000`**。
+### 核心環境變數對照表
 
----
-
-## ☁️ 雙模式架構與 Oracle Cloud Always Free (1GB RAM) 24/7 部署
-
-系統透過環境變數 `DEPLOY_MODE` 區分 **`local`（本機取票）** 與 **`cloud`（Oracle 24/7 公開免登入服務）**：
-
-| 功能項目 | `DEPLOY_MODE=local` (本機) | `DEPLOY_MODE=cloud` (Oracle 24/7) |
+| 變數名稱 | 預設值 | 說明 |
 | :--- | :--- | :--- |
-| **公開免登入查詢 (`/`, `/batch`)** | 本機使用 | ✅ 訪客開箱即用，無須登入 |
-| **Playwright / 官方登入 API** | ✅ 允許於 `/auth` 擷取 Ticket | 🚫 嚴格停用（不含 `playwright` 依賴） |
-| **一鍵推送憑證至雲端** | ✅ `/auth` 設定 `CLOUD_SYNC_URL` 並推送 | ✅ `POST /api/admin/sync-session` (`X-Admin-Key`) 接收 |
-| **管理寫入保護 (`/auth`, `/weights`)** | 本機自由管理 | 🔒 須帶正確 `X-Admin-Key`（訪客唯讀或拒絕） |
-| **憑證失效優雅降級** | 提示重新驗證 | ✅ 顯示維護中提示 bar，仍可查詢歷史快取 |
-| **防刷保護與資源上限** | 本機一般節流 | ✅ SQLite WAL + 12h 快取、全域 3 秒佇列、單 IP 10 次/分、批次上限 15 ID、`MemoryMax=450M` |
-
-### 1. Oracle Cloud 1GB 主機一鍵安裝（`venv + systemd`，零 Docker 開銷）
-```bash
-git clone <your-repo-url> /opt/shd-audit
-cd /opt/shd-audit/shd-audit
-chmod +x deploy/oracle_setup.sh
-./deploy/oracle_setup.sh
-```
-腳本會自動完成：
-1. 若無 Swap 自動建立 `1GB` `/swapfile`。
-2. 建立 `.venv` 並只安裝 `requirements-cloud.txt`（嚴格排除 `playwright` 與測試套件）。
-3. 初始化 `DEPLOY_MODE=cloud` 的 `.env` 並產生高強度 `ADMIN_SYNC_KEY`。
-4. 註冊並啟動 `deploy/shd-audit.service`（單 Worker `--workers 1 --limit-concurrency 30`、`Restart=always`、`MemoryMax=450M`）。
-5. 之後每次 `git pull` 只需重新執行 `./deploy/oracle_setup.sh` 即可無痛更新重啟；可搭配 `deploy/Caddyfile.example` 啟用自動 HTTPS 反向代理與 `GET /health` 監控。
-
-### 2. 家用電腦一鍵同步憑證至雲端
-在本機 `/auth` 頁面的「**一鍵推送憑證至 Oracle 雲端**」卡片填入 Oracle 同步網址（例如 `https://your-domain/api/admin/sync-session`）與 `ADMIN_SYNC_KEY`：
-- 儲存設定後，每當您在家裡電腦透過 Playwright 登入取得新 Ticket，系統即自動同步至 Oracle 主機生效；也可隨時手動點擊按鈕立即推送。
+| `DEPLOY_MODE` | `local` | 運行模式：`local`（本機）或 `cloud`（VPS 免登入公開模式） |
+| `MOCK_MODE` | `false` | 設為 `true` 可不連網直接體驗離線模擬案例 |
+| `PUBLIC_BASE_URL` | `http://localhost:8000` | 對外公開網址，供 OG 預覽卡、Discord 報告連結與告警使用 |
+| `ADMIN_SYNC_KEY` | （空） | 站長（`owner`）主金鑰，保護後台、金鑰管理、權重與憑證同步 |
+| `OWNER_DISPLAY_NAME` | `站長` | 站長對外顯示的審核簽署名稱 |
+| `OWNER_ALERT_WEBHOOK_URL` | （空） | 選填；站長私人 Discord Webhook，未設定時靜默跳過 |
+| `CACHE_TTL_HOURS` | `0.5` | 戰績自動快取有效時間（小時，預設 30 分鐘） |
+| `FORCE_REFRESH_COOLDOWN_SECONDS` | `180` | 單一特工手動強制更新防刷冷卻秒數（預設 3 分鐘） |
+| `UBI_OUTBOUND_MIN_INTERVAL_SECONDS` | `3.0` | 對 Ubisoft API 出站全域最小間隔秒數 |
+| `IP_RATE_LIMIT_PER_MINUTE` | `10` | 單一 IP 每分鐘未命中快取之即時查詢上限 |
+| `BATCH_MAX_IDS_CLOUD` | `15` | 雲端模式單次批次掃描最大 ID 數量 |
+| `OCI_BACKUP_PAR_URL` | （空） | 選填；`deploy/backup_db.sh` 異地備份上傳網址 |
 
 ---
 
-## 🧪 自動化測試 (Automated Tests)
+## 5. 免責聲明與授權
 
-專案包含 10 項完整單元與 Web 整合測試：
-```bash
-pytest -v
-```
-**測試項目**：
-1. `test_case_focus_0571_new_weights`: 驗證毒區與爆頭倒掛過濾，總分 0 分 CLEAN。
-2. `test_case_litangunmann_new_weights`: 驗證毒區過濾，總分 0 分 CLEAN。
-3. `test_case_normal_agent`: 驗證正常特工 0 分 CLEAN。
-4. `test_case_xp_exploiter`: 驗證進度異常。
-5. `test_case_aimbot_suspect`: 驗證 81% 爆頭率自瞄特徵。
-6. `test_cache_hit_and_ttl_expiration`: 驗證 SQLite 快取寫入與 TTL 15 分鐘過期。
-7. `test_nickname_history_tracking`: 驗證不變 UUID `profileId` 更名歷史保存。
-8. `test_circuit_breaker_trip_and_block`: 驗證 429 速率限制熔斷保護。
-9. `test_discord_embed_generation`: 驗證 Discord Embed 渲染。
-10. `test_web_routes_and_api`: 驗證 FastAPI 各頁面（`/`, `/batch`, `/auth`, `/weights`）與 API。
-
----
-
-## ⚠️ 免責聲明 (Disclaimer)
-
-1. 本專案為第三方開源統計分析工具，非 Ubisoft 官方產品，亦未獲 Ubisoft 官方贊助或背書。
-2. 分析結果均基於公開數據與數學算式，僅供社群參考與異常風險提醒，**不作為遊戲內直接停權或懲處之正式依據**。
+- **資料來源與非官方聲明**：本工具讀取之公開統計資料來源為 Ubisoft Connect 相關遊戲統計端點，所有遊戲名稱、商標與原始數據權利皆歸 Ubisoft Entertainment 及 Massive Entertainment 所有。本專案與官方無任何合作或背書關係。
+- **使用限制**：所有風險評分與趨勢警示皆為基於公開門檻的統計輔助指標，可能受遊戲改版、高難度模式（如戰鬥升級）或 API 計數誤差影響，**僅供個人研究與社群討論參考，請勿將單一分數作為封鎖或指控依據**。
+- **授權條款**：本專案以 [MIT License](LICENSE) 開源釋出，歡迎自由使用、修改與二次部署。

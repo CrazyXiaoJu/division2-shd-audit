@@ -1075,7 +1075,8 @@
         const queryTs = currentReport.cache_updated_at || currentReport.query_time || new Date().toISOString();
         const dt = new Date(queryTs);
         const tsStr = isNaN(dt.getTime()) ? new Date().toLocaleString('zh-TW', { hour12: false }) : dt.toLocaleString('zh-TW', { hour12: false });
-        const directUrl = `https://shd-audit1.com/?username=${encodeURIComponent(p.username)}&platform=${encodeURIComponent(p.platform)}`;
+        const baseUrl = window.location.origin || {{ (public_base_url or 'http://localhost:8000') | tojson }};
+        const directUrl = `${baseUrl}/?username=${encodeURIComponent(p.username)}&platform=${encodeURIComponent(p.platform)}`;
         md += `🕒 查詢時間：${tsStr}\n`;
         md += `🔗 報告直達：${directUrl}\n`;
         md += `※ 非官方第三方統計分析，與 Ubisoft / Massive 無關，數據僅供技術研究與社群參考。`;

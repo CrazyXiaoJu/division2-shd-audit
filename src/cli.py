@@ -159,7 +159,7 @@ async def async_main() -> int:
     parser.add_argument(
         "--mock",
         action="store_true",
-        help="使用內建 Mock 測試案例進行離線查詢（測試 focus_0571, normal_agent, xp_exploiter, aimbot_suspect）",
+        help="使用內建 Mock 測試案例進行離線查詢（測試 case_clean, case_toxic_dz, case_xp_anomaly, case_cheater）",
     )
     parser.add_argument(
         "--debug-raw",

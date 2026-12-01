@@ -355,7 +355,7 @@ async def test_ubi_provider_sums_npc_pve_and_parses_stats_endpoint(tmp_path, mon
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v3/profiles":
-            return httpx.Response(200, json={"profiles": [{"profileId": "pid-sum", "nameOnPlatform": "LiTanGunMann_"}]})
+            return httpx.Response(200, json={"profiles": [{"profileId": "pid-sum", "nameOnPlatform": "SampleSumAgent"}]})
         if request.url.path.endswith("/stats"):
             return httpx.Response(
                 200,
@@ -379,7 +379,7 @@ async def test_ubi_provider_sums_npc_pve_and_parses_stats_endpoint(tmp_path, mon
     provider = UbiServicesProvider(cache_db=db)
     provider._http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     try:
-        stats = await provider.get_player_stats("LiTanGunMann_", Platform.UPLAY)
+        stats = await provider.get_player_stats("SampleSumAgent", Platform.UPLAY)
     finally:
         await provider.close()
 

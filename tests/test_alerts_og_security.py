@@ -34,11 +34,11 @@ def test_alert_embed_formatters():
             "description": "暗區隔牆瞬殺",
             "reporter_note": "影檔第 15 秒",
         },
-        admin_url="https://shd-audit1.com/admin/reports",
+        admin_url="https://example.com/admin/reports",
     )
     assert rep_embed["color"] == COLOR_NEW_REPORT
     assert "#42" in rep_embed["title"]
-    assert "https://shd-audit1.com/admin/reports" in rep_embed["description"]
+    assert "https://example.com/admin/reports" in rep_embed["description"]
     assert any("Suspect_007" in f["value"] for f in rep_embed["fields"])
     assert any("影檔第 15 秒" in f["value"] for f in rep_embed["fields"])
 
@@ -108,7 +108,7 @@ def test_dynamic_og_meta_and_security_headers(monkeypatch, tmp_path):
         assert r_default.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
         assert 'property="og:site_name" content="SHD-Audit"' in r_default.text
         assert 'property="og:title" content="SHD-Audit｜全境封鎖 2 戰績稽核系統"' in r_default.text
-        assert 'https://shd-audit1.com/static/shd-phoenix.png' in r_default.text
+        assert 'http://localhost:8000/static/shd-phoenix.png' in r_default.text
         assert 'name="theme-color" content="#FF6B00"' in r_default.text
 
         # 2. 命中 SQLite 快取之動態 OG 預覽卡

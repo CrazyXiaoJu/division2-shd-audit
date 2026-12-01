@@ -51,8 +51,8 @@ def get_owner_alert_webhook_url() -> str:
 
 
 def get_public_base_url() -> str:
-    """取得公開網站基底網址（用於 OG 預覽卡與 Discord 告警連結）"""
-    return os.getenv("PUBLIC_BASE_URL", "https://shd-audit1.com").strip().rstrip("/")
+    """取得公開網站基底網址（用於 OG 預覽卡與 Discord 告警連結，未設定時預設 http://localhost:8000）"""
+    return os.getenv("PUBLIC_BASE_URL", "http://localhost:8000").strip().rstrip("/")
 
 
 def get_cache_ttl_minutes() -> int:

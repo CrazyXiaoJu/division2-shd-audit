@@ -1,7 +1,7 @@
 """
 《全境封鎖 2》特工數據稽核系統 (SHD-Audit) 單元測試套件
 涵蓋：
-1. focus_0571 與 LiTanGunMann_ 實測數據在新權重下的防誤判驗證 (CLEAN)
+1. 匿名基準樣本在新權重下的防誤判驗證 (CLEAN)
 2. normal_agent, xp_exploiter, aimbot_suspect 基準案例測試
 3. SQLite 快取命中與 TTL 過期驗證
 4. 玩家更名歷史（不變 UUID profileId）追蹤驗證
@@ -276,7 +276,7 @@ def test_web_routes_and_api(monkeypatch, tmp_path):
     assert "輸入 Ubisoft 特工 ID" in resp_index.text
     assert '"TestAgent_01"' in resp_index.text
     assert '"psn"' in resp_index.text
-    assert "https://shd-audit1.com/?username=" in resp_index.text
+    assert "/?username=${encodeURIComponent(p.username)}" in resp_index.text
     assert 'id="mode"' not in resp_index.text
     assert "focus_0571" not in resp_index.text
     assert "LiTanGunMann_" not in resp_index.text

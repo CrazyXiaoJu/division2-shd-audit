@@ -581,6 +581,7 @@ def _base_page_context(request: Request, active_page: str) -> dict:
         "is_admin_logged_in": is_admin or (sess is not None),
         "cloud_maintenance": cloud and not bool(auth_status.get("is_authenticated")),
         "batch_max_ids": get_batch_max_ids_cloud() if cloud else 100,
+        "public_base_url": get_public_base_url(),
     }
 
 

@@ -20,7 +20,7 @@
                     <label for="batch-ids" class="block text-xs font-mono text-gray-400 mb-1.5">
                         特工名單清單（每行一個，支援貼入多個 ID）:
                     </label>
-                    <textarea id="batch-ids" rows="5" placeholder="focus_0571&#10;LiTanGunMann_&#10;normal_agent&#10;xp_exploiter&#10;aimbot_suspect"
+                    <textarea id="batch-ids" rows="5" placeholder="case_clean&#10;case_toxic_dz&#10;case_xp_anomaly&#10;case_cheater"
                         class="w-full px-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 font-mono text-sm leading-relaxed"></textarea>
                 </div>
                 <div class="flex flex-col justify-between space-y-3">
@@ -120,7 +120,7 @@
     let isScanning = false;
 
     function loadSampleIds() {
-        const samples = ["focus_0571", "LiTanGunMann_", "normal_agent", "xp_exploiter", "aimbot_suspect"];
+        const samples = ["case_clean", "case_toxic_dz", "case_xp_anomaly", "case_cheater"];
         document.getElementById('batch-ids').value = samples.join('\n');
     }
 
