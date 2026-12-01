@@ -313,23 +313,29 @@
                 <!-- 右側狀態與管理員入口（全裝置常駐，窄螢幕簡化避免裁切） -->
                 <div class="flex items-center space-x-1.5 sm:space-x-2.5 flex-shrink-0">
                     {% if is_cloud and not is_admin %}
-                    <div id="nav-auth-pill" class="px-2 sm:px-3 py-1.5 rounded border border-white/10 bg-[#11161D] text-slate-400 text-xs sm:text-sm font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap">
+                    <div id="nav-auth-pill" class="h-9 sm:h-10 px-2 sm:px-3 rounded border border-white/10 bg-[#11161D] text-slate-400 text-xs sm:text-sm font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap">
                         <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
                         <span id="nav-auth-text">檢測中</span>
                     </div>
                     {% else %}
-                    <a href="/auth" id="nav-auth-pill" class="px-2 sm:px-3 py-1.5 rounded border border-white/10 bg-[#11161D] text-slate-400 hover:border-white/25 text-xs sm:text-sm font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition">
+                    <a href="/auth" id="nav-auth-pill" class="h-9 sm:h-10 px-2 sm:px-3 rounded border border-white/10 bg-[#11161D] text-slate-400 hover:border-white/25 text-xs sm:text-sm font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition">
                         <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
                         <span id="nav-auth-text">檢測中</span>
                     </a>
                     {% endif %}
 
                     <a href="/admin/reports"
-                        class="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded border text-xs sm:text-sm font-bold transition flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
+                        class="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded border text-xs sm:text-sm font-bold transition flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
                         <i class="fa-solid fa-user-shield text-xs"></i>
                         <span class="sm:hidden">後台</span>
                         <span class="hidden sm:inline">{{ '管理員後台' if is_admin_logged_in else '管理員入口' }}</span>
                     </a>
+
+                    <!-- 桌面版深色／淺色模式切換鈕（置於導覽列最右側，與運作中／管理員後台等高 40px） -->
+                    <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" title="切換為淺色模式" aria-label="切換深色／淺色模式"
+                        class="hidden md:inline-flex w-10 h-10 rounded border border-white/15 bg-[#11161D] hover:border-[#FF6B00] text-slate-200 hover:text-[#FF6B00] items-center justify-center transition cursor-pointer flex-shrink-0">
+                        <i id="theme-toggle-icon" class="fa-solid fa-sun text-[#FF6B00] text-base"></i>
+                    </button>
 
                     <!-- 手機版漢堡選單按鈕 (< 768px) -->
                     <button type="button" id="btn-mobile-menu" onclick="toggleMobileNav()" aria-label="展開選單"
@@ -365,13 +371,6 @@
             </button>
         </div>
     </nav>
-
-    <!-- 網頁左側顯眼處：光亮／黑暗模式切換鈕 -->
-    <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" title="切換光亮／黑暗模式"
-        class="hidden md:flex fixed left-3 top-24 z-40 hud-panel px-3 py-2.5 items-center space-x-2 text-sm font-bold text-slate-200 hover:border-[#FF6B00] transition cursor-pointer shadow-sm">
-        <i id="theme-toggle-icon" class="fa-solid fa-sun text-[#FF6B00] text-base"></i>
-        <span id="theme-toggle-label" class="whitespace-nowrap">光亮模式</span>
-    </button>
 
     <!-- 主要內容區（寬度放寬至 1280px） -->
     <main class="flex-grow max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full text-base">
@@ -438,14 +437,18 @@
     <script>
         function syncThemeToggleUI() {
             const isLight = document.documentElement.classList.contains('light');
+            const btn = document.getElementById('theme-toggle-btn');
             const icon = document.getElementById('theme-toggle-icon');
-            const label = document.getElementById('theme-toggle-label');
             const mIcon = document.getElementById('mobile-theme-icon');
             const mLabel = document.getElementById('mobile-theme-label');
+            const nextTip = isLight ? '切換為深色模式' : '切換為淺色模式';
+            if (btn) {
+                btn.title = nextTip;
+                btn.setAttribute('aria-label', nextTip);
+            }
             if (icon) icon.className = isLight ? 'fa-solid fa-moon text-[#FF6B00] text-base' : 'fa-solid fa-sun text-[#FF6B00] text-base';
-            if (label) label.textContent = isLight ? '黑暗模式' : '光亮模式';
             if (mIcon) mIcon.className = isLight ? 'fa-solid fa-moon w-5 text-center text-[#FF6B00]' : 'fa-solid fa-sun w-5 text-center text-[#FF6B00]';
-            if (mLabel) mLabel.textContent = isLight ? '切換為黑暗模式' : '切換為光亮模式';
+            if (mLabel) mLabel.textContent = nextTip;
         }
 
         function toggleTheme() {
