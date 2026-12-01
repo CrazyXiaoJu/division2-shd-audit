@@ -104,6 +104,11 @@ def test_agent_build_titles_all_rules_and_priority_cap():
     )
     tags = detect_playstyle_tags(multi_clean)
     assert len(tags) == 18
+    labels_by_code = {t["code"]: t["label"] for t in tags}
+    assert labels_by_code["FACTION_BLACK_TUSK"] == "🦅 潮汐鎮壓者"
+    assert labels_by_code["FACTION_TRUE_SONS"] == "🛡️ 國會光復者"
+    assert labels_by_code["FACTION_OUTCASTS"] == "☣️ 隔離區封鎖者"
+    assert labels_by_code["FACTION_HYENAS"] == "🐺 街頭清道夫"
     assert [t["code"] for t in tags] == [
         "SKILL_BUILD_OXIDIZER",
         "STATUS_EFFECT_ECLIPSE",

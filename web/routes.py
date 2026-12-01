@@ -2127,6 +2127,11 @@ async def api_bot_query_player(
             snapshot_delta = await client.cache_db.compute_snapshot_delta(
                 player_stats.profile_id, player_stats
             )
+            if isinstance(snapshot_delta, dict):
+                # 關閉外部 Bot API 的近期數據暴衝警告旗標（保留所有既有欄位名稱維持 100% 向下相容）
+                snapshot_delta = dict(snapshot_delta)
+                snapshot_delta["is_recent_spike"] = False
+                snapshot_delta["spike_warning"] = None
         except Exception:
             snapshot_delta = None
 
