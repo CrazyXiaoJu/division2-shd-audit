@@ -34,8 +34,8 @@ def detect_playstyle_tags(
     scoring: Optional[ScoringResult] = None,
 ) -> List[Dict[str, str]]:
     """
-    特工戰鬥流派稱號系統（純趣味與流派識別，絕不影響風險評分）。
-    僅限總遊玩時間 >= 20h 觸發，依優先順序回傳所有符合條件之稱號（至多 7 個）。
+    特工戰鬥流派稱號系統（完整 18 項稱號，純趣味與流派識別，絕不影響風險評分）。
+    僅限總遊玩時間 >= 20h 觸發，依優先順序回傳全部符合項（無數量截斷）。
     """
     playtime_h = float(player.total_playtime_hours or 0.0)
     if playtime_h < 20.0:
@@ -54,6 +54,7 @@ def detect_playstyle_tags(
 
     tags: List[Dict[str, str]] = []
 
+    # --- 【核心戰鬥流派】 ---
     # 1. 技能電工
     high_hit_low_hs = (
         float(player.hits_per_hour) >= 20000.0
@@ -103,7 +104,7 @@ def detect_playstyle_tags(
             "color": "indigo",
         })
 
-    # 4. 全火輸出手 — 僅限 CLEAN 玩家（不與技能電工互斥，讓全能老手也能取得）
+    # 4. 全火輸出手 — 僅限 CLEAN 玩家（不與技能電工互斥）
     if (
         is_clean
         and float(player.critical_hit_rate) >= 30.0
@@ -119,7 +120,18 @@ def detect_playstyle_tags(
             "color": "teal",
         })
 
-    # 5. 暗區老獵人（未觸發毒性暗區純 PvE 過濾）
+    # --- 【暗區與 PvP】 ---
+    # 5. [已塗銷] 叛變特工（純暗區 PvP 趣味稱號，非作弊警告）
+    rogue_hours = float(player.rogue_playtime_sec or 0.0) / 3600.0
+    if rogue_hours >= 10.0:
+        tags.append({
+            "code": "ROGUE_AGENT_REDACTED",
+            "label": "🛑 [已塗銷] 叛變特工",
+            "description": f"暗區叛變總時間達 {rogue_hours:.1f}h（≥ 10h）｜純暗區 PvP 趣味稱號，非作弊警告",
+            "color": "rose",
+        })
+
+    # 6. 暗區老獵人（未觸發毒性暗區純 PvE 過濾）
     dz_hours = float(player.dz_playtime_hours or 0.0)
     rogue_kills = max(0, int(player.rogue_kills or 0))
     if dz_hours >= 50.0 and rogue_kills >= 30 and not is_toxic_dz_filtered:
@@ -130,7 +142,117 @@ def detect_playstyle_tags(
             "color": "violet",
         })
 
-    # 6. 拾荒倉鼠
+    # 7. 衝突戰老兵
+    conflict_rank = max(0, int(player.conflict_rank or 0))
+    if conflict_rank >= 50:
+        tags.append({
+            "code": "CONFLICT_VETERAN",
+            "label": "⚔️ 衝突戰老兵",
+            "description": f"衝突戰等級達 Lv.{conflict_rank}（≥ 50），身經百戰的 PvP 老兵",
+            "color": "violet",
+        })
+
+    # --- 【四大派系擊殺成就】 ---
+    # 8. 黑色獠牙剋星
+    bt_kills = max(0, int(player.black_tusk_kills or 0))
+    if bt_kills >= 10000:
+        tags.append({
+            "code": "FACTION_BLACK_TUSK",
+            "label": "🦅 黑色獠牙剋星",
+            "description": f"黑色獠牙累積擊殺 {bt_kills:,} 次（≥ 10,000）",
+            "color": "slate",
+        })
+
+    # 9. 真實之子剋星
+    ts_kills = max(0, int(player.true_sons_kills or 0))
+    if ts_kills >= 10000:
+        tags.append({
+            "code": "FACTION_TRUE_SONS",
+            "label": "🛡️ 真實之子剋星",
+            "description": f"真實之子累積擊殺 {ts_kills:,} 次（≥ 10,000）",
+            "color": "slate",
+        })
+
+    # 10. 流亡者剋星
+    oc_kills = max(0, int(player.outcasts_kills or 0))
+    if oc_kills >= 10000:
+        tags.append({
+            "code": "FACTION_OUTCASTS",
+            "label": "☣️ 流亡者剋星",
+            "description": f"流亡者累積擊殺 {oc_kills:,} 次（≥ 10,000）",
+            "color": "slate",
+        })
+
+    # 11. 鬣狗剋星
+    hy_kills = max(0, int(player.hyenas_kills or 0))
+    if hy_kills >= 10000:
+        tags.append({
+            "code": "FACTION_HYENAS",
+            "label": "🐺 鬣狗剋星",
+            "description": f"鬣狗累積擊殺 {hy_kills:,} 次（≥ 10,000）",
+            "color": "slate",
+        })
+
+    # --- 【資歷與習慣彩蛋】 ---
+    # 12. 百萬人斬
+    if npc_kills >= 1000000:
+        tags.append({
+            "code": "MILLION_NPC_SLAYER",
+            "label": "💀 百萬人斬",
+            "description": f"NPC 總擊殺達 {npc_kills:,} 次（≥ 1,000,000）",
+            "color": "indigo",
+        })
+
+    # 13. 華盛頓活化石
+    if playtime_h >= 1500.0:
+        tags.append({
+            "code": "WASHINGTON_FOSSIL",
+            "label": "🏛️ 華盛頓活化石",
+            "description": f"全生涯累積遊玩 {playtime_h:,.1f} 小時（≥ 1,500h），資深華盛頓元老特工",
+            "color": "cyan",
+        })
+
+    # 14. 功勳收藏家
+    comm_score = max(0, int(player.commendation_score or 0))
+    if comm_score >= 5000:
+        tags.append({
+            "code": "COMMENDATION_COLLECTOR",
+            "label": "🎖️ 功勳收藏家",
+            "description": f"功勳分數達 {comm_score:,} 分（≥ 5,000，不計入風險評分）",
+            "color": "teal",
+        })
+
+    # 15. 賞金獵人
+    bounties = max(0, int(player.bounties_completed or 0))
+    if bounties >= 500:
+        tags.append({
+            "code": "BOUNTY_HUNTER",
+            "label": "📜 賞金獵人",
+            "description": f"懸賞任務完成達 {bounties:,} 次（≥ 500）",
+            "color": "sky",
+        })
+
+    # 16. 爆破狂熱者
+    grenades = max(0, int(player.grenade_kills or 0))
+    if grenades >= 1000:
+        tags.append({
+            "code": "GRENADE_MANIAC",
+            "label": "💣 爆破狂熱者",
+            "description": f"手榴彈擊殺達 {grenades:,} 次（≥ 1,000）",
+            "color": "sky",
+        })
+
+    # 17. 奇特鍛造師
+    exotics = max(0, int(player.crafted_exotics or 0))
+    if exotics >= 300:
+        tags.append({
+            "code": "EXOTIC_CRAFTER",
+            "label": "🛠️ 奇特鍛造師",
+            "description": f"奇特裝備製作達 {exotics:,} 次（≥ 300）",
+            "color": "cyan",
+        })
+
+    # 18. 拾荒倉鼠
     loot_ratio = (float(player.items_looted or 0) / float(npc_kills)) if npc_kills > 0 else 0.0
     if playtime_h >= 50.0 and npc_kills > 0 and loot_ratio >= 0.15:
         tags.append({
@@ -138,15 +260,6 @@ def detect_playstyle_tags(
             "label": "📦 拾荒倉鼠",
             "description": f"總時數 {playtime_h:.1f}h、拾取物品佔 NPC 擊殺比 {loot_ratio * 100:.1f}%（≥ 15%），熱愛撿裝拆料",
             "color": "slate",
-        })
-
-    # 7. 華盛頓活化石
-    if playtime_h >= 1500.0:
-        tags.append({
-            "code": "WASHINGTON_FOSSIL",
-            "label": "🏛️ 華盛頓活化石",
-            "description": f"全生涯累積遊玩 {playtime_h:,.1f} 小時（≥ 1,500h），資深華盛頓元老特工",
-            "color": "cyan",
         })
 
     return tags

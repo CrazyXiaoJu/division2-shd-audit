@@ -73,35 +73,56 @@ def test_playstyle_tag_detection_and_zero_score_impact():
 
 
 def test_agent_build_titles_all_rules_and_priority_cap():
-    """驗證 7 大特工戰鬥流派稱號全部回傳（不截斷）、CLEAN 限制與電工／全火可同時取得"""
-    # 1. 全能老手同時達成全部 7 個稱號（含高技能擊殺 + 高暴擊率不互斥）=> 完整回傳全部 7 個
+    """驗證完整 18 項特工戰鬥流派稱號全部回傳（不截斷）、CLEAN 限制與電工／全火可同時取得"""
+    # 1. 全能老手同時達成全部 18 項稱號 => 完整回傳全部 18 項（依優先順序）
     multi_clean = PlayerStats(
         username="VeteranBuild",
         profile_id="vet-001",
         total_playtime_hours=2500.0,
         dz_playtime_sec=120 * 3600,
+        rogue_playtime_sec=15 * 3600,   # 15h (>= 10h)
         rogue_kills=200,
         pvp_kills=250,
         dz_xp=5000000,
-        npc_kills=600000,        # 240 kills/h (>= 80)
-        burn_kills=70000,        # 11.7% status (>= 6%)
-        headshot_kills=180000,   # 30% hsk (>= 18%)
+        conflict_rank=80,               # >= 50
+        commendation_score=6500,        # >= 5,000
+        bounties_completed=600,         # >= 500
+        grenade_kills=1200,             # >= 1,000
+        crafted_exotics=350,            # >= 300
+        black_tusk_kills=20000,         # >= 10,000
+        true_sons_kills=15000,          # >= 10,000
+        outcasts_kills=12000,           # >= 10,000
+        hyenas_kills=18000,             # >= 10,000
+        npc_kills=1100000,              # >= 1,000,000 (440 kills/h >= 80)
+        burn_kills=90000,               # 8.2% status (>= 6%)
+        headshot_kills=220000,          # 20% hsk (>= 18%)
         weapon_hits=4000000,
-        headshot_hits=600000,    # 15% hs hit, 240/h (CLEAN)
-        critical_hits=1600000,   # 40% crit (>= 30%)
-        skill_kills=120000,      # 20% (>= 15%，與全火輸出手不互斥)
-        items_looted=150000,     # 25% loot (>= 15%)
+        headshot_hits=600000,           # 15% hs hit, 240/h (CLEAN)
+        critical_hits=1600000,          # 40% crit (>= 30%)
+        skill_kills=220000,             # 20% (>= 15%，與全火輸出手不互斥)
+        items_looted=220000,            # 20% loot (>= 15%)
     )
     tags = detect_playstyle_tags(multi_clean)
-    assert len(tags) == 7
+    assert len(tags) == 18
     assert [t["code"] for t in tags] == [
         "SKILL_BUILD_OXIDIZER",
         "STATUS_EFFECT_ECLIPSE",
         "HEADHUNTER_SNIPER",
         "ALL_RED_STRIKER",
+        "ROGUE_AGENT_REDACTED",
         "DZ_VETERAN_HUNTER",
-        "LOOT_HOARDER",
+        "CONFLICT_VETERAN",
+        "FACTION_BLACK_TUSK",
+        "FACTION_TRUE_SONS",
+        "FACTION_OUTCASTS",
+        "FACTION_HYENAS",
+        "MILLION_NPC_SLAYER",
         "WASHINGTON_FOSSIL",
+        "COMMENDATION_COLLECTOR",
+        "BOUNTY_HUNTER",
+        "GRENADE_MANIAC",
+        "EXOTIC_CRAFTER",
+        "LOOT_HOARDER",
     ]
 
     # 2. 異常作弊帳號（非 CLEAN）絕不給獵頭狙擊手或全火突襲手，但保留純客觀稱號（如華盛頓活化石）
