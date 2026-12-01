@@ -77,9 +77,11 @@ class BrowserAuthManager:
         self,
         session_file: Path = DEFAULT_SESSION_FILE,
         profile_dir: Path = DEFAULT_PROFILE_DIR,
+        sync_global_mirrors: bool = True,
     ):
         self.session_file = session_file
         self.profile_dir = profile_dir
+        self.sync_global_mirrors = bool(sync_global_mirrors)
         self._thread: Optional[threading.Thread] = None
         self._proc = None
         self._is_running: bool = False
@@ -572,30 +574,31 @@ class BrowserAuthManager:
         with open(self.session_file, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
 
-        # 同步鏡像至 token_cache.json 以確保全相容
-        mirror_file = Path("data/token_cache.json")
-        try:
-            mirror_file.parent.mkdir(parents=True, exist_ok=True)
-            with open(mirror_file, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2)
-        except Exception:
-            pass
+        if self.sync_global_mirrors:
+            # 同步鏡像至 token_cache.json 以確保全相容（僅主通道寫入，避免多通道互相覆蓋）
+            mirror_file = Path("data/token_cache.json")
+            try:
+                mirror_file.parent.mkdir(parents=True, exist_ok=True)
+                with open(mirror_file, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2)
+            except Exception:
+                pass
 
-        # 同時寫入 SQLite 快取並自動解除熔斷鎖定
-        try:
-            import sqlite3
-            for candidate in [Path("shd_cache.db"), Path("data/cache.db"), Path("data/shd_cache.db")]:
-                if candidate.exists():
-                    with sqlite3.connect(candidate) as conn:
-                        conn.execute(
-                            "INSERT OR REPLACE INTO ubi_session (id, ticket, session_id, expiration, updated_at) VALUES (1, ?, ?, ?, ?)",
-                            (ticket.strip(), final_session_id or "browser-session", expiration, now_utc.isoformat()),
-                        )
-                        conn.execute("DELETE FROM circuit_breaker")
-                        conn.commit()
-                    logger.info("已同步寫入 SQLite (%s) ubi_session 並解除熔斷鎖定。", candidate)
-        except Exception as e:
-            logger.warning("同步寫入 SQLite session 失敗: %s", e)
+            # 同時寫入 SQLite 快取並自動解除熔斷鎖定（僅主通道寫入）
+            try:
+                import sqlite3
+                for candidate in [Path("shd_cache.db"), Path("data/cache.db"), Path("data/shd_cache.db")]:
+                    if candidate.exists():
+                        with sqlite3.connect(candidate) as conn:
+                            conn.execute(
+                                "INSERT OR REPLACE INTO ubi_session (id, ticket, session_id, expiration, updated_at) VALUES (1, ?, ?, ?, ?)",
+                                (ticket.strip(), final_session_id or "browser-session", expiration, now_utc.isoformat()),
+                            )
+                            conn.execute("DELETE FROM circuit_breaker")
+                            conn.commit()
+                        logger.info("已同步寫入 SQLite (%s) ubi_session 並解除熔斷鎖定。", candidate)
+            except Exception as e:
+                logger.warning("同步寫入 SQLite session 失敗: %s", e)
 
         logger.info("本機憑證已成功保存至 %s", self.session_file)
 

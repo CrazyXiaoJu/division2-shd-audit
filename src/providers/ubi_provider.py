@@ -164,7 +164,10 @@ class UbiServicesProvider(StatsProvider):
         if self._session_file is None:
             return get_browser_auth_manager()
         if self._dedicated_auth_mgr is None:
-            self._dedicated_auth_mgr = BrowserAuthManager(session_file=self._session_file)
+            self._dedicated_auth_mgr = BrowserAuthManager(
+                session_file=self._session_file,
+                sync_global_mirrors=self.use_sqlite_session,
+            )
         return self._dedicated_auth_mgr
 
     def get_channel_status(self) -> Dict[str, Any]:
