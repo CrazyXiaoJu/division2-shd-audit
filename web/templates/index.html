@@ -1459,7 +1459,7 @@
         ctx.closePath();
     }
 
-    function _drawHudCard(ctx, x, y, w, h, bg = '#11161D', border = 'rgba(255,255,255,0.12)', accent = true) {
+    function _drawHudCard(ctx, x, y, w, h, bg = '#11161D', border = 'rgba(255,255,255,0.12)', accent = true, accentColor = 'rgba(255, 107, 0, 0.75)') {
         _canvasRoundRect(ctx, x, y, w, h, 6);
         ctx.fillStyle = bg;
         ctx.fill();
@@ -1467,7 +1467,7 @@
         ctx.lineWidth = 1;
         ctx.stroke();
         if (accent) {
-            ctx.strokeStyle = 'rgba(255, 107, 0, 0.75)';
+            ctx.strokeStyle = accentColor;
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(x, y + 10); ctx.lineTo(x, y); ctx.lineTo(x + 10, y);
@@ -1533,19 +1533,31 @@
             const ctx = canvas.getContext('2d');
             ctx.scale(SCALE, SCALE);
 
-            // 1. 深色 SHD 戰術底圖 + 頂部橘色刻度條
-            ctx.fillStyle = '#090C10';
+            const isAnnaMode = document.documentElement.getAttribute('data-network') === 'anna';
+            const ACCENT_MAIN = isAnnaMode ? '#D92B2B' : '#FF6B00';
+            const ACCENT_TEXT = isAnnaMode ? '#EF4444' : '#FF6B00';
+            const ACCENT_CORNER = isAnnaMode ? 'rgba(217, 43, 43, 0.85)' : 'rgba(255, 107, 0, 0.75)';
+            const BG_PAGE = isAnnaMode ? '#090B10' : '#090C10';
+            const BG_CARD = isAnnaMode ? '#11141B' : '#11161D';
+            const BG_INSET = isAnnaMode ? '#0D1016' : '#0C1016';
+            const BORDER_CARD = 'rgba(255,255,255,0.10)';
+            const HEADER_TAG = isAnnaMode
+                ? 'A.N.N.A. // ROGUE NETWORK AGENT REPORT'
+                : 'SHD-AUDIT // THE DIVISION 2 AGENT REPORT';
+
+            // 1. 冷炭黑／深色戰術底圖 + 頂部強調色條
+            ctx.fillStyle = BG_PAGE;
             ctx.fillRect(0, 0, W, H);
-            ctx.fillStyle = '#FF6B00';
+            ctx.fillStyle = ACCENT_MAIN;
             ctx.fillRect(0, 0, W, 4);
 
             // 2. 頂部特工卡片（左：識別 + 流派稱號 + 遊玩時數 ／ 右：綜合風險評分）
             let curY = PAD;
-            _drawHudCard(ctx, PAD, curY, INNER_W, HEADER_H);
+            _drawHudCard(ctx, PAD, curY, INNER_W, HEADER_H, BG_CARD, BORDER_CARD, true, ACCENT_CORNER);
 
             ctx.font = `700 13px ${MONO}`;
-            ctx.fillStyle = '#FF6B00';
-            ctx.fillText('SHD·AUDIT // THE DIVISION 2 AGENT REPORT', PAD + 26, curY + 34);
+            ctx.fillStyle = ACCENT_TEXT;
+            ctx.fillText(HEADER_TAG, PAD + 26, curY + 34);
 
             // 特工名稱 + 平台 + 短 ID
             const agentName = String(p.username || 'Unknown');
@@ -1619,12 +1631,12 @@
                 curY + 162 + extraPillH
             );
 
-            // 右側綜合風險評分盒
+            // 右側綜合風險評分盒（CLEAN 鮮明翠綠維持不變，防止誤判）
             const scoreBoxW = 310;
             const scoreBoxX = PAD + INNER_W - scoreBoxW - 22;
             const scoreBoxY = curY + 22;
             const scoreBoxH = HEADER_H - 44;
-            _drawHudCard(ctx, scoreBoxX, scoreBoxY, scoreBoxW, scoreBoxH, '#0C1016', 'rgba(255,255,255,0.12)', false);
+            _drawHudCard(ctx, scoreBoxX, scoreBoxY, scoreBoxW, scoreBoxH, BG_INSET, BORDER_CARD, false);
 
             const rkMap = {
                 CLEAN:      { text: '正常 CLEAN',      color: '#10B981', bg: 'rgba(16,185,129,0.18)' },
@@ -1666,7 +1678,7 @@
 
             // 3. 四項主要判斷標準（2×2 網格）
             curY += HEADER_H + 22;
-            ctx.fillStyle = '#FF6B00';
+            ctx.fillStyle = ACCENT_MAIN;
             ctx.fillRect(PAD, curY + 2, 8, 16);
             ctx.font = `700 16px ${SANS}`;
             ctx.fillStyle = '#E2E8F0';
@@ -1681,13 +1693,13 @@
                 const row = Math.floor(idx / 2);
                 const cx = PAD + col * (cardW + cardGap);
                 const cy = gridY + row * (cardH + cardGap);
-                _drawHudCard(ctx, cx, cy, cardW, cardH);
+                _drawHudCard(ctx, cx, cy, cardW, cardH, BG_CARD, BORDER_CARD, true, ACCENT_CORNER);
 
                 const pct = trk.max_score > 0 ? Math.min(100, (trk.score / trk.max_score) * 100) : 0;
                 const tColor = pct >= 75 ? '#EF4444' : (pct >= 40 ? '#FF6B00' : (pct > 0 ? '#F59E0B' : '#10B981'));
 
                 ctx.font = `700 12px ${MONO}`;
-                ctx.fillStyle = '#FF6B00';
+                ctx.fillStyle = ACCENT_TEXT;
                 ctx.fillText(`判斷依據 ${trk.track_id}`, cx + 18, cy + 26);
 
                 ctx.font = `800 17px ${SANS}`;
@@ -1727,10 +1739,10 @@
             ];
             colDefs.forEach((cDef, cIdx) => {
                 const cx = PAD + cIdx * (colW + colGap);
-                _drawHudCard(ctx, cx, curY, colW, DETAIL_H);
+                _drawHudCard(ctx, cx, curY, colW, DETAIL_H, BG_CARD, BORDER_CARD, true, ACCENT_CORNER);
 
                 ctx.font = `800 18px ${SANS}`;
-                ctx.fillStyle = '#FF6B00';
+                ctx.fillStyle = ACCENT_TEXT;
                 ctx.fillText(cDef.title, cx + 20, curY + 36);
 
                 ctx.strokeStyle = 'rgba(255,255,255,0.14)';
