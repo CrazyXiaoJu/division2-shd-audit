@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+
+{% block title %}批次 ID 掃描與異常篩選 - SHD-Audit{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- 頂部卡片：批次輸入區 -->
+    <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+        <div class="max-w-3xl">
+            <h1 class="text-2xl font-black text-white tracking-wide flex items-center space-x-2">
+                <i class="fa-solid fa-list-check text-orange-500 text-xl"></i>
+                <span>批次特工名單掃描與指標比對</span>
+            </h1>
+            <p class="text-sm text-gray-400 mt-1">貼入排行榜或戰隊特工清單（每行一個 ID），依序遵守 API 節流與快取機制進行排查比對。</p>
+        </div>
+
+        <div class="mt-6 space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="md:col-span-3">
+                    <label for="batch-ids" class="block text-xs font-mono text-gray-400 mb-1.5">
+                        特工名單清單（每行一個，支援貼入多個 ID）:
+                    </label>
+                    <textarea id="batch-ids" rows="5" placeholder="case_clean&#10;case_toxic_dz&#10;case_xp_anomaly&#10;case_cheater"
+                        class="w-full px-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 font-mono text-sm leading-relaxed"></textarea>
+                </div>
+                <div class="flex flex-col justify-between space-y-3">
+                    <div>
+                        <label for="batch-platform" class="block text-xs font-mono text-gray-400 mb-1.5">查詢平台:</label>
+                        <select id="batch-platform"
+                            class="w-full px-4 py-2.5 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white text-sm focus:outline-none focus:border-orange-500 appearance-none cursor-pointer">
+                            <option value="uplay" selected>PC (Ubisoft)</option>
+                            <option value="psn">PlayStation (PSN)</option>
+                            <option value="xbl">Xbox Live (XBL)</option>
+                        </select>
+                    </div>
+
+                    <div class="space-y-2">
+                        <button type="button" onclick="loadSampleIds()"
+                            class="w-full py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-mono rounded-lg transition border border-gray-700">
+                            帶入 5 組範例 ID
+                        </button>
+                        <button type="button" id="btn-start-batch" onclick="startBatchScan()"
+                            class="w-full py-3 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold text-sm rounded-xl transition shadow-lg shadow-orange-500/20 flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-play"></i>
+                            <span>開始批次掃描</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 進度指示條 -->
+        <div id="progress-container" class="hidden mt-6 pt-4 border-t border-gray-800/80 space-y-2">
+            <div class="flex items-center justify-between text-xs font-mono">
+                <span id="progress-status" class="text-orange-400 flex items-center space-x-2">
+                    <span class="inline-block w-2 h-2 rounded-full bg-orange-500 animate-ping"></span>
+                    <span>正在掃描特工名單...</span>
+                </span>
+                <span id="progress-count" class="text-gray-400">0 / 0 完成</span>
+            </div>
+            <div class="w-full bg-gray-800 h-2 rounded-full overflow-hidden">
+                <div id="progress-bar" class="bg-gradient-to-r from-orange-500 to-amber-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 表格工具欄：篩選器與匯出 -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-900/60 p-4 rounded-xl border border-gray-800">
+        <div class="flex items-center space-x-4 text-xs">
+            <label class="flex items-center space-x-2 text-gray-300 cursor-pointer select-none">
+                <input type="checkbox" id="filter-hsk-overflow" onchange="applyFilters()"
+                    class="w-4 h-4 rounded bg-gray-800 border-gray-700 text-orange-500 focus:ring-0 focus:ring-offset-0 cursor-pointer">
+                <span class="font-medium text-amber-300">只顯示 Headshot Kills > Total Kills 的案例 (爆頭倒掛)</span>
+            </label>
+            <span class="text-gray-500">|</span>
+            <span class="text-gray-400 font-mono">總筆數: <span id="table-total-count" class="text-white font-bold">0</span></span>
+        </div>
+
+        <button type="button" onclick="exportCSV()"
+            class="px-4 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded-lg text-xs font-bold transition flex items-center space-x-2 whitespace-nowrap">
+            <i class="fa-solid fa-file-csv text-sm"></i>
+            <span>匯出 CSV</span>
+        </button>
+    </div>
+
+    <!-- 掃描結果表格 -->
+    <div class="bg-gray-900/80 border border-gray-800 rounded-2xl overflow-hidden shadow-2xl">
+        <div class="overflow-x-auto">
+            <table id="batch-table" class="w-full text-xs text-left">
+                <thead class="bg-[#0e1424] text-gray-400 font-mono border-b border-gray-800 select-none">
+                    <tr>
+                        <th class="px-4 py-3.5 cursor-pointer hover:text-white" onclick="sortTable(0)">Player <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(1)">Playtime <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(2)">NPC Kills <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(3)">PVP Kills <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(4)">HS Kills <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(5)">HSK / Total (%) <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(6)">HS Hit % <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(7)">DZ XP / PVP <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-4 py-3.5">異常標籤</th>
+                        <th class="px-4 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(9)">Risk Score <i class="fa-solid fa-sort ml-1"></i></th>
+                    </tr>
+                </thead>
+                <tbody id="batch-tbody" class="divide-y divide-gray-800/60 text-gray-300">
+                    <tr id="empty-row">
+                        <td colspan="10" class="text-center py-12 text-gray-500 font-mono">
+                            尚無掃描數據，請在上方貼入特工 ID 後點擊「開始批次掃描」
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let batchResults = [];
+    let isScanning = false;
+
+    function loadSampleIds() {
+        const samples = ["case_clean", "case_toxic_dz", "case_xp_anomaly", "case_cheater"];
+        document.getElementById('batch-ids').value = samples.join('\n');
+    }
+
+    async function startBatchScan() {
+        if (isScanning) return;
+        const text = document.getElementById('batch-ids').value.trim();
+        if (!text) {
+            showToast('請先輸入至少一個特工 ID', 'error');
+            return;
+        }
+
+        const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+        if (lines.length === 0) return;
+
+        const platform = document.getElementById('batch-platform').value;
+
+        // UI 狀態初始化
+        isScanning = true;
+        batchResults = [];
+        document.getElementById('btn-start-batch').disabled = true;
+        document.getElementById('btn-start-batch').innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>掃描中...</span>';
+        document.getElementById('progress-container').classList.remove('hidden');
+        document.getElementById('batch-tbody').innerHTML = '';
+
+        const total = lines.length;
+        let completed = 0;
+
+        for (let i = 0; i < total; i++) {
+            const username = lines[i];
+            document.getElementById('progress-status').innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-orange-500 animate-ping"></span><span>正在查詢 [${i + 1}/${total}]: ${username}...</span>`;
+            
+            try {
+                const resp = await fetch('/api/audit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, platform, mode: 'auto' })
+                });
+
+                if (resp.ok) {
+                    const data = await resp.json();
+                    batchResults.push({ success: true, data: data });
+                } else {
+                    const err = await resp.json();
+                    batchResults.push({ success: false, username: username, error: err.detail || '查詢失敗' });
+                }
+            } catch (e) {
+                batchResults.push({ success: false, username: username, error: e.message });
+            }
+
+            completed++;
+            const pct = Math.round((completed / total) * 100);
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+            document.getElementById('progress-count').textContent = `${completed} / ${total} 完成`;
+
+            // 即時渲染最新結果
+            renderTableRows();
+        }
+
+        document.getElementById('progress-status').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">批次掃描已完成！</span>';
+        document.getElementById('btn-start-batch').disabled = false;
+        document.getElementById('btn-start-batch').innerHTML = '<i class="fa-solid fa-play"></i><span>開始批次掃描</span>';
+        isScanning = false;
+        showToast(`已成功掃描 ${total} 筆特工數據！`, 'success');
+    }
+
+    function renderTableRows() {
+        const tbody = document.getElementById('batch-tbody');
+        tbody.innerHTML = '';
+
+        const onlyHskOverflow = document.getElementById('filter-hsk-overflow').checked;
+        let displayedCount = 0;
+
+        batchResults.forEach(item => {
+            if (!item.success) {
+                if (onlyHskOverflow) return; // 失敗的不計入
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-800/40 text-red-300 font-mono";
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-bold">${item.username}</td>
+                    <td colspan="8" class="px-4 py-3 text-red-400/80 text-xs">${item.error}</td>
+                    <td class="px-4 py-3 text-right text-gray-500 font-bold">N/A</td>
+                `;
+                tbody.appendChild(tr);
+                displayedCount++;
+                return;
+            }
+
+            const p = item.data.player;
+            const sc = item.data.scoring || { total_score: 0, risk_level: 'CLEAN', filter_tags: [] };
+
+            const isOverflow = p.hsk_to_total_ratio > 1.0;
+            if (onlyHskOverflow && !isOverflow) {
+                return;
+            }
+
+            // 標籤徽章
+            let tagsHtml = '';
+            if (sc.filter_tags && sc.filter_tags.length > 0) {
+                sc.filter_tags.forEach(t => {
+                    const isBlue = t.color === 'blue';
+                    tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold mr-1 mb-0.5 ${
+                        isBlue ? 'bg-blue-500/10 text-blue-300 border border-blue-500/30' : 'bg-amber-500/10 text-amber-300 border border-amber-500/30'
+                    }">${isBlue ? 'TOXIC_DZ' : 'DATA_ANOMALY'}</span>`;
+                });
+            } else {
+                tagsHtml = '<span class="text-gray-600 text-[10px] font-mono">None</span>';
+            }
+
+            // 風險分數標籤
+            let riskBadgeClass = 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30';
+            if (sc.risk_level === 'WATCHLIST') riskBadgeClass = 'text-amber-400 bg-amber-500/10 border-amber-500/30';
+            else if (sc.risk_level === 'SUSPICIOUS') riskBadgeClass = 'text-orange-400 bg-orange-500/10 border-orange-500/30';
+            else if (sc.risk_level === 'HIGH_RISK') riskBadgeClass = 'text-red-400 bg-red-500/10 border-red-500/30';
+
+            const tr = document.createElement('tr');
+            tr.className = "hover:bg-gray-800/40 font-mono transition";
+            tr.innerHTML = `
+                <td class="px-4 py-3 font-bold text-white">
+                    <a href="/?u=${encodeURIComponent(p.username)}&p=${p.platform}" class="hover:text-orange-400 hover:underline flex items-center space-x-1.5">
+                        <span>${p.username}</span>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[9px] text-gray-500"></i>
+                    </a>
+                </td>
+                <td class="px-3 py-3 text-right text-gray-300">${p.total_playtime_hours.toFixed(1)}h</td>
+                <td class="px-3 py-3 text-right text-gray-300">${p.npc_kills.toLocaleString()}</td>
+                <td class="px-3 py-3 text-right text-gray-300">${p.pvp_kills.toLocaleString()}</td>
+                <td class="px-3 py-3 text-right text-gray-300">${p.headshot_kills.toLocaleString()}</td>
+                <td class="px-3 py-3 text-right ${isOverflow ? 'text-amber-400 font-bold' : 'text-gray-300'}">
+                    ${(p.hsk_to_total_ratio * 100).toFixed(1)}%
+                    ${isOverflow ? '<i class="fa-solid fa-triangle-exclamation text-[10px] ml-0.5"></i>' : ''}
+                </td>
+                <td class="px-3 py-3 text-right ${p.real_hs_hit_rate >= 60 ? 'text-red-400 font-bold' : 'text-gray-300'}">${p.real_hs_hit_rate.toFixed(1)}%</td>
+                <td class="px-3 py-3 text-right text-gray-300">${p.dz_xp_per_pvp_kill > 0 ? p.dz_xp_per_pvp_kill.toFixed(1) : '-'}</td>
+                <td class="px-4 py-3">${tagsHtml}</td>
+                <td class="px-4 py-3 text-right">
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold border ${riskBadgeClass}">
+                        ${sc.total_score.toFixed(1)}
+                    </span>
+                </td>
+            `;
+            tbody.appendChild(tr);
+            displayedCount++;
+        });
+
+        document.getElementById('table-total-count').textContent = displayedCount;
+    }
+
+    function applyFilters() {
+        renderTableRows();
+    }
+
+    // 表格欄位點擊排序邏輯
+    let currentSortCol = -1;
+    let sortAsc = true;
+
+    function sortTable(colIndex) {
+        if (currentSortCol === colIndex) {
+            sortAsc = !sortAsc;
+        } else {
+            currentSortCol = colIndex;
+            sortAsc = true;
+        }
+
+        batchResults.sort((a, b) => {
+            if (!a.success) return 1;
+            if (!b.success) return -1;
+            const pA = a.data.player;
+            const pB = b.data.player;
+            const scA = a.data.scoring;
+            const scB = b.data.scoring;
+
+            let valA, valB;
+            switch(colIndex) {
+                case 0: valA = pA.username.toLowerCase(); valB = pB.username.toLowerCase(); break;
+                case 1: valA = pA.total_playtime_hours; valB = pB.total_playtime_hours; break;
+                case 2: valA = pA.npc_kills; valB = pB.npc_kills; break;
+                case 3: valA = pA.pvp_kills; valB = pB.pvp_kills; break;
+                case 4: valA = pA.headshot_kills; valB = pB.headshot_kills; break;
+                case 5: valA = pA.hsk_to_total_ratio; valB = pB.hsk_to_total_ratio; break;
+                case 6: valA = pA.real_hs_hit_rate; valB = pB.real_hs_hit_rate; break;
+                case 7: valA = pA.dz_xp_per_pvp_kill; valB = pB.dz_xp_per_pvp_kill; break;
+                case 9: valA = scA.total_score; valB = scB.total_score; break;
+                default: return 0;
+            }
+
+            if (valA < valB) return sortAsc ? -1 : 1;
+            if (valA > valB) return sortAsc ? 1 : -1;
+            return 0;
+        });
+
+        renderTableRows();
+    }
+
+    // 匯出 UTF-8 BOM CSV
+    function exportCSV() {
+        if (batchResults.length === 0) {
+            showToast('目前尚無可匯出的數據', 'error');
+            return;
+        }
+
+        const headers = ["Player", "Platform", "Playtime_Hours", "NPC_Kills", "PVP_Kills", "Headshot_Kills", "HSK_To_Total_Pct", "Headshot_Hit_Pct", "DZ_XP_Per_PVP", "Filter_Tags", "Risk_Score", "Risk_Level"];
+        const rows = [headers];
+
+        batchResults.forEach(item => {
+            if (!item.success) {
+                rows.push([item.username, "N/A", "0", "0", "0", "0", "0", "0", "0", item.error, "0", "ERROR"]);
+                return;
+            }
+            const p = item.data.player;
+            const sc = item.data.scoring;
+            const tags = (sc.filter_tags || []).map(t => t.flag).join(';');
+
+            rows.push([
+                `"${p.username}"`,
+                p.platform,
+                p.total_playtime_hours.toFixed(1),
+                p.npc_kills,
+                p.pvp_kills,
+                p.headshot_kills,
+                (p.hsk_to_total_ratio * 100).toFixed(2),
+                p.real_hs_hit_rate.toFixed(2),
+                p.dz_xp_per_pvp_kill.toFixed(2),
+                `"${tags}"`,
+                sc.total_score.toFixed(1),
+                sc.risk_level
+            ]);
+        });
+
+        const csvContent = "\uFEFF" + rows.map(e => e.join(",")).join("\n");
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        link.setAttribute("href", url);
+        link.setAttribute("download", `shd_audit_batch_${new Date().toISOString().slice(0,10)}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('CSV 檔案已成功下載！', 'success');
+    }
+</script>
+{% endblock %}

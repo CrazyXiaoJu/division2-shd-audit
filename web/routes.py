@@ -1,0 +1,1861 @@
+"""
+FastAPI 路由模組 (web/routes.py)
+支援本機 (DEPLOY_MODE=local) 與 Oracle Cloud 24/7 公開免登入 (DEPLOY_MODE=cloud) 雙模式架構
+"""
+
+import base64
+from collections import deque
+from datetime import datetime, timezone, timedelta
+import hashlib
+import hmac
+import json
+import logging
+import os
+from pathlib import Path
+import secrets
+import time
+from typing import Deque, Dict, List, Optional, Tuple
+from urllib.parse import quote, urlparse
+
+import aiosqlite
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
+import yaml
+
+from src.analyzer.engine import AnalysisEngine
+from src.config import (
+    get_admin_sync_key,
+    get_batch_max_ids_cloud,
+    get_deploy_mode,
+    get_force_refresh_cooldown_seconds,
+    get_ip_rate_limit_per_minute,
+    get_owner_display_name,
+    get_public_base_url,
+    get_test_review_key,
+    get_test_review_key_role,
+    is_cloud_mode,
+)
+from src.core.alerts import get_owner_alert_notifier
+from src.core.browser_auth import get_browser_auth_manager
+from src.core.scoring import get_scorer
+from src.core.ubi_client import get_ubi_client
+from src.models import Platform
+from src.providers.ubi_provider import (
+    CircuitBreakerError,
+    CloudCredentialMaintenanceError,
+    PlayerNotFoundError,
+    UbisoftAPIError,
+    UbisoftAuthError,
+)
+
+logger = logging.getLogger("shd_audit.web.routes")
+
+router = APIRouter()
+
+BASE_DIR = Path(__file__).resolve().parent
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+_PROCESS_START_MONOTONIC = time.monotonic()
+
+
+# ==============================================================================
+# 輕量記憶體工具與單 IP 限流器 (專為 1GB RAM 主機設計)
+# ==============================================================================
+
+def _get_memory_rss_mb() -> float:
+    """無額外相依套件取得行程 RSS 記憶體用量 (MB)"""
+    try:
+        statm_path = Path("/proc/self/statm")
+        if statm_path.exists():
+            parts = statm_path.read_text().split()
+            if len(parts) >= 2:
+                rss_pages = int(parts[1])
+                page_size = os.sysconf("SC_PAGE_SIZE")
+                return round((rss_pages * page_size) / (1024 * 1024), 2)
+    except Exception:
+        pass
+
+    try:
+        import resource
+        max_rss_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return round(max_rss_kb / 1024.0, 2)
+    except Exception:
+        pass
+
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+                _fields_ = [
+                    ("cb", wintypes.DWORD),
+                    ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t),
+                ]
+
+            counters = PROCESS_MEMORY_COUNTERS()
+            counters.cb = ctypes.sizeof(PROCESS_MEMORY_COUNTERS)
+            handle = ctypes.windll.kernel32.GetCurrentProcess()
+            if ctypes.windll.psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+                return round(counters.WorkingSetSize / (1024 * 1024), 2)
+        except Exception:
+            pass
+    return 0.0
+
+
+class IPRateLimiter:
+    """單一 IP 每分鐘滑動視窗限流器（僅扣未命中快取之即時外部查詢額度）"""
+
+    def __init__(self, window_seconds: int = 60, max_tracked_ips: int = 4096):
+        self.window_seconds = window_seconds
+        self.max_tracked_ips = max_tracked_ips
+        self._hits: Dict[str, Deque[float]] = {}
+
+    def check_and_consume(self, client_ip: str, limit: int) -> Tuple[bool, int]:
+        now = time.monotonic()
+        cutoff = now - self.window_seconds
+
+        # 定期輕量清理過期 IP，避免長駐 1GB 主機記憶體增長
+        if len(self._hits) > self.max_tracked_ips:
+            stale_ips = [ip for ip, dq in self._hits.items() if not dq or dq[-1] < cutoff]
+            for ip in stale_ips:
+                self._hits.pop(ip, None)
+
+        dq = self._hits.get(client_ip)
+        if dq is None:
+            dq = deque()
+            self._hits[client_ip] = dq
+
+        while dq and dq[0] < cutoff:
+            dq.popleft()
+
+        if len(dq) >= limit:
+            retry_after = max(1, int(self.window_seconds - (now - dq[0])) + 1)
+            return False, retry_after
+
+        dq.append(now)
+        return True, 0
+
+    def reset(self) -> None:
+        self._hits.clear()
+
+
+_ip_rate_limiter = IPRateLimiter()
+
+
+def _extract_client_ip(request: Request) -> str:
+    """從反向代理標頭（優先 Cloudflare CF-Connecting-IP，次 X-Real-IP / X-Forwarded-For）取得真實用戶端 IP"""
+    cf_ip = request.headers.get("CF-Connecting-IP", "").strip()
+    if cf_ip:
+        return cf_ip
+    real_ip = request.headers.get("X-Real-IP", "").strip()
+    if real_ip:
+        return real_ip
+    xff = request.headers.get("X-Forwarded-For", "").strip()
+    if xff:
+        return xff.split(",")[0].strip()
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+SESSION_COOKIE_NAME = "shd_session"
+ADMIN_COOKIE_NAME = "shd_admin_key"
+REVIEW_COOKIE_NAME = "shd_review_key"
+
+VALID_REPORT_CATEGORIES = {
+    "實戰外掛（自瞄／改射速／透視）",
+    "確認坐掛車／外掛同夥",
+    "異常刷經驗／代刷",
+    "其他違規",
+}
+
+VALID_RECORD_TYPES = {
+    "confirmed_cheater",
+    "cheater_companion",
+    "watchlist",
+    "verified_clean",
+}
+
+VALID_ASSIGNABLE_ROLES = {
+    "senior_admin",
+    "reviewer",
+    "triage_viewer",
+}
+
+ROLE_DISPLAY_LABELS = {
+    "owner": "站長",
+    "senior_admin": "高階管理員",
+    "reviewer": "一般審核員",
+    "triage_viewer": "初審觀察員",
+}
+
+
+class LoginBruteForceGuard:
+    """管理員登入防暴力破解：同一 IP 連續失敗 5 次鎖定 15 分鐘 (900 秒)"""
+
+    def __init__(self, max_failures: int = 5, lock_seconds: int = 900):
+        self.max_failures = max_failures
+        self.lock_seconds = lock_seconds
+        self._state: Dict[str, Dict[str, float]] = {}
+
+    def check_locked(self, client_ip: str) -> int:
+        entry = self._state.get(client_ip)
+        if not entry:
+            return 0
+        locked_until = entry.get("locked_until", 0.0)
+        now = time.monotonic()
+        if locked_until > now:
+            return max(1, int(locked_until - now))
+        if locked_until > 0.0:
+            self._state.pop(client_ip, None)
+        return 0
+
+    def record_failure(self, client_ip: str) -> int:
+        now = time.monotonic()
+        entry = self._state.get(client_ip)
+        if not entry or entry.get("locked_until", 0.0) > 0.0:
+            entry = {"failures": 0, "locked_until": 0.0}
+            self._state[client_ip] = entry
+        entry["failures"] = int(entry["failures"]) + 1
+        if entry["failures"] >= self.max_failures:
+            entry["locked_until"] = now + self.lock_seconds
+            return self.lock_seconds
+        return 0
+
+    def record_success(self, client_ip: str) -> None:
+        self._state.pop(client_ip, None)
+
+    def reset(self) -> None:
+        self._state.clear()
+
+
+_login_brute_force_guard = LoginBruteForceGuard(max_failures=5, lock_seconds=900)
+
+
+def _hash_admin_key(raw_key: str) -> str:
+    """以 SHA-256 雜湊保存專屬金鑰（絕不明文存庫）"""
+    return hashlib.sha256(raw_key.strip().encode("utf-8")).hexdigest()
+
+
+def _get_session_signing_secret() -> bytes:
+    secret = get_admin_sync_key() or get_test_review_key() or "shd-audit-fallback-signing-key"
+    return hashlib.sha256(f"shd-session-hmac:{secret}".encode("utf-8")).digest()
+
+
+def _sign_session_token(payload: dict) -> str:
+    body_bytes = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(body_bytes).decode("ascii").rstrip("=")
+    sig = hmac.new(_get_session_signing_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+
+def _verify_session_token(token: str) -> Optional[dict]:
+    if not token or "." not in token:
+        return None
+    try:
+        b64, sig = token.rsplit(".", 1)
+        expected_sig = hmac.new(_get_session_signing_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+        if not secrets.compare_digest(sig, expected_sig):
+            return None
+        pad = "=" * ((4 - len(b64) % 4) % 4)
+        data = json.loads(base64.urlsafe_b64decode(b64 + pad).decode("utf-8"))
+        if not isinstance(data, dict) or float(data.get("exp", 0)) <= time.time():
+            return None
+        return data
+    except Exception:
+        return None
+
+
+def _is_admin_authorized(request: Request) -> bool:
+    """常數時間比對站長權限（僅限 ADMIN_SYNC_KEY Header 或簽章 owner Session Cookie）"""
+    expected = get_admin_sync_key()
+    if not expected:
+        return False
+    provided_header = request.headers.get("X-Admin-Key", "").strip()
+    if provided_header and secrets.compare_digest(provided_header, expected):
+        return True
+    sess_token = request.cookies.get(SESSION_COOKIE_NAME, "").strip()
+    sess = _verify_session_token(sess_token)
+    if sess and sess.get("role") == "owner":
+        return True
+    provided_cookie = request.cookies.get(ADMIN_COOKIE_NAME, "").strip()
+    if provided_cookie and secrets.compare_digest(provided_cookie, expected):
+        return True
+    return False
+
+
+def _today_tw_date_str() -> str:
+    """取得台灣時區 (UTC+8) 當日日期字串 YYYY-MM-DD"""
+    return datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+
+
+def _resolve_verified_date(raw_date: Optional[str]) -> str:
+    """解析驗證日期：留白自動帶入當日 YYYY-MM-DD，若有填寫則嚴格驗證格式"""
+    cleaned = (raw_date or "").strip()
+    if not cleaned:
+        return _today_tw_date_str()
+    try:
+        datetime.strptime(cleaned, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="驗證日期格式錯誤，請使用 YYYY-MM-DD。")
+    return cleaned
+
+
+async def _resolve_auth_identity(request: Request) -> Optional[dict]:
+    """解析目前請求的操作者身分（支援 owner / TEST_REVIEW_KEY / 資料庫有效 admin_keys，撤銷立即失效）"""
+    admin_key = get_admin_sync_key()
+    review_key = get_test_review_key()
+    owner_sig = get_owner_display_name()
+    provided_header = request.headers.get("X-Admin-Key", "").strip()
+
+    if provided_header:
+        if admin_key and secrets.compare_digest(provided_header, admin_key):
+            return {"role": "owner", "actor": "key:owner", "key_id": None, "signature_name": owner_sig}
+        if review_key and secrets.compare_digest(provided_header, review_key):
+            return {"role": get_test_review_key_role(), "actor": "key:test_review", "key_id": None, "signature_name": "測試審核員"}
+        client = get_ubi_client()
+        db_key = await client.cache_db.get_active_admin_key_by_hash(_hash_admin_key(provided_header))
+        if db_key:
+            await client.cache_db.touch_admin_key_last_used(db_key["id"])
+            return {
+                "role": db_key["role"],
+                "actor": f"key:{db_key['label']}",
+                "key_id": db_key["id"],
+                "signature_name": db_key.get("signature_name") or db_key["label"],
+            }
+        return None
+
+    # 驗證簽章 Session Cookie
+    sess_token = request.cookies.get(SESSION_COOKIE_NAME, "").strip()
+    sess = _verify_session_token(sess_token)
+    if sess:
+        role = sess.get("role")
+        key_id = sess.get("key_id")
+        if role == "owner" and admin_key:
+            return {"role": "owner", "actor": "key:owner", "key_id": None, "signature_name": owner_sig}
+        if key_id is not None:
+            client = get_ubi_client()
+            rec = await client.cache_db.get_admin_key_by_id(int(key_id))
+            if rec and rec["is_active"]:
+                return {
+                    "role": rec["role"],
+                    "actor": f"key:{rec['label']}",
+                    "key_id": rec["id"],
+                    "signature_name": rec.get("signature_name") or rec["label"],
+                }
+            return None
+        if role in VALID_ASSIGNABLE_ROLES and review_key:
+            return {"role": get_test_review_key_role(), "actor": "key:test_review", "key_id": None, "signature_name": "測試審核員"}
+
+    return None
+
+
+async def _require_reviewer_identity(request: Request) -> dict:
+    """要求具備站長或審核員身分（供 /api/admin/reports 與 /api/admin/verified 使用）"""
+    ident = await _resolve_auth_identity(request)
+    if not ident:
+        raise HTTPException(status_code=403, detail="審核金鑰無效、已撤銷或尚未登入！")
+    return ident
+
+
+def _require_owner(request: Request) -> None:
+    """嚴格要求站長 (owner) 權限（供金鑰管理、修改權重與同步憑證使用）"""
+    _require_admin_key(request)
+
+
+def _hash_reporter_ip(client_ip: str) -> str:
+    """將訪客 IP 加鹽雜湊保存（僅供防灌水限流，不留存明文 IP）"""
+    salt = get_admin_sync_key() or "shd-audit-report-salt"
+    return hashlib.sha256(f"{salt}:{client_ip}".encode("utf-8")).hexdigest()
+
+
+def _validate_evidence_urls(urls: List[str], require_at_least_one: bool = True) -> List[str]:
+    """嚴格驗證外部佐證網址僅接受有效 http:// 或 https:// 連結"""
+    cleaned: List[str] = []
+    for raw in urls or []:
+        u = str(raw).strip()
+        if not u:
+            continue
+        if any(ch.isspace() for ch in u):
+            raise HTTPException(status_code=400, detail=f"佐證網址格式不正確（不可含空白）: {u[:80]}")
+        parsed = urlparse(u)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc or "." not in parsed.netloc:
+            raise HTTPException(status_code=400, detail=f"僅接受有效的 http:// 或 https:// 佐證連結: {u[:80]}")
+        if u not in cleaned:
+            cleaned.append(u)
+    if require_at_least_one and not cleaned:
+        raise HTTPException(status_code=400, detail="請至少提供一個有效的外部截圖或影片佐證連結！")
+    if len(cleaned) > 10:
+        raise HTTPException(status_code=400, detail="單筆最多僅能附上 10 個佐證連結。")
+    return cleaned
+
+
+def _require_admin_key(request: Request) -> None:
+    """強制驗證管理員金鑰（用於 /api/admin/sync-session 與雲端敏感寫入操作）"""
+    if not get_admin_sync_key():
+        raise HTTPException(
+            status_code=403,
+            detail="伺服器尚未設定 ADMIN_SYNC_KEY，已拒絕管理員存取以確保安全。",
+        )
+    if not _is_admin_authorized(request):
+        raise HTTPException(status_code=403, detail="管理員金鑰 (X-Admin-Key) 無效或缺失！")
+
+
+def _require_admin_if_cloud(request: Request) -> None:
+    """雲端模式 (DEPLOY_MODE=cloud) 必須提供正確 X-Admin-Key；本機模式放行"""
+    if is_cloud_mode():
+        _require_admin_key(request)
+
+
+# ==============================================================================
+# Pydantic Request Models
+# ==============================================================================
+
+class AuditRequest(BaseModel):
+    username: str
+    platform: str = "uplay"
+    mode: str = "live"  # 預設固定走 Ubisoft 真實查詢與快取
+    force_refresh: bool = False
+
+
+class BatchAuditRequest(BaseModel):
+    usernames: List[str]
+    platform: str = "uplay"
+    mode: str = "live"
+
+
+class BrowserAuthLaunchRequest(BaseModel):
+    is_refresh: bool = False
+
+
+class ManualTokenRequest(BaseModel):
+    ticket: str
+    session_id: Optional[str] = None
+    expiration: Optional[str] = None
+    remember_me_ticket: Optional[str] = None
+    profile_id: Optional[str] = None
+    ubi_app_id: Optional[str] = None
+    auto_push_cloud: bool = False
+
+
+class SessionTokenRequest(BaseModel):
+    ticket: str
+    session_id: Optional[str] = None
+    expiration_hours: Optional[int] = 24
+
+
+class ServiceAccountRequest(BaseModel):
+    email: Optional[str] = ""
+    password: Optional[str] = ""
+    remember_me_ticket: Optional[str] = ""
+
+
+class AdminSyncSessionRequest(BaseModel):
+    ticket: str
+    session_id: Optional[str] = ""
+    expiration: Optional[str] = None
+    profile_id: Optional[str] = ""
+    ubi_app_id: Optional[str] = ""
+    remember_me_ticket: Optional[str] = ""
+
+
+class CloudSyncConfigRequest(BaseModel):
+    cloud_url: str
+    admin_key: Optional[str] = ""
+
+
+class CloudSyncPushRequest(BaseModel):
+    cloud_url: Optional[str] = None
+    admin_key: Optional[str] = None
+
+
+class WeightsUpdateRequest(BaseModel):
+    yaml: str
+
+
+class AdminLoginRequest(BaseModel):
+    admin_key: str
+
+
+class AdminKeyCreateRequest(BaseModel):
+    label: str
+    signature_name: Optional[str] = ""
+    role: str = "reviewer"
+
+
+class ReportTriageRequest(BaseModel):
+    triage_note: str
+
+
+class AlertTestRequest(BaseModel):
+    kind: str = "both"
+
+
+class CommunityReportSubmitRequest(BaseModel):
+    target_username: str
+    platform: str = "uplay"
+    category: str
+    evidence_urls: List[str]
+    description: str
+    reporter_note: Optional[str] = ""
+
+
+class ReportApproveRequest(BaseModel):
+    record_type: str = "confirmed_cheater"
+    summary: Optional[str] = ""
+    admin_note: Optional[str] = ""
+    profile_id: Optional[str] = ""
+    evidence_urls: Optional[List[str]] = None
+    verified_date: Optional[str] = ""
+
+
+class ReportRejectRequest(BaseModel):
+    admin_note: Optional[str] = ""
+    reject_group: bool = False
+
+
+class VerifiedRecordUpsertRequest(BaseModel):
+    username: str
+    platform: str = "uplay"
+    profile_id: Optional[str] = ""
+    record_type: str = "confirmed_cheater"
+    evidence_urls: List[str] = []
+    summary: Optional[str] = ""
+    verifier_name: Optional[str] = ""
+    verified_date: Optional[str] = ""
+
+
+# ==============================================================================
+# 健康檢查 (Health Check)
+# ==============================================================================
+
+@router.get("/health")
+async def health_check():
+    """Oracle Cloud 24/7 健康檢查端點：回傳運行狀態、記憶體估算、憑證狀態與快取數量"""
+    auth_mgr = get_browser_auth_manager()
+    auth_status = auth_mgr.get_status()
+    client = get_ubi_client()
+    cached_count = await client.cache_db.get_cache_count()
+
+    cloud = is_cloud_mode()
+    cred_valid = bool(auth_status.get("is_authenticated"))
+    overall_status = "degraded" if (cloud and not cred_valid) else "ok"
+
+    return {
+        "status": overall_status,
+        "deploy_mode": get_deploy_mode(),
+        "uptime_seconds": round(time.monotonic() - _PROCESS_START_MONOTONIC, 1),
+        "memory_rss_mb": _get_memory_rss_mb(),
+        "credential_valid": cred_valid,
+        "credential_remaining_seconds": auth_status.get("remaining_seconds", 0),
+        "has_remember_me": bool(auth_status.get("has_remember_me", False)),
+        "cached_players": cached_count,
+    }
+
+
+# ==============================================================================
+# 頁面路由 (HTML Pages)
+# ==============================================================================
+
+def _base_page_context(request: Request, active_page: str) -> dict:
+    """組裝所有 HTML 頁面的共同模板參數（含雲端雙模式與維護提示狀態）"""
+    cloud = is_cloud_mode()
+    auth_status = get_browser_auth_manager().get_status()
+    is_admin = _is_admin_authorized(request)
+    sess = _verify_session_token(request.cookies.get(SESSION_COOKIE_NAME, "").strip())
+    return {
+        "active_page": active_page,
+        "is_cloud": cloud,
+        "deploy_mode": get_deploy_mode(),
+        "is_admin": is_admin,
+        "is_admin_logged_in": is_admin or (sess is not None),
+        "cloud_maintenance": cloud and not bool(auth_status.get("is_authenticated")),
+        "batch_max_ids": get_batch_max_ids_cloud() if cloud else 100,
+        "public_base_url": get_public_base_url(),
+    }
+
+
+@router.get("/", response_class=HTMLResponse)
+async def page_index(
+    request: Request,
+    username: Optional[str] = None,
+    platform: Optional[str] = None,
+    u: Optional[str] = None,
+    p: Optional[str] = None,
+):
+    """單人 ID 數據稽核頁面（支援 ?username=...&platform=... 與 ?u=...&p=... 自動查詢與動態 OG 預覽卡）"""
+    ctx = _base_page_context(request, "single")
+    init_user = (username or u or "").strip() or None
+    raw_plat = (platform or p or "uplay").strip().lower()
+    init_platform = raw_plat if raw_plat in ("uplay", "psn", "xbl") else "uplay"
+
+    public_base = get_public_base_url()
+    og = {
+        "site_name": "SHD-Audit",
+        "title": "SHD-Audit｜全境封鎖 2 戰績稽核系統",
+        "description": "《全境封鎖 2》非官方第三方數據稽核與異常評估工具，支援四項主要判斷標準、批次名單掃描與社群人工複核認證。",
+        "image": f"{public_base}/static/shd-phoenix.png",
+        "url": f"{public_base}/",
+        "theme_color": "#FF6B00",
+    }
+
+    if init_user:
+        try:
+            client = get_ubi_client()
+            cached = await client.cache_db.get_cached_player(
+                init_user, Platform(init_platform), allow_stale=True
+            )
+            if cached:
+                cached_stats, _ = cached
+                report = AnalysisEngine.analyze(cached_stats)
+                sc = report.scoring
+                risk_label_map = {
+                    "CLEAN": ("正常", "#10B981"),
+                    "WATCHLIST": ("觀察", "#F59E0B"),
+                    "SUSPICIOUS": ("可疑", "#FF6B00"),
+                    "HIGH_RISK": ("高危", "#EF4444"),
+                }
+                rk_key = sc.risk_level.value if sc else "CLEAN"
+                rk_label, rk_color = risk_label_map.get(rk_key, ("正常", "#FF6B00"))
+                score_val = sc.total_score if sc else 0.0
+                avatar = cached_stats.avatar_url or (
+                    f"https://ubisoft-avatars.akamaized.net/{cached_stats.profile_id}/default_256_256.png"
+                    if cached_stats.profile_id
+                    else f"{public_base}/static/shd-phoenix.png"
+                )
+                og = {
+                    "site_name": "SHD-Audit",
+                    "title": f"{cached_stats.username}｜SHD-Audit 戰績稽核（{score_val:.1f}/100 · {rk_label}）",
+                    "description": (
+                        f"綜合風險：{score_val:.1f}/100（{rk_label}）｜"
+                        f"時均爆頭：{cached_stats.headshots_per_hour:.1f}/h｜"
+                        f"NPC 擊殺：{cached_stats.kills_per_hour:.1f}/h｜"
+                        f"總時數：{cached_stats.total_playtime_hours:.1f}h"
+                    ),
+                    "image": avatar,
+                    "url": f"{public_base}/?username={quote(cached_stats.username)}&platform={init_platform}",
+                    "theme_color": rk_color,
+                }
+        except Exception as exc:
+            logger.debug("組裝動態 OG 預覽卡略過: %s", exc)
+
+    ctx.update({"init_user": init_user, "init_platform": init_platform, "og": og})
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context=ctx,
+    )
+
+
+@router.get("/batch", response_class=HTMLResponse)
+async def page_batch(request: Request):
+    """批次 ID 掃描與篩選頁面"""
+    return templates.TemplateResponse(
+        request=request,
+        name="batch.html",
+        context=_base_page_context(request, "batch"),
+    )
+
+
+@router.get("/auth", response_class=HTMLResponse)
+async def page_auth(request: Request):
+    """Ubisoft Connect 官方本機一鍵驗證頁面（雲端公開模式受 X-Admin-Key 保護）"""
+    if is_cloud_mode() and not _is_admin_authorized(request):
+        raise HTTPException(
+            status_code=403,
+            detail="雲端公開模式 (DEPLOY_MODE=cloud) 已隱藏管理員驗證頁，訪客無須登入即可直接於首頁查詢。",
+        )
+    return templates.TemplateResponse(
+        request=request,
+        name="auth.html",
+        context=_base_page_context(request, "auth"),
+    )
+
+
+@router.get("/weights", response_class=HTMLResponse)
+async def page_weights(request: Request):
+    """權重檢視與熱重載設定頁面（雲端模式預設為唯讀檢視）"""
+    ctx = _base_page_context(request, "weights")
+    ctx["yaml_content"] = get_scorer().get_raw_yaml()
+    return templates.TemplateResponse(
+        request=request,
+        name="weights.html",
+        context=ctx,
+    )
+
+
+@router.get("/report", response_class=HTMLResponse)
+async def page_report(request: Request, u: Optional[str] = None, p: Optional[str] = "uplay"):
+    """公開社群舉報作弊者頁面"""
+    ctx = _base_page_context(request, "report")
+    ctx.update({"init_user": u or "", "init_platform": (p or "uplay").lower()})
+    return templates.TemplateResponse(
+        request=request,
+        name="report.html",
+        context=ctx,
+    )
+
+
+@router.get("/admin/reports", response_class=HTMLResponse)
+async def page_admin_reports(request: Request):
+    """管理員／審核員舉報審核、改名追蹤與專屬金鑰管理後台"""
+    ident = await _resolve_auth_identity(request)
+    ctx = _base_page_context(request, "admin_reports")
+    ctx["is_reviewer"] = ident is not None
+    ctx["is_admin_logged_in"] = ident is not None
+    ctx["auth_role"] = ident["role"] if ident else ""
+    ctx["auth_actor"] = ident["actor"] if ident else ""
+    ctx["auth_signature_name"] = ident["signature_name"] if ident else ""
+    return templates.TemplateResponse(
+        request=request,
+        name="admin_reports.html",
+        context=ctx,
+    )
+
+
+# ==============================================================================
+# 查詢 API (Audit Endpoints)
+# ==============================================================================
+
+async def _execute_single_audit(
+    request: Request,
+    username: str,
+    platform_str: str,
+    mode: str,
+    force_refresh: bool = False,
+) -> dict:
+    """單筆特工查詢共用核心：含快取命中直通、手動強制更新 (3 分鐘冷卻)、單 IP 限流與分析報告組裝"""
+    clean_name = username.strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="特工名稱不可為空！")
+
+    try:
+        platform_enum = Platform(platform_str.lower())
+    except ValueError:
+        platform_enum = Platform.UPLAY
+
+    client = get_ubi_client()
+    # 公開 API 預設直接走真實查詢與快取（僅在環境變數明確啟用 MOCK_MODE=true 時允許離線模擬測試）
+    env_mock_enabled = os.getenv("MOCK_MODE", "false").lower() in ("true", "1", "yes")
+    effective_mode = "mock" if (client.use_mock or env_mock_enabled) else "live"
+    is_mock_request = effective_mode == "mock"
+
+    cooldown_sec = get_force_refresh_cooldown_seconds()
+    # 檢查既有快取（含防刷冷卻計算）
+    pre_cached = None if force_refresh else await client.cache_db.get_cached_player(clean_name, platform_enum)
+    if force_refresh and not is_mock_request:
+        latest_cached = await client.cache_db.get_cached_player(clean_name, platform_enum, allow_stale=True)
+        if latest_cached is not None:
+            age_sec = (datetime.now(timezone.utc) - latest_cached[1]).total_seconds()
+            if age_sec < cooldown_sec:
+                rem = max(1, int(cooldown_sec - age_sec))
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"剛剛已更新，請於 {rem} 秒後再試。",
+                    headers={"Retry-After": str(rem)},
+                )
+
+    # 僅在「未命中快取（或強制刷新）且非 Mock」的即時查詢才計入單 IP 每分鐘限流
+    if not is_mock_request and pre_cached is None:
+        client_ip = _extract_client_ip(request)
+        allowed, retry_after = _ip_rate_limiter.check_and_consume(
+            client_ip, get_ip_rate_limit_per_minute()
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail=f"查詢過於頻繁（單一 IP 每分鐘上限 {get_ip_rate_limit_per_minute()} 次即時查詢），請於 {retry_after} 秒後再試。",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+    matched_via_old_name: Optional[str] = None
+    try:
+        try:
+            player_stats = await client.get_player_stats(
+                username=clean_name,
+                platform=platform_enum,
+                mode=effective_mode,
+                force_refresh=force_refresh,
+            )
+        except PlayerNotFoundError:
+            # 若玩家改名後訪客仍搜尋舊 ID，嘗試反查 verified_records 歷史名稱並改查新名稱
+            old_rec = await client.cache_db.find_verified_record_by_username(clean_name, platform_enum.value)
+            if old_rec and old_rec["current_username"].lower() != clean_name.lower():
+                matched_via_old_name = clean_name
+                player_stats = await client.get_player_stats(
+                    username=old_rec["current_username"],
+                    platform=platform_enum,
+                    mode=effective_mode,
+                    force_refresh=force_refresh,
+                )
+            else:
+                raise
+
+        # 僅對已存在於 verified_records 的認證作弊者／同夥自動追蹤改名並附掛社群認證卡片
+        verified_record, _ = await client.cache_db.record_verified_username_sighting(
+            player_stats.profile_id, player_stats.username
+        )
+        if verified_record is None:
+            verified_record = await client.cache_db.find_verified_record_by_username(
+                clean_name, platform_enum.value
+            )
+
+        is_stale_fallback = bool(
+            isinstance(player_stats.raw_data, dict) and player_stats.raw_data.get("_stale_fallback")
+        )
+        cached = pre_cached or await client.cache_db.get_cached_player(
+            player_stats.username, platform_enum, allow_stale=is_stale_fallback
+        )
+        is_cached = cached is not None
+        cache_updated_at = cached[1] if cached else None
+        nicknames = await client.cache_db.get_nickname_history(player_stats.profile_id)
+
+        report = AnalysisEngine.analyze(
+            player=player_stats,
+            nickname_history=nicknames,
+            is_cached=is_cached,
+            cache_updated_at=cache_updated_at,
+        )
+
+        report_data = report.model_dump(mode="json")
+        report_data["is_stale_fallback"] = is_stale_fallback
+        report_data["force_refreshed"] = bool(force_refresh and not is_stale_fallback)
+        refresh_rem = 0
+        if cache_updated_at is not None and not is_stale_fallback:
+            age_now = (datetime.now(timezone.utc) - cache_updated_at).total_seconds()
+            if age_now < cooldown_sec:
+                refresh_rem = max(0, int(cooldown_sec - age_now))
+        report_data["refresh_cooldown_seconds"] = refresh_rem
+        report_data["verified_record"] = verified_record
+        if matched_via_old_name:
+            report_data["matched_via_old_name"] = matched_via_old_name
+        try:
+            report_data["snapshot_delta"] = await client.cache_db.compute_snapshot_delta(
+                player_stats.profile_id, player_stats
+            )
+        except Exception:
+            report_data["snapshot_delta"] = None
+        report_data["raw_api_data"] = player_stats.raw_data or {}
+        report_data["field_mappings"] = {
+            "pve_playtime_hours": {"name": "PvE 遊玩時數", "source": "timeplayed / pve_time", "mapped_to": "軌道 2 (擊殺速率時數母數)"},
+            "dz_playtime_hours": {"name": "暗區遊玩時數", "source": "timeplayed_darkzone", "mapped_to": "軌道 4 (暗區擊殺速率分母)"},
+            "npc_kills": {"name": "NPC 總擊殺數", "source": "SumNpcKills + SumPveKills", "mapped_to": "軌道 2 (每小時擊殺速率分子)"},
+            "pvp_kills": {"name": "暗區 PvP 擊殺數", "source": "SumDzKills + SumPvpKills", "mapped_to": "防誤判過濾器 1 (毒性暗區比值) / 軌道 4"},
+            "dz_xp": {"name": "暗區經驗值", "source": "TotalXpDz", "mapped_to": "防誤判過濾器 1 (毒性暗區比值 DZ_XP/PVP)"},
+            "headshot_kills": {"name": "爆頭擊殺數", "source": "headshotKills", "mapped_to": "防誤判過濾器 2 (爆頭倒掛比值 HSK/Total)"},
+            "weapon_hits": {"name": "武器總命中數", "source": "SumHits", "mapped_to": "判斷依據 1 (真實爆頭命中率分母)"},
+            "headshot_hits": {"name": "爆頭命中數", "source": "SumHeadShots", "mapped_to": "判斷依據 1 / 每小時爆頭紅線判定"},
+            "shd_level": {"name": "角色等級 (Level)", "source": "LatestLevel.rankType.NormalXP", "mapped_to": "基本資料純顯示"},
+            "commendation_score": {"name": "功勳總分", "source": "LatestCommendationScore", "mapped_to": "基本資料純顯示（不列入作弊評分）"},
+            "headshots_per_hour": {"name": "每小時爆頭次數", "source": "SumHeadShots / TotalAbsolutePlaytime", "mapped_to": "判斷依據 1（<=500 正常 / 501–699 +10 / 700–999 +30 嫌疑 / >=1000 作弊紅線）"},
+            "kills_per_hour": {"name": "每小時 NPC 擊殺數", "source": "(SumNpcKills+SumPveKills) / TotalAbsolutePlaytime", "mapped_to": "判斷依據 3（501–1,000 +10 / >1,000 +20）"},
+            "hits_per_hour": {"name": "每小時武器命中數", "source": "SumHits / TotalAbsolutePlaytime", "mapped_to": "純展示參考（不計分，避免電工／氧化劑流派誤判）"},
+            "critical_hits": {"name": "武器暴擊命中數 / 暴擊率", "source": "SumCriticalHits / SumHits", "mapped_to": "戰鬥分析指標"},
+            "skill_kills": {"name": "技能擊殺數", "source": "SumSkillKills", "mapped_to": "戰鬥統計指標"},
+            "xp_ow": {"name": "開放世界經驗 (總量 / 時均)", "source": "TotalXpOw / TotalAbsolutePlaytime", "mapped_to": "判斷依據 2 異常經驗速率（100萬 +8 / 250萬 +15 / 500萬 +20）"},
+        }
+        return report_data
+
+    except (PlayerNotFoundError, ValueError) as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except CircuitBreakerError as e:
+        raise HTTPException(status_code=429, detail=str(e))
+    except CloudCredentialMaintenanceError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except UbisoftAuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except UbisoftAPIError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    except Exception as e:
+        logger.exception("查詢特工 [%s] 發生非預期例外: %s", clean_name, e)
+        raise HTTPException(status_code=500, detail=f"伺服器內部錯誤: {str(e)}")
+
+
+@router.post("/api/audit")
+async def api_audit_player(request: Request, req: AuditRequest):
+    """單人特工戰績與四項主要判斷標準稽核 API（支援 force_refresh 強制更新）"""
+    return await _execute_single_audit(
+        request,
+        req.username,
+        req.platform,
+        req.mode,
+        force_refresh=req.force_refresh,
+    )
+
+
+@router.post("/api/audit/batch")
+async def api_audit_batch(request: Request, req: BatchAuditRequest):
+    """批次特工掃描 API（cloud 模式下限制單次最多 15 個 ID）"""
+    names = [u.strip() for u in req.usernames if u and u.strip()]
+    if not names:
+        raise HTTPException(status_code=400, detail="請提供至少一個特工 ID！")
+
+    max_allowed = get_batch_max_ids_cloud() if is_cloud_mode() else 100
+    if len(names) > max_allowed:
+        raise HTTPException(
+            status_code=400,
+            detail=f"目前模式單次批次查詢上限為 {max_allowed} 個特工 ID（本次送出 {len(names)} 個），請分批查詢。",
+        )
+
+    results = []
+    for name in names:
+        try:
+            report_data = await _execute_single_audit(request, name, req.platform, req.mode)
+            results.append({"success": True, "username": name, "data": report_data})
+        except HTTPException as exc:
+            results.append({"success": False, "username": name, "error": exc.detail})
+            if exc.status_code == 429:
+                break
+    return {"count": len(results), "max_allowed": max_allowed, "results": results}
+
+
+# ==============================================================================
+# 管理與雲端憑證同步 API (Admin Sync & Local Auth Endpoints)
+# ==============================================================================
+
+@router.post("/api/admin/sync-session")
+async def api_admin_sync_session(request: Request, req: AdminSyncSessionRequest):
+    """
+    接收由本機端推送的最新 Ubisoft 憑證 (需驗證 X-Admin-Key)，寫入雲端 local_session.json 與 SQLite
+    """
+    _require_admin_key(request)
+
+    ticket = req.ticket.strip()
+    if ticket.startswith("Ubi_v1 t="):
+        ticket = ticket[len("Ubi_v1 t="):].strip()
+    if not ticket:
+        raise HTTPException(status_code=400, detail="Ticket 不可為空！")
+
+    auth_mgr = get_browser_auth_manager()
+    auth_mgr.save_session(
+        ticket=ticket,
+        session_id=(req.session_id or "").strip(),
+        expiration=req.expiration,
+        profile_id=req.profile_id,
+        ubi_app_id=req.ubi_app_id,
+        remember_me_ticket=req.remember_me_ticket,
+    )
+
+    client = get_ubi_client()
+    exp_iso = (req.expiration or "").strip() or (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
+    await client.cache_db.save_ubi_session(ticket, (req.session_id or "").strip() or "cloud-synced", exp_iso)
+    await client.reset_circuit_breaker()
+    get_owner_alert_notifier().reset_credential_outage_state()
+
+    return {
+        "status": "ok",
+        "message": "憑證已成功同步至雲端主機並解除熔斷冷卻，免登入查詢服務已就緒！",
+        "expiration": exp_iso,
+    }
+
+
+@router.post("/api/auth/cloud-sync/config")
+async def api_save_cloud_sync_config(req: CloudSyncConfigRequest):
+    """本機端：儲存 Oracle 雲端同步網址與管理金鑰至本機 .env"""
+    if is_cloud_mode():
+        raise HTTPException(status_code=403, detail="雲端模式不允許修改本機推送設定。")
+    if not req.cloud_url.strip():
+        raise HTTPException(status_code=400, detail="CLOUD_SYNC_URL 不可為空！")
+    auth_mgr = get_browser_auth_manager()
+    auth_mgr.save_cloud_sync_to_env(req.cloud_url, req.admin_key or "")
+    return {"status": "ok", "message": "已成功保存雲端同步設定至本機 .env！"}
+
+
+@router.post("/api/auth/push-cloud")
+@router.post("/api/auth/cloud-sync/push")
+async def api_push_session_to_cloud(req: CloudSyncPushRequest):
+    """本機端：一鍵將最新本機 Ubisoft Ticket 推送至 Oracle 雲端主機"""
+    if is_cloud_mode():
+        raise HTTPException(status_code=403, detail="目前已經是雲端模式，無須執行本機推送。")
+    auth_mgr = get_browser_auth_manager()
+    try:
+        res = await auth_mgr.push_session_to_cloud(
+            cloud_url=req.cloud_url,
+            admin_key=req.admin_key,
+        )
+        return {"status": "ok", "message": res.get("message", "已成功推送憑證至雲端！"), "cloud_response": res}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+
+@router.post("/api/auth/launch")
+async def api_auth_launch(request: Request, req: BrowserAuthLaunchRequest):
+    """啟動本機真實 Chromium 視窗導向官方登入頁面（cloud 模式禁用）"""
+    if is_cloud_mode():
+        raise HTTPException(status_code=403, detail="雲端模式 (DEPLOY_MODE=cloud) 已停用 Playwright 瀏覽器啟動。")
+    auth_mgr = get_browser_auth_manager()
+    return auth_mgr.launch_browser_login(is_refresh=req.is_refresh)
+
+
+@router.get("/api/auth/status")
+async def api_auth_status():
+    """查詢驗證與模式狀態（cloud 模式不洩漏任何敏感遮罩欄位）"""
+    auth_mgr = get_browser_auth_manager()
+    status = auth_mgr.get_status()
+    cloud = is_cloud_mode()
+    status["batch_max_ids"] = get_batch_max_ids_cloud() if cloud else 100
+    return status
+
+
+@router.post("/api/auth/clear-session")
+async def api_auth_clear_session(request: Request):
+    """清除本機 local_session.json 與 SQLite session"""
+    _require_admin_if_cloud(request)
+    auth_mgr = get_browser_auth_manager()
+    auth_mgr.clear_session()
+    client = get_ubi_client()
+    await client.cache_db.init_db()
+    async with aiosqlite.connect(client.cache_db.db_path) as db:
+        await db.execute("DELETE FROM ubi_session")
+        await db.commit()
+    return {"status": "ok", "message": "已成功清除本機儲存之 Ubisoft 憑證！"}
+
+
+@router.post("/api/auth/reset-profile")
+async def api_auth_reset_profile(request: Request):
+    """重置本機瀏覽器紀錄 (data/ubi_browser_profile)"""
+    _require_admin_if_cloud(request)
+    auth_mgr = get_browser_auth_manager()
+    auth_mgr.clear_session()
+    auth_mgr.reset_browser_profile()
+    return {"status": "ok", "message": "已成功清空本機瀏覽器紀錄目錄 (已完全登出)！"}
+
+
+@router.post("/api/auth/manual-token")
+async def api_auth_manual_token(request: Request, req: ManualTokenRequest):
+    """手動覆寫本機 Token（支援貼入 Ubi_v1 t=...、rememberMeTicket 與官方真實 expiration，並可一鍵轉發雲端）"""
+    _require_admin_if_cloud(request)
+    ticket = (req.ticket or "").strip()
+    if ticket.startswith("Ubi_v1 t="):
+        ticket = ticket[len("Ubi_v1 t="):].strip()
+    elif ticket.startswith("t="):
+        ticket = ticket[len("t="):].strip()
+
+    if not ticket:
+        raise HTTPException(status_code=400, detail="Ticket 不可為空！")
+
+    rm_ticket = (req.remember_me_ticket or "").strip()
+    if rm_ticket.startswith("rm_v1 t="):
+        rm_ticket = rm_ticket[len("rm_v1 t="):].strip()
+
+    session_id = (req.session_id or "").strip()
+    expiration = (req.expiration or "").strip() or None
+    profile_id = (req.profile_id or "").strip() or None
+    ubi_app_id = (req.ubi_app_id or "").strip() or None
+
+    auth_mgr = get_browser_auth_manager()
+    auth_mgr.save_session(
+        ticket=ticket,
+        session_id=session_id,
+        expiration=expiration,
+        profile_id=profile_id,
+        ubi_app_id=ubi_app_id,
+        remember_me_ticket=rm_ticket or None,
+    )
+    saved = auth_mgr.get_session_data() or {}
+    client = get_ubi_client()
+    await client.cache_db.save_ubi_session(
+        ticket,
+        saved.get("session_id") or "manual-session",
+        saved.get("expiration") or (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat(),
+    )
+    await client.reset_circuit_breaker()
+
+    cloud_pushed = False
+    cloud_msg = ""
+    if req.auto_push_cloud and not is_cloud_mode():
+        try:
+            await auth_mgr.push_session_to_cloud()
+            cloud_pushed = True
+            cloud_msg = "，並已透過本機後端自動推送至 Oracle 雲端"
+        except Exception as exc:
+            cloud_msg = f"（本機已保存，但自動推送雲端失敗：{exc}）"
+
+    has_rm = bool(saved.get("remember_me_ticket"))
+    return {
+        "status": "ok",
+        "has_remember_me": has_rm,
+        "expiration": saved.get("expiration"),
+        "cloud_pushed": cloud_pushed,
+        "message": f"已成功保存憑證（{'含長效 RememberMe' if has_rm else '僅短期 Ticket'}）並解除熔斷{cloud_msg}！",
+    }
+
+
+@router.post("/api/auth/service-account")
+async def api_auth_service_account(request: Request, req: ServiceAccountRequest):
+    """設定並即時驗證方案 C 服務專用空殼小號（cloud 模式禁止從公開網路觸發登入）"""
+    if is_cloud_mode():
+        raise HTTPException(status_code=403, detail="雲端公開模式禁止主動呼叫 Ubisoft 登入 API，請由本機取票後推送同步。")
+
+    email = (req.email or "").strip()
+    password = req.password or ""
+    rm_ticket = (req.remember_me_ticket or "").strip()
+    if rm_ticket.startswith("rm_v1 t="):
+        rm_ticket = rm_ticket[len("rm_v1 t="):].strip()
+
+    if not rm_ticket and not (email and password):
+        raise HTTPException(status_code=400, detail="請輸入空殼小號信箱與密碼，或貼入長效 RememberMeTicket！")
+
+    client = get_ubi_client()
+    auth_mgr = get_browser_auth_manager()
+
+    try:
+        await client._ubi_provider.verify_and_login_service_account(
+            email=email,
+            password=password,
+            remember_me_ticket=rm_ticket,
+        )
+        auth_mgr.save_service_account_to_env(
+            email=email,
+            password=password,
+            remember_me_ticket=rm_ticket,
+        )
+        await client.reset_circuit_breaker()
+        return {
+            "status": "ok",
+            "message": "空殼服務小號驗證成功並已啟用！所有使用者現在皆可免登入直接查詢真實戰績，Ticket 過期將自動無感續期。",
+        }
+    except (UbisoftAuthError, CircuitBreakerError) as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        logger.exception("設定空殼服務小號發生例外: %s", e)
+        raise HTTPException(status_code=500, detail=f"服務小號驗證異常: {str(e)}")
+
+
+@router.post("/api/auth/service-account/clear")
+async def api_auth_clear_service_account(request: Request):
+    """清除服務專用空殼小號設定與憑證"""
+    _require_admin_if_cloud(request)
+    auth_mgr = get_browser_auth_manager()
+    auth_mgr.clear_service_account_from_env()
+    client = get_ubi_client()
+    await client.cache_db.init_db()
+    async with aiosqlite.connect(client.cache_db.db_path) as db:
+        await db.execute("DELETE FROM ubi_session")
+        await db.commit()
+    return {"status": "ok", "message": "已安全移除空殼服務小號設定與本機憑證！"}
+
+
+@router.post("/api/session/token")
+async def api_save_session_token(request: Request, req: SessionTokenRequest):
+    """手動匯入有效之 Ubisoft Session Ticket"""
+    _require_admin_if_cloud(request)
+    client = get_ubi_client()
+    ticket = req.ticket.strip()
+    session_id = (req.session_id or "").strip() or "manual-session"
+    exp_dt = datetime.now(timezone.utc) + timedelta(hours=req.expiration_hours or 24)
+    exp_iso = exp_dt.isoformat()
+
+    await client.cache_db.save_ubi_session(ticket, session_id, exp_iso)
+    await client.reset_circuit_breaker()
+    client._sync_token_file(ticket, session_id, exp_iso)
+
+    return {
+        "status": "ok",
+        "message": f"成功保存 Ubisoft Session Ticket！效期至 {exp_iso}，已自動解除熔斷鎖定。",
+    }
+
+
+@router.post("/api/circuit-breaker/reset")
+async def api_reset_circuit_breaker(request: Request):
+    """手動解除熔斷狀態"""
+    _require_admin_if_cloud(request)
+    client = get_ubi_client()
+    await client.reset_circuit_breaker()
+    return {"status": "ok", "message": "熔斷保護已重設，已恢復正常連線！"}
+
+
+@router.get("/api/circuit-breaker/status")
+async def api_get_circuit_breaker_status():
+    """查詢當前熔斷冷卻狀態"""
+    client = get_ubi_client()
+    auth_cb = await client.cache_db.check_circuit_breaker("auth")
+    query_cb = await client.cache_db.check_circuit_breaker("query")
+    return {
+        "auth": {"is_locked": auth_cb is not None, "remaining_seconds": auth_cb[0] if auth_cb else 0, "reason": auth_cb[1] if auth_cb else None},
+        "query": {"is_locked": query_cb is not None, "remaining_seconds": query_cb[0] if query_cb else 0, "reason": query_cb[1] if query_cb else None},
+    }
+
+
+@router.get("/api/weights")
+async def api_get_weights():
+    """獲取當前 weights.yaml 內容"""
+    scorer = get_scorer()
+    weights_dict = scorer.get_weights()
+    yaml_text = scorer.get_raw_yaml()
+    return {"yaml": yaml_text, "weights": weights_dict}
+
+
+@router.post("/api/weights")
+async def api_update_weights(request: Request, req: WeightsUpdateRequest):
+    """儲存並即時熱重載 weights.yaml（cloud 模式下需驗證 X-Admin-Key）"""
+    _require_admin_if_cloud(request)
+    try:
+        parsed_yaml = yaml.safe_load(req.yaml)
+        if not isinstance(parsed_yaml, dict):
+            raise HTTPException(status_code=400, detail="YAML 結構必須為頂層字典物件！")
+
+        scorer = get_scorer()
+        scorer.update_weights(parsed_yaml)
+        try:
+            await get_ubi_client().cache_db.append_admin_audit_log(
+                actor_signature=get_owner_display_name(),
+                actor_role="owner",
+                action="update_weights",
+                summary="透過後台更新並熱重載 config/weights.yaml 權重設定",
+            )
+        except Exception:
+            pass
+        logger.info("weights.yaml 已透過 Web 介面成功更新並熱重載。")
+        return {"status": "ok", "message": "權重已更新並即時套用！"}
+
+    except yaml.YAMLError as e:
+        raise HTTPException(status_code=400, detail=f"YAML 語法錯誤: {str(e)}")
+    except Exception as e:
+        logger.exception("更新權重失敗: %s", e)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ==============================================================================
+# 社群人工舉報、審核管理與改名追蹤 API
+# ==============================================================================
+
+@router.post("/api/reports")
+async def api_submit_community_report(request: Request, req: CommunityReportSubmitRequest):
+    """訪客提交作弊者舉報（單 IP 每小時上限 3 筆，僅收外部佐證連結）"""
+    target_username = req.target_username.strip()
+    if not target_username or len(target_username) > 64:
+        raise HTTPException(status_code=400, detail="請輸入有效的 Ubisoft 特工 ID（1–64 字元）。")
+
+    platform_str = (req.platform or "uplay").strip().lower()
+    if platform_str not in ("uplay", "psn", "xbl"):
+        platform_str = "uplay"
+
+    if req.category not in VALID_REPORT_CATEGORIES:
+        raise HTTPException(status_code=400, detail="請選擇有效的舉報分類！")
+
+    description = (req.description or "").strip()
+    if not description:
+        raise HTTPException(status_code=400, detail="請填寫舉報情況說明。")
+    if len(description) > 500:
+        raise HTTPException(status_code=400, detail="舉報說明不可超過 500 字。")
+
+    evidence_urls = _validate_evidence_urls(req.evidence_urls, require_at_least_one=True)
+    reporter_note = (req.reporter_note or "").strip()[:60]
+
+    client = get_ubi_client()
+    client_ip = _extract_client_ip(request)
+    ip_hash = _hash_reporter_ip(client_ip)
+
+    recent_count = await client.cache_db.count_recent_reports_by_ip(ip_hash, window_seconds=3600)
+    if recent_count >= 3:
+        raise HTTPException(
+            status_code=429,
+            detail="同一 IP 每小時最多僅能送出 3 筆舉報，請稍後再試。",
+            headers={"Retry-After": "3600"},
+        )
+
+    # 嘗試自動解析 profile_id（若雲端憑證維護中或暫時無法連線，保留空值待審核時補查）
+    resolved_profile_id = ""
+    cached = await client.cache_db.get_cached_player(target_username, Platform(platform_str), allow_stale=True)
+    if cached:
+        resolved_profile_id = cached[0].profile_id
+    else:
+        prof = await client._ubi_provider.lookup_profile_by_username(target_username, Platform(platform_str))
+        if prof:
+            resolved_profile_id, target_username = prof[0], prof[1]
+
+    created = await client.cache_db.create_community_report(
+        target_username=target_username,
+        platform=platform_str,
+        profile_id=resolved_profile_id,
+        category=req.category,
+        evidence_urls=evidence_urls,
+        description=description,
+        reporter_note=reporter_note,
+        reporter_ip_hash=ip_hash,
+    )
+    await get_owner_alert_notifier().notify_new_report(created)
+    return {
+        "status": "ok",
+        "report_id": created["id"],
+        "message": "舉報已成功送出並進入待審佇列，需經管理員核實佐證後才會公開顯示。",
+    }
+
+
+@router.post("/api/admin/login")
+async def api_admin_login(request: Request, req: AdminLoginRequest):
+    """
+    特定金鑰登入（支援 ADMIN_SYNC_KEY / TEST_REVIEW_KEY / admin_keys 資料庫有效金鑰），
+    含防暴力破解鎖定（連續失敗 5 次鎖定 15 分鐘）並核發簽章 HttpOnly Cookie。
+    """
+    client_ip = _extract_client_ip(request)
+    locked_sec = _login_brute_force_guard.check_locked(client_ip)
+    if locked_sec > 0:
+        raise HTTPException(
+            status_code=429,
+            detail=f"登入失敗次數過多，已暫時鎖定，請於 {locked_sec} 秒後再試。",
+            headers={"Retry-After": str(locked_sec)},
+        )
+
+    admin_key = get_admin_sync_key()
+    review_key = get_test_review_key()
+    provided = (req.admin_key or "").strip()
+
+    matched_identity: Optional[dict] = None
+    if provided:
+        if admin_key and secrets.compare_digest(provided, admin_key):
+            matched_identity = {
+                "role": "owner",
+                "actor": "key:owner",
+                "key_id": None,
+                "signature_name": get_owner_display_name(),
+            }
+        elif review_key and secrets.compare_digest(provided, review_key):
+            matched_identity = {
+                "role": get_test_review_key_role(),
+                "actor": "key:test_review",
+                "key_id": None,
+                "signature_name": "測試審核員",
+            }
+        else:
+            client = get_ubi_client()
+            db_key = await client.cache_db.get_active_admin_key_by_hash(_hash_admin_key(provided))
+            if db_key:
+                await client.cache_db.touch_admin_key_last_used(db_key["id"])
+                matched_identity = {
+                    "role": db_key["role"],
+                    "actor": f"key:{db_key['label']}",
+                    "key_id": db_key["id"],
+                    "signature_name": db_key.get("signature_name") or db_key["label"],
+                }
+
+    if not matched_identity:
+        lock_for = _login_brute_force_guard.record_failure(client_ip)
+        if lock_for > 0:
+            raise HTTPException(
+                status_code=429,
+                detail=f"連續輸錯金鑰達 5 次，已強制鎖定此 IP 15 分鐘（剩餘 {lock_for} 秒）。",
+                headers={"Retry-After": str(lock_for)},
+            )
+        raise HTTPException(status_code=403, detail="金鑰無效或已被停用！")
+
+    _login_brute_force_guard.record_success(client_ip)
+    is_https = (
+        request.url.scheme == "https"
+        or request.headers.get("X-Forwarded-Proto", "").lower() == "https"
+    )
+    session_payload = {
+        "role": matched_identity["role"],
+        "actor": matched_identity["actor"],
+        "key_id": matched_identity["key_id"],
+        "signature_name": matched_identity["signature_name"],
+        "exp": int(time.time()) + 86400,
+    }
+    signed_token = _sign_session_token(session_payload)
+    role_label = ROLE_DISPLAY_LABELS.get(matched_identity["role"], matched_identity["role"])
+    resp = JSONResponse({
+        "status": "ok",
+        "role": matched_identity["role"],
+        "role_label": role_label,
+        "actor": matched_identity["actor"],
+        "signature_name": matched_identity["signature_name"],
+        "message": f"登入成功！目前身分：{role_label} · {matched_identity['signature_name']}",
+    })
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=signed_token,
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+        max_age=86400,
+    )
+    resp.delete_cookie(key=ADMIN_COOKIE_NAME)
+    resp.delete_cookie(key=REVIEW_COOKIE_NAME)
+    return resp
+
+
+@router.post("/api/admin/logout")
+async def api_admin_logout():
+    """登出並清除簽章 Session Cookie"""
+    resp = JSONResponse({"status": "ok", "message": "已登出管理後台。"})
+    resp.delete_cookie(key=SESSION_COOKIE_NAME)
+    resp.delete_cookie(key=ADMIN_COOKIE_NAME)
+    resp.delete_cookie(key=REVIEW_COOKIE_NAME)
+    return resp
+
+
+@router.get("/api/admin/keys")
+async def api_admin_list_keys(request: Request):
+    """站長專屬：列出所有已發放之特定審核金鑰"""
+    _require_owner(request)
+    client = get_ubi_client()
+    keys = await client.cache_db.list_admin_keys()
+    return {"keys": keys}
+
+
+@router.post("/api/admin/keys")
+async def api_admin_create_key(request: Request, req: AdminKeyCreateRequest):
+    """站長專屬：產生一組高強度特定審核金鑰並綁定專屬簽名（明文僅於建立當下回傳一次）"""
+    _require_owner(request)
+    label = (req.label or "").strip()
+    if not label or len(label) > 40:
+        raise HTTPException(status_code=400, detail="請輸入 1–40 字的內部備註名稱（例如：TiM 試用金鑰）。")
+    sig_name = (req.signature_name or "").strip() or label
+    if len(sig_name) > 40:
+        raise HTTPException(status_code=400, detail="專屬簽名不可超過 40 字。")
+    role = (req.role or "reviewer").strip().lower()
+    if role not in VALID_ASSIGNABLE_ROLES:
+        raise HTTPException(status_code=400, detail="無效的權限組，僅支援 senior_admin / reviewer / triage_viewer。")
+
+    raw_key = f"shd_rev_{secrets.token_urlsafe(24)}"
+    key_hash = _hash_admin_key(raw_key)
+    key_prefix = raw_key[:8]
+
+    client = get_ubi_client()
+    rec = await client.cache_db.create_admin_key(
+        label=label,
+        key_hash=key_hash,
+        key_prefix=key_prefix,
+        role=role,
+        signature_name=sig_name,
+    )
+    role_cn = ROLE_DISPLAY_LABELS.get(role, role)
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=get_owner_display_name(),
+        actor_role="owner",
+        action="create_key",
+        target_username=sig_name,
+        summary=f"發放專屬金鑰「{label}」（權限組：{role_cn}，專屬簽名：{sig_name}，前綴：{key_prefix}...）",
+    )
+    return {
+        "status": "ok",
+        "message": f"已建立特定金鑰「{label}」（{role_cn} · 簽名：{sig_name}），明文僅顯示這一次，請立即複製保存！",
+        "raw_key": raw_key,
+        "key": rec,
+    }
+
+
+@router.post("/api/admin/keys/{key_id}/revoke")
+@router.delete("/api/admin/keys/{key_id}")
+async def api_admin_revoke_key(request: Request, key_id: int):
+    """站長專屬：立即停用並撤銷指定特定金鑰"""
+    _require_owner(request)
+    client = get_ubi_client()
+    key_info = await client.cache_db.get_admin_key_by_id(key_id)
+    revoked = await client.cache_db.revoke_admin_key(key_id)
+    if not revoked:
+        raise HTTPException(status_code=404, detail="找不到指定的金鑰紀錄。")
+    key_desc = f"「{key_info['label']}」（簽名：{key_info['signature_name']}）" if key_info else f"#{key_id}"
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=get_owner_display_name(),
+        actor_role="owner",
+        action="revoke_key",
+        target_username=key_info["signature_name"] if key_info else "",
+        summary=f"停用並撤銷專屬金鑰 {key_desc}",
+    )
+    return {"status": "ok", "message": f"已立即停用並撤銷金鑰 #{key_id}。"}
+
+
+@router.get("/api/admin/audit-logs")
+async def api_admin_list_audit_logs(
+    request: Request,
+    actor_signature: Optional[str] = None,
+    action: Optional[str] = None,
+    limit: int = 200,
+):
+    """查詢不可竄改之管理員操作稽核日誌（僅開放 owner 與 senior_admin，其餘回傳 403）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] not in ("owner", "senior_admin"):
+        raise HTTPException(status_code=403, detail="僅站長與高階管理員有權查閱團隊操作稽核日誌！")
+    client = get_ubi_client()
+    logs = await client.cache_db.list_admin_audit_logs(
+        actor_signature=actor_signature,
+        action=action,
+        limit=limit,
+    )
+    return {"logs": logs, "count": len(logs)}
+
+
+@router.post("/api/admin/alerts/test")
+async def api_admin_test_alerts(request: Request, req: AlertTestRequest = AlertTestRequest()):
+    """站長專屬：發送測試 Discord 告警通知（支援 kind: both | credential | report）"""
+    _require_owner(request)
+    kind = (req.kind or "both").strip().lower()
+    if kind not in ("both", "credential", "report"):
+        raise HTTPException(status_code=400, detail="無效的測試告警類型，僅支援 both / credential / report。")
+
+    notifier = get_owner_alert_notifier()
+    if not notifier.is_configured:
+        raise HTTPException(
+            status_code=400,
+            detail="尚未設定 OWNER_ALERT_WEBHOOK_URL 環境變數，無法發送測試告警。",
+        )
+
+    res = await notifier.send_test_alerts(kind=kind)
+    ok_cred = res["credential_sent"] in (True, None)
+    ok_rep = res["report_sent"] in (True, None)
+    if not (ok_cred and ok_rep):
+        raise HTTPException(status_code=502, detail="Discord Webhook 測試通知發送失敗，請檢查網址是否正確。")
+
+    return {
+        "status": "ok",
+        "message": "已成功發送測試告警通知至站長 Discord 頻道！",
+        "results": res,
+    }
+
+
+@router.get("/api/admin/reports")
+async def api_admin_list_reports(request: Request, status: Optional[str] = None):
+    """取得舉報佇列與所有已認證作弊紀錄"""
+    ident = await _require_reviewer_identity(request)
+    client = get_ubi_client()
+    reports = await client.cache_db.list_community_reports(status=status)
+    verified = await client.cache_db.list_verified_records()
+    return {
+        "role": ident["role"],
+        "actor": ident["actor"],
+        "signature_name": ident["signature_name"],
+        "reports": reports,
+        "verified_records": verified,
+        "pending_count": sum(1 for r in reports if r["status"] == "pending"),
+        "verified_count": len(verified),
+    }
+
+
+@router.post("/api/admin/reports/{report_id}/triage")
+async def api_admin_triage_report(request: Request, report_id: int, req: ReportTriageRequest):
+    """儲存待審舉報之初審內部備註（所有後台角色含 triage_viewer 皆可使用，自動帶入專屬簽名）"""
+    ident = await _require_reviewer_identity(request)
+    note = (req.triage_note or "").strip()
+    if len(note) > 500:
+        raise HTTPException(status_code=400, detail="初審內部備註不可超過 500 字。")
+    client = get_ubi_client()
+    rep = await client.cache_db.get_community_report(report_id)
+    if not rep:
+        raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
+    updated = await client.cache_db.update_community_report_triage(
+        report_id=report_id,
+        triage_note=note,
+        triage_by=ident["signature_name"],
+    )
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="add_triage_note",
+        target_username=rep["target_username"],
+        target_profile_id=rep.get("profile_id", ""),
+        summary=f"於舉報 #{report_id} 寫入初審備註：{note[:120]}",
+    )
+    return {
+        "status": "ok",
+        "message": f"已儲存舉報 #{report_id} 的初審內部備註（簽署：{ident['signature_name']}）。",
+        "report": updated,
+    }
+
+
+@router.post("/api/admin/reports/{report_id}/approve")
+async def api_admin_approve_report(request: Request, report_id: int, req: ReportApproveRequest):
+    """核准舉報並自動建檔至 verified_records（依三級權限組嚴格驗證）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] == "triage_viewer":
+        raise HTTPException(status_code=403, detail="初審觀察員僅能唯讀瀏覽與填寫初審備註，無權核准舉報！")
+    if req.record_type not in VALID_RECORD_TYPES:
+        raise HTTPException(status_code=400, detail="無效的認證分類！")
+    if ident["role"] == "reviewer" and req.record_type == "verified_clean":
+        raise HTTPException(status_code=403, detail="一般審核員無權建立或編輯「人工複核白名單」，請洽高階管理員或站長。")
+
+    client = get_ubi_client()
+    rep = await client.cache_db.get_community_report(report_id)
+    if not rep:
+        raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
+
+    target_username = rep["target_username"]
+    platform_str = rep["platform"]
+    profile_id = (req.profile_id or "").strip() or rep.get("profile_id", "").strip()
+
+    if not profile_id:
+        cached = await client.cache_db.get_cached_player(target_username, Platform(platform_str), allow_stale=True)
+        if cached:
+            profile_id = cached[0].profile_id
+        else:
+            prof = await client._ubi_provider.lookup_profile_by_username(target_username, Platform(platform_str))
+            if prof:
+                profile_id, target_username = prof[0], prof[1]
+
+    if not profile_id:
+        raise HTTPException(
+            status_code=400,
+            detail="無法自動解析此特工的 Ubisoft Profile ID（可能憑證維護中或 ID 不存在），請手動填入 Profile ID 或先同步憑證後再核准。",
+        )
+
+    if ident["role"] == "reviewer":
+        existing_rec = await client.cache_db.get_verified_record_by_profile_id(profile_id)
+        if existing_rec and existing_rec.get("record_type") == "verified_clean":
+            raise HTTPException(status_code=403, detail="一般審核員無權覆寫既有的「人工複核白名單」紀錄！")
+
+    # 自動找出同目標之所有 pending 舉報並合併去重佐證網址
+    group_pending = await client.cache_db.find_matching_pending_reports(
+        profile_id=profile_id,
+        target_username=target_username,
+        platform=platform_str,
+    )
+    if not any(item["id"] == report_id for item in group_pending):
+        group_pending.insert(0, rep)
+
+    combined_urls: List[str] = []
+    if req.evidence_urls is not None:
+        combined_urls.extend(_validate_evidence_urls(req.evidence_urls, require_at_least_one=False))
+    for item in group_pending:
+        for u in item.get("evidence_urls") or []:
+            if u not in combined_urls:
+                combined_urls.append(u)
+
+    summary = (req.summary or "").strip() or rep["description"]
+    verified_date = _resolve_verified_date(req.verified_date)
+    verifier_name = ident["signature_name"]
+
+    verified_rec = await client.cache_db.upsert_verified_record(
+        profile_id=profile_id,
+        current_username=target_username,
+        platform=platform_str,
+        record_type=req.record_type,
+        evidence_urls=combined_urls,
+        summary=summary,
+        merge_evidence=True,
+        updated_by=ident["actor"],
+        verifier_name=verifier_name,
+        verified_date=verified_date,
+    )
+    merged_ids: List[int] = []
+    updated_rep = None
+    for item in group_pending:
+        res_item = await client.cache_db.update_community_report_status(
+            report_id=item["id"],
+            status="approved",
+            admin_note=(req.admin_note or "").strip(),
+            profile_id=profile_id,
+            reviewed_by=ident["actor"],
+        )
+        merged_ids.append(item["id"])
+        if item["id"] == report_id:
+            updated_rep = res_item
+
+    merge_note = f"（合併同目標 {len(merged_ids)} 筆舉報，共 {len(combined_urls)} 筆佐證）" if len(merged_ids) > 1 else ""
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="approve_report",
+        target_username=target_username,
+        target_profile_id=profile_id,
+        summary=f"核准舉報 #{report_id}{merge_note}，分類：{req.record_type}，備註：{summary[:100]}",
+    )
+    return {
+        "status": "ok",
+        "message": f"已核准舉報 #{report_id}{merge_note}並完成社群認證建檔！",
+        "report": updated_rep,
+        "verified_record": verified_rec,
+        "merged_report_ids": merged_ids,
+        "merged_count": len(merged_ids),
+    }
+
+
+@router.post("/api/admin/reports/{report_id}/reject")
+async def api_admin_reject_report(request: Request, report_id: int, req: ReportRejectRequest):
+    """駁回舉報（triage_viewer 無權駁回；支援 reject_group=True 一鍵駁回同目標全部待審舉報）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] == "triage_viewer":
+        raise HTTPException(status_code=403, detail="初審觀察員僅能唯讀瀏覽與填寫初審備註，無權駁回舉報！")
+    client = get_ubi_client()
+    rep = await client.cache_db.get_community_report(report_id)
+    if not rep:
+        raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
+
+    targets = [rep]
+    if req.reject_group:
+        group_pending = await client.cache_db.find_matching_pending_reports(
+            profile_id=rep.get("profile_id", ""),
+            target_username=rep["target_username"],
+            platform=rep["platform"],
+        )
+        if group_pending:
+            targets = group_pending
+            if not any(item["id"] == report_id for item in targets):
+                targets.insert(0, rep)
+
+    rejected_ids: List[int] = []
+    updated_rep = None
+    for item in targets:
+        res_item = await client.cache_db.update_community_report_status(
+            report_id=item["id"],
+            status="rejected",
+            admin_note=(req.admin_note or "").strip(),
+            reviewed_by=ident["actor"],
+        )
+        rejected_ids.append(item["id"])
+        if item["id"] == report_id:
+            updated_rep = res_item
+
+    grp_txt = f"（同目標共 {len(rejected_ids)} 筆一併駁回）" if len(rejected_ids) > 1 else ""
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="reject_report",
+        target_username=rep["target_username"],
+        target_profile_id=rep.get("profile_id", ""),
+        summary=f"駁回舉報 #{report_id}{grp_txt}" + (f"：{req.admin_note.strip()[:100]}" if req.admin_note and req.admin_note.strip() else ""),
+    )
+    return {
+        "status": "ok",
+        "message": f"已駁回舉報 #{report_id}{grp_txt}。",
+        "report": updated_rep,
+        "rejected_report_ids": rejected_ids,
+    }
+
+
+@router.post("/api/admin/verified")
+async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertRequest):
+    """直接手動建檔或編輯已認證紀錄（依三級權限組嚴格驗證）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] == "triage_viewer":
+        raise HTTPException(status_code=403, detail="初審觀察員僅能唯讀瀏覽與填寫初審備註，無權手動建檔或編輯名單！")
+    if req.record_type not in VALID_RECORD_TYPES:
+        raise HTTPException(status_code=400, detail="無效的認證分類！")
+    if ident["role"] == "reviewer" and req.record_type == "verified_clean":
+        raise HTTPException(status_code=403, detail="一般審核員無權建立或編輯「人工複核白名單」，請洽高階管理員或站長。")
+
+    username = req.username.strip()
+    if not username:
+        raise HTTPException(status_code=400, detail="請輸入特工名稱！")
+    platform_str = (req.platform or "uplay").strip().lower()
+    if platform_str not in ("uplay", "psn", "xbl"):
+        platform_str = "uplay"
+
+    # 防冒名：reviewer 一律強制採用 Session 綁定之 signature_name，忽略前端偽造值；owner 預設帶入站長簽名
+    if ident["role"] != "owner":
+        verifier_name = ident["signature_name"]
+    else:
+        verifier_name = (req.verifier_name or "").strip()[:60] or ident["signature_name"]
+    verified_date = _resolve_verified_date(req.verified_date)
+
+    evidence_urls = _validate_evidence_urls(req.evidence_urls, require_at_least_one=False)
+    client = get_ubi_client()
+    profile_id = (req.profile_id or "").strip()
+
+    if not profile_id:
+        cached = await client.cache_db.get_cached_player(username, Platform(platform_str), allow_stale=True)
+        if cached:
+            profile_id = cached[0].profile_id
+        else:
+            prof = await client._ubi_provider.lookup_profile_by_username(username, Platform(platform_str))
+            if prof:
+                profile_id, username = prof[0], prof[1]
+
+    if not profile_id:
+        raise HTTPException(
+            status_code=400,
+            detail="無法自動查詢到此特工的 Profile ID，請確認 ID 拼字或手動填入 Profile ID。",
+        )
+
+    if ident["role"] == "reviewer":
+        existing_rec = await client.cache_db.get_verified_record_by_profile_id(profile_id)
+        if existing_rec and existing_rec.get("record_type") == "verified_clean":
+            raise HTTPException(status_code=403, detail="一般審核員無權修改既有的「人工複核白名單」紀錄！")
+
+    rec = await client.cache_db.upsert_verified_record(
+        profile_id=profile_id,
+        current_username=username,
+        platform=platform_str,
+        record_type=req.record_type,
+        evidence_urls=evidence_urls,
+        summary=(req.summary or "").strip(),
+        merge_evidence=False,
+        updated_by=ident["actor"],
+        verifier_name=verifier_name,
+        verified_date=verified_date,
+    )
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="upsert_record",
+        target_username=rec["current_username"],
+        target_profile_id=profile_id,
+        summary=f"手動建檔／編輯分類：{req.record_type}，日期：{verified_date}" + (f"，備註：{rec['summary'][:100]}" if rec["summary"] else ""),
+    )
+    return {"status": "ok", "message": f"已儲存 {rec['current_username']} 的社群認證紀錄！", "verified_record": rec}
+
+
+@router.delete("/api/admin/verified/{profile_id}")
+async def api_admin_delete_verified(request: Request, profile_id: str):
+    """撤銷並刪除指定 profile_id 之認證紀錄（僅限 owner 與 senior_admin）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] not in ("owner", "senior_admin"):
+        raise HTTPException(status_code=403, detail="僅站長與高階管理員有權撤銷已認證紀錄！")
+    client = get_ubi_client()
+    existing = await client.cache_db.get_verified_record_by_profile_id(profile_id)
+    deleted = await client.cache_db.delete_verified_record(profile_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="找不到對應的認證紀錄。")
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="revoke_record",
+        target_username=existing["current_username"] if existing else "",
+        target_profile_id=profile_id,
+        summary=f"撤銷已認證紀錄（原分類：{existing['record_type']}）" if existing else f"撤銷認證紀錄 {profile_id}",
+    )
+    return {"status": "ok", "message": "已撤銷並移除該筆社群認證紀錄。"}
+
+
+@router.post("/api/admin/verified/refresh-names")
+async def api_admin_refresh_verified_names(request: Request):
+    """一鍵檢查所有已認證名單是否改名，並自動更新 username_history（triage_viewer 無權執行）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] == "triage_viewer":
+        raise HTTPException(status_code=403, detail="初審觀察員無權執行批次改名更新！")
+    client = get_ubi_client()
+    records = await client.cache_db.list_verified_records()
+    if not records:
+        return {"status": "ok", "checked": 0, "renamed_count": 0, "renamed": []}
+
+    profile_ids = [r["profile_id"] for r in records]
+    try:
+        latest_map = await client._ubi_provider.batch_lookup_profiles_by_ids(profile_ids)
+    except CloudCredentialMaintenanceError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except CircuitBreakerError as e:
+        raise HTTPException(status_code=429, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"批次檢查改名失敗: {e}")
+
+    renamed_list = []
+    for rec in records:
+        pid = rec["profile_id"]
+        new_name = latest_map.get(pid)
+        if not new_name:
+            continue
+        old_name = rec["current_username"]
+        updated, changed = await client.cache_db.record_verified_username_sighting(pid, new_name)
+        if changed:
+            renamed_list.append({"profile_id": pid, "old_name": old_name, "new_name": new_name})
+
+    return {
+        "status": "ok",
+        "checked": len(records),
+        "resolved": len(latest_map),
+        "renamed_count": len(renamed_list),
+        "renamed": renamed_list,
+        "message": f"已完成 {len(records)} 筆認證名單檢查，偵測到 {len(renamed_list)} 人改名並已自動更新歷史名稱。",
+    }

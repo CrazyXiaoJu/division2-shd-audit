@@ -1,0 +1,49 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Environments & Secrets (嚴禁提交機密設定與金鑰)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+.venv/
+venv/
+env/
+ENV/
+
+# SQLite Databases, WAL files, Backups, Logs & Sample CSVs
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite*
+backups/
+*.bak
+*.gz
+*.log
+logs/
+*.csv
+
+# Local Session & Browser Profile (嚴禁提交個人憑證與瀏覽器紀錄)
+data/
+data/local_session.json
+data/token_cache.json
+data/ubi_browser_profile/
+
+# Testing, IDE & OS Caches
+.pytest_cache/
+.coverage
+htmlcov/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

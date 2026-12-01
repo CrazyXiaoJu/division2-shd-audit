@@ -1,0 +1,25 @@
+# Caddy 反向代理範例設定檔 (自動申請 Let's Encrypt HTTPS 憑證)
+# 適用情境：將 Oracle 雲端主機的 /api/admin/sync-session 與公開網頁升級為 HTTPS 加密連線，
+# 保護 X-Admin-Key 與同步的 Ticket 不走明文 HTTP，並保留訪客真實來源 IP 供限流使用。
+#
+# 使用步驟：
+# 1. 將下方網域 shd.example.com 替換成您指向 Oracle VM 公網 IP 的網域名稱（或 nip.io / DuckDNS 免費網域）
+# 2. 確保 Oracle Cloud 安全清單 (Security List) 與 OS 防火牆已放行 TCP 80 與 443
+# 3. 安裝 Caddy 後複製此檔為 /etc/caddy/Caddyfile 並執行: sudo systemctl reload caddy
+
+shd.example.com {
+    encode gzip zstd
+
+    reverse_proxy 127.0.0.1:8000 {
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+
+    # 安全標頭補強
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+}

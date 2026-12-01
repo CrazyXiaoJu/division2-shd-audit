@@ -1,0 +1,118 @@
+"""
+全域設定與環境變數管理（支援 local 本機與 cloud Oracle 24/7 雙模式）
+"""
+
+import os
+from dotenv import load_dotenv
+
+load_dotenv(override=False)
+
+
+def get_deploy_mode() -> str:
+    """取得部署模式：'local' (本機取票) 或 'cloud' (Oracle 24/7 公開免登入服務)"""
+    mode = os.getenv("DEPLOY_MODE", "local").strip().lower()
+    return "cloud" if mode == "cloud" else "local"
+
+
+def is_cloud_mode() -> bool:
+    """是否處於雲端公開免登入模式 (DEPLOY_MODE=cloud)"""
+    return get_deploy_mode() == "cloud"
+
+
+def get_admin_sync_key() -> str:
+    """取得雲端管理員同步與管理金鑰"""
+    return os.getenv("ADMIN_SYNC_KEY", "").strip()
+
+
+def get_test_review_key() -> str:
+    """取得審核專用金鑰（僅允許存取 /admin/reports 審核與建檔，禁止修改權重與同步憑證）"""
+    return os.getenv("TEST_REVIEW_KEY", "").strip()
+
+
+def get_test_review_key_role() -> str:
+    """取得 TEST_REVIEW_KEY 對應之權限組（預設 senior_admin，可設 senior_admin / reviewer / triage_viewer）"""
+    role = os.getenv("TEST_REVIEW_KEY_ROLE", "senior_admin").strip().lower()
+    return role if role in ("senior_admin", "reviewer", "triage_viewer") else "senior_admin"
+
+
+def get_owner_display_name() -> str:
+    """取得站長專屬對外審核簽名（預設「站長」）"""
+    return os.getenv("OWNER_DISPLAY_NAME", "站長").strip() or "站長"
+
+
+def get_cloud_sync_url() -> str:
+    """取得本機推送憑證的目標 Oracle 雲端網址"""
+    return os.getenv("CLOUD_SYNC_URL", "").strip().rstrip("/")
+
+
+def get_owner_alert_webhook_url() -> str:
+    """取得站長私人 Discord Webhook 告警網址（未設定時回傳空字串，靜默跳過）"""
+    return os.getenv("OWNER_ALERT_WEBHOOK_URL", "").strip()
+
+
+def get_public_base_url() -> str:
+    """取得公開網站基底網址（用於 OG 預覽卡與 Discord 告警連結，未設定時預設 http://localhost:8000）"""
+    return os.getenv("PUBLIC_BASE_URL", "http://localhost:8000").strip().rstrip("/")
+
+
+def get_cache_ttl_minutes() -> int:
+    """取得快取 TTL（分鐘）：優先讀 CACHE_TTL_HOURS (預設 0.5 小時 = 30 分鐘)"""
+    hours_env = os.getenv("CACHE_TTL_HOURS", "").strip()
+    if hours_env:
+        try:
+            return max(1, int(float(hours_env) * 60))
+        except ValueError:
+            pass
+    mins_env = os.getenv("CACHE_TTL_MINUTES", "").strip()
+    if mins_env:
+        try:
+            return max(1, int(mins_env))
+        except ValueError:
+            pass
+    return 30
+
+
+def get_force_refresh_cooldown_seconds() -> int:
+    """手動強制更新戰績的防刷冷卻時間（秒，預設 180 秒 = 3 分鐘）"""
+    try:
+        return max(0, int(os.getenv("FORCE_REFRESH_COOLDOWN_SECONDS", "180")))
+    except ValueError:
+        return 180
+
+
+def get_outbound_min_interval_seconds() -> float:
+    """取得全域對 Ubisoft API 出站最小間隔秒數（預設 3.0 秒）"""
+    val = os.getenv("UBI_OUTBOUND_MIN_INTERVAL_SECONDS", "").strip()
+    if val:
+        try:
+            return max(0.0, float(val))
+        except ValueError:
+            pass
+    return float(os.getenv("REQUEST_THROTTLE_SECONDS", "3.0"))
+
+
+def get_ip_rate_limit_per_minute() -> int:
+    """單一 IP 每分鐘未命中快取之最大新查詢次數（預設 10）"""
+    try:
+        return max(1, int(os.getenv("IP_RATE_LIMIT_PER_MINUTE", "10")))
+    except ValueError:
+        return 10
+
+
+def get_batch_max_ids_cloud() -> int:
+    """雲端模式下單次批次掃描最大 ID 數量（預設 15）"""
+    try:
+        return max(1, int(os.getenv("BATCH_MAX_IDS_CLOUD", "15")))
+    except ValueError:
+        return 15
+
+
+# 向下相容模組層級常數
+CACHE_TTL_HOURS = float(os.getenv("CACHE_TTL_HOURS", "0.5"))
+CACHE_TTL_MINUTES = get_cache_ttl_minutes()
+FORCE_REFRESH_COOLDOWN_SECONDS = get_force_refresh_cooldown_seconds()
+CACHE_DB_PATH = os.getenv("CACHE_DB_PATH", "shd_cache.db")
+AUTH_CIRCUIT_TIMEOUT_MINUTES = int(os.getenv("AUTH_CIRCUIT_TIMEOUT_MINUTES", "60"))
+QUERY_CIRCUIT_TIMEOUT_MINUTES = int(os.getenv("QUERY_CIRCUIT_TIMEOUT_MINUTES", "15"))
+REQUEST_THROTTLE_SECONDS = get_outbound_min_interval_seconds()
+DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "")

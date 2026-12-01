@@ -1,0 +1,745 @@
+{% extends "base.html" %}
+
+{% block title %}Ubisoft 官方本機驗證 - SHD-Audit{% endblock %}
+
+{% block content %}
+<div class="space-y-8 max-w-4xl mx-auto">
+    <!-- 頂部卡片與資安宣告 -->
+    <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 shadow-2xl relative overflow-hidden backdrop-blur">
+        <div class="absolute -right-16 -top-16 w-52 h-52 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        
+        <div class="flex items-start justify-between">
+            <div class="space-y-1">
+                <h1 class="text-2xl font-black text-white tracking-wide flex items-center space-x-3">
+                    <i class="fa-solid fa-shield-halved text-orange-500 text-xl"></i>
+                    <span>Ubisoft Connect 官方本機一鍵驗證</span>
+                </h1>
+                <p class="text-sm text-gray-400">完成官方驗證以取得特工數據查詢憑證，100% 本機運行，絕不上傳帳密。</p>
+            </div>
+            <a href="/" class="px-3.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-mono transition flex items-center space-x-1.5 border border-gray-700">
+                <i class="fa-solid fa-arrow-left"></i>
+                <span>返回單人查詢</span>
+            </a>
+        </div>
+
+        <!-- 醒目資安保證 -->
+        <div class="mt-5 p-4 rounded-xl bg-blue-950/40 border border-blue-700/60 text-blue-200 text-xs flex items-start space-x-3 shadow-inner">
+            <i class="fa-solid fa-lock text-blue-400 text-lg mt-0.5 flex-shrink-0"></i>
+            <div class="space-y-1 leading-relaxed">
+                <div class="font-bold text-sm text-blue-100 tracking-wide flex items-center space-x-1.5">
+                    <span>100% 官方安全隔離機制</span>
+                    <span class="px-2 py-0.2 text-[10px] bg-blue-900/80 text-blue-200 rounded border border-blue-600 font-mono">LOCAL ONLY</span>
+                </div>
+                <p>
+                    本工具<b>絕不接觸、儲存或傳送您的 Ubisoft 帳號密碼</b>。根據瀏覽器安全性原則（同源政策），在外部新分頁登入後，憑證無法被跨網域自動偷取；您可透過下方<b>【一秒同步代碼】</b>或<b>【啟動本機獨立瀏覽器】</b>將官方 Ticket 留存於本機 <code class="text-blue-300 bg-blue-900/40 px-1 py-0.5 rounded font-mono">data/local_session.json</code>，即可暢行查詢真實特工數據。
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 驗證狀態卡片 -->
+    <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 shadow-xl space-y-6">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-4">
+            <h2 class="text-lg font-bold text-white flex items-center space-x-2">
+                <i class="fa-solid fa-key text-orange-400"></i>
+                <span>目前本機憑證狀態</span>
+            </h2>
+            <div id="status-badge" class="px-3 py-1 text-xs font-mono font-bold rounded-full border flex items-center space-x-1.5 bg-gray-800 text-gray-400 border-gray-700">
+                <span class="w-2 h-2 rounded-full bg-gray-400"></span>
+                <span id="status-text">檢查狀態中...</span>
+            </div>
+        </div>
+
+        <!-- 狀態資訊網格 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono">
+            <div class="bg-[#090d16] p-4 rounded-xl border border-gray-800/80 space-y-1">
+                <span class="text-gray-400 block">憑證有效狀態</span>
+                <span id="info-validity" class="text-base font-bold text-gray-300">-</span>
+            </div>
+            <div class="bg-[#090d16] p-4 rounded-xl border border-gray-800/80 space-y-1">
+                <span class="text-gray-400 block">剩餘有效時間</span>
+                <span id="info-countdown" class="text-base font-bold text-orange-400 font-mono">-</span>
+            </div>
+            <div class="bg-[#090d16] p-4 rounded-xl border border-gray-800/80 space-y-1">
+                <span class="text-gray-400 block">本機瀏覽器紀錄</span>
+                <span id="info-profile" class="text-base font-bold text-gray-300">-</span>
+            </div>
+        </div>
+
+        <!-- 驗證成功大提示 -->
+        <div id="auth-success-box" class="hidden p-4 rounded-xl bg-emerald-950/40 border border-emerald-700/60 text-emerald-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+            <div class="flex items-center space-x-3">
+                <i class="fa-solid fa-circle-check text-emerald-400 text-xl flex-shrink-0"></i>
+                <div>
+                    <div class="font-bold text-sm text-emerald-100">官方授權就緒！已成功解除所有熔斷保護</div>
+                    <div class="text-emerald-300/80 mt-0.5">您現在可以返回首頁，以真實模式無限制查詢特工（例如 a11588533）的即時數據。</div>
+                </div>
+            </div>
+            <a href="/" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1.5 flex-shrink-0 shadow-md">
+                <span>前往特工稽核</span>
+                <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        </div>
+
+        <!-- 正在驗證中的提示 -->
+        <div id="running-banner" class="hidden p-4 rounded-xl bg-orange-950/40 border border-orange-700/60 text-orange-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+            <div class="flex items-center space-x-3">
+                <i class="fa-solid fa-circle-notch fa-spin text-orange-400 text-lg flex-shrink-0"></i>
+                <div>
+                    <div class="font-bold text-sm text-orange-100">官方登入視窗已啟動</div>
+                    <div class="text-orange-300/80 mt-0.5">請在開啟的 Chromium 視窗中登入；若您已在其他分頁登入，可使用下方【一秒同步代碼】。</div>
+                </div>
+            </div>
+            <button type="button" onclick="cancelLoginAndReset()"
+                class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-xs font-bold transition flex-shrink-0">
+                關閉並重置
+            </button>
+        </div>
+    </div>
+
+    <!-- 方案 C：服務專用空殼小號全自動授權（團隊免登入模式） -->
+    <div class="bg-gradient-to-r from-emerald-950/30 to-teal-950/20 border border-emerald-700/60 rounded-2xl p-6 shadow-xl space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+            <div class="space-y-1">
+                <div class="flex items-center space-x-2">
+                    <span class="px-2 py-0.5 text-[10px] font-bold bg-emerald-600 text-white rounded uppercase tracking-wider">方案 C · 全自動免登入模式</span>
+                    <h3 class="text-base font-bold text-white flex items-center space-x-2">
+                        <i class="fa-solid fa-robot text-emerald-400"></i>
+                        <span>伺服器端空殼小號自動授權（推薦戰隊共用）</span>
+                    </h3>
+                </div>
+                <p class="text-xs text-gray-300 leading-relaxed">
+                    綁定一組<b>未購買任何遊戲的免費 Ubisoft 空殼小號</b>於本機 <code class="text-emerald-300 bg-emerald-950/60 px-1 py-0.5 rounded font-mono">.env</code>。啟用後後端會自動登入並透過長效 <code class="text-emerald-300 bg-emerald-950/60 px-1 py-0.5 rounded font-mono">rememberMeTicket</code> 無感續期，<b>所有前端查詢者無須登入 Ubisoft Connect 即可直接查詢戰績</b>。
+                </p>
+            </div>
+            <div id="svc-badge" class="px-3 py-1 rounded-full text-[11px] font-mono font-bold border bg-gray-900 text-gray-400 border-gray-700 self-start flex-shrink-0">
+                未綁定空殼小號
+            </div>
+        </div>
+
+        <div id="svc-active-info" class="hidden p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-700/50 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="space-y-0.5 text-emerald-200">
+                <div>目前已綁定服務小號：<span id="svc-email-display" class="font-mono font-bold text-white">-</span></div>
+                <div class="text-[11px] text-emerald-300/80">長效續期憑證 (RememberMe)：<span id="svc-rm-display" class="font-mono">-</span></div>
+            </div>
+            <button type="button" onclick="clearServiceAccount()"
+                class="px-3 py-1.5 bg-red-950/60 hover:bg-red-900/80 text-red-200 border border-red-700/60 rounded-lg text-xs font-bold transition flex-shrink-0">
+                <i class="fa-solid fa-unlink mr-1"></i>解除服務小號綁定
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+                <label class="block font-mono text-gray-300 mb-1">空殼小號信箱 (Email):</label>
+                <input type="email" id="svc-email" placeholder="例如: shd.service.alt@example.com"
+                    class="w-full px-3.5 py-2.5 bg-gray-950 border border-gray-700 rounded-xl text-white font-mono text-xs focus:outline-none focus:border-emerald-500">
+            </div>
+            <div>
+                <label class="block font-mono text-gray-300 mb-1">空殼小號密碼 (請勿使用主帳號密碼!):</label>
+                <input type="password" id="svc-password" placeholder="僅存於本機 .env，絕不上傳"
+                    class="w-full px-3.5 py-2.5 bg-gray-950 border border-gray-700 rounded-xl text-white font-mono text-xs focus:outline-none focus:border-emerald-500">
+            </div>
+        </div>
+
+        <div class="text-xs">
+            <label class="block font-mono text-gray-400 mb-1">或直接貼入 RememberMeTicket (選填，若有填寫可免填帳密):</label>
+            <input type="text" id="svc-rm-ticket" placeholder="選填：長效 rememberMeTicket 字串"
+                class="w-full px-3.5 py-2 bg-gray-950 border border-gray-700 rounded-xl text-white font-mono text-xs focus:outline-none focus:border-emerald-500">
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+            <span class="text-[11px] text-amber-300/80 flex items-center space-x-1.5">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span>提醒：請務必使用<b>沒開啟 2FA 的免費空殼小號</b>（僅供查詢戰績，勿使用含付費遊戲之主帳號）。</span>
+            </span>
+            <button type="button" id="btn-save-svc" onclick="saveServiceAccount()"
+                class="py-2.5 px-6 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition shadow-lg shadow-emerald-600/20 flex items-center justify-center space-x-2 flex-shrink-0">
+                <i class="fa-solid fa-check-double"></i>
+                <span>測試並啟用空殼小號</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 雲端同期推送卡片：一鍵推送憑證至 Oracle 雲端 -->
+    <div class="bg-gradient-to-r from-cyan-950/40 to-sky-950/30 border border-cyan-700/60 rounded-2xl p-6 shadow-xl space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="space-y-1">
+                <div class="flex items-center space-x-2">
+                    <span class="px-2 py-0.5 text-[10px] font-bold bg-cyan-600 text-white rounded uppercase tracking-wider">Oracle Cloud 24/7 同步</span>
+                    <h3 class="text-base font-bold text-white flex items-center space-x-2">
+                        <i class="fa-solid fa-cloud-arrow-up text-cyan-400"></i>
+                        <span>一鍵推送憑證至 Oracle 雲端</span>
+                    </h3>
+                </div>
+                <p class="text-xs text-gray-300">設定雲端主機同步位址與管理金鑰後，本機 Playwright 完成取票時將自動同步，或可隨時點擊下方按鈕手動立即推送。</p>
+            </div>
+            <span id="cloud-sync-badge" class="px-3 py-1 rounded-full text-[11px] font-mono font-bold border bg-gray-900 text-gray-400 border-gray-700 self-start flex-shrink-0">
+                尚未設定雲端主機
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+                <label class="block font-mono text-gray-300 mb-1">Oracle 雲端同步位址 (CLOUD_SYNC_URL):</label>
+                <input type="url" id="cloud-sync-url" placeholder="例如: https://shd.example.com/api/admin/sync-session"
+                    class="w-full px-3.5 py-2.5 bg-gray-950 border border-gray-700 rounded-xl text-white font-mono text-xs focus:outline-none focus:border-cyan-500">
+            </div>
+            <div>
+                <label class="block font-mono text-gray-300 mb-1">管理員同步金鑰 (ADMIN_SYNC_KEY):</label>
+                <input type="password" id="cloud-admin-key" placeholder="留白則沿用本機 .env 已設定金鑰"
+                    class="w-full px-3.5 py-2.5 bg-gray-950 border border-gray-700 rounded-xl text-white font-mono text-xs focus:outline-none focus:border-cyan-500">
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <button type="button" id="btn-save-cloud-sync" onclick="saveCloudSyncConfig()"
+                class="py-2 px-4 bg-gray-800 hover:bg-gray-700 text-cyan-200 border border-cyan-700/60 font-bold text-xs rounded-xl transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-floppy-disk"></i>
+                <span>儲存同步設定</span>
+            </button>
+            <button type="button" id="btn-push-cloud-sync" onclick="pushSessionToCloud()"
+                class="py-2.5 px-6 bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs rounded-xl transition shadow-lg shadow-cyan-600/20 flex items-center space-x-2">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+                <span>一鍵推送憑證至 Oracle 雲端</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 驗證方式一：已在分頁登入？一秒快速同步 (最推薦) -->
+    <div class="bg-gradient-to-r from-blue-950/40 to-indigo-950/30 border border-blue-800/60 rounded-2xl p-6 shadow-xl space-y-4">
+        <div class="flex items-start justify-between">
+            <div class="space-y-1">
+                <div class="flex items-center space-x-2">
+                    <span class="px-2 py-0.5 text-[10px] font-bold bg-blue-600 text-white rounded uppercase tracking-wider">方法一 · 最極速推薦</span>
+                    <h3 class="text-base font-bold text-white flex items-center space-x-2">
+                        <i class="fa-solid fa-bolt text-yellow-400"></i>
+                        <span>已在其他分頁登入 Ubisoft？一秒無縫同步</span>
+                    </h3>
+                </div>
+                <p class="text-xs text-gray-300">如果您剛才已經在瀏覽器新分頁（例如 connect.ubisoft.com）登入完成，只需執行以下三步：</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div class="bg-gray-900/90 border border-gray-800 p-3.5 rounded-xl space-y-1">
+                <div class="font-bold text-blue-300 flex items-center space-x-1.5">
+                    <span class="w-5 h-5 rounded-full bg-blue-900 text-blue-200 inline-flex items-center justify-center text-[11px]">1</span>
+                    <span>點擊下方按鈕複製</span>
+                </div>
+                <p class="text-gray-400 text-[11px] leading-relaxed">點擊「複製同步代碼」，將安全擷取腳本複製到剪貼簿。</p>
+            </div>
+
+            <div class="bg-gray-900/90 border border-gray-800 p-3.5 rounded-xl space-y-1">
+                <div class="font-bold text-blue-300 flex items-center space-x-1.5">
+                    <span class="w-5 h-5 rounded-full bg-blue-900 text-blue-200 inline-flex items-center justify-center text-[11px]">2</span>
+                    <span>切換至 Ubisoft 分頁按 F12</span>
+                </div>
+                <p class="text-gray-400 text-[11px] leading-relaxed">點進已登入的 Ubisoft 頁面，按鍵盤 <kbd class="px-1.5 py-0.5 bg-gray-800 border border-gray-700 rounded font-mono text-gray-200">F12</kbd>，選上方「Console」。</p>
+            </div>
+
+            <div class="bg-gray-900/90 border border-gray-800 p-3.5 rounded-xl space-y-1">
+                <div class="font-bold text-blue-300 flex items-center space-x-1.5">
+                    <span class="w-5 h-5 rounded-full bg-blue-900 text-blue-200 inline-flex items-center justify-center text-[11px]">3</span>
+                    <span>貼上代碼按 Enter</span>
+                </div>
+                <p class="text-gray-400 text-[11px] leading-relaxed">貼上後按 Enter 送出，彈出「授權成功」後即可開始查詢！</p>
+            </div>
+        </div>
+
+        <div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <button type="button" onclick="copySyncScript()"
+                class="py-3 px-6 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl transition shadow-lg shadow-blue-600/30 flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-copy text-sm"></i>
+                <span id="copy-btn-text">📋 點此一鍵複製「一秒同步代碼」</span>
+            </button>
+            <a href="https://connect.ubisoft.com/" target="_blank"
+                class="px-4 py-2.5 bg-gray-800/80 hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-mono transition flex items-center justify-center space-x-1.5 border border-gray-700">
+                <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+                <span>打開 Ubisoft Connect 官網分頁</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- 驗證方式二：手動輸入 Ticket -->
+    <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 shadow-xl space-y-4">
+        <div class="flex items-center space-x-2">
+            <span class="px-2 py-0.5 text-[10px] font-bold bg-amber-600 text-white rounded uppercase tracking-wider">方法二 · 直接貼入</span>
+            <h3 class="text-base font-bold text-white flex items-center space-x-2">
+                <i class="fa-solid fa-keyboard text-amber-400"></i>
+                <span>直接貼入 Ticket / Token</span>
+            </h3>
+        </div>
+        <p class="text-xs text-gray-400">若您已複製 Ticket（支援 <code class="text-amber-300 bg-gray-800 px-1 py-0.5 rounded font-mono">Ubi_v1 t=...</code>）與長效 <code class="text-emerald-300 bg-gray-800 px-1 py-0.5 rounded font-mono">rememberMeTicket</code>，可直接貼在下方保存並推送雲端：</p>
+
+        <div class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input type="text" id="manual-ticket-input" placeholder="Ubisoft Ticket *（自動過濾 Ubi_v1 t= 前綴）"
+                    class="w-full px-3.5 py-2.5 bg-gray-950 border border-gray-700 rounded text-white font-mono text-xs focus:outline-none focus:border-orange-500">
+                <input type="text" id="manual-rm-input" placeholder="長效 rememberMeTicket（強烈建議，供 Oracle 24/7 自動續票）"
+                    class="w-full px-3.5 py-2.5 bg-gray-950 border border-gray-700 rounded text-white font-mono text-xs focus:outline-none focus:border-emerald-500">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input type="text" id="manual-sid-input" placeholder="Session ID（選填，留白自動從 Ticket 解析）"
+                    class="w-full px-3.5 py-2 bg-gray-950 border border-gray-700 rounded text-white font-mono text-xs focus:outline-none focus:border-orange-500">
+                <input type="text" id="manual-exp-input" placeholder="官方真實 Expiration ISO（選填，如 2026-11-30T12:00:00Z）"
+                    class="w-full px-3.5 py-2 bg-gray-950 border border-gray-700 rounded text-white font-mono text-xs focus:outline-none focus:border-orange-500">
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                <label class="flex items-center space-x-2 text-xs text-gray-300 cursor-pointer select-none">
+                    <input type="checkbox" id="manual-auto-push" checked class="w-4 h-4 rounded bg-gray-800 border-gray-700 text-orange-500">
+                    <span>保存後自動透過本機後端推送至 Oracle 雲端</span>
+                </label>
+                <button type="button" onclick="submitManualToken()"
+                    class="px-6 py-2.5 bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs rounded transition flex items-center justify-center space-x-1.5 flex-shrink-0">
+                    <i class="fa-solid fa-floppy-disk"></i>
+                    <span>保存憑證並解除熔斷</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 驗證方式三：啟動本機專用瀏覽器自動擷取 -->
+    <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-6 shadow-xl space-y-4">
+        <div class="flex items-center space-x-2">
+            <span class="px-2 py-0.5 text-[10px] font-bold bg-purple-600 text-white rounded uppercase tracking-wider">方法三 · 本機獨立視窗</span>
+            <h3 class="text-base font-bold text-white flex items-center space-x-2">
+                <i class="fa-brands fa-chrome text-purple-400"></i>
+                <span>啟動本機獨立瀏覽器登入（自動擷取）</span>
+            </h3>
+        </div>
+        <p class="text-xs text-gray-400">點擊按鈕將以獨立 Chromium 視窗開啟官方登入頁，登入完成後後端自動攔截憑證並關閉視窗：</p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <button type="button" id="btn-launch-login" onclick="launchLogin(false)"
+                class="py-3 px-5 bg-gray-800 hover:bg-gray-700 text-white font-bold text-xs rounded-xl transition border border-gray-700 flex items-center justify-center space-x-2 shadow">
+                <i class="fa-brands fa-chrome text-orange-400"></i>
+                <span>啟動本機視窗登入 Ubisoft</span>
+            </button>
+
+            <button type="button" id="btn-refresh-token" onclick="launchLogin(true)"
+                class="py-3 px-5 bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold text-xs rounded-xl transition border border-gray-700 flex items-center justify-center space-x-2 shadow">
+                <i class="fa-solid fa-arrows-rotate text-amber-400"></i>
+                <span>重新整理憑證（免重打密碼續期）</span>
+            </button>
+        </div>
+
+        <div class="p-3 rounded-xl bg-gray-950 border border-gray-800/80 text-[11px] text-gray-400 flex items-center justify-between">
+            <span>💡 提示：您也可以在專案目錄中雙擊 <code class="text-orange-400 bg-gray-900 px-1.5 py-0.5 rounded font-mono">登入Ubisoft.bat</code> 直接彈出視窗登入。</span>
+        </div>
+    </div>
+
+    <!-- 底部管理與重置 -->
+    <div class="flex items-center justify-between pt-2 text-xs text-gray-500">
+        <div>目前 Ticket 遮罩: <span id="view-ticket" class="font-mono text-gray-400">(無)</span></div>
+        <div class="flex items-center space-x-3">
+            <button type="button" onclick="clearSession()"
+                class="hover:text-red-400 transition flex items-center space-x-1">
+                <i class="fa-solid fa-trash-can"></i>
+                <span>清除本機憑證</span>
+            </button>
+            <span>|</span>
+            <button type="button" onclick="resetProfile()"
+                class="hover:text-red-400 transition flex items-center space-x-1">
+                <i class="fa-solid fa-power-off"></i>
+                <span>重置瀏覽器快取 (完全登出)</span>
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let pollInterval = null;
+
+    // 一秒同步代碼模板（同時擷取 ticket、rememberMeTicket、sessionId、ubi_app_id 與官方真實 expiration，並透過本機後端轉發雲端）
+    const SYNC_CODE = `(function(){
+  try {
+    let found = { ticket: "", remember_me_ticket: "", session_id: "", expiration: "", profile_id: "", ubi_app_id: "" };
+    function inspectObj(obj, depth) {
+      if (!obj || typeof obj !== "object" || depth > 5) return;
+      if (!found.ticket && typeof obj.ticket === "string" && obj.ticket.length > 20) found.ticket = obj.ticket;
+      if (!found.ticket && typeof obj.token === "string" && obj.token.length > 20) found.ticket = obj.token;
+      if (!found.remember_me_ticket && typeof obj.rememberMeTicket === "string" && obj.rememberMeTicket.length > 20) found.remember_me_ticket = obj.rememberMeTicket;
+      if (!found.remember_me_ticket && typeof obj.remember_me_ticket === "string" && obj.remember_me_ticket.length > 20) found.remember_me_ticket = obj.remember_me_ticket;
+      if (!found.session_id && typeof obj.sessionId === "string" && obj.sessionId.length > 8) found.session_id = obj.sessionId;
+      if (!found.expiration && typeof obj.expiration === "string" && obj.expiration.includes("T")) found.expiration = obj.expiration;
+      if (!found.profile_id && typeof obj.profileId === "string" && obj.profileId.length > 8) found.profile_id = obj.profileId;
+      if (!found.ubi_app_id && typeof obj.applicationId === "string" && obj.applicationId.length > 20) found.ubi_app_id = obj.applicationId;
+      if (!found.ubi_app_id && typeof obj.appId === "string" && obj.appId.length > 20) found.ubi_app_id = obj.appId;
+      Object.values(obj).forEach(v => { if (v && typeof v === "object") inspectObj(v, depth + 1); });
+    }
+    [localStorage, sessionStorage].forEach(store => {
+      for (let i = 0; i < store.length; i++) {
+        let k = store.key(i), v = store.getItem(k);
+        if (!v) continue;
+        if (!found.remember_me_ticket && /remember/i.test(k) && v.length > 20 && !v.startsWith("{")) found.remember_me_ticket = v.replace(/^"|"$/g, "");
+        try { inspectObj(JSON.parse(v), 0); } catch(e) {}
+      }
+    });
+    if (!found.ticket) {
+      let m = document.cookie.match(/(?:ubi_ticket|ticket|ubi_token)=([^;]+)/i);
+      if (m) found.ticket = decodeURIComponent(m[1]);
+    }
+    if (found.ticket && !found.ubi_app_id && found.ticket.includes(".")) {
+      try {
+        let b64 = found.ticket.split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
+        let hdr = JSON.parse(atob(b64));
+        if (hdr && hdr.aid) found.ubi_app_id = hdr.aid;
+      } catch(e) {}
+    }
+    if (!found.ticket) {
+      alert("❌ 未找到登入憑證！請確認您已在 connect.ubisoft.com 登入（並勾選記住我）。");
+      return;
+    }
+    found.auto_push_cloud = true;
+    fetch("http://127.0.0.1:8000/api/auth/manual-token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(found)
+    })
+    .then(r => r.json())
+    .then(d => {
+      alert("🎉 同步完成！\\n" + (d.message || "已保存") + "\\nRememberMe: " + (d.has_remember_me ? "已擷取 (支援 24/7 自動續票)" : "未找到（請確認登入時已勾選記住我）") + "\\nAppId: " + (found.ubi_app_id || "自動解析") + "\\n到期時間: " + (d.expiration || "未知"));
+    })
+    .catch(e => {
+      alert("⚠️ 連線至本機 SHD-Audit (127.0.0.1:8000) 失敗: " + e.message);
+    });
+  } catch(err) {
+    alert("執行出錯: " + err);
+  }
+})();`;
+
+    function copySyncScript() {
+        navigator.clipboard.writeText(SYNC_CODE).then(() => {
+            const btnText = document.getElementById('copy-btn-text');
+            const originalText = btnText.textContent;
+            btnText.textContent = '✅ 已成功複製！請至 Ubisoft 分頁按 F12 貼上 Enter！';
+            showToast('同步代碼已複製！請至 Ubisoft 官網分頁按 F12 ➜ Console 貼上 Enter', 'success');
+            setTimeout(() => {
+                btnText.textContent = originalText;
+            }, 4000);
+        }).catch(err => {
+            prompt('請手動複製以下同步代碼:', SYNC_CODE);
+        });
+    }
+
+    async function fetchAuthStatus() {
+        try {
+            const resp = await fetch('/api/auth/status');
+            const data = await resp.json();
+            updateUI(data);
+        } catch (e) {
+            console.warn('輪詢驗證狀態失敗:', e);
+        }
+    }
+
+    function updateUI(data) {
+        const statusBadge = document.getElementById('status-badge');
+        const statusText = document.getElementById('status-text');
+        const infoValidity = document.getElementById('info-validity');
+        const infoCountdown = document.getElementById('info-countdown');
+        const infoProfile = document.getElementById('info-profile');
+        const runningBanner = document.getElementById('running-banner');
+        const authSuccessBox = document.getElementById('auth-success-box');
+        const viewTicket = document.getElementById('view-ticket');
+
+        if (viewTicket) {
+            viewTicket.textContent = data.ticket_masked || '(無)';
+        }
+
+        infoProfile.textContent = data.has_browser_profile ? '已保存（支援快速續期）' : '無紀錄（需首次登入）';
+        infoProfile.className = data.has_browser_profile ? 'text-base font-bold text-emerald-400 font-mono' : 'text-base font-bold text-gray-400 font-mono';
+
+        // 更新 Oracle 雲端同步卡片狀態
+        const csBadge = document.getElementById('cloud-sync-badge');
+        const csUrlInput = document.getElementById('cloud-sync-url');
+        if (data.cloud_sync) {
+            if (csUrlInput && !csUrlInput.value && data.cloud_sync.cloud_url) {
+                csUrlInput.value = data.cloud_sync.cloud_url;
+            }
+            if (csBadge) {
+                if (data.cloud_sync.configured) {
+                    csBadge.textContent = '已設定雲端自動同步';
+                    csBadge.className = 'px-3 py-1 rounded-full text-[11px] font-mono font-bold border bg-cyan-950/70 text-cyan-300 border-cyan-600 self-start flex-shrink-0';
+                } else {
+                    csBadge.textContent = '尚未設定雲端主機';
+                    csBadge.className = 'px-3 py-1 rounded-full text-[11px] font-mono font-bold border bg-gray-900 text-gray-400 border-gray-700 self-start flex-shrink-0';
+                }
+            }
+        }
+
+        // 更新方案 C 空殼小號狀態顯示
+        const svcBadge = document.getElementById('svc-badge');
+        const svcActiveInfo = document.getElementById('svc-active-info');
+        const svcEmailDisplay = document.getElementById('svc-email-display');
+        const svcRmDisplay = document.getElementById('svc-rm-display');
+        if (svcBadge && svcActiveInfo) {
+            if (data.service_account_configured) {
+                svcBadge.textContent = '已啟用免登入服務小號';
+                svcBadge.className = 'px-3 py-1 rounded-full text-[11px] font-mono font-bold border bg-emerald-950/70 text-emerald-300 border-emerald-600 self-start flex-shrink-0';
+                svcActiveInfo.classList.remove('hidden');
+                if (svcEmailDisplay) svcEmailDisplay.textContent = data.service_email_masked || '(透過 RememberMeTicket)';
+                if (svcRmDisplay) svcRmDisplay.textContent = data.has_remember_me ? '✅ 已取得 (支援自動續期)' : '⏳ 將於首次查詢時自動簽發';
+            } else {
+                svcBadge.textContent = '未綁定空殼小號';
+                svcBadge.className = 'px-3 py-1 rounded-full text-[11px] font-mono font-bold border bg-gray-900 text-gray-400 border-gray-700 self-start flex-shrink-0';
+                svcActiveInfo.classList.add('hidden');
+            }
+        }
+
+        if (data.last_error && data.last_error !== window.__lastShownAuthErr) {
+            window.__lastShownAuthErr = data.last_error;
+            showToast('瀏覽器驗證錯誤: ' + data.last_error, 'error');
+        }
+
+        if (data.is_running) {
+            statusBadge.className = 'px-3 py-1 text-xs font-mono font-bold rounded-full border flex items-center space-x-1.5 bg-orange-950/60 text-orange-300 border-orange-700/80';
+            statusText.textContent = '登入視窗開啟中...';
+            runningBanner.classList.remove('hidden');
+            authSuccessBox.classList.add('hidden');
+            infoValidity.textContent = '驗證進行中';
+            infoValidity.className = 'text-base font-bold text-orange-400 font-mono';
+            infoCountdown.textContent = '等待完成登入';
+            return;
+        } else {
+            runningBanner.classList.add('hidden');
+        }
+
+        if (data.is_authenticated) {
+            statusBadge.className = 'px-3 py-1 text-xs font-mono font-bold rounded-full border flex items-center space-x-1.5 bg-emerald-950/60 text-emerald-300 border-emerald-700/80';
+            statusText.textContent = '已驗證（真實模式就緒）';
+            infoValidity.textContent = '有效授權中';
+            infoValidity.className = 'text-base font-bold text-emerald-400 font-mono';
+            authSuccessBox.classList.remove('hidden');
+
+            const hrs = Math.floor(data.remaining_seconds / 3600);
+            const mins = Math.floor((data.remaining_seconds % 3600) / 60);
+            const secs = data.remaining_seconds % 60;
+            infoCountdown.textContent = `${hrs}小時 ${mins}分 ${secs}秒`;
+            infoCountdown.className = 'text-base font-bold text-emerald-400 font-mono';
+        } else {
+            statusBadge.className = 'px-3 py-1 text-xs font-mono font-bold rounded-full border flex items-center space-x-1.5 bg-red-950/60 text-red-300 border-red-700/80';
+            statusText.textContent = data.status === 'EXPIRED' ? '憑證已過期' : '尚未驗證';
+            infoValidity.textContent = data.status === 'EXPIRED' ? '已過期' : '未驗證';
+            infoValidity.className = 'text-base font-bold text-red-400 font-mono';
+            infoCountdown.textContent = '0 秒（請完成授權）';
+            infoCountdown.className = 'text-base font-bold text-gray-500 font-mono';
+            authSuccessBox.classList.add('hidden');
+        }
+    }
+
+    async function launchLogin(isRefresh) {
+        try {
+            const resp = await fetch('/api/auth/launch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ is_refresh: isRefresh })
+            });
+            const data = await resp.json();
+            if (resp.ok && data.status !== 'error') {
+                showToast(data.message, 'success');
+                fetchAuthStatus();
+            } else {
+                showToast('啟動失敗: ' + (data.detail || data.message || '未知錯誤'), 'error');
+            }
+        } catch (e) {
+            showToast('網路連線失敗: ' + e.message, 'error');
+        }
+    }
+
+    async function clearSession() {
+        if (!confirm('確定要清除本機已儲存的 Ubisoft 憑證嗎？')) return;
+        try {
+            const resp = await fetch('/api/auth/clear-session', { method: 'POST' });
+            const data = await resp.json();
+            if (resp.ok) {
+                showToast(data.message, 'success');
+                fetchAuthStatus();
+            }
+        } catch (e) {
+            showToast('清除失敗: ' + e.message, 'error');
+        }
+    }
+
+    async function resetProfile() {
+        if (!confirm('確定要重置本機瀏覽器紀錄嗎？這將刪除自動登入 cookies，下次需重新輸入密碼。')) return;
+        try {
+            const resp = await fetch('/api/auth/reset-profile', { method: 'POST' });
+            const data = await resp.json();
+            if (resp.ok) {
+                showToast(data.message, 'success');
+                fetchAuthStatus();
+            }
+        } catch (e) {
+            showToast('重置失敗: ' + e.message, 'error');
+        }
+    }
+
+    async function cancelLoginAndReset() {
+        try {
+            await fetch('/api/auth/reset-profile', { method: 'POST' });
+            showToast('已取消當前登入程序並重設', 'info');
+            fetchAuthStatus();
+        } catch (e) {
+            fetchAuthStatus();
+        }
+    }
+
+    async function submitManualToken() {
+        const ticket = document.getElementById('manual-ticket-input').value.trim();
+        const rmTicket = (document.getElementById('manual-rm-input')?.value || '').trim();
+        const sid = (document.getElementById('manual-sid-input')?.value || '').trim();
+        const exp = (document.getElementById('manual-exp-input')?.value || '').trim();
+        const autoPush = Boolean(document.getElementById('manual-auto-push')?.checked);
+        if (!ticket) {
+            showToast('請輸入 Ticket 字串！', 'error');
+            return;
+        }
+
+        try {
+            const resp = await fetch('/api/auth/manual-token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    ticket: ticket,
+                    remember_me_ticket: rmTicket || null,
+                    session_id: sid || null,
+                    expiration: exp || null,
+                    auto_push_cloud: autoPush,
+                })
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+                showToast(data.message, 'success');
+                document.getElementById('manual-ticket-input').value = '';
+                if (document.getElementById('manual-rm-input')) document.getElementById('manual-rm-input').value = '';
+                if (document.getElementById('manual-sid-input')) document.getElementById('manual-sid-input').value = '';
+                if (document.getElementById('manual-exp-input')) document.getElementById('manual-exp-input').value = '';
+                fetchAuthStatus();
+            } else {
+                showToast('保存失敗: ' + (data.detail || '未知錯誤'), 'error');
+            }
+        } catch (e) {
+            showToast('保存失敗: ' + e.message, 'error');
+        }
+    }
+
+    async function saveServiceAccount() {
+        const email = document.getElementById('svc-email').value.trim();
+        const password = document.getElementById('svc-password').value;
+        const rmTicket = document.getElementById('svc-rm-ticket').value.trim();
+        if (!rmTicket && (!email || !password)) {
+            showToast('請輸入空殼小號信箱與密碼，或貼入 RememberMeTicket！', 'error');
+            return;
+        }
+
+        const btn = document.getElementById('btn-save-svc');
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>正在連線 Ubisoft 驗證...</span>';
+
+        try {
+            const resp = await fetch('/api/auth/service-account', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email, password: password, remember_me_ticket: rmTicket })
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+                showToast(data.message, 'success');
+                document.getElementById('svc-password').value = '';
+                document.getElementById('svc-rm-ticket').value = '';
+                fetchAuthStatus();
+                if (typeof updateNavAuthBadge === 'function') updateNavAuthBadge();
+            } else {
+                showToast('驗證失敗: ' + (data.detail || '未知錯誤'), 'error');
+            }
+        } catch (e) {
+            showToast('請求異常: ' + e.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    }
+
+    async function clearServiceAccount() {
+        if (!confirm('確定要解除空殼服務小號綁定並清除本機憑證嗎？')) return;
+        try {
+            const resp = await fetch('/api/auth/service-account/clear', { method: 'POST' });
+            const data = await resp.json();
+            if (resp.ok) {
+                showToast(data.message, 'success');
+                fetchAuthStatus();
+                if (typeof updateNavAuthBadge === 'function') updateNavAuthBadge();
+            }
+        } catch (e) {
+            showToast('清除失敗: ' + e.message, 'error');
+        }
+    }
+
+    async function saveCloudSyncConfig() {
+        const cloudUrl = document.getElementById('cloud-sync-url').value.trim();
+        const adminKey = document.getElementById('cloud-admin-key').value.trim();
+        if (!cloudUrl) {
+            showToast('請輸入 Oracle 雲端同步位址 (CLOUD_SYNC_URL)', 'error');
+            return;
+        }
+        try {
+            const resp = await fetch('/api/auth/cloud-sync/config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cloud_url: cloudUrl, admin_key: adminKey })
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+                showToast(data.message || '雲端同步設定已儲存至本機 .env', 'success');
+                document.getElementById('cloud-admin-key').value = '';
+                fetchAuthStatus();
+            } else {
+                showToast('儲存失敗: ' + (data.detail || '未知錯誤'), 'error');
+            }
+        } catch (e) {
+            showToast('儲存失敗: ' + e.message, 'error');
+        }
+    }
+
+    async function pushSessionToCloud() {
+        const cloudUrl = document.getElementById('cloud-sync-url').value.trim();
+        const adminKey = document.getElementById('cloud-admin-key').value.trim();
+        const btn = document.getElementById('btn-push-cloud-sync');
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>正在推送憑證至雲端...</span>';
+        try {
+            const resp = await fetch('/api/auth/cloud-sync/push', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cloud_url: cloudUrl, admin_key: adminKey })
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+                showToast(data.message || '已成功推送最新憑證至 Oracle 雲端！', 'success');
+                fetchAuthStatus();
+            } else {
+                showToast('推送失敗: ' + (data.detail || '未知錯誤'), 'error');
+            }
+        } catch (e) {
+            showToast('推送連線失敗: ' + e.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    }
+
+    // 初始化與輪詢
+    document.addEventListener('DOMContentLoaded', () => {
+        fetchAuthStatus();
+        pollInterval = setInterval(fetchAuthStatus, 2000);
+    });
+
+    window.addEventListener('beforeunload', () => {
+        if (pollInterval) clearInterval(pollInterval);
+    });
+</script>
+{% endblock %}

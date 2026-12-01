@@ -1,0 +1,22 @@
+[Unit]
+Description=SHD-Audit Division 2 Public Web Service (Oracle Cloud 1GB Always Free)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/shd-audit/shd-audit
+EnvironmentFile=/opt/shd-audit/shd-audit/.env
+Environment="PYTHONUNBUFFERED=1"
+ExecStart=/opt/shd-audit/shd-audit/.venv/bin/uvicorn web.app:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 30 --proxy-headers --forwarded-allow-ips='127.0.0.1'
+Restart=always
+RestartSec=5
+MemoryMax=450M
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

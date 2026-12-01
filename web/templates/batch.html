@@ -1,0 +1,770 @@
+{% extends "base.html" %}
+
+{% block title %}批次 ID 掃描與異常篩選 - SHD-Audit{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- 頂部卡片：動態獨立欄位輸入區 -->
+    <div class="hud-panel p-6 sm:p-7 relative overflow-hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-black text-white tracking-wide flex items-center space-x-2.5">
+                    <i class="fa-solid fa-list-check text-[#FF6B00] text-2xl"></i>
+                    <span>批次特工名單掃描與指標比對</span>
+                </h1>
+                <p class="text-sm sm:text-base text-slate-400 mt-1">
+                    逐格輸入特工 ID，或於任一欄位直接貼上多行名單（自動依行拆分填入），依序遵守 API 節流與快取機制。
+                </p>
+            </div>
+            <div class="flex items-center space-x-2 flex-shrink-0">
+                <span class="px-3 py-1.5 rounded bg-[#FF6B00]/15 border border-[#FF6B00]/40 text-[#FF6B00] font-mono text-sm font-bold tabular-nums">
+                    目前已開 <span id="slot-counter">3</span> / <span id="slot-max">15</span> 格
+                </span>
+            </div>
+        </div>
+
+        <!-- 動態特工 ID 欄位網格 -->
+        <div id="agent-slots-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <!-- 由 JS 動態產生預設 3 格，最多 15 格 -->
+        </div>
+
+        <!-- 新增欄位 + 平台選擇 + 開始掃描列 -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-white/10">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button" id="btn-add-slot" onclick="addAgentSlot('', true)"
+                    class="h-[48px] px-4 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 hover:border-[#FF6B00] rounded text-sm sm:text-base font-bold transition flex items-center space-x-2">
+                    <i class="fa-solid fa-plus text-[#FF6B00]"></i>
+                    <span>新增特工欄位</span>
+                </button>
+                <button type="button" onclick="clearAllSlots()"
+                    class="h-[48px] px-4 bg-[#0C1016] hover:bg-white/10 text-slate-400 hover:text-slate-200 border border-white/10 rounded text-sm font-mono transition">
+                    清空欄位
+                </button>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div class="relative sm:w-48">
+                    <select id="batch-platform"
+                        class="hud-input w-full h-[52px] px-4 text-base appearance-none cursor-pointer">
+                        <option value="uplay" selected>PC (Ubisoft)</option>
+                        <option value="psn">PlayStation (PSN)</option>
+                        <option value="xbl">Xbox Live (XBL)</option>
+                    </select>
+                    <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i class="fa-solid fa-chevron-down text-xs"></i>
+                    </div>
+                </div>
+
+                <button type="button" id="btn-start-batch" onclick="startBatchScan()"
+                    class="h-[52px] px-7 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] font-black text-base rounded transition flex items-center justify-center space-x-2 whitespace-nowrap">
+                    <i class="fa-solid fa-play text-sm"></i>
+                    <span>開始批次掃描</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 進度指示條 -->
+        <div id="progress-container" class="hidden pt-4 border-t border-white/10 space-y-2.5">
+            <div class="flex items-center justify-between text-sm font-mono tabular-nums">
+                <span id="progress-status" class="text-[#FF6B00] flex items-center space-x-2">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping"></span>
+                    <span>正在掃描特工名單...</span>
+                </span>
+                <span id="progress-count" class="text-slate-300 font-bold">0 / 0 完成</span>
+            </div>
+            <div class="w-full bg-white/10 h-2.5 rounded-sm overflow-hidden">
+                <div id="progress-bar" class="bg-[#FF6B00] h-2.5 transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 表格工具欄：篩選器、一鍵重掃失敗目標與匯出 -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 hud-panel px-5 py-4">
+        <div class="flex flex-wrap items-center gap-4 text-sm">
+            <label class="flex items-center space-x-2.5 text-slate-200 cursor-pointer select-none">
+                <input type="checkbox" id="filter-hsk-overflow" onchange="applyFilters()"
+                    class="w-4 h-4 rounded bg-[#0C1016] border-white/20 text-[#FF6B00] focus:ring-0 cursor-pointer">
+                <span class="font-medium text-amber-300">只顯示 Headshot Kills &gt; Total Kills (爆頭倒掛)</span>
+            </label>
+            <span class="text-slate-600">|</span>
+            <span class="text-slate-400 font-mono tabular-nums">總筆數: <span id="table-total-count" class="text-white font-bold">0</span></span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            <button type="button" id="btn-compare-1v1" onclick="openCompareModal()" disabled
+                class="px-4 py-2 bg-[#0C1016] text-slate-400 border border-white/15 rounded text-sm font-bold transition flex items-center space-x-2 whitespace-nowrap cursor-not-allowed">
+                <i class="fa-solid fa-scale-balanced"></i>
+                <span id="compare-1v1-label">⚖️ 1v1 並排對照 (0/2)</span>
+            </button>
+            <button type="button" id="btn-retry-failed" onclick="retryFailedTargets()"
+                class="hidden px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] rounded text-sm font-black transition flex items-center space-x-2 whitespace-nowrap">
+                <i class="fa-solid fa-arrows-rotate"></i>
+                <span id="retry-failed-label">重新掃描失敗目標（0 筆）</span>
+            </button>
+            <button type="button" onclick="exportCSV()"
+                class="px-4 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 rounded text-sm font-bold transition flex items-center space-x-2 whitespace-nowrap">
+                <i class="fa-solid fa-file-csv text-base"></i>
+                <span>匯出 CSV</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 掃描結果表格（手機橫向捲動 + 固定首欄） -->
+    <div class="hud-panel overflow-hidden">
+        <div class="overflow-x-auto">
+            <table id="batch-table" class="w-full text-sm sm:text-base text-left tabular-nums">
+                <thead class="bg-[#0C1016] text-slate-300 font-mono text-sm border-b border-white/10 select-none whitespace-nowrap">
+                    <tr>
+                        <th class="px-3 py-3.5 text-center w-11" title="勾選 2 位特工進行 1v1 對照">對照</th>
+                        <th class="sticky left-0 z-10 bg-[#0C1016] px-4 py-3.5 cursor-pointer hover:text-white border-r border-white/10" onclick="sortTable(0)">Player <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(1)">Playtime <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(2)">NPC Kills <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(3)">PVP Kills <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(4)">HS/h <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(5)">Kills/h <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(6)">HSK / Total (%) <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(7)">HS Hit % <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(8)">DZ XP / PVP <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-4 py-3.5">異常標籤</th>
+                        <th class="px-4 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(10)">Risk Score <i class="fa-solid fa-sort ml-1"></i></th>
+                    </tr>
+                </thead>
+                <tbody id="batch-tbody" class="divide-y divide-white/5 text-slate-200">
+                    <tr id="empty-row">
+                        <td colspan="12" class="text-center py-12 text-slate-400 font-mono text-sm">
+                            尚無掃描數據，請在上方欄位輸入或貼上特工 ID 後點擊「開始批次掃描」
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- 1v1 並排對照截圖視窗（適合直接截圖貼進 Discord） -->
+<div id="compare-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this) closeCompareModal()">
+    <div class="w-full max-w-4xl hud-panel p-6 sm:p-7 space-y-5 bg-[#0D1117] border border-[#FF6B00]/50 shadow-2xl">
+        <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+            <div class="flex items-center space-x-2.5">
+                <img src="/static/shd-phoenix.png" alt="SHD" class="w-7 h-7 object-contain">
+                <div>
+                    <h3 class="text-xl font-black text-white tracking-wide">SHD-Audit｜1v1 特工戰績並排對照</h3>
+                    <p class="text-xs font-mono text-slate-400">{{ public_base_url or 'http://localhost:8000' }} · 專為 Discord 社群討論截圖優化</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeCompareModal()" class="w-9 h-9 rounded bg-[#0C1016] hover:bg-white/10 text-slate-300 hover:text-white border border-white/15 flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+        <div id="compare-modal-body" class="space-y-4"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const IS_CLOUD = {{ 'true' if is_cloud else 'false' }};
+    const MAX_SLOTS = Math.min(15, {{ batch_max_ids | default(15) }});
+    const DEFAULT_SLOTS = 3;
+    let batchResults = [];
+    let selectedCompareKeys = new Set();
+    let isScanning = false;
+    let lastPlatform = 'uplay';
+
+    function getCompareKey(item) {
+        if (!item || !item.success || !item.data || !item.data.player) return '';
+        const p = item.data.player;
+        return `${(p.profile_id || p.username).toLowerCase()}::${(p.platform || 'uplay').toLowerCase()}`;
+    }
+
+    function updateCompareButton() {
+        const btn = document.getElementById('btn-compare-1v1');
+        const label = document.getElementById('compare-1v1-label');
+        if (!btn || !label) return;
+        const n = selectedCompareKeys.size;
+        label.textContent = `⚖️ 1v1 並排對照 (${n}/2)`;
+        if (n === 2) {
+            btn.disabled = false;
+            btn.className = 'px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] rounded text-sm font-black transition flex items-center space-x-2 whitespace-nowrap cursor-pointer';
+        } else {
+            btn.disabled = true;
+            btn.className = 'px-4 py-2 bg-[#0C1016] text-slate-400 border border-white/15 rounded text-sm font-bold transition flex items-center space-x-2 whitespace-nowrap cursor-not-allowed';
+        }
+    }
+
+    function toggleCompareSelect(key, checkboxEl) {
+        if (checkboxEl.checked) {
+            if (selectedCompareKeys.size >= 2) {
+                checkboxEl.checked = false;
+                showToast('1v1 並排對照最多只能勾選 2 位特工', 'info');
+                return;
+            }
+            selectedCompareKeys.add(key);
+        } else {
+            selectedCompareKeys.delete(key);
+        }
+        updateCompareButton();
+    }
+
+    function closeCompareModal() {
+        document.getElementById('compare-modal').classList.add('hidden');
+    }
+
+    function openCompareModal() {
+        const chosen = batchResults.filter(item => item.success && selectedCompareKeys.has(getCompareKey(item)));
+        if (chosen.length !== 2) {
+            showToast('請先勾選剛好 2 位掃描成功的特工', 'info');
+            return;
+        }
+        const [a, b] = chosen.map(x => x.data);
+        const renderHeader = (d) => {
+            const p = d.player;
+            const sc = d.scoring || { total_score: 0, risk_level: 'CLEAN' };
+            const avatarUrl = p.avatar_url || (p.profile_id ? `https://ubisoft-avatars.akamaized.net/${p.profile_id}/default_256_256.png` : '');
+            const riskColor = sc.risk_level === 'HIGH_RISK' ? 'text-red-400' : (sc.risk_level === 'SUSPICIOUS' ? 'text-[#FF6B00]' : (sc.risk_level === 'WATCHLIST' ? 'text-amber-400' : 'text-emerald-400'));
+            let vrBadge = '<span class="text-xs font-mono text-slate-500">無社群認證紀錄</span>';
+            if (d.verified_record) {
+                const vr = d.verified_record;
+                const dSlash = String(vr.verified_date || (vr.updated_at || '').slice(0, 10)).replace(/-/g, '/');
+                const signer = vr.verifier_name || '管理員';
+                if (vr.record_type === 'verified_clean') {
+                    vrBadge = `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold bg-emerald-600/90 text-white">✅ 白名單（${escHtml(signer)} · ${escHtml(dSlash)}）</span>`;
+                } else {
+                    const map = { confirmed_cheater: '🔴 確認作弊者', cheater_companion: '🟠 確認外掛同夥', watchlist: '🟡 社群觀察名單' };
+                    vrBadge = `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold bg-red-600 text-white">${map[vr.record_type] || vr.record_type}（${escHtml(signer)}）</span>`;
+                }
+            }
+            return `
+                <div class="hud-inset p-4 space-y-2.5">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-12 h-12 rounded overflow-hidden bg-[#0C1016] border border-white/15 flex-shrink-0 flex items-center justify-center">
+                            ${avatarUrl ? `<img src="${avatarUrl}" class="w-full h-full object-cover" onerror="this.style.display='none'">` : '<i class="fa-solid fa-user-secret text-slate-500"></i>'}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-lg font-black text-white font-agent-id truncate">${escHtml(p.username)}</div>
+                            <div class="text-xs font-mono text-slate-400 uppercase">${escHtml(p.platform)} · ${(p.total_playtime_hours || 0).toFixed(1)}h</div>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline justify-between pt-1 border-t border-white/10">
+                        <span class="text-xs font-mono text-slate-400">綜合風險分</span>
+                        <span class="text-2xl font-black font-mono ${riskColor}">${sc.total_score.toFixed(1)} <span class="text-xs text-slate-500">/ 100 (${sc.risk_level})</span></span>
+                    </div>
+                    <div>${vrBadge}</div>
+                </div>
+            `;
+        };
+        const metrics = [
+            ['每小時爆頭數', `${(a.player.headshots_per_hour || 0).toFixed(1)} /h`, `${(b.player.headshots_per_hour || 0).toFixed(1)} /h`, (a.player.headshots_per_hour || 0), (b.player.headshots_per_hour || 0)],
+            ['真實爆頭命中率', `${(a.player.real_hs_hit_rate || 0).toFixed(2)}%`, `${(b.player.real_hs_hit_rate || 0).toFixed(2)}%`, (a.player.real_hs_hit_rate || 0), (b.player.real_hs_hit_rate || 0)],
+            ['每小時 NPC 擊殺', `${(a.player.kills_per_hour || 0).toFixed(1)} /h`, `${(b.player.kills_per_hour || 0).toFixed(1)} /h`, (a.player.kills_per_hour || 0), (b.player.kills_per_hour || 0)],
+            ['開放世界 XP 速率', `${Math.round(a.player.xp_per_hour || 0).toLocaleString()} /h`, `${Math.round(b.player.xp_per_hour || 0).toLocaleString()} /h`, (a.player.xp_per_hour || 0), (b.player.xp_per_hour || 0)],
+            ['戰隊 XP 速率', `${Math.round(a.player.clan_xp_per_hour || 0).toLocaleString()} /h`, `${Math.round(b.player.clan_xp_per_hour || 0).toLocaleString()} /h`, (a.player.clan_xp_per_hour || 0), (b.player.clan_xp_per_hour || 0)],
+            ['總遊玩時數 / 暗區', `${(a.player.total_playtime_hours || 0).toFixed(1)}h / ${(a.player.dz_playtime_hours || 0).toFixed(1)}h`, `${(b.player.total_playtime_hours || 0).toFixed(1)}h / ${(b.player.dz_playtime_hours || 0).toFixed(1)}h`, 0, 0],
+        ];
+        const rowsHtml = metrics.map(([label, va, vb, na, nb]) => `
+            <div class="grid grid-cols-12 items-center py-2.5 px-3 border-b border-white/5 last:border-0 font-mono text-sm sm:text-base tabular-nums">
+                <div class="col-span-4 text-right pr-3 font-bold ${na > nb && na > 0 ? 'text-[#FF6B00]' : 'text-slate-100'}">${va}</div>
+                <div class="col-span-4 text-center text-xs sm:text-sm text-slate-400 font-sans">${label}</div>
+                <div class="col-span-4 text-left pl-3 font-bold ${nb > na && nb > 0 ? 'text-[#FF6B00]' : 'text-slate-100'}">${vb}</div>
+            </div>
+        `).join('');
+
+        document.getElementById('compare-modal-body').innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                ${renderHeader(a)}
+                ${renderHeader(b)}
+            </div>
+            <div class="hud-inset overflow-hidden">${rowsHtml}</div>
+        `;
+        document.getElementById('compare-modal').classList.remove('hidden');
+    }
+
+    function escHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    function getSlotInputs() {
+        return Array.from(document.querySelectorAll('#agent-slots-grid .agent-slot-input'));
+    }
+
+    function refreshSlotNumbers() {
+        const rows = Array.from(document.querySelectorAll('#agent-slots-grid .agent-slot-row'));
+        rows.forEach((row, idx) => {
+            const num = row.querySelector('.slot-index');
+            if (num) num.textContent = String(idx + 1).padStart(2, '0');
+        });
+        const count = rows.length;
+        document.getElementById('slot-counter').textContent = count;
+        document.getElementById('slot-max').textContent = MAX_SLOTS;
+        const addBtn = document.getElementById('btn-add-slot');
+        if (addBtn) {
+            addBtn.disabled = count >= MAX_SLOTS;
+            addBtn.classList.toggle('opacity-50', count >= MAX_SLOTS);
+            addBtn.classList.toggle('cursor-not-allowed', count >= MAX_SLOTS);
+        }
+    }
+
+    function addAgentSlot(initialValue = '', shouldFocus = false) {
+        const grid = document.getElementById('agent-slots-grid');
+        const currentCount = grid.querySelectorAll('.agent-slot-row').length;
+        if (currentCount >= MAX_SLOTS) {
+            showToast(`單次最多支援 ${MAX_SLOTS} 個特工欄位`, 'info');
+            return null;
+        }
+
+        const row = document.createElement('div');
+        row.className = 'agent-slot-row flex items-center gap-1.5';
+        row.innerHTML = `
+            <span class="slot-index w-7 text-center text-xs font-mono text-slate-400 tabular-nums flex-shrink-0">01</span>
+            <input type="text" placeholder="輸入 Ubisoft 特工 ID"
+                class="agent-slot-input hud-input flex-grow h-[48px] px-3.5 text-base font-agent-id placeholder-slate-500 min-w-0">
+            <button type="button" title="移除此欄位"
+                class="slot-remove-btn w-10 h-[48px] flex-shrink-0 rounded border border-white/10 bg-[#0C1016] text-slate-400 hover:text-red-400 hover:border-red-500/50 transition flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        `;
+
+        const input = row.querySelector('.agent-slot-input');
+        input.value = initialValue;
+
+        // 支援多行智慧貼上：自動拆分並依序填入／新增欄位（上限 15 筆）
+        input.addEventListener('paste', (e) => {
+            const pasted = (e.clipboardData || window.clipboardData).getData('text');
+            if (!pasted || !/[\r\n]/.test(pasted)) return;
+            e.preventDefault();
+            const lines = pasted.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean);
+            if (!lines.length) return;
+
+            let inputs = getSlotInputs();
+            let startIdx = inputs.indexOf(input);
+            if (startIdx < 0) startIdx = 0;
+
+            let filled = 0;
+            let truncated = false;
+            for (let i = 0; i < lines.length; i++) {
+                const targetIdx = startIdx + i;
+                if (targetIdx >= MAX_SLOTS) {
+                    truncated = true;
+                    break;
+                }
+                while (getSlotInputs().length <= targetIdx) {
+                    if (!addAgentSlot('', false)) break;
+                }
+                const targetInput = getSlotInputs()[targetIdx];
+                if (targetInput) {
+                    targetInput.value = lines[i];
+                    filled++;
+                }
+            }
+            refreshSlotNumbers();
+            if (truncated) {
+                showToast(`已自動填入前 ${filled} 筆特工 ID（上限 ${MAX_SLOTS} 筆，其餘略過）`, 'info');
+            } else {
+                showToast(`已自動拆分填入 ${filled} 筆特工 ID`, 'success');
+            }
+        });
+
+        // 按 Enter 跳下一格（若最後一格且未達上限則自動加開）
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const inputs = getSlotInputs();
+                const idx = inputs.indexOf(input);
+                if (idx >= 0 && idx < inputs.length - 1) {
+                    inputs[idx + 1].focus();
+                } else if (inputs.length < MAX_SLOTS) {
+                    addAgentSlot('', true);
+                }
+            }
+        });
+
+        row.querySelector('.slot-remove-btn').addEventListener('click', () => {
+            const rows = grid.querySelectorAll('.agent-slot-row');
+            if (rows.length <= 1) {
+                input.value = '';
+                input.focus();
+                return;
+            }
+            row.remove();
+            refreshSlotNumbers();
+        });
+
+        grid.appendChild(row);
+        refreshSlotNumbers();
+        if (shouldFocus) input.focus();
+        return input;
+    }
+
+    function clearAllSlots() {
+        const grid = document.getElementById('agent-slots-grid');
+        grid.innerHTML = '';
+        for (let i = 0; i < DEFAULT_SLOTS; i++) {
+            addAgentSlot('', false);
+        }
+        refreshSlotNumbers();
+    }
+
+    function classifyError(httpStatus, detailMsg) {
+        const msg = String(detailMsg || '');
+        const isNotFound = (httpStatus === 404) || /not found|查無|找不到/i.test(msg);
+        return isNotFound ? 'not_found' : 'retryable';
+    }
+
+    async function querySingleAgent(username, platform) {
+        try {
+            const resp = await fetch('/api/audit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, platform, mode: 'live' })
+            });
+            if (resp.ok) {
+                const data = await resp.json();
+                return { success: true, username, platform, data };
+            }
+            let detail = `HTTP ${resp.status}`;
+            try {
+                const err = await resp.json();
+                detail = err.detail || detail;
+            } catch (_) {}
+            return {
+                success: false,
+                username,
+                platform,
+                httpStatus: resp.status,
+                errorType: classifyError(resp.status, detail),
+                error: detail,
+            };
+        } catch (e) {
+            return {
+                success: false,
+                username,
+                platform,
+                httpStatus: 0,
+                errorType: 'retryable',
+                error: e.message || '網路連線中斷',
+            };
+        }
+    }
+
+    function updateRetryButton() {
+        const btn = document.getElementById('btn-retry-failed');
+        const label = document.getElementById('retry-failed-label');
+        if (!btn || !label) return;
+        const retryCount = batchResults.filter(r => !r.success && r.errorType === 'retryable').length;
+        if (!isScanning && retryCount > 0) {
+            label.textContent = `重新掃描失敗目標（${retryCount} 筆）`;
+            btn.classList.remove('hidden');
+        } else {
+            btn.classList.add('hidden');
+        }
+    }
+
+    async function startBatchScan() {
+        if (isScanning) return;
+        const names = getSlotInputs().map(el => el.value.trim()).filter(Boolean);
+        if (names.length === 0) {
+            showToast('請先輸入至少一個特工 ID', 'error');
+            return;
+        }
+        if (names.length > MAX_SLOTS) {
+            showToast(`單次最多查詢 ${MAX_SLOTS} 個 ID（目前 ${names.length} 筆）`, 'error');
+            return;
+        }
+
+        lastPlatform = document.getElementById('batch-platform').value;
+        isScanning = true;
+        batchResults = [];
+        selectedCompareKeys.clear();
+        updateCompareButton();
+        updateRetryButton();
+
+        const startBtn = document.getElementById('btn-start-batch');
+        startBtn.disabled = true;
+        startBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>掃描中...</span>';
+        document.getElementById('progress-container').classList.remove('hidden');
+        document.getElementById('batch-tbody').innerHTML = '';
+
+        const total = names.length;
+        let completed = 0;
+
+        for (let i = 0; i < total; i++) {
+            const username = names[i];
+            document.getElementById('progress-status').innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping"></span><span>正在查詢 [${i + 1}/${total}]: <b class="font-agent-id">${escHtml(username)}</b>...</span>`;
+            const res = await querySingleAgent(username, lastPlatform);
+            batchResults.push(res);
+
+            completed++;
+            const pct = Math.round((completed / total) * 100);
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+            document.getElementById('progress-count').textContent = `${completed} / ${total} 完成`;
+            renderTableRows();
+        }
+
+        isScanning = false;
+        startBtn.disabled = false;
+        startBtn.innerHTML = '<i class="fa-solid fa-play text-sm"></i><span>開始批次掃描</span>';
+
+        const retryCount = batchResults.filter(r => !r.success && r.errorType === 'retryable').length;
+        const okCount = batchResults.filter(r => r.success).length;
+        document.getElementById('progress-status').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">批次掃描完成（成功 ${okCount} 筆${retryCount > 0 ? `，可重試失敗 ${retryCount} 筆` : ''}）</span>`;
+        updateRetryButton();
+        showToast(`掃描完成：成功 ${okCount} / ${total} 筆`, retryCount > 0 ? 'info' : 'success');
+    }
+
+    async function retryFailedTargets() {
+        if (isScanning) return;
+        const targetIndices = [];
+        batchResults.forEach((item, idx) => {
+            if (!item.success && item.errorType === 'retryable') {
+                targetIndices.push(idx);
+            }
+        });
+        if (!targetIndices.length) return;
+
+        isScanning = true;
+        updateRetryButton();
+        const startBtn = document.getElementById('btn-start-batch');
+        startBtn.disabled = true;
+        document.getElementById('progress-container').classList.remove('hidden');
+
+        const total = targetIndices.length;
+        let completed = 0;
+        let recovered = 0;
+
+        for (let k = 0; k < total; k++) {
+            const idx = targetIndices[k];
+            const item = batchResults[idx];
+            document.getElementById('progress-status').innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping"></span><span>正在重試 [${k + 1}/${total}]: <b class="font-agent-id">${escHtml(item.username)}</b>...</span>`;
+            const res = await querySingleAgent(item.username, item.platform || lastPlatform);
+            batchResults[idx] = res;
+            if (res.success) recovered++;
+
+            completed++;
+            const pct = Math.round((completed / total) * 100);
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+            document.getElementById('progress-count').textContent = `重試 ${completed} / ${total}`;
+            renderTableRows();
+        }
+
+        isScanning = false;
+        startBtn.disabled = false;
+        const stillFailed = batchResults.filter(r => !r.success && r.errorType === 'retryable').length;
+        document.getElementById('progress-status').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">重試完成：已補回 ${recovered} / ${total} 筆${stillFailed > 0 ? `，仍有 ${stillFailed} 筆可重試` : ''}</span>`;
+        updateRetryButton();
+        showToast(`重試完成：成功補回 ${recovered} 筆`, stillFailed > 0 ? 'info' : 'success');
+    }
+
+    function renderTableRows() {
+        const tbody = document.getElementById('batch-tbody');
+        tbody.innerHTML = '';
+
+        const onlyHskOverflow = document.getElementById('filter-hsk-overflow').checked;
+        let displayedCount = 0;
+
+        batchResults.forEach(item => {
+            if (!item.success) {
+                if (onlyHskOverflow) return;
+                const isNotFound = item.errorType === 'not_found';
+                const badgeHtml = isNotFound
+                    ? '<span class="inline-block px-2.5 py-0.5 rounded text-xs font-bold bg-slate-800 text-slate-300 border border-slate-600 mr-2">查無此特工（不列入重掃）</span><span class="text-slate-400 text-sm">請檢查拼字與 I / l / 1、O / 0</span>'
+                    : `<span class="inline-block px-2.5 py-0.5 rounded text-xs font-bold bg-amber-950/70 text-amber-300 border border-amber-500/60 mr-2">掃描失敗（可重試）</span><span class="text-red-300/90 text-sm">${escHtml(item.error)}</span>`;
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-white/[0.03] font-mono";
+                tr.innerHTML = `
+                    <td class="px-3 py-3.5 text-center text-slate-600">—</td>
+                    <td class="sticky left-0 z-10 bg-[#11161D] px-4 py-3.5 font-bold font-agent-id border-r border-white/10 whitespace-nowrap ${isNotFound ? 'text-slate-400' : 'text-amber-300'}">${escHtml(item.username)}</td>
+                    <td colspan="9" class="px-4 py-3.5">${badgeHtml}</td>
+                    <td class="px-4 py-3.5 text-right text-slate-500 font-bold">N/A</td>
+                `;
+                tbody.appendChild(tr);
+                displayedCount++;
+                return;
+            }
+
+            const p = item.data.player;
+            const sc = item.data.scoring || { total_score: 0, risk_level: 'CLEAN', filter_tags: [] };
+
+            const isOverflow = p.hsk_to_total_ratio > 1.0;
+            if (onlyHskOverflow && !isOverflow) return;
+
+            let tagsHtml = '';
+            if (item.data.verified_record) {
+                const vr = item.data.verified_record;
+                const vt = vr.record_type;
+                const dSlash = String(vr.verified_date || (vr.updated_at || '').slice(0, 10)).replace(/-/g, '/');
+                const vSigner = vr.verifier_name || '管理員';
+                if (vt === 'verified_clean') {
+                    tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold mr-1 mb-0.5 bg-emerald-600/90 text-white border border-emerald-400">✅ 白名單（審核簽署：${escHtml(vSigner)} · 已於 ${escHtml(dSlash)} 完成驗證）</span>`;
+                } else {
+                    const vLabel = vt === 'confirmed_cheater' ? '人工認證作弊' : (vt === 'cheater_companion' ? '認證外掛同夥' : '社群觀察');
+                    tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold mr-1 mb-0.5 bg-red-600 text-white border border-red-400">${vLabel}（審核簽署：${escHtml(vSigner)} · 已於 ${escHtml(dSlash)} 完成驗證）</span>`;
+                }
+            }
+            if (sc.filter_tags && sc.filter_tags.length > 0) {
+                sc.filter_tags.forEach(t => {
+                    const isBlue = t.color === 'blue';
+                    const isRed = t.color === 'red';
+                    const cls = isRed
+                        ? 'bg-red-500/20 text-red-300 border border-red-500/50'
+                        : (isBlue ? 'bg-blue-500/10 text-blue-300 border border-blue-500/30' : 'bg-amber-500/10 text-amber-300 border border-amber-500/30');
+                    const label = isRed
+                        ? '高嫌疑警告'
+                        : (isBlue ? '毒性暗區' : (t.flag === 'HEADSHOT_RATE_SUSPECT' ? '爆頭嫌疑' : '數據倒掛'));
+                    tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold mr-1 mb-0.5 ${cls}">${label}</span>`;
+                });
+            }
+            if (!tagsHtml) {
+                tagsHtml = '<span class="text-slate-500 text-xs font-mono">無異常</span>';
+            }
+
+            let riskBadgeClass = 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30';
+            if (sc.risk_level === 'WATCHLIST') riskBadgeClass = 'text-amber-400 bg-amber-500/10 border-amber-500/30';
+            else if (sc.risk_level === 'SUSPICIOUS') riskBadgeClass = 'text-[#FF6B00] bg-[#FF6B00]/10 border-[#FF6B00]/40';
+            else if (sc.risk_level === 'HIGH_RISK') riskBadgeClass = 'text-red-400 bg-red-500/10 border-red-500/30';
+
+            const avatarUrl = p.avatar_url || (p.profile_id ? `https://ubisoft-avatars.akamaized.net/${p.profile_id}/default_256_256.png` : '');
+            const avatarHtml = avatarUrl
+                ? `<span class="relative inline-flex w-7 h-7 rounded overflow-hidden bg-[#0C1016] border border-white/15 flex-shrink-0 items-center justify-center"><img src="${avatarUrl}" alt="" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');"><i class="fa-solid fa-user-secret text-xs text-slate-500 hidden"></i></span>`
+                : `<span class="inline-flex w-7 h-7 rounded bg-[#0C1016] border border-white/15 flex-shrink-0 items-center justify-center"><i class="fa-solid fa-user-secret text-xs text-slate-500"></i></span>`;
+
+            const cmpKey = getCompareKey(item);
+            const isChecked = selectedCompareKeys.has(cmpKey);
+            const tr = document.createElement('tr');
+            tr.className = "hover:bg-white/[0.03] font-mono transition whitespace-nowrap";
+            tr.innerHTML = `
+                <td class="px-3 py-3.5 text-center">
+                    <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleCompareSelect('${escHtml(cmpKey)}', this)"
+                        class="w-4 h-4 rounded bg-[#0C1016] border-white/25 text-[#FF6B00] focus:ring-0 cursor-pointer">
+                </td>
+                <td class="sticky left-0 z-10 bg-[#11161D] px-4 py-3.5 font-bold text-white border-r border-white/10">
+                    <a href="/?u=${encodeURIComponent(p.username)}&p=${p.platform}" class="hover:text-[#FF6B00] hover:underline flex items-center space-x-2">
+                        ${avatarHtml}
+                        <span class="font-agent-id">${escHtml(p.username)}</span>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500"></i>
+                    </a>
+                </td>
+                <td class="px-3.5 py-3.5 text-right text-slate-200">${p.total_playtime_hours.toFixed(1)}h</td>
+                <td class="px-3.5 py-3.5 text-right text-slate-200">${p.npc_kills.toLocaleString()}</td>
+                <td class="px-3.5 py-3.5 text-right text-slate-200">${p.pvp_kills.toLocaleString()}</td>
+                <td class="px-3.5 py-3.5 text-right ${(p.headshots_per_hour || 0) >= 1000 ? 'text-red-400 font-bold' : ((p.headshots_per_hour || 0) >= 700 ? 'text-amber-400 font-bold' : 'text-slate-200')}">${(p.headshots_per_hour || 0).toFixed(1)}/h</td>
+                <td class="px-3.5 py-3.5 text-right ${(p.kills_per_hour || 0) >= 500 ? 'text-amber-400 font-bold' : 'text-slate-200'}">${(p.kills_per_hour || 0).toFixed(1)}/h</td>
+                <td class="px-3.5 py-3.5 text-right ${isOverflow ? 'text-amber-400 font-bold' : 'text-slate-200'}">
+                    ${(p.hsk_to_total_ratio * 100).toFixed(1)}%
+                    ${isOverflow ? '<i class="fa-solid fa-triangle-exclamation text-xs ml-0.5"></i>' : ''}
+                </td>
+                <td class="px-3.5 py-3.5 text-right ${p.real_hs_hit_rate >= 40 ? 'text-red-400 font-bold' : (p.real_hs_hit_rate >= 25 ? 'text-amber-400 font-bold' : 'text-slate-200')}">${p.real_hs_hit_rate.toFixed(1)}%</td>
+                <td class="px-3.5 py-3.5 text-right text-slate-200">${p.dz_xp_per_pvp_kill > 0 ? p.dz_xp_per_pvp_kill.toFixed(1) : '-'}</td>
+                <td class="px-4 py-3.5">${tagsHtml}</td>
+                <td class="px-4 py-3.5 text-right">
+                    <span class="px-2.5 py-1 rounded text-sm font-bold border ${riskBadgeClass}">
+                        ${sc.total_score.toFixed(1)}
+                    </span>
+                </td>
+            `;
+            tbody.appendChild(tr);
+            displayedCount++;
+        });
+
+        document.getElementById('table-total-count').textContent = displayedCount;
+    }
+
+    function applyFilters() {
+        renderTableRows();
+    }
+
+    let currentSortCol = -1;
+    let sortAsc = true;
+
+    function sortTable(colIndex) {
+        if (currentSortCol === colIndex) {
+            sortAsc = !sortAsc;
+        } else {
+            currentSortCol = colIndex;
+            sortAsc = true;
+        }
+
+        batchResults.sort((a, b) => {
+            if (!a.success) return 1;
+            if (!b.success) return -1;
+            const pA = a.data.player;
+            const pB = b.data.player;
+            const scA = a.data.scoring;
+            const scB = b.data.scoring;
+
+            let valA, valB;
+            switch(colIndex) {
+                case 0: valA = pA.username.toLowerCase(); valB = pB.username.toLowerCase(); break;
+                case 1: valA = pA.total_playtime_hours; valB = pB.total_playtime_hours; break;
+                case 2: valA = pA.npc_kills; valB = pB.npc_kills; break;
+                case 3: valA = pA.pvp_kills; valB = pB.pvp_kills; break;
+                case 4: valA = pA.headshots_per_hour || 0; valB = pB.headshots_per_hour || 0; break;
+                case 5: valA = pA.kills_per_hour || 0; valB = pB.kills_per_hour || 0; break;
+                case 6: valA = pA.hsk_to_total_ratio; valB = pB.hsk_to_total_ratio; break;
+                case 7: valA = pA.real_hs_hit_rate; valB = pB.real_hs_hit_rate; break;
+                case 8: valA = pA.dz_xp_per_pvp_kill; valB = pB.dz_xp_per_pvp_kill; break;
+                case 10: valA = scA.total_score; valB = scB.total_score; break;
+                default: return 0;
+            }
+
+            if (valA < valB) return sortAsc ? -1 : 1;
+            if (valA > valB) return sortAsc ? 1 : -1;
+            return 0;
+        });
+
+        renderTableRows();
+    }
+
+    function exportCSV() {
+        if (batchResults.length === 0) {
+            showToast('目前尚無可匯出的數據', 'error');
+            return;
+        }
+
+        const headers = ["Player", "Platform", "Playtime_Hours", "NPC_Kills", "PVP_Kills", "Headshots_Per_Hour", "Kills_Per_Hour", "Headshot_Kills", "HSK_To_Total_Pct", "Headshot_Hit_Pct", "DZ_XP_Per_PVP", "Filter_Tags", "Risk_Score", "Risk_Level"];
+        const rows = [headers];
+
+        batchResults.forEach(item => {
+            if (!item.success) {
+                rows.push([`"${item.username}"`, "N/A", "0", "0", "0", "0", "0", "0", "0", "0", "0", `"${item.error}"`, "0", item.errorType === 'not_found' ? "NOT_FOUND" : "RETRYABLE_ERROR"]);
+                return;
+            }
+            const p = item.data.player;
+            const sc = item.data.scoring;
+            const tags = (sc.filter_tags || []).map(t => t.flag).join(';');
+
+            rows.push([
+                `"${p.username}"`,
+                p.platform,
+                p.total_playtime_hours.toFixed(1),
+                p.npc_kills,
+                p.pvp_kills,
+                (p.headshots_per_hour || 0).toFixed(1),
+                (p.kills_per_hour || 0).toFixed(1),
+                p.headshot_kills,
+                (p.hsk_to_total_ratio * 100).toFixed(2),
+                p.real_hs_hit_rate.toFixed(2),
+                p.dz_xp_per_pvp_kill.toFixed(2),
+                `"${tags}"`,
+                sc.total_score.toFixed(1),
+                sc.risk_level
+            ]);
+        });
+
+        const csvContent = "\uFEFF" + rows.map(e => e.join(",")).join("\n");
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        link.setAttribute("href", url);
+        link.setAttribute("download", `shd_audit_batch_${new Date().toISOString().slice(0,10)}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('CSV 檔案已成功下載！', 'success');
+    }
+
+    // 頁面載入預設初始化 3 個獨立特工欄位
+    document.addEventListener('DOMContentLoaded', () => {
+        clearAllSlots();
+    });
+</script>
+{% endblock %}

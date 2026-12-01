@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+
+{% block title %}舉報作弊者 - SHD-Audit{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+    <!-- 頁面標題 -->
+    <div class="hud-panel p-6 sm:p-7">
+        <h1 class="text-2xl sm:text-3xl font-black text-white tracking-wide flex items-center space-x-2.5">
+            <i class="fa-solid fa-flag text-red-500 text-2xl"></i>
+            <span>社群人工舉報作弊者</span>
+        </h1>
+        <p class="text-sm sm:text-base text-slate-400 mt-1.5">
+            提交實戰外掛、坐掛車同夥或異常刷等之外部佐證連結。所有舉報均須經過管理員人工核實後才會公開建檔。
+        </p>
+    </div>
+
+    <!-- 外部佐證上傳引導說明框 -->
+    <div class="hud-panel p-5 sm:p-6 border-l-2 border-l-[#FF6B00] space-y-2.5 text-sm sm:text-base text-slate-300">
+        <div class="font-bold text-base text-[#FF6B00] flex items-center space-x-2">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>佐證連結上傳指南（請貼外部公開連結）</span>
+        </div>
+        <ul class="space-y-1.5 leading-relaxed list-disc list-inside text-slate-300">
+            <li>
+                <strong class="text-white">截圖證據</strong>：請先上傳至免費圖床（如
+                <a href="https://imgur.com/upload" target="_blank" rel="noopener noreferrer" class="underline text-sky-300 hover:text-sky-200 font-bold">Imgur</a>、
+                <a href="https://imgbb.com/" target="_blank" rel="noopener noreferrer" class="underline text-sky-300 hover:text-sky-200 font-bold">ImgBB</a>）後貼上圖片連結。
+                <span class="text-red-300 font-bold">※ 請勿貼 Discord 圖片連結（cdn.discordapp.com），該連結數小時後會過期失效！</span>
+            </li>
+            <li>
+                <strong class="text-white">影片證據</strong>：請上傳至
+                <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer" class="underline text-sky-300 hover:text-sky-200 font-bold">YouTube（設為「不公開 Unlisted」）</a>
+                或
+                <a href="https://streamable.com/" target="_blank" rel="noopener noreferrer" class="underline text-sky-300 hover:text-sky-200 font-bold">Streamable</a>
+                後貼上影片網址。
+            </li>
+            <li>
+                <strong class="text-white">防灌水保護</strong>：同一 IP 每小時最多可送出 <b class="tabular-nums">3 筆</b>舉報，送出後將進入待審佇列由管理員審核。
+            </li>
+        </ul>
+    </div>
+
+    <!-- 成功提示盒 -->
+    <div id="report-success" class="hidden p-4 rounded bg-emerald-950/40 border border-emerald-500/60 text-emerald-200 text-sm space-y-1">
+        <div class="font-bold flex items-center space-x-2 text-emerald-300">
+            <i class="fa-solid fa-circle-check"></i>
+            <span>已進入待審佇列，需經管理員核實後才會公開</span>
+        </div>
+        <p id="report-success-detail" class="text-xs text-emerald-200/80"></p>
+    </div>
+
+    <!-- 舉報表單 -->
+    <form id="report-form" class="hud-panel p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="sm:col-span-2">
+                <label for="rep-username" class="block text-xs font-mono text-gray-300 mb-1.5">被舉報特工 ID *</label>
+                <input type="text" id="rep-username" required maxlength="64" value="{{ init_user }}" placeholder="輸入 Ubisoft 特工 ID"
+                    class="w-full px-4 py-2.5 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 text-sm font-agent-id focus:outline-none focus:border-orange-500">
+            </div>
+            <div>
+                <label for="rep-platform" class="block text-xs font-mono text-gray-300 mb-1.5">遊玩平台 *</label>
+                <select id="rep-platform"
+                    class="w-full px-4 py-2.5 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white text-sm focus:outline-none focus:border-orange-500">
+                    <option value="uplay" {% if init_platform == 'uplay' %}selected{% endif %}>PC (Ubisoft)</option>
+                    <option value="psn" {% if init_platform == 'psn' %}selected{% endif %}>PlayStation (PSN)</option>
+                    <option value="xbl" {% if init_platform == 'xbl' %}selected{% endif %}>Xbox Live (XBL)</option>
+                </select>
+            </div>
+        </div>
+
+        <div>
+            <label for="rep-category" class="block text-xs font-mono text-gray-300 mb-1.5">舉報類型 *</label>
+            <select id="rep-category" required
+                class="w-full px-4 py-2.5 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white text-sm focus:outline-none focus:border-orange-500">
+                <option value="實戰外掛（自瞄／改射速／透視）">實戰外掛（自瞄／改射速／透視）</option>
+                <option value="確認坐掛車／外掛同夥">確認坐掛車／外掛同夥</option>
+                <option value="異常刷經驗／代刷">異常刷經驗／代刷</option>
+                <option value="其他違規">其他違規</option>
+            </select>
+        </div>
+
+        <!-- 多組佐證網址 -->
+        <div class="space-y-2">
+            <div class="flex items-center justify-between">
+                <label class="block text-xs font-mono text-gray-300">外部佐證連結（截圖／影片網址，支援多筆）*</label>
+                <button type="button" onclick="addEvidenceRow()"
+                    class="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 text-cyan-300 border border-cyan-700/50 rounded-lg text-xs font-mono transition">
+                    <i class="fa-solid fa-plus mr-1"></i>新增一筆連結
+                </button>
+            </div>
+            <div id="evidence-rows" class="space-y-2">
+                <div class="flex items-center space-x-2 evidence-row">
+                    <input type="url" required placeholder="https://imgur.com/... 或 https://youtu.be/..."
+                        class="evidence-input flex-grow px-4 py-2.5 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 text-xs font-mono focus:outline-none focus:border-orange-500">
+                </div>
+            </div>
+        </div>
+
+        <!-- 說明文字 -->
+        <div>
+            <div class="flex items-center justify-between mb-1.5">
+                <label for="rep-desc" class="block text-xs font-mono text-gray-300">情況說明（時間點、副本／暗區地點、異常行為描述）*</label>
+                <span id="desc-counter" class="text-[11px] font-mono text-gray-500">0 / 500</span>
+            </div>
+            <textarea id="rep-desc" rows="4" required maxlength="500" placeholder="請簡述發生地點、時間點與具體外掛行為（限 500 字內）"
+                class="w-full px-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 text-sm focus:outline-none focus:border-orange-500"></textarea>
+        </div>
+
+        <!-- 舉報人暱稱（選填） -->
+        <div>
+            <label for="rep-note" class="block text-xs font-mono text-gray-300 mb-1.5">舉報人暱稱或聯絡備註（選填）</label>
+            <input type="text" id="rep-note" maxlength="60" placeholder="選填，例如 Discord ID 或匿名留空"
+                class="w-full px-4 py-2.5 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 text-sm focus:outline-none focus:border-orange-500">
+        </div>
+
+        <div class="pt-2 flex items-center justify-end">
+            <button type="submit" id="btn-submit-report"
+                class="px-6 py-3 bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 text-white font-bold text-sm rounded-xl transition shadow-lg shadow-red-600/20 flex items-center space-x-2">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>送出舉報進入審核佇列</span>
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const descEl = document.getElementById('rep-desc');
+    const counterEl = document.getElementById('desc-counter');
+    descEl.addEventListener('input', () => {
+        counterEl.textContent = `${descEl.value.length} / 500`;
+    });
+
+    function addEvidenceRow() {
+        const container = document.getElementById('evidence-rows');
+        if (container.querySelectorAll('.evidence-row').length >= 10) {
+            showToast('單筆最多僅能附上 10 個佐證連結', 'error');
+            return;
+        }
+        const div = document.createElement('div');
+        div.className = 'flex items-center space-x-2 evidence-row';
+        div.innerHTML = `
+            <input type="url" placeholder="https://imgur.com/... 或 https://youtu.be/..."
+                class="evidence-input flex-grow px-4 py-2.5 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 text-xs font-mono focus:outline-none focus:border-orange-500">
+            <button type="button" onclick="this.parentElement.remove()"
+                class="px-3 py-2.5 bg-gray-800 hover:bg-red-900/70 text-gray-300 hover:text-red-200 rounded-xl text-xs transition border border-gray-700">
+                <i class="fa-solid fa-trash"></i>
+            </button>
+        `;
+        container.appendChild(div);
+    }
+
+    document.getElementById('report-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn-submit-report');
+        const originalHtml = btn.innerHTML;
+        const urls = Array.from(document.querySelectorAll('.evidence-input'))
+            .map(el => el.value.trim())
+            .filter(v => v.length > 0);
+
+        if (urls.length === 0) {
+            showToast('請至少填寫一個有效的外部佐證網址', 'error');
+            return;
+        }
+
+        const hasDiscordImg = urls.some(u => u.includes('cdn.discordapp.com') || u.includes('media.discordapp.net'));
+        if (hasDiscordImg && !confirm('偵測到 Discord 圖片連結（數小時後會自動失效），建議改傳 Imgur / ImgBB。確定仍要送出嗎？')) {
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>送出中...</span>';
+
+        try {
+            const resp = await fetch('/api/reports', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    target_username: document.getElementById('rep-username').value.trim(),
+                    platform: document.getElementById('rep-platform').value,
+                    category: document.getElementById('rep-category').value,
+                    evidence_urls: urls,
+                    description: descEl.value.trim(),
+                    reporter_note: document.getElementById('rep-note').value.trim()
+                })
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+                throw new Error(data.detail || '送出失敗');
+            }
+            document.getElementById('report-success').classList.remove('hidden');
+            document.getElementById('report-success-detail').textContent = `案件編號 #${data.report_id}：${data.message}`;
+            document.getElementById('report-form').reset();
+            counterEl.textContent = '0 / 500';
+            showToast('舉報已送出，已進入管理員待審佇列！', 'success');
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    });
+</script>
+{% endblock %}

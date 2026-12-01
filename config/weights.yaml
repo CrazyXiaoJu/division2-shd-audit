@@ -1,0 +1,109 @@
+# 《全境封鎖 2》特工數據稽核系統 (SHD-Audit) 四項主要判斷標準權重設定檔
+# 滿分 100 分（判斷依據 1: 40 / 判斷依據 2: 20 / 判斷依據 3: 30 / 判斷依據 4: 10；功勳與每小時總命中僅顯示不計分）
+# 支援網頁端即時檢視與熱重載 (Hot Reload)
+
+filters:
+  toxic_dz_pve:
+    enabled: true
+    max_conflict_level: 0
+    max_pvp_xp: 0
+    max_rogue_kills: 5
+
+  data_integrity:
+    enabled: true
+    hsk_to_total_ratio_threshold: 1.0
+
+tracks:
+  track1_headshot_and_hits:
+    name: "每小時爆頭數與真實爆頭率"
+    max_score: 40.0
+    min_playtime_hours: 20.0
+    min_weapon_hits: 10000
+    headshots_per_hour:
+      normal_max: 500.0
+      borderline_min: 500.01
+      borderline_max: 699.99
+      borderline_score: 10.0
+      suspect_min: 700.0
+      suspect_max: 999.99
+      suspect_score: 30.0
+      cheater_min: 1000.0
+      cheater_floor_score: 85.0
+    real_hs_hit_rate_tiers:
+      - min_rate: 40.0
+        score: 15.0
+      - min_rate: 25.0
+        score: 8.0
+      - min_rate: 0.0
+        score: 0.0
+
+  track2_xp_rate:
+    name: "異常經驗值獲取速率"
+    max_score: 20.0
+    min_playtime_hours: 20.0
+    open_world_xp_per_hour_tiers:
+      - min_xp_per_hour: 5000000.0
+        score: 20.0
+      - min_xp_per_hour: 2500000.0
+        score: 15.0
+      - min_xp_per_hour: 1000000.0
+        score: 8.0
+      - min_xp_per_hour: 0.0
+        score: 0.0
+    clan_xp_per_hour_tiers:
+      - min_xp_per_hour: 25000000.0
+        score: 20.0
+      - min_xp_per_hour: 10000000.0
+        score: 10.0
+      - min_xp_per_hour: 0.0
+        score: 0.0
+
+  track3_kill_and_loot_efficiency:
+    name: "擊殺與產出效率"
+    max_score: 30.0
+    min_playtime_hours: 20.0
+    npc_kills_per_hour_tiers:
+      - min_kills_per_hour: 1000.0
+        score: 20.0
+      - min_kills_per_hour: 500.0
+        score: 10.0
+      - min_kills_per_hour: 0.0
+        score: 0.0
+    min_npc_kills_for_loot_check: 100000
+    loot_ratio_threshold: 0.05
+    loot_ratio_penalty: 5.0
+    bounties_per_hour_threshold: 10.0
+    bounties_per_hour_penalty: 5.0
+
+  track4_real_pvp:
+    name: "真實 PvP 異常"
+    max_score: 10.0
+    min_dz_playtime_hours: 0.2
+    tiers:
+      - min_rogue_kills_per_hour: 50.0
+        score: 10.0
+      - min_rogue_kills_per_hour: 30.0
+        score: 7.0
+      - min_rogue_kills_per_hour: 15.0
+        score: 4.0
+      - min_rogue_kills_per_hour: 0.0
+        score: 0.0
+
+risk_levels:
+  clean_max: 24.0
+  watchlist_max: 49.0
+  suspicious_max: 74.0
+  high_risk_min: 75.0
+
+rate_detectors:
+  enabled: true
+  min_playtime_hours: 20.0
+  headshots_per_hour:
+    normal_max: 500.0
+    borderline_min: 500.01
+    suspect_min: 700.0
+    cheater_min: 1000.0
+  xp_per_hour:
+    warn: 1000000.0
+    critical: 5000000.0
+  daily_kills_warn: 5000

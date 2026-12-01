@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ (og.title if og else '《全境封鎖 2》特工數據稽核系統 (SHD-Audit)') }}{% endblock %}</title>
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ (og.site_name if og else 'SHD-Audit') }}">
+    <meta property="og:title" content="{{ (og.title if og else 'SHD-Audit｜全境封鎖 2 戰績稽核系統') }}">
+    <meta property="og:description" content="{{ (og.description if og else '《全境封鎖 2》非官方第三方數據稽核與異常評估工具，支援四項主要判斷標準、批次名單掃描與社群人工複核認證。') }}">
+    <meta property="og:image" content="{{ (og.image if og else ((public_base_url or 'http://localhost:8000') ~ '/static/shd-phoenix.png')) }}">
+    {% if og and og.url %}<meta property="og:url" content="{{ og.url }}">{% endif %}
+    <meta name="theme-color" content="{{ (og.theme_color if og else '#FF6B00') }}">
+    <meta name="twitter:card" content="summary">
+    <link rel="icon" type="image/png" href="/static/favicon.png">
+    <link rel="shortcut icon" href="/static/favicon.ico">
+    <!-- 預載入使用者光亮／黑暗主題偏好（避免閃爍） -->
+    <script>
+        (function() {
+            var saved = localStorage.getItem('shd_theme');
+            var theme = (saved === 'light') ? 'light' : 'dark';
+            document.documentElement.classList.remove('dark', 'light');
+            document.documentElement.classList.add(theme);
+        })();
+    </script>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        shd: {
+                            orange: '#FF6B00',
+                            orangeHover: '#E05E00',
+                            bg: '#090C10',
+                            panel: '#11161D',
+                            inset: '#0C1016',
+                            border: 'rgba(255, 255, 255, 0.08)',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- JetBrains Mono 防混淆等寬字體（區分 I/l/1 與 O/0） -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root, html.dark {
+            --shd-bg: #090C10;
+            --shd-panel: #11161D;
+            --shd-inset: #0C1016;
+            --shd-border: rgba(255, 255, 255, 0.08);
+            --shd-input-border: rgba(255, 255, 255, 0.14);
+            --shd-orange: #FF6B00;
+            --shd-text-strong: #DCE2EA;
+            --shd-text-body: #B8C2CF;
+            --shd-text-muted: #7D8898;
+            --shd-grid: rgba(255, 255, 255, 0.025);
+        }
+        html.light {
+            --shd-bg: #EEF2F6;
+            --shd-panel: #FFFFFF;
+            --shd-inset: #F4F7FA;
+            --shd-border: rgba(15, 23, 42, 0.12);
+            --shd-input-border: rgba(15, 23, 42, 0.22);
+            --shd-orange: #E05E00;
+            --shd-text-strong: #111827;
+            --shd-text-body: #334155;
+            --shd-text-muted: #64748B;
+            --shd-grid: rgba(15, 23, 42, 0.04);
+        }
+        body {
+            background-color: var(--shd-bg);
+            color: var(--shd-text-body);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-image:
+                linear-gradient(var(--shd-grid) 1px, transparent 1px),
+                linear-gradient(90deg, var(--shd-grid) 1px, transparent 1px);
+            background-size: 32px 32px;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        /* 護眼柔和灰白（暗色模式消除純白眩光） */
+        html.dark .text-white,
+        html.dark .text-slate-100,
+        html.dark .text-gray-100 {
+            color: #DCE2EA !important;
+        }
+        html.dark .text-slate-200,
+        html.dark .text-slate-300,
+        html.dark .text-gray-200,
+        html.dark .text-gray-300 {
+            color: #B8C2CF !important;
+        }
+        html.dark .text-slate-400,
+        html.dark .text-slate-500,
+        html.dark .text-gray-400,
+        html.dark .text-gray-500 {
+            color: #7D8898 !important;
+        }
+        /* 光亮模式全面色彩映射 */
+        html.light nav {
+            background-color: rgba(255, 255, 255, 0.94) !important;
+            border-color: rgba(15, 23, 42, 0.12) !important;
+        }
+        html.light footer {
+            background-color: #E5EBF2 !important;
+            border-color: rgba(15, 23, 42, 0.12) !important;
+        }
+        html.light #mobile-nav-menu {
+            background-color: #FFFFFF !important;
+            border-color: rgba(15, 23, 42, 0.12) !important;
+        }
+        html.light .text-white,
+        html.light .text-slate-100,
+        html.light .text-gray-100 {
+            color: #111827 !important;
+        }
+        html.light .text-slate-200,
+        html.light .text-slate-300,
+        html.light .text-gray-200,
+        html.light .text-gray-300 {
+            color: #334155 !important;
+        }
+        html.light .text-slate-400,
+        html.light .text-slate-500,
+        html.light .text-gray-400,
+        html.light .text-gray-500 {
+            color: #64748B !important;
+        }
+        html.light .bg-\[\#11161D\],
+        html.light .bg-\[\#0C1016\],
+        html.light .bg-\[\#0C1016\]\/60,
+        html.light .bg-\[\#090C10\],
+        html.light .bg-\[\#0d1322\],
+        html.light .bg-\[\#0a0f1c\],
+        html.light .bg-gray-950,
+        html.light .bg-gray-900,
+        html.light .bg-gray-900\/80 {
+            background-color: #F4F7FA !important;
+        }
+        html.light .border-white\/10,
+        html.light .border-white\/15,
+        html.light .border-white\/5,
+        html.light .border-gray-800,
+        html.light .border-gray-700 {
+            border-color: rgba(15, 23, 42, 0.12) !important;
+        }
+        html.light .divide-white\/5 > :not([hidden]) ~ :not([hidden]) {
+            border-color: rgba(15, 23, 42, 0.08) !important;
+        }
+        html.light .bg-white\/10 {
+            background-color: rgba(15, 23, 42, 0.1) !important;
+        }
+        html.light .bg-white\/5 {
+            background-color: rgba(15, 23, 42, 0.05) !important;
+        }
+        html.light #yaml-editor,
+        html.light #raw-json-output {
+            background-color: #F8FAFC !important;
+            color: #0F172A !important;
+        }
+        html.light .text-emerald-300,
+        html.light .text-emerald-400 {
+            color: #047857 !important;
+        }
+        html.light .text-amber-300,
+        html.light .text-amber-400 {
+            color: #B45309 !important;
+        }
+        html.light .text-red-200,
+        html.light .text-red-300,
+        html.light .text-red-100 {
+            color: #991B1B !important;
+        }
+        html.light .bg-red-950\/45,
+        html.light .bg-red-950\/40,
+        html.light .bg-red-950\/35,
+        html.light .bg-red-950\/60 {
+            background-color: #FEF2F2 !important;
+        }
+        html.light .bg-amber-950\/35,
+        html.light .bg-amber-950\/30 {
+            background-color: #FFFBEB !important;
+        }
+        html.light .bg-sky-950\/35 {
+            background-color: #F0F9FF !important;
+        }
+        html.light .text-sky-200,
+        html.light .text-sky-300 {
+            color: #0369A1 !important;
+        }
+        .font-agent-id {
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-variant-numeric: slashed-zero tabular-nums;
+            letter-spacing: 0.02em;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* SHD 戰術 HUD 卡片（1px 低對比邊框 + 俐落 4px 微圓角 + 四角戰術刻度） */
+        .hud-panel {
+            position: relative;
+            background-color: var(--shd-panel);
+            border: 1px solid var(--shd-border);
+            border-radius: 4px;
+        }
+        .hud-panel::before,
+        .hud-panel::after {
+            content: "";
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            pointer-events: none;
+        }
+        .hud-panel::before {
+            top: -1px;
+            left: -1px;
+            border-top: 2px solid rgba(255, 107, 0, 0.65);
+            border-left: 2px solid rgba(255, 107, 0, 0.65);
+        }
+        .hud-panel::after {
+            bottom: -1px;
+            right: -1px;
+            border-bottom: 2px solid rgba(255, 107, 0, 0.65);
+            border-right: 2px solid rgba(255, 107, 0, 0.65);
+        }
+        .hud-inset {
+            background-color: var(--shd-inset);
+            border: 1px solid var(--shd-border);
+            border-radius: 4px;
+        }
+        .hud-input {
+            background-color: var(--shd-inset);
+            border: 1px solid var(--shd-input-border);
+            border-radius: 4px;
+            color: var(--shd-text-strong);
+            transition: border-color 0.15s ease;
+        }
+        .hud-input:focus {
+            outline: none;
+            border-color: var(--shd-orange);
+        }
+        /* 自訂極簡滾動條 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--shd-bg); }
+        ::-webkit-scrollbar-thumb { background: #3B4654; border-radius: 2px; }
+        ::-webkit-scrollbar-thumb:hover { background: #FF6B00; }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased">
+    <!-- 頂部 SHD 戰術導覽列（桌面單列 / 手機漢堡折疊） -->
+    <nav class="border-b border-white/10 bg-[#090C10]/95 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-[1280px] mx-auto px-2.5 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 gap-1.5 sm:gap-3">
+                <!-- 左側品牌（透明底 SHD 鳳凰徽章） -->
+                <a href="/" class="flex items-center space-x-2 sm:space-x-2.5 flex-shrink-0 group">
+                    <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="w-8 h-8 sm:w-10 sm:h-10 object-contain flex-shrink-0">
+                    <div class="leading-tight whitespace-nowrap">
+                        <span class="text-base sm:text-lg font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
+                        <span class="hidden sm:block text-xs text-slate-400 font-mono tracking-widest uppercase">全境封鎖 2 戰績稽核</span>
+                    </div>
+                </a>
+
+                <!-- 中央導覽連結（桌面版單列對齊） -->
+                <div class="hidden md:flex items-center space-x-1.5 text-sm font-semibold">
+                    <a href="/" class="px-3.5 py-2 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-crosshairs text-xs"></i>
+                        <span>單人稽核</span>
+                    </a>
+                    <a href="/batch" class="px-3.5 py-2 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'batch' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-list-check text-xs"></i>
+                        <span>批次掃描</span>
+                    </a>
+                    <a href="/report" class="px-3.5 py-2 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'report' %}bg-red-500/15 text-red-400 border border-red-500/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-flag text-xs text-red-400"></i>
+                        <span>舉報作弊者</span>
+                    </a>
+                    {% if not is_cloud or is_admin %}
+                    <a href="/auth" id="nav-auth-link" class="px-3.5 py-2 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'auth' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-key text-xs text-[#FF6B00]"></i>
+                        <span>本機驗證</span>
+                        <span id="nav-auth-dot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
+                    </a>
+                    {% endif %}
+                    <a href="/weights" class="px-3.5 py-2 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'weights' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-sliders text-xs"></i>
+                        <span>判斷標準</span>
+                    </a>
+                </div>
+
+                <!-- 右側狀態與管理員入口（全裝置常駐，窄螢幕簡化避免裁切） -->
+                <div class="flex items-center space-x-1.5 sm:space-x-2.5 flex-shrink-0">
+                    {% if is_cloud and not is_admin %}
+                    <div id="nav-auth-pill" class="px-2 sm:px-3 py-1.5 rounded border border-white/10 bg-[#11161D] text-slate-400 text-xs sm:text-sm font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap">
+                        <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
+                        <span id="nav-auth-text">檢測中</span>
+                    </div>
+                    {% else %}
+                    <a href="/auth" id="nav-auth-pill" class="px-2 sm:px-3 py-1.5 rounded border border-white/10 bg-[#11161D] text-slate-400 hover:border-white/25 text-xs sm:text-sm font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition">
+                        <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
+                        <span id="nav-auth-text">檢測中</span>
+                    </a>
+                    {% endif %}
+
+                    <a href="/admin/reports"
+                        class="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded border text-xs sm:text-sm font-bold transition flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
+                        <i class="fa-solid fa-user-shield text-xs"></i>
+                        <span class="sm:hidden">後台</span>
+                        <span class="hidden sm:inline">{{ '管理員後台' if is_admin_logged_in else '管理員入口' }}</span>
+                    </a>
+
+                    <!-- 手機版漢堡選單按鈕 (< 768px) -->
+                    <button type="button" id="btn-mobile-menu" onclick="toggleMobileNav()" aria-label="展開選單"
+                        class="md:hidden w-9 h-9 rounded border border-white/15 bg-[#11161D] text-slate-200 hover:border-[#FF6B00] hover:text-[#FF6B00] flex items-center justify-center transition flex-shrink-0">
+                        <i id="mobile-menu-icon" class="fa-solid fa-bars text-base"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 手機版折疊抽屜選單 -->
+        <div id="mobile-nav-menu" class="hidden md:hidden border-t border-white/10 bg-[#0D1117] px-4 py-3 space-y-1.5 text-base font-semibold">
+            <a href="/" class="block px-3.5 py-2.5 rounded {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
+                <i class="fa-solid fa-crosshairs w-5 text-center mr-1.5"></i>單人稽核
+            </a>
+            <a href="/batch" class="block px-3.5 py-2.5 rounded {% if active_page == 'batch' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
+                <i class="fa-solid fa-list-check w-5 text-center mr-1.5"></i>批次掃描
+            </a>
+            <a href="/report" class="block px-3.5 py-2.5 rounded {% if active_page == 'report' %}bg-red-500/15 text-red-400 border border-red-500/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
+                <i class="fa-solid fa-flag w-5 text-center mr-1.5 text-red-400"></i>舉報作弊者
+            </a>
+            {% if not is_cloud or is_admin %}
+            <a href="/auth" class="block px-3.5 py-2.5 rounded {% if active_page == 'auth' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
+                <i class="fa-solid fa-key w-5 text-center mr-1.5 text-[#FF6B00]"></i>本機驗證
+            </a>
+            {% endif %}
+            <a href="/weights" class="block px-3.5 py-2.5 rounded {% if active_page == 'weights' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
+                <i class="fa-solid fa-sliders w-5 text-center mr-1.5"></i>判斷標準
+            </a>
+            <button type="button" onclick="toggleTheme()" class="w-full text-left px-3.5 py-2.5 rounded text-slate-200 hover:bg-white/5 border border-white/10 flex items-center space-x-2">
+                <i id="mobile-theme-icon" class="fa-solid fa-sun w-5 text-center text-[#FF6B00]"></i>
+                <span id="mobile-theme-label">切換為光亮模式</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- 網頁左側顯眼處：光亮／黑暗模式切換鈕 -->
+    <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" title="切換光亮／黑暗模式"
+        class="hidden md:flex fixed left-3 top-24 z-40 hud-panel px-3 py-2.5 items-center space-x-2 text-sm font-bold text-slate-200 hover:border-[#FF6B00] transition cursor-pointer shadow-sm">
+        <i id="theme-toggle-icon" class="fa-solid fa-sun text-[#FF6B00] text-base"></i>
+        <span id="theme-toggle-label" class="whitespace-nowrap">光亮模式</span>
+    </button>
+
+    <!-- 主要內容區（寬度放寬至 1280px） -->
+    <main class="flex-grow max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full text-base">
+        <div id="cloud-maintenance-banner" class="{% if not (is_cloud and cloud_maintenance) %}hidden {% endif %}mb-6 p-4 rounded border border-amber-500/50 bg-amber-950/30 text-amber-200 text-sm flex items-center space-x-3">
+            <i class="fa-solid fa-triangle-exclamation text-amber-400 text-lg flex-shrink-0"></i>
+            <div>
+                <div class="font-bold text-base text-amber-100">系統憑證維護中（目前僅提供歷史快取查詢）</div>
+                <div class="text-amber-200/85 mt-0.5">雲端官方憑證尚未同步或續期失敗，已查詢過之特工仍可直接讀取歷史快取，請稍候管理員更新。</div>
+            </div>
+        </div>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="border-t border-white/10 bg-[#080A0E] py-6 text-center text-sm text-slate-500">
+        <div class="max-w-[1280px] mx-auto px-4 space-y-1.5 leading-relaxed">
+            <p class="text-slate-400">※ 本平台為非官方第三方專案，與 Ubisoft 官方及 Massive Entertainment 開發團隊無任何關聯；相關商標與統計數據皆歸原權利人所有。</p>
+            <p class="text-slate-500">相關數據與分析結果僅供統計技術交流及研究之用，本平台不為任何個人行為、社群爭議或處分結果背書或負責。</p>
+        </div>
+    </footer>
+
+    <!-- Toast 提示組件 -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-200 px-4 py-2.5 rounded text-xs font-medium flex items-center space-x-2 border bg-[#11161D] text-white border-white/15">
+        <span id="toast-icon"></span>
+        <span id="toast-msg"></span>
+    </div>
+
+    <script>
+        function syncThemeToggleUI() {
+            const isLight = document.documentElement.classList.contains('light');
+            const icon = document.getElementById('theme-toggle-icon');
+            const label = document.getElementById('theme-toggle-label');
+            const mIcon = document.getElementById('mobile-theme-icon');
+            const mLabel = document.getElementById('mobile-theme-label');
+            if (icon) icon.className = isLight ? 'fa-solid fa-moon text-[#FF6B00] text-base' : 'fa-solid fa-sun text-[#FF6B00] text-base';
+            if (label) label.textContent = isLight ? '黑暗模式' : '光亮模式';
+            if (mIcon) mIcon.className = isLight ? 'fa-solid fa-moon w-5 text-center text-[#FF6B00]' : 'fa-solid fa-sun w-5 text-center text-[#FF6B00]';
+            if (mLabel) mLabel.textContent = isLight ? '切換為黑暗模式' : '切換為光亮模式';
+        }
+
+        function toggleTheme() {
+            const isLight = document.documentElement.classList.contains('light');
+            const next = isLight ? 'dark' : 'light';
+            document.documentElement.classList.remove('dark', 'light');
+            document.documentElement.classList.add(next);
+            localStorage.setItem('shd_theme', next);
+            syncThemeToggleUI();
+        }
+
+        document.addEventListener('DOMContentLoaded', syncThemeToggleUI);
+
+        function toggleMobileNav() {
+            const menu = document.getElementById('mobile-nav-menu');
+            const icon = document.getElementById('mobile-menu-icon');
+            if (!menu) return;
+            const isHidden = menu.classList.toggle('hidden');
+            if (icon) icon.className = isHidden ? 'fa-solid fa-bars text-sm' : 'fa-solid fa-xmark text-sm';
+        }
+
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const msgEl = document.getElementById('toast-msg');
+            msgEl.textContent = msg;
+
+            if (type === 'success') {
+                toast.className = "fixed bottom-5 right-5 z-50 transform transition-all duration-200 px-4 py-2.5 rounded text-xs font-medium flex items-center space-x-2 border bg-emerald-950/95 text-emerald-200 border-emerald-600/70";
+                icon.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i>';
+            } else if (type === 'error') {
+                toast.className = "fixed bottom-5 right-5 z-50 transform transition-all duration-200 px-4 py-2.5 rounded text-xs font-medium flex items-center space-x-2 border bg-red-950/95 text-red-200 border-red-600/70";
+                icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i>';
+            } else {
+                toast.className = "fixed bottom-5 right-5 z-50 transform transition-all duration-200 px-4 py-2.5 rounded text-xs font-medium flex items-center space-x-2 border bg-[#11161D] text-white border-[#FF6B00]/60";
+                icon.innerHTML = '<i class="fa-solid fa-info-circle text-[#FF6B00]"></i>';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // 全域導覽列憑證狀態更新
+        async function updateNavAuthBadge() {
+            try {
+                const resp = await fetch('/api/auth/status');
+                const data = await resp.json();
+                const dot = document.getElementById('nav-auth-dot');
+                const indicator = document.getElementById('nav-auth-indicator');
+                const text = document.getElementById('nav-auth-text');
+                const banner = document.getElementById('cloud-maintenance-banner');
+                if (banner) {
+                    if (data.deploy_mode === 'cloud' && data.cloud_maintenance) {
+                        banner.classList.remove('hidden');
+                    } else {
+                        banner.classList.add('hidden');
+                    }
+                }
+                if (!indicator || !text) return;
+
+                if (data.deploy_mode === 'cloud') {
+                    if (data.cloud_maintenance) {
+                        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
+                        indicator.className = 'w-2 h-2 rounded-full bg-amber-400 flex-shrink-0';
+                        text.textContent = '維護中';
+                        text.className = 'text-amber-300 font-bold';
+                    } else if (data.is_authenticated) {
+                        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
+                        indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0';
+                        text.textContent = '運作中';
+                        text.className = 'text-emerald-300 font-bold';
+                    }
+                    return;
+                }
+
+                if (data.is_authenticated) {
+                    if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
+                    indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0';
+                    text.textContent = '運作中';
+                    text.className = 'text-emerald-300 font-bold';
+                } else if (data.is_running) {
+                    if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-[#FF6B00] inline-block animate-ping';
+                    indicator.className = 'w-2 h-2 rounded-full bg-[#FF6B00] animate-ping flex-shrink-0';
+                    text.textContent = '驗證中';
+                    text.className = 'text-[#FF6B00] font-bold';
+                } else {
+                    if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
+                    indicator.className = 'w-2 h-2 rounded-full bg-amber-400 flex-shrink-0';
+                    text.textContent = '未驗證';
+                    text.className = 'text-amber-300 font-bold';
+                }
+            } catch (e) {}
+        }
+        document.addEventListener('DOMContentLoaded', updateNavAuthBadge);
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
