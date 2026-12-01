@@ -241,14 +241,14 @@
             </div>
         </div>
 
-        <!-- 進階數據分析切換式寬卡片（Tab 1 預設：母體 PR 百分位對比 ／ Tab 2：近期活躍紀錄） -->
+        <!-- 進階數據分析切換式寬卡片（Tab 1 預設：玩家數據排行對比 ／ Tab 2：近期活躍紀錄） -->
         <div id="analytics-tabs-card" class="hud-panel p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="atab-btn-pr" onclick="switchAnalyticsTab('pr')"
                         class="px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]">
                         <i class="fa-solid fa-chart-simple"></i>
-                        <span>母體 PR 百分位對比</span>
+                        <span>玩家數據排行對比</span>
                     </button>
                     <button type="button" id="atab-btn-delta" onclick="switchAnalyticsTab('delta')"
                         class="hidden px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
@@ -259,10 +259,10 @@
                 <span id="pr-sample-badge" class="px-3 py-1 rounded text-xs sm:text-sm font-mono font-bold bg-[#0C1016] text-slate-300 border border-white/15 tabular-nums"></span>
             </div>
 
-            <!-- Tab 1：正常玩家母體 PR 百分位對比 -->
+            <!-- Tab 1：玩家數據排行對比 -->
             <div id="atab-panel-pr" class="space-y-4">
                 <div id="pr-metrics-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono tabular-nums"></div>
-                <p class="text-xs sm:text-sm text-slate-400">※ 正常母體定義：已收錄之獨立玩家中「總時數 ≥ 20h、評級為 CLEAN 且非黑名單」者；中位數（P50）與 P95 為參考線，遊玩時數與總命中速率不列入異常偏離警告。</p>
+                <p class="text-xs sm:text-sm text-slate-400">※ 僅與資料庫內正常玩家（總時數 ≥ 20h）比對；白線為中間水準、黃線為前 5% 高手門檻，此區僅供參考不計入風險評分。</p>
             </div>
 
             <!-- Tab 2：近期活躍紀錄（純中性歷史效率紀錄，無警示、不計分） -->
@@ -571,38 +571,45 @@
         const badge = document.getElementById('pr-sample-badge');
         if (!grid || !badge) return;
         if (!pop || !pop.metrics) {
-            badge.textContent = '尚無正常母體樣本';
+            badge.textContent = '尚無正常特工樣本';
             grid.innerHTML = '<div class="md:col-span-2 hud-inset p-4 text-sm text-slate-400">目前資料庫尚未累積正常玩家樣本。</div>';
             return;
         }
-        badge.textContent = pop.sample_notice || '';
-        badge.className = pop.is_small_sample
+        const sampleN = Number(pop.sample_size || 0);
+        const isSmall = Boolean(pop.is_small_sample) || sampleN < 100;
+        badge.textContent = isSmall
+            ? `樣本累積中（對比 ${sampleN} 名正常特工）`
+            : `對比 ${sampleN} 名正常特工`;
+        badge.className = isSmall
             ? 'px-3 py-1 rounded text-xs sm:text-sm font-mono font-bold bg-amber-950/50 text-amber-300 border border-amber-500/50 tabular-nums'
             : 'px-3 py-1 rounded text-xs sm:text-sm font-mono font-bold bg-emerald-950/50 text-emerald-300 border border-emerald-500/50 tabular-nums';
 
         grid.innerHTML = pop.metrics.map(m => {
             const pr = Math.max(0, Math.min(99, Number(m.pr || 0)));
-            const barColor = pr >= 95 ? '#ef4444' : (pr >= 85 ? '#FF6B00' : (pr >= 50 ? '#38bdf8' : '#10b981'));
-            const prCls = pr >= 95 ? 'text-red-400' : (pr >= 85 ? 'text-[#FF6B00]' : (pr >= 50 ? 'text-sky-300' : 'text-emerald-400'));
-            const ratioTxt = (m.ratio_to_median !== null && m.ratio_to_median !== undefined) ? `${Number(m.ratio_to_median).toFixed(2).replace(/\.00$/, '')}x 中位數` : '—';
+            // PR < 95% 維持中性藍／綠色，僅 >= 95%（超過前 5% 高手門檻）亮金橘色
+            const barColor = pr >= 95 ? '#f59e0b' : (pr >= 50 ? '#38bdf8' : '#10b981');
+            const prCls = pr >= 95 ? 'text-amber-300' : (pr >= 50 ? 'text-sky-300' : 'text-emerald-400');
+            const ratioTxt = (m.ratio_to_median !== null && m.ratio_to_median !== undefined)
+                ? `中間水準 ${Number(m.ratio_to_median).toFixed(2).replace(/\.00$/, '')} 倍`
+                : '—';
             return `
                 <div class="hud-inset p-4 space-y-2.5">
-                    <div class="flex items-baseline justify-between gap-2">
+                    <div class="flex flex-wrap items-baseline justify-between gap-2">
                         <span class="text-sm font-sans font-bold text-white">${m.label}</span>
                         <div class="flex items-baseline space-x-2">
+                            <span class="text-base font-black ${prCls}">高於 ${pr}% 玩家</span>
                             <span class="text-xs text-slate-400">${ratioTxt}</span>
-                            <span class="text-base font-black ${prCls}">PR ${pr}%</span>
                         </div>
                     </div>
                     <div class="text-lg font-bold text-slate-100">${fmtPrMetricVal(m.value, m.unit)}</div>
                     <div class="relative w-full h-2.5 bg-white/10 rounded-sm overflow-visible">
                         <div class="h-full rounded-sm transition-all duration-300" style="width: ${Math.max(2, pr)}%; background-color: ${barColor};"></div>
-                        <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-slate-300/80" style="left: 50%;" title="正常中位數 P50"></div>
-                        <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-amber-400/90" style="left: 95%;" title="P95 參考線"></div>
+                        <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-slate-300/80" style="left: 50%;" title="中間水準"></div>
+                        <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-amber-400/90" style="left: 95%;" title="前 5% 門檻"></div>
                     </div>
                     <div class="flex items-center justify-between text-xs text-slate-400">
-                        <span>P50 中位數：${fmtPrMetricVal(m.p50, m.unit)}</span>
-                        <span>P95：${fmtPrMetricVal(m.p95, m.unit)}</span>
+                        <span>中間水準：${fmtPrMetricVal(m.p50, m.unit)}</span>
+                        <span>前 5% 門檻：${fmtPrMetricVal(m.p95, m.unit)}</span>
                     </div>
                 </div>
             `;
