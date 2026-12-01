@@ -121,13 +121,13 @@ def detect_playstyle_tags(
         })
 
     # --- 【暗區與 PvP】 ---
-    # 5. [已塗銷] 叛變特工（純暗區 PvP 趣味稱號，非作弊警告）
+    # 5. [已塗銷] 叛變特工（純暗區 PvP 趣味稱號，非作弊警告；叛變總時間 > 5 小時）
     rogue_hours = float(player.rogue_playtime_sec or 0.0) / 3600.0
-    if rogue_hours >= 10.0:
+    if rogue_hours > 5.0:
         tags.append({
             "code": "ROGUE_AGENT_REDACTED",
             "label": "🛑 [已塗銷] 叛變特工",
-            "description": f"暗區叛變總時間達 {rogue_hours:.1f}h（≥ 10h）｜純暗區 PvP 趣味稱號，非作弊警告",
+            "description": f"暗區叛變總時間達 {rogue_hours:.1f}h（> 5h）｜純暗區 PvP 趣味稱號，非作弊警告",
             "color": "rose",
         })
 

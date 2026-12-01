@@ -14,13 +14,19 @@
     <meta name="twitter:card" content="summary">
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <link rel="shortcut icon" href="/static/favicon.ico">
-    <!-- 預載入使用者光亮／黑暗主題偏好（避免閃爍） -->
+    <!-- 預載入使用者光亮／黑暗主題與 A.N.N.A. 鎖定狀態（避免閃爍） -->
     <script>
         (function() {
             var saved = localStorage.getItem('shd_theme');
             var theme = (saved === 'light') ? 'light' : 'dark';
+            var annaLocked = sessionStorage.getItem('shd_anna_locked') === '1';
             document.documentElement.classList.remove('dark', 'light');
-            document.documentElement.classList.add(theme);
+            if (annaLocked) {
+                document.documentElement.classList.add('dark');
+                document.documentElement.setAttribute('data-network', 'anna');
+            } else {
+                document.documentElement.classList.add(theme);
+            }
         })();
     </script>
     <!-- Tailwind CSS CDN -->
@@ -274,7 +280,98 @@
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: var(--shd-bg); }
         ::-webkit-scrollbar-thumb { background: #3B4654; border-radius: 2px; }
-        ::-webkit-scrollbar-thumb:hover { background: #FF6B00; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--shd-orange); }
+
+        /* ==============================================================
+           A.N.N.A. 黑紅叛變終端主題 (data-network="anna")
+           嚴格保留 CLEAN 正常綠色徽章／進度條不變色，防止截圖誤判
+           ============================================================== */
+        html[data-network="anna"] {
+            --shd-bg: #070305;
+            --shd-panel: #11070A;
+            --shd-inset: #0B0407;
+            --shd-border: rgba(239, 68, 68, 0.28);
+            --shd-input-border: rgba(239, 68, 68, 0.36);
+            --shd-orange: #EF4444;
+            --shd-text-strong: #F3E8EA;
+            --shd-text-body: #D6C2C6;
+            --shd-text-muted: #9A7D84;
+            --shd-grid: rgba(239, 68, 68, 0.045);
+        }
+        html[data-network="anna"] nav {
+            background-color: rgba(8, 3, 5, 0.96) !important;
+            border-bottom-color: rgba(239, 68, 68, 0.32) !important;
+        }
+        html[data-network="anna"] footer {
+            background-color: #060204 !important;
+            border-top-color: rgba(239, 68, 68, 0.25) !important;
+        }
+        html[data-network="anna"] .hud-panel::before,
+        html[data-network="anna"] .hud-panel::after {
+            border-color: rgba(239, 68, 68, 0.85) !important;
+        }
+        html[data-network="anna"] .text-\[\#FF6B00\] {
+            color: #EF4444 !important;
+        }
+        html[data-network="anna"] .bg-\[\#FF6B00\] {
+            background-color: #DC2626 !important;
+            color: #FFFFFF !important;
+        }
+        html[data-network="anna"] .hover\:bg-\[\#E05E00\]:hover,
+        html[data-network="anna"] .hover\:bg-\[\#FF6B00\]:hover {
+            background-color: #B91C1C !important;
+            color: #FFFFFF !important;
+        }
+        html[data-network="anna"] .bg-\[\#FF6B00\]\/15,
+        html[data-network="anna"] .bg-\[\#FF6B00\]\/10,
+        html[data-network="anna"] .bg-\[\#FF6B00\]\/20 {
+            background-color: rgba(239, 68, 68, 0.16) !important;
+        }
+        html[data-network="anna"] .border-\[\#FF6B00\],
+        html[data-network="anna"] .border-\[\#FF6B00\]\/50,
+        html[data-network="anna"] .border-\[\#FF6B00\]\/70,
+        html[data-network="anna"] .border-\[\#FF6B00\]\/40 {
+            border-color: rgba(239, 68, 68, 0.65) !important;
+        }
+        html[data-network="anna"] .hover\:border-\[\#FF6B00\]:hover,
+        html[data-network="anna"] .hover\:border-\[\#FF6B00\]\/60:hover {
+            border-color: #EF4444 !important;
+        }
+        html[data-network="anna"] .hover\:text-\[\#FF6B00\]:hover {
+            color: #F87171 !important;
+        }
+        html[data-network="anna"] #loading-ring-arc {
+            stroke: #EF4444 !important;
+            filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.65)) !important;
+        }
+        html[data-network="anna"] .shd-ring-reticle {
+            stroke: rgba(239, 68, 68, 0.55) !important;
+        }
+        html[data-network="anna"] .isac-bar-fill {
+            background-color: #DC2626 !important;
+            box-shadow: 0 0 14px rgba(239, 68, 68, 0.65) !important;
+        }
+        html[data-network="anna"] .isac-pulse-dot::before,
+        html[data-network="anna"] .isac-pulse-dot::after {
+            border-color: #EF4444 !important;
+        }
+        html[data-network="anna"] #shd-phoenix-img {
+            filter: hue-rotate(-32deg) saturate(1.45) drop-shadow(0 0 6px rgba(239, 68, 68, 0.55));
+        }
+        #anna-network-bar {
+            display: none;
+        }
+        html[data-network="anna"] #anna-network-bar {
+            display: block;
+        }
+        @keyframes anna-bar-sweep {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+        .anna-overlay-progress {
+            animation: anna-bar-sweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            box-shadow: 0 0 16px rgba(239, 68, 68, 0.8);
+        }
     </style>
     {% block head %}{% endblock %}
 </head>
@@ -283,14 +380,17 @@
     <nav class="border-b border-white/10 bg-[#090C10]/95 backdrop-blur sticky top-0 z-50">
         <div class="max-w-[1400px] mx-auto px-2.5 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16 md:h-20 gap-1.5 sm:gap-3 lg:gap-5">
-                <!-- 左側品牌（透明底 SHD 鳳凰徽章） -->
-                <a href="/" class="flex items-center space-x-2 sm:space-x-3 flex-shrink-0 group">
-                    <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="w-8 h-8 sm:w-10 sm:h-10 md:w-11 md:h-11 object-contain flex-shrink-0">
-                    <div class="leading-tight whitespace-nowrap">
+                <!-- 左側品牌（SHD 鳳凰圖示獨立點擊鈕防跳轉打斷，3 秒內連點 5 下觸發 A.N.N.A. 鎖定終端） -->
+                <div class="flex items-center space-x-2 sm:space-x-3 flex-shrink-0">
+                    <button type="button" id="shd-phoenix-trigger" onclick="handlePhoenixSecretClick(event)" aria-label="SHD Phoenix Emblem"
+                        class="p-0 bg-transparent border-0 flex items-center justify-center flex-shrink-0 cursor-pointer focus:outline-none select-none">
+                        <img id="shd-phoenix-img" src="/static/shd-phoenix.png" alt="SHD Phoenix" class="w-8 h-8 sm:w-10 sm:h-10 md:w-11 md:h-11 object-contain flex-shrink-0 transition">
+                    </button>
+                    <a href="/" class="leading-tight whitespace-nowrap group">
                         <span class="text-base sm:text-lg md:text-2xl font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
                         <span class="hidden sm:block text-xs md:text-[13px] font-semibold text-slate-400 font-mono tracking-widest uppercase">全境封鎖 2 戰績稽核</span>
-                    </div>
-                </a>
+                    </a>
+                </div>
 
                 <!-- 中央導覽連結（桌面版放大一號單列對齊） -->
                 <div class="hidden md:flex items-center space-x-1.5 lg:space-x-2 text-[15px] lg:text-base font-bold">
@@ -381,6 +481,38 @@
         </div>
     </nav>
 
+    <!-- A.N.N.A. 叛變特工網絡狀態條（僅於 data-network="anna" 時顯示） -->
+    <div id="anna-network-bar" class="border-b border-red-500/45 bg-gradient-to-r from-[#1A0509] via-[#26070D] to-[#1A0509]">
+        <div class="max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-mono">
+            <div class="flex items-center space-x-2.5 text-red-200 font-bold tracking-wider">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse flex-shrink-0 shadow-[0_0_8px_rgba(239,68,68,0.9)]"></span>
+                <span>A.N.N.A. // 已連線至叛變特工網絡</span>
+            </div>
+            <button type="button" onclick="exitAnnaNetwork()"
+                class="px-3 py-1 rounded border border-red-400/50 bg-red-950/70 hover:bg-red-600 text-red-100 hover:text-white font-bold transition cursor-pointer">
+                切換回 [國土戰略局網絡]
+            </button>
+        </div>
+    </div>
+
+    <!-- A.N.N.A. 終端接入輕量過場動畫（1.3 秒，點擊任意處立即略過） -->
+    <div id="anna-transition-overlay" onclick="dismissAnnaOverlay()"
+        class="hidden fixed inset-0 z-[100] bg-[#060204]/92 backdrop-blur-sm flex items-center justify-center p-6 cursor-pointer transition-opacity duration-200">
+        <div class="w-full max-w-lg rounded border border-red-500/60 bg-[#120609] p-6 sm:p-7 space-y-4 shadow-[0_0_40px_rgba(220,38,38,0.28)]">
+            <div class="flex items-center justify-between text-xs font-mono tracking-widest text-red-400 uppercase">
+                <span>A.N.N.A. // OVERRIDE PROTOCOL</span>
+                <span class="text-red-300/70">點擊略過</span>
+            </div>
+            <div class="flex items-center space-x-3">
+                <span class="w-3 h-3 rounded-full bg-red-500 animate-ping flex-shrink-0"></span>
+                <span id="anna-overlay-text" class="text-lg sm:text-xl font-black font-mono text-red-100 tracking-wide">正在接入 A.N.N.A 系統...</span>
+            </div>
+            <div class="w-full h-2.5 bg-red-950/80 rounded-sm overflow-hidden border border-red-500/30">
+                <div id="anna-overlay-bar" class="h-full bg-red-500" style="width: 0%;"></div>
+            </div>
+        </div>
+    </div>
+
     <!-- 主要內容區（寬度放寬至 1280px） -->
     <main class="flex-grow max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full text-base">
         <div id="cloud-maintenance-banner" class="{% if not (is_cloud and cloud_maintenance) %}hidden {% endif %}mb-6 p-4 rounded border border-amber-500/50 bg-amber-950/30 text-amber-200 text-sm flex items-center space-x-3">
@@ -463,11 +595,115 @@
         function toggleTheme() {
             const isLight = document.documentElement.classList.contains('light');
             const next = isLight ? 'dark' : 'light';
+            localStorage.setItem('shd_theme', next);
+            // 若目前位於 A.N.N.A. 終端，切換主題即同步退出並套用新主題
+            if (document.documentElement.getAttribute('data-network') === 'anna') {
+                sessionStorage.removeItem('shd_anna_locked');
+                document.documentElement.removeAttribute('data-network');
+            }
             document.documentElement.classList.remove('dark', 'light');
             document.documentElement.classList.add(next);
-            localStorage.setItem('shd_theme', next);
             syncThemeToggleUI();
         }
+
+        // ======================================================================
+        // A.N.N.A. 黑紅叛變終端主題控制器（含 3 秒 5 連點隱藏開關與 1.3s 輕量過場）
+        // ======================================================================
+        let _phoenixClicks = [];
+        let _annaOverlayTimers = [];
+
+        function isAnnaActive() {
+            return document.documentElement.getAttribute('data-network') === 'anna';
+        }
+
+        function isAnnaLocked() {
+            return sessionStorage.getItem('shd_anna_locked') === '1';
+        }
+
+        function dismissAnnaOverlay() {
+            _annaOverlayTimers.forEach(t => clearTimeout(t));
+            _annaOverlayTimers = [];
+            const ov = document.getElementById('anna-transition-overlay');
+            if (ov) {
+                ov.classList.add('hidden');
+                ov.classList.remove('opacity-0');
+            }
+        }
+
+        function playAnnaTransitionOverlay() {
+            dismissAnnaOverlay();
+            const ov = document.getElementById('anna-transition-overlay');
+            const txt = document.getElementById('anna-overlay-text');
+            const bar = document.getElementById('anna-overlay-bar');
+            if (!ov || !txt || !bar) return;
+
+            txt.textContent = '正在接入 A.N.N.A 系統...';
+            bar.classList.remove('anna-overlay-progress');
+            bar.style.width = '0%';
+            ov.classList.remove('hidden', 'opacity-0');
+            void bar.offsetWidth;
+            bar.classList.add('anna-overlay-progress');
+
+            _annaOverlayTimers.push(setTimeout(() => {
+                txt.textContent = '正式進入 [叛變特工網絡]';
+            }, 880));
+            _annaOverlayTimers.push(setTimeout(() => {
+                ov.classList.add('opacity-0');
+            }, 1220));
+            _annaOverlayTimers.push(setTimeout(() => {
+                dismissAnnaOverlay();
+            }, 1420));
+        }
+
+        function enterAnnaNetwork(opts = {}) {
+            const locked = Boolean(opts.locked);
+            const animate = opts.animate !== false;
+            const wasActive = isAnnaActive();
+
+            if (locked) {
+                sessionStorage.setItem('shd_anna_locked', '1');
+            }
+            // 暫時以深色基底呈現黑紅終端（不覆寫 localStorage 的 shd_theme，退出時精準還原）
+            document.documentElement.classList.remove('light');
+            document.documentElement.classList.add('dark');
+            document.documentElement.setAttribute('data-network', 'anna');
+            syncThemeToggleUI();
+
+            if (animate && !wasActive) {
+                playAnnaTransitionOverlay();
+            }
+        }
+
+        function exitAnnaNetwork() {
+            dismissAnnaOverlay();
+            sessionStorage.removeItem('shd_anna_locked');
+            document.documentElement.removeAttribute('data-network');
+            // 精準還原使用者原本的深色或淺色設定
+            const saved = localStorage.getItem('shd_theme');
+            const restoreTheme = (saved === 'light') ? 'light' : 'dark';
+            document.documentElement.classList.remove('dark', 'light');
+            document.documentElement.classList.add(restoreTheme);
+            syncThemeToggleUI();
+        }
+
+        function handlePhoenixSecretClick(e) {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            const now = Date.now();
+            _phoenixClicks = _phoenixClicks.filter(ts => (now - ts) <= 3000);
+            _phoenixClicks.push(now);
+            if (_phoenixClicks.length >= 5) {
+                _phoenixClicks = [];
+                enterAnnaNetwork({ locked: true, animate: true });
+            }
+        }
+
+        window.isAnnaActive = isAnnaActive;
+        window.isAnnaLocked = isAnnaLocked;
+        window.enterAnnaNetwork = enterAnnaNetwork;
+        window.exitAnnaNetwork = exitAnnaNetwork;
 
         document.addEventListener('DOMContentLoaded', syncThemeToggleUI);
 
