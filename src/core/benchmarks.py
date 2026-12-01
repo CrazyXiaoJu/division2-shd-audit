@@ -29,16 +29,13 @@ CORE_PR_METRICS: List[Tuple[str, str, str]] = [
 ]
 
 
-MAX_PLAYSTYLE_TAGS = 3
-
-
 def detect_playstyle_tags(
     player: PlayerStats,
     scoring: Optional[ScoringResult] = None,
 ) -> List[Dict[str, str]]:
     """
     特工戰鬥流派稱號系統（純趣味與流派識別，絕不影響風險評分）。
-    僅限總遊玩時間 >= 20h 觸發，依優先順序最多回傳前 3 個稱號。
+    僅限總遊玩時間 >= 20h 觸發，依優先順序回傳所有符合條件之稱號（至多 7 個）。
     """
     playtime_h = float(player.total_playtime_hours or 0.0)
     if playtime_h < 20.0:
@@ -106,19 +103,18 @@ def detect_playstyle_tags(
             "color": "indigo",
         })
 
-    # 4. 全火輸出手 — 僅限 CLEAN 玩家
+    # 4. 全火輸出手 — 僅限 CLEAN 玩家（不與技能電工互斥，讓全能老手也能取得）
     if (
         is_clean
         and float(player.critical_hit_rate) >= 30.0
-        and skill_ratio < 0.12
         and float(player.kills_per_hour) >= 80.0
     ):
         tags.append({
             "code": "ALL_RED_STRIKER",
             "label": "💥 全火輸出手",
             "description": (
-                f"暴擊率 {player.critical_hit_rate:.1f}%、技能擊殺 {skill_ratio * 100:.1f}%、"
-                f"時均 NPC 擊殺 {player.kills_per_hour:.0f}/h，高火力純槍輸出流"
+                f"暴擊率 {player.critical_hit_rate:.1f}%、"
+                f"時均 NPC 擊殺 {player.kills_per_hour:.0f}/h，高火力暴擊輸出流"
             ),
             "color": "teal",
         })
@@ -153,7 +149,7 @@ def detect_playstyle_tags(
             "color": "cyan",
         })
 
-    return tags[:MAX_PLAYSTYLE_TAGS]
+    return tags
 
 
 def _percentile(sorted_vals: List[float], pct: float) -> float:

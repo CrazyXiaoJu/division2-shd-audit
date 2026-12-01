@@ -751,21 +751,28 @@
         document.getElementById('agent-profile-id').textContent = p.profile_id;
         document.getElementById('agent-pid-short').textContent = p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '';
 
-        // 特工戰鬥流派稱號（緊接在平台標籤右側，中性青藍／柔和戰術膠囊最多 3 個，滑鼠懸停顯示觸發數據說明）
+        // 特工戰鬥流派稱號（<= 4 個全部顯示；> 4 個預設顯示前 3 個 + 可點擊 +N / 收合 展開膠囊）
         const styleTagsBox = document.getElementById('agent-playstyle-tags');
-        const styleTags = (report.playstyle_tags || []).slice(0, 3);
+        const styleTags = Array.isArray(report.playstyle_tags) ? report.playstyle_tags : [];
         if (styleTagsBox) {
-            styleTagsBox.textContent = '';
-            if (styleTags.length > 0) {
-                const tagColorMap = {
-                    cyan: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/50',
-                    sky: 'bg-sky-500/15 text-sky-300 border-sky-500/50',
-                    indigo: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/50',
-                    teal: 'bg-teal-500/15 text-teal-300 border-teal-500/50',
-                    violet: 'bg-violet-500/15 text-violet-300 border-violet-500/50',
-                    slate: 'bg-slate-500/20 text-slate-200 border-slate-400/45',
-                };
-                styleTags.forEach(tag => {
+            const tagColorMap = {
+                cyan: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/50',
+                sky: 'bg-sky-500/15 text-sky-300 border-sky-500/50',
+                indigo: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/50',
+                teal: 'bg-teal-500/15 text-teal-300 border-teal-500/50',
+                violet: 'bg-violet-500/15 text-violet-300 border-violet-500/50',
+                slate: 'bg-slate-500/20 text-slate-200 border-slate-400/45',
+            };
+            let tagsExpanded = false;
+            const renderStylePills = () => {
+                styleTagsBox.textContent = '';
+                if (styleTags.length === 0) {
+                    styleTagsBox.classList.add('hidden');
+                    return;
+                }
+                const needsCollapse = styleTags.length > 4;
+                const visibleList = (needsCollapse && !tagsExpanded) ? styleTags.slice(0, 3) : styleTags;
+                visibleList.forEach(tag => {
                     const pill = document.createElement('span');
                     const colorCls = tagColorMap[tag.color] || tagColorMap.cyan;
                     pill.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold border cursor-help ${colorCls}`;
@@ -773,10 +780,21 @@
                     pill.textContent = tag.label || '';
                     styleTagsBox.appendChild(pill);
                 });
+                if (needsCollapse) {
+                    const toggleBtn = document.createElement('button');
+                    toggleBtn.type = 'button';
+                    toggleBtn.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold font-mono bg-white/10 hover:bg-[#FF6B00]/20 text-slate-200 hover:text-[#FF6B00] border border-white/20 hover:border-[#FF6B00]/60 transition cursor-pointer';
+                    toggleBtn.textContent = tagsExpanded ? '收合' : `+${styleTags.length - 3}`;
+                    toggleBtn.title = tagsExpanded ? '收合其餘稱號' : `展開顯示全部 ${styleTags.length} 個稱號`;
+                    toggleBtn.addEventListener('click', () => {
+                        tagsExpanded = !tagsExpanded;
+                        renderStylePills();
+                    });
+                    styleTagsBox.appendChild(toggleBtn);
+                }
                 styleTagsBox.classList.remove('hidden');
-            } else {
-                styleTagsBox.classList.add('hidden');
-            }
+            };
+            renderStylePills();
         }
         document.getElementById('btn-report-agent').href = `/report?u=${encodeURIComponent(p.username)}&p=${encodeURIComponent(p.platform)}`;
         document.getElementById('quick-playtime-shd').textContent = `${p.total_playtime_hours.toFixed(1)}h · Lv.${fmtNum(p.shd_level)}`;
@@ -1241,14 +1259,35 @@
             const p = currentReport.player;
             const sc = currentReport.scoring || { total_score: 0, risk_level: 'CLEAN', tracks: [] };
             const tracks = (sc.tracks || []).slice(0, 4);
-            const styleTags = (currentReport.playstyle_tags || []).slice(0, 3);
+            const styleTags = Array.isArray(currentReport.playstyle_tags) ? currentReport.playstyle_tags : [];
             const cols = buildAgentDetailColumns(p);
             const maxRows = Math.max(cols.account.length, cols.combat.length, cols.analysis.length);
 
             const W = 1200;
             const PAD = 32;
             const INNER_W = W - PAD * 2;
-            const HEADER_H = 192;
+            const SANS = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
+            const MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
+
+            // 預先計算所有稱號的自動換行行數（1200px 空間充裕，一律完整列出所有符合稱號）
+            const _tmpCanvas = document.createElement('canvas');
+            const _tmpCtx = _tmpCanvas.getContext('2d');
+            _tmpCtx.font = `700 13px ${SANS}`;
+            const maxPillRowW = INNER_W - 380;
+            let _pillRows = styleTags.length > 0 ? 1 : 0;
+            let _rowUsedW = 0;
+            styleTags.forEach(tag => {
+                const tw = _tmpCtx.measureText(String(tag.label || '')).width + 22;
+                if (_rowUsedW > 0 && _rowUsedW + tw > maxPillRowW) {
+                    _pillRows++;
+                    _rowUsedW = tw + 8;
+                } else {
+                    _rowUsedW += tw + 8;
+                }
+            });
+            const extraPillH = Math.max(0, _pillRows - 1) * 34;
+
+            const HEADER_H = 192 + extraPillH;
             const TRACK_SEC_H = 264;
             const ROW_H = 30;
             const DETAIL_H = 56 + maxRows * ROW_H + 18;
@@ -1259,8 +1298,6 @@
             canvas.width = W;
             canvas.height = H;
             const ctx = canvas.getContext('2d');
-            const SANS = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
-            const MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
 
             // 1. 深色 SHD 戰術底圖 + 頂部橘色刻度條
             ctx.fillStyle = '#090C10';
@@ -1302,9 +1339,10 @@
                 ctx.fillText(shortPid, platX + 78, curY + 72);
             }
 
-            // 流派稱號徽章（最多 3 個）
+            // 流派稱號徽章（一律完整列出所有符合稱號，自動換行不截斷）
             let pillX = PAD + 26;
-            const pillY = curY + 96;
+            let pillY = curY + 96;
+            const pillMaxX = PAD + INNER_W - 350;
             const pillPalette = {
                 cyan:   { bg: 'rgba(6,182,212,0.16)',  border: 'rgba(6,182,212,0.55)',  fg: '#67E8F9' },
                 sky:    { bg: 'rgba(14,165,233,0.16)', border: 'rgba(14,165,233,0.55)', fg: '#7DD3FC' },
@@ -1318,7 +1356,10 @@
                 const lbl = String(tag.label || '');
                 const pal = pillPalette[tag.color] || pillPalette.cyan;
                 const tw = ctx.measureText(lbl).width + 22;
-                if (pillX + tw > PAD + INNER_W - 350) return;
+                if (pillX > PAD + 26 && pillX + tw > pillMaxX) {
+                    pillX = PAD + 26;
+                    pillY += 34;
+                }
                 _canvasRoundRect(ctx, pillX, pillY, tw, 28, 14);
                 ctx.fillStyle = pal.bg;
                 ctx.fill();
@@ -1340,7 +1381,7 @@
             ctx.fillText(
                 `總遊玩時間: ${(p.total_playtime_hours || 0).toFixed(1)}h  ｜  角色等級: Lv.${fmtNum(p.shd_level)}  ｜  功勳: ${fmtNum(p.commendation_score)}${vrTag}`,
                 PAD + 26,
-                curY + 162
+                curY + 162 + extraPillH
             );
 
             // 右側綜合風險評分盒
