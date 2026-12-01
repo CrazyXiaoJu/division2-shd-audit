@@ -1271,13 +1271,14 @@
             const cols = buildAgentDetailColumns(p);
             const maxRows = Math.max(cols.account.length, cols.combat.length, cols.analysis.length);
 
-            const W = 1200;
-            const PAD = 32;
+            const SCALE = 2; // 2 倍高清輸出（實際 PNG 寬度 2560px，2K/4K 螢幕與 Discord 放大皆清晰）
+            const W = 1280;
+            const PAD = 34;
             const INNER_W = W - PAD * 2;
             const SANS = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
             const MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
 
-            // 預先計算所有稱號的自動換行行數（1200px 空間充裕，一律完整列出所有符合稱號）
+            // 預先計算所有稱號的自動換行行數（1280px 邏輯寬度充裕，一律完整列出所有符合稱號）
             const _tmpCanvas = document.createElement('canvas');
             const _tmpCtx = _tmpCanvas.getContext('2d');
             _tmpCtx.font = `700 13px ${SANS}`;
@@ -1295,17 +1296,18 @@
             });
             const extraPillH = Math.max(0, _pillRows - 1) * 34;
 
-            const HEADER_H = 192 + extraPillH;
+            const HEADER_H = 194 + extraPillH;
             const TRACK_SEC_H = 264;
-            const ROW_H = 30;
-            const DETAIL_H = 56 + maxRows * ROW_H + 18;
-            const FOOTER_H = 60;
+            const ROW_H = 36;
+            const DETAIL_H = 66 + maxRows * ROW_H + 20;
+            const FOOTER_H = 62;
             const H = PAD + HEADER_H + 22 + TRACK_SEC_H + 22 + DETAIL_H + FOOTER_H;
 
             const canvas = document.createElement('canvas');
-            canvas.width = W;
-            canvas.height = H;
+            canvas.width = W * SCALE;
+            canvas.height = H * SCALE;
             const ctx = canvas.getContext('2d');
+            ctx.scale(SCALE, SCALE);
 
             // 1. 深色 SHD 戰術底圖 + 頂部橘色刻度條
             ctx.fillStyle = '#090C10';
@@ -1503,33 +1505,33 @@
                 const cx = PAD + cIdx * (colW + colGap);
                 _drawHudCard(ctx, cx, curY, colW, DETAIL_H);
 
-                ctx.font = `800 15px ${SANS}`;
+                ctx.font = `800 18px ${SANS}`;
                 ctx.fillStyle = '#FF6B00';
-                ctx.fillText(cDef.title, cx + 18, curY + 32);
+                ctx.fillText(cDef.title, cx + 20, curY + 36);
 
-                ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+                ctx.strokeStyle = 'rgba(255,255,255,0.14)';
                 ctx.lineWidth = 1;
                 ctx.beginPath();
-                ctx.moveTo(cx + 18, curY + 44);
-                ctx.lineTo(cx + colW - 18, curY + 44);
+                ctx.moveTo(cx + 20, curY + 50);
+                ctx.lineTo(cx + colW - 20, curY + 50);
                 ctx.stroke();
 
                 cDef.rows.forEach(([k, v], rIdx) => {
-                    const ry = curY + 68 + rIdx * ROW_H;
-                    ctx.font = `500 13px ${SANS}`;
+                    const ry = curY + 78 + rIdx * ROW_H;
+                    ctx.font = `500 15px ${SANS}`;
                     ctx.fillStyle = '#94A3B8';
-                    ctx.fillText(String(k), cx + 18, ry);
+                    ctx.fillText(String(k), cx + 20, ry);
 
-                    ctx.font = `700 13px ${MONO}`;
-                    ctx.fillStyle = '#F1F5F9';
+                    ctx.font = `700 15px ${MONO}`;
+                    ctx.fillStyle = '#F8FAFC';
                     const vw = ctx.measureText(String(v)).width;
-                    ctx.fillText(String(v), cx + colW - vw - 18, ry);
+                    ctx.fillText(String(v), cx + colW - vw - 20, ry);
 
                     if (rIdx < cDef.rows.length - 1) {
-                        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+                        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
                         ctx.beginPath();
-                        ctx.moveTo(cx + 18, ry + 8);
-                        ctx.lineTo(cx + colW - 18, ry + 8);
+                        ctx.moveTo(cx + 20, ry + 11);
+                        ctx.lineTo(cx + colW - 20, ry + 11);
                         ctx.stroke();
                     }
                 });
@@ -1576,9 +1578,9 @@
             setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
 
             if (copied) {
-                showToast('已複製戰報圖片至剪貼簿（可直接 Ctrl+V 貼上 Discord），並同步下載 PNG！', 'success');
+                showToast('已複製 2 倍高清戰報圖片至剪貼簿（可直接 Ctrl+V 貼上 Discord），並同步下載 PNG！', 'success');
             } else {
-                showToast('已自動下載 1200px 戰報 PNG 圖片（可直接上傳至 Discord）！', 'success');
+                showToast('已自動下載 2 倍高清戰報 PNG 圖片（2560px，可直接上傳至 Discord）！', 'success');
             }
         } catch (err) {
             showToast('生成戰報圖片失敗: ' + (err.message || err), 'error');
