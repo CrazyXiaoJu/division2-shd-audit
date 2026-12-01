@@ -28,11 +28,11 @@ def test_playstyle_tag_detection_and_zero_score_impact():
     )
     tags_ox = detect_playstyle_tags(ox_player)
     assert len(tags_ox) == 1
-    assert tags_ox[0]["label"] == "⚡ 電工（海馬悖論氧化劑／塔防流）"
+    assert tags_ox[0]["label"] == "⚡ 技能電工"
     assert tags_ox[0]["color"] == "cyan"
     assert AnalysisEngine.analyze(ox_player).scoring.total_score == 0.0
 
-    # 2. Skill Kills / NPC Kills >= 25%
+    # 2. Skill Kills / NPC Kills >= 15%
     turret_player = PlayerStats(
         username="TurretPlayer",
         profile_id="tur-001",
@@ -44,7 +44,7 @@ def test_playstyle_tag_detection_and_zero_score_impact():
     )
     tags_tur = detect_playstyle_tags(turret_player)
     assert len(tags_tur) == 1
-    assert tags_tur[0]["label"] == "⚡ 電工（海馬悖論氧化劑／塔防流）"
+    assert tags_tur[0]["label"] == "⚡ 技能電工"
 
     # 3. 一般槍械玩家不觸發
     normal_gun = PlayerStats(
@@ -238,6 +238,6 @@ def test_bot_player_endpoint_includes_playstyle_and_pr_backwards_compatible(monk
         assert d["risk"]["risk_level"] == "CLEAN"
         # 新增欄位正確出現
         assert len(d["playstyle_tags"]) == 1
-        assert d["playstyle_tags"][0]["label"] == "⚡ 電工（海馬悖論氧化劑／塔防流）"
+        assert d["playstyle_tags"][0]["label"] == "⚡ 技能電工"
         assert "population_pr" in d
         assert len(d["population_pr"]["metrics"]) == 4

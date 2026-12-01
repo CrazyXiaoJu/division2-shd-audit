@@ -57,7 +57,7 @@ def detect_playstyle_tags(
 
     tags: List[Dict[str, str]] = []
 
-    # 1. 電工（海馬悖論氧化劑／塔防流）
+    # 1. 技能電工
     high_hit_low_hs = (
         float(player.hits_per_hour) >= 20000.0
         and float(player.real_hs_hit_rate) < 5.0
@@ -66,7 +66,7 @@ def detect_playstyle_tags(
     if high_hit_low_hs or high_skill_ratio:
         tags.append({
             "code": "SKILL_BUILD_OXIDIZER",
-            "label": "⚡ 電工（海馬悖論氧化劑／塔防流）",
+            "label": "⚡ 技能電工",
             "description": (
                 f"每小時命中 {player.hits_per_hour:,.0f} / 技能擊殺佔比 {skill_ratio * 100:.1f}%，"
                 "高頻命中／技能跳字屬正常流派特徵，不列入作弊扣分"
@@ -74,7 +74,7 @@ def detect_playstyle_tags(
             "color": "cyan",
         })
 
-    # 2. 異常狀態師（日蝕／火法流）
+    # 2. 異常狀態師
     status_kills = (
         max(0, int(player.burn_kills or 0))
         + max(0, int(player.bleed_kills or 0))
@@ -84,12 +84,12 @@ def detect_playstyle_tags(
     if npc_kills > 0 and status_ratio >= 0.06:
         tags.append({
             "code": "STATUS_EFFECT_ECLIPSE",
-            "label": "🔥 異常狀態師（日蝕／火法流）",
-            "description": f"燃燒＋流血＋電擊擊殺佔總 NPC 擊殺 {status_ratio * 100:.1f}%（≥ 6%），典型日蝕／異常狀態流派",
+            "label": "🔥 異常狀態師",
+            "description": f"燃燒＋流血＋電擊擊殺佔總 NPC 擊殺 {status_ratio * 100:.1f}%（≥ 6%），典型異常狀態流派",
             "color": "sky",
         })
 
-    # 3. 獵頭狙擊手（決心／獵頭流）— 僅限 CLEAN 玩家
+    # 3. 獵頭狙擊手 — 僅限 CLEAN 玩家
     hsk_ratio = (float(player.headshot_kills or 0) / float(npc_kills)) if npc_kills > 0 else 0.0
     is_headhunter = is_clean and (
         (npc_kills > 0 and hsk_ratio >= 0.18)
@@ -98,7 +98,7 @@ def detect_playstyle_tags(
     if is_headhunter:
         tags.append({
             "code": "HEADHUNTER_SNIPER",
-            "label": "🎯 獵頭狙擊手（決心／獵頭流）",
+            "label": "🎯 獵頭狙擊手",
             "description": (
                 f"正常評級下爆頭擊殺佔比 {hsk_ratio * 100:.1f}% / 真實爆頭率 {player.real_hs_hit_rate:.1f}%"
                 f"（時均 {player.headshots_per_hour:.0f}/h），精準狙擊流派"
@@ -106,7 +106,7 @@ def detect_playstyle_tags(
             "color": "indigo",
         })
 
-    # 4. 全火突襲手（高暴擊輸出流）— 僅限 CLEAN 玩家
+    # 4. 全火輸出手 — 僅限 CLEAN 玩家
     if (
         is_clean
         and float(player.critical_hit_rate) >= 30.0
@@ -115,7 +115,7 @@ def detect_playstyle_tags(
     ):
         tags.append({
             "code": "ALL_RED_STRIKER",
-            "label": "💥 全火突襲手（高暴擊輸出流）",
+            "label": "💥 全火輸出手",
             "description": (
                 f"暴擊率 {player.critical_hit_rate:.1f}%、技能擊殺 {skill_ratio * 100:.1f}%、"
                 f"時均 NPC 擊殺 {player.kills_per_hour:.0f}/h，高火力純槍輸出流"
