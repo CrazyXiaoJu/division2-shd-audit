@@ -279,71 +279,71 @@
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased">
-    <!-- 頂部 SHD 戰術導覽列（桌面單列 / 手機漢堡折疊） -->
+    <!-- 頂部 SHD 戰術導覽列（桌面等比例放大單列 / 手機漢堡精簡折疊） -->
     <nav class="border-b border-white/10 bg-[#090C10]/95 backdrop-blur sticky top-0 z-50">
-        <div class="max-w-[1280px] mx-auto px-2.5 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16 gap-1.5 sm:gap-3">
+        <div class="max-w-[1400px] mx-auto px-2.5 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 md:h-20 gap-1.5 sm:gap-3 lg:gap-5">
                 <!-- 左側品牌（透明底 SHD 鳳凰徽章） -->
-                <a href="/" class="flex items-center space-x-2 sm:space-x-2.5 flex-shrink-0 group">
-                    <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="w-8 h-8 sm:w-10 sm:h-10 object-contain flex-shrink-0">
+                <a href="/" class="flex items-center space-x-2 sm:space-x-3 flex-shrink-0 group">
+                    <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="w-8 h-8 sm:w-10 sm:h-10 md:w-11 md:h-11 object-contain flex-shrink-0">
                     <div class="leading-tight whitespace-nowrap">
-                        <span class="text-base sm:text-lg font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
-                        <span class="hidden sm:block text-xs text-slate-400 font-mono tracking-widest uppercase">全境封鎖 2 戰績稽核</span>
+                        <span class="text-base sm:text-lg md:text-2xl font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
+                        <span class="hidden sm:block text-xs md:text-[13px] font-semibold text-slate-400 font-mono tracking-widest uppercase">全境封鎖 2 戰績稽核</span>
                     </div>
                 </a>
 
-                <!-- 中央導覽連結（桌面版單列對齊） -->
-                <div class="hidden md:flex items-center space-x-1.5 text-sm font-semibold">
-                    <a href="/" class="px-3.5 py-2 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-crosshairs text-xs"></i>
+                <!-- 中央導覽連結（桌面版放大一號單列對齊） -->
+                <div class="hidden md:flex items-center space-x-1.5 lg:space-x-2 text-[15px] lg:text-base font-bold">
+                    <a href="/" class="px-3.5 lg:px-4 py-2.5 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-crosshairs text-sm lg:text-[15px]"></i>
                         <span>單人稽核</span>
                     </a>
-                    <a href="/batch" class="px-3.5 py-2 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'batch' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-list-check text-xs"></i>
+                    <a href="/batch" class="px-3.5 lg:px-4 py-2.5 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'batch' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-list-check text-sm lg:text-[15px]"></i>
                         <span>批次掃描</span>
                     </a>
-                    <a href="/report" class="px-3.5 py-2 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'report' %}bg-red-500/15 text-red-400 border border-red-500/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-flag text-xs text-red-400"></i>
+                    <a href="/report" class="px-3.5 lg:px-4 py-2.5 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'report' %}bg-red-500/15 text-red-400 border border-red-500/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-flag text-sm lg:text-[15px] text-red-400"></i>
                         <span>舉報作弊者</span>
                     </a>
                     {% if not is_cloud or is_admin %}
-                    <a href="/auth" id="nav-auth-link" class="px-3.5 py-2 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'auth' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-key text-xs text-[#FF6B00]"></i>
+                    <a href="/auth" id="nav-auth-link" class="px-3.5 lg:px-4 py-2.5 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'auth' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-key text-sm lg:text-[15px] text-[#FF6B00]"></i>
                         <span>本機驗證</span>
                         <span id="nav-auth-dot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
                     </a>
                     {% endif %}
-                    <a href="/weights" class="px-3.5 py-2 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'weights' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-sliders text-xs"></i>
+                    <a href="/weights" class="px-3.5 lg:px-4 py-2.5 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'weights' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-sliders text-sm lg:text-[15px]"></i>
                         <span>判斷標準</span>
                     </a>
                 </div>
 
-                <!-- 右側狀態與管理員入口（全裝置常駐，窄螢幕簡化避免裁切） -->
-                <div class="flex items-center space-x-1.5 sm:space-x-2.5 flex-shrink-0">
+                <!-- 右側狀態與管理員入口（桌面版等高 44px；窄螢幕精簡防裁切） -->
+                <div class="flex items-center space-x-1.5 sm:space-x-2.5 lg:space-x-3 flex-shrink-0">
                     {% if is_cloud and not is_admin %}
-                    <div id="nav-auth-pill" class="h-9 sm:h-10 px-2 sm:px-3 rounded border border-white/10 bg-[#11161D] text-slate-400 text-xs sm:text-sm font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap">
+                    <div id="nav-auth-pill" class="h-9 sm:h-10 md:h-11 px-2 sm:px-3 md:px-4 rounded border border-white/10 bg-[#11161D] text-slate-400 text-xs sm:text-sm md:text-[15px] font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap">
                         <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
                         <span id="nav-auth-text">檢測中</span>
                     </div>
                     {% else %}
-                    <a href="/auth" id="nav-auth-pill" class="h-9 sm:h-10 px-2 sm:px-3 rounded border border-white/10 bg-[#11161D] text-slate-400 hover:border-white/25 text-xs sm:text-sm font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition">
+                    <a href="/auth" id="nav-auth-pill" class="h-9 sm:h-10 md:h-11 px-2 sm:px-3 md:px-4 rounded border border-white/10 bg-[#11161D] text-slate-400 hover:border-white/25 text-xs sm:text-sm md:text-[15px] font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition">
                         <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
                         <span id="nav-auth-text">檢測中</span>
                     </a>
                     {% endif %}
 
                     <a href="/admin/reports"
-                        class="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded border text-xs sm:text-sm font-bold transition flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
-                        <i class="fa-solid fa-user-shield text-xs"></i>
+                        class="h-9 sm:h-10 md:h-11 px-2.5 sm:px-3.5 md:px-4 rounded border text-xs sm:text-sm md:text-[15px] font-bold transition flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
+                        <i class="fa-solid fa-user-shield text-xs md:text-sm"></i>
                         <span class="sm:hidden">後台</span>
                         <span class="hidden sm:inline">{{ '管理員後台' if is_admin_logged_in else '管理員入口' }}</span>
                     </a>
 
-                    <!-- 桌面版深色／淺色模式切換鈕（置於導覽列最右側，與運作中／管理員後台等高 40px） -->
+                    <!-- 桌面版深色／淺色模式切換鈕（置於導覽列最右側，與運作中／管理員後台等高 44px） -->
                     <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" title="切換為淺色模式" aria-label="切換深色／淺色模式"
-                        class="hidden md:inline-flex w-10 h-10 rounded border border-white/15 bg-[#11161D] hover:border-[#FF6B00] text-slate-200 hover:text-[#FF6B00] items-center justify-center transition cursor-pointer flex-shrink-0">
-                        <i id="theme-toggle-icon" class="fa-solid fa-sun text-[#FF6B00] text-base"></i>
+                        class="hidden md:inline-flex w-11 h-11 rounded border border-white/15 bg-[#11161D] hover:border-[#FF6B00] text-slate-200 hover:text-[#FF6B00] items-center justify-center transition cursor-pointer flex-shrink-0">
+                        <i id="theme-toggle-icon" class="fa-solid fa-sun text-[#FF6B00] text-lg"></i>
                     </button>
 
                     <!-- 手機版漢堡選單按鈕 (< 768px) -->
@@ -455,7 +455,7 @@
                 btn.title = nextTip;
                 btn.setAttribute('aria-label', nextTip);
             }
-            if (icon) icon.className = isLight ? 'fa-solid fa-moon text-[#FF6B00] text-base' : 'fa-solid fa-sun text-[#FF6B00] text-base';
+            if (icon) icon.className = isLight ? 'fa-solid fa-moon text-[#FF6B00] text-lg' : 'fa-solid fa-sun text-[#FF6B00] text-lg';
             if (mIcon) mIcon.className = isLight ? 'fa-solid fa-moon w-5 text-center text-[#FF6B00]' : 'fa-solid fa-sun w-5 text-center text-[#FF6B00]';
             if (mLabel) mLabel.textContent = nextTip;
         }
