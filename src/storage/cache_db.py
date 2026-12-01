@@ -553,24 +553,32 @@ class CacheDB:
             return None
 
         latest = parsed[0]
-        # 優先挑選 7–30 天內且 delta_playtime >= 1.0h 的最遠基準點；若無則挑最近一筆 delta_playtime >= 1.0h 的歷史快照
+        # 優先挑選 7–30 天內且 delta_playtime >= 2.0h 的最遠基準點；
+        # 其次挑選 7–30 天內且 delta_playtime >= 0.1h 的最遠基準點；
+        # 若無則依序找最近一筆 delta_playtime >= 2.0h 或 >= 0.1h 的歷史快照。
         baseline = None
-        for cand in parsed[1:]:
-            days_diff = (latest["dt"] - cand["dt"]).total_seconds() / 86400.0
-            delta_pt = latest["pt"] - cand["pt"]
-            if 7.0 <= days_diff <= 30.0 and delta_pt >= 1.0:
-                baseline = cand  # 持續往更早找，落在 7–30 天內最遠者
-        if baseline is None:
+        for min_pt in (2.0, 0.1):
             for cand in parsed[1:]:
-                if (latest["pt"] - cand["pt"]) >= 1.0:
-                    baseline = cand
+                days_diff = (latest["dt"] - cand["dt"]).total_seconds() / 86400.0
+                delta_pt_cand = latest["pt"] - cand["pt"]
+                if 7.0 <= days_diff <= 30.0 and delta_pt_cand >= min_pt:
+                    baseline = cand  # 持續往更早找，落在 7–30 天內最遠者
+            if baseline is not None:
+                break
+        if baseline is None:
+            for min_pt in (2.0, 0.1):
+                for cand in parsed[1:]:
+                    if (latest["pt"] - cand["pt"]) >= min_pt:
+                        baseline = cand
+                        break
+                if baseline is not None:
                     break
 
         if baseline is None:
             return None
 
         delta_pt = round(latest["pt"] - baseline["pt"], 2)
-        if delta_pt < 1.0:
+        if delta_pt < 0.1:
             return None
 
         delta_hs = max(0, latest["hs"] - baseline["hs"])
@@ -588,10 +596,17 @@ class CacheDB:
             if current_player is not None
             else (latest["hs"] / latest["pt"] if latest["pt"] > 0 else 0.0)
         )
-        is_recent_spike = (hs_ph >= 1000.0) and (lifetime_hs_ph < 1000.0)
+        # 最小時間門檻保護：區間新增時數必須 >= 2.0 小時才允許觸發近期暴衝警示
+        is_short_interval = delta_pt < 2.0
+        is_recent_spike = (not is_short_interval) and (hs_ph >= 1000.0) and (lifetime_hs_ph < 1000.0)
         spike_warning = (
             f"[近期暴衝警示] 該特工全生涯平均看似正常，但近期區間時均爆頭飆升至 {hs_ph:,.1f} 次/小時，疑似老號近期開掛或找代刷"
             if is_recent_spike
+            else ""
+        )
+        short_interval_note = (
+            "區間新增時數未滿 2 小時，短期波動較大僅供參考"
+            if is_short_interval
             else ""
         )
 
@@ -610,6 +625,8 @@ class CacheDB:
             "delta_open_world_xp_per_hour": ow_xp_ph,
             "delta_clan_xp_per_hour": clan_xp_ph,
             "lifetime_headshots_per_hour": round(lifetime_hs_ph, 1),
+            "is_short_interval": is_short_interval,
+            "short_interval_note": short_interval_note,
             "is_recent_spike": is_recent_spike,
             "spike_warning": spike_warning,
         }
