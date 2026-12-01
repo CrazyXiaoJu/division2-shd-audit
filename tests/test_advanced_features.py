@@ -190,3 +190,51 @@ async def test_snapshot_delta_short_interval_suppresses_spike_warning(tmp_path):
     assert delta["is_recent_spike"] is False
     assert delta["spike_warning"] == ""
     assert delta["short_interval_note"] == "區間新增時數未滿 2 小時，短期波動較大僅供參考"
+
+
+@pytest.mark.asyncio
+async def test_cross_platform_space_ids_and_cache_isolation(tmp_path):
+    """驗證 PC/PSN/XBL spaceId 對應、跨平台同名快取隔離，以及 0 時數不寫入快照與 PR 母體"""
+    from src.providers.ubi_config import get_space_id_for_platform
+    from src.core.benchmarks import PopulationBenchmarkCache
+
+    assert get_space_id_for_platform("uplay") == "60859c37-949d-49e2-8fc8-6d8dc40f1a9e"
+    assert get_space_id_for_platform("psn") == "8aecdffb-6372-48b6-a684-8085a288069f"
+    assert get_space_id_for_platform("xbl") == "902e9524-f2bb-4039-8dc5-a36f7d261987"
+
+    db = CacheDB(db_path=str(tmp_path / "cross_plat.db"))
+    await db.init_db()
+
+    p_pc = PlayerStats(
+        username="CrossAgent",
+        profile_id="pc-uuid-0001",
+        platform=Platform.UPLAY,
+        total_playtime_hours=0.0,
+        npc_kills=0,
+        weapon_hits=0,
+    )
+    p_psn = PlayerStats(
+        username="CrossAgent",
+        profile_id="psn-uuid-0002",
+        platform=Platform.PSN,
+        total_playtime_hours=250.0,
+        npc_kills=30000,
+        weapon_hits=500000,
+        headshot_hits=40000,
+    )
+    await db.set_cached_player(p_pc)
+    await db.set_cached_player(p_psn)
+
+    # 同名玩家在 uplay 與 psn 快取互不覆蓋
+    cached_pc = await db.get_cached_player("CrossAgent", Platform.UPLAY)
+    cached_psn = await db.get_cached_player("CrossAgent", Platform.PSN)
+    assert cached_pc is not None and cached_pc[0].profile_id == "pc-uuid-0001"
+    assert cached_pc[0].total_playtime_hours == 0.0
+    assert cached_psn is not None and cached_psn[0].profile_id == "psn-uuid-0002"
+    assert cached_psn[0].total_playtime_hours == 250.0
+
+    # 0 時數帳號不寫入 player_snapshots，且不納入正常玩家母體 PR 統計
+    assert len(await db.get_recent_snapshots("pc-uuid-0001")) == 0
+    assert len(await db.get_recent_snapshots("psn-uuid-0002")) == 1
+    pop = await PopulationBenchmarkCache().get_population_stats(db, force=True)
+    assert pop["sample_size"] == 1

@@ -877,6 +877,20 @@ async def _execute_single_audit(
         except Exception:
             report_data["snapshot_delta"] = None
         report_data["playstyle_tags"] = detect_playstyle_tags(player_stats)
+        raw_dict = player_stats.raw_data if isinstance(player_stats.raw_data, dict) else {}
+        if (
+            float(player_stats.total_playtime_hours or 0.0) <= 0.0
+            and int(player_stats.npc_kills or 0) == 0
+            and int(player_stats.weapon_hits or 0) == 0
+        ):
+            linked_others = raw_dict.get("_linked_other_platforms") or []
+            report_data["platform_hint"] = {
+                "no_stats": True,
+                "message": "此平台尚無遊玩紀錄，請確認是否選錯平台（PC / PlayStation / Xbox）",
+                "linked_platforms": linked_others,
+            }
+        else:
+            report_data["platform_hint"] = None
         try:
             report_data["population_pr"] = await get_population_benchmark_cache().evaluate_player_pr(
                 client.cache_db, player_stats

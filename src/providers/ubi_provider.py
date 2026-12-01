@@ -8,7 +8,7 @@ import base64
 import json
 import logging
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import weakref
 
 import aiosqlite
@@ -34,6 +34,7 @@ from src.providers.ubi_config import (
     UBI_SPACES_STATS_URL,
     UBI_STATSCARD_URL,
     get_service_account_config,
+    get_space_id_for_platform,
 )
 from src.storage.cache_db import CacheDB
 
@@ -519,13 +520,14 @@ class UbiServicesProvider(StatsProvider):
         # 3. 獲取有效 Session，若遇 401 Ticket Expired：本機模式自動續期重試；雲端模式絕不自動登入
         ticket, session_id, app_id = await self.get_valid_session()
 
+        user_id = ""
         for attempt in range(2):
             try:
-                profile_id, official_username = await self._fetch_profile(
+                profile_id, official_username, user_id = await self._fetch_profile(
                     username, platform, ticket, session_id, app_id=app_id
                 )
                 stats_dict, raw_payload = await self._fetch_stats_data(
-                    profile_id, ticket, session_id, app_id=app_id
+                    profile_id, ticket, session_id, platform=platform, app_id=app_id
                 )
                 break
             except TicketExpiredError:
@@ -563,6 +565,27 @@ class UbiServicesProvider(StatsProvider):
             raw_data=raw_payload if debug_raw else None,
         )
 
+        # 6b. 若此平台總遊玩時間為 0 且無任何戰績，檢查同 userId 是否於其他平台有帳號，附上友善提示資訊
+        if (
+            player_stats.total_playtime_hours <= 0.0
+            and player_stats.npc_kills == 0
+            and player_stats.weapon_hits == 0
+        ):
+            linked_others: List[Dict[str, str]] = []
+            if user_id:
+                linked_others = await self._fetch_linked_other_platforms(
+                    user_id=user_id,
+                    current_platform=platform,
+                    ticket=ticket,
+                    session_id=session_id,
+                    app_id=app_id,
+                )
+            if player_stats.raw_data is None:
+                player_stats.raw_data = {}
+            if isinstance(player_stats.raw_data, dict):
+                player_stats.raw_data["_no_stats_on_platform"] = True
+                player_stats.raw_data["_linked_other_platforms"] = linked_others
+
         # 7. 寫入快取與更名歷史
         await self.cache_db.set_cached_player(player_stats)
         return player_stats
@@ -574,8 +597,8 @@ class UbiServicesProvider(StatsProvider):
         ticket: str,
         session_id: str,
         app_id: Optional[str] = None,
-    ) -> Tuple[str, str]:
-        """向 /v3/profiles 查詢使用者的 profileId 與平台正式名稱（具備 AppId 自動容錯與重試）"""
+    ) -> Tuple[str, str, str]:
+        """向 /v3/profiles 查詢使用者的 profileId、平台正式名稱與 userId（具備 AppId 自動容錯與重試）"""
         await self._throttle()
         current_app_id = app_id or self.app_id or "f35adcb5-1911-440c-b1c9-48fdc1701c68"
         headers = {
@@ -626,31 +649,77 @@ class UbiServicesProvider(StatsProvider):
         profile = profiles[0]
         profile_id = profile["profileId"]
         official_name = profile.get("nameOnPlatform", username)
-        return profile_id, official_name
+        user_id = str(profile.get("userId") or "")
+        return profile_id, official_name, user_id
+
+    async def _fetch_linked_other_platforms(
+        self,
+        user_id: str,
+        current_platform: Platform,
+        ticket: str,
+        session_id: str,
+        app_id: Optional[str] = None,
+    ) -> List[Dict[str, str]]:
+        """查詢同一 Ubisoft userId 底下關聯的其他遊戲平台（uplay / psn / xbl），供 0 時數誤選平台提示使用"""
+        if not user_id:
+            return []
+        try:
+            await self._throttle()
+            current_app_id = app_id or self.app_id or "f35adcb5-1911-440c-b1c9-48fdc1701c68"
+            headers = {
+                "Content-Type": "application/json",
+                "Ubi-AppId": current_app_id,
+                "Ubi-SessionId": session_id,
+                "Authorization": f"Ubi_v1 t={ticket}",
+                "User-Agent": DEFAULT_USER_AGENT,
+            }
+            resp = await self.client.get(UBI_PROFILES_URL, headers=headers, params={"userId": user_id})
+            if resp.status_code != 200:
+                return []
+            profiles = resp.json().get("profiles", [])
+            supported = {"uplay", "psn", "xbl"}
+            others: List[Dict[str, str]] = []
+            for prof in profiles:
+                pt = str(prof.get("platformType") or "").lower()
+                if pt in supported and pt != current_platform.value:
+                    name = str(prof.get("nameOnPlatform") or "").strip()
+                    if name:
+                        others.append({"platform": pt, "username": name})
+            return others
+        except Exception as exc:
+            logger.debug("查詢 userId=%s 其他關聯平台時發生例外: %s", user_id, exc)
+            return []
 
     async def _fetch_stats_data(
         self,
         profile_id: str,
         ticket: str,
         session_id: str,
+        platform: Platform = Platform.UPLAY,
         app_id: Optional[str] = None,
     ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-        """向 Ubisoft 統計端點查詢數據（具備端點自動容錯）"""
+        """向 Ubisoft 統計端點查詢數據（依平台自動切換官方 RETAIL spaceId 與標頭）"""
         await self._throttle()
         current_app_id = app_id or self.app_id or "f35adcb5-1911-440c-b1c9-48fdc1701c68"
+        plat_value = platform.value if isinstance(platform, Platform) else str(platform or "uplay").lower()
+        effective_space_id = (
+            self.space_id
+            if (plat_value == "uplay" and self.space_id and self.space_id != SPACE_ID)
+            else get_space_id_for_platform(plat_value)
+        )
         headers = {
             "Content-Type": "application/json",
             "Ubi-AppId": current_app_id,
             "Ubi-SessionId": session_id,
-            "Ubi-RequestedPlatformType": "uplay",
+            "Ubi-RequestedPlatformType": plat_value,
             "Ubi-LocaleCode": "en-US",
             "Authorization": f"Ubi_v1 t={ticket}",
             "User-Agent": DEFAULT_USER_AGENT,
         }
 
-        # 優先端點: 同時查詢 /stats (101項完整統計，含 headshotKills) 與 /statscard
-        stats_url = f"{UBI_BASE_URL}/v1/profiles/{profile_id}/stats?spaceId={self.space_id}"
-        statscard_url = f"{UBI_BASE_URL}/v1/profiles/{profile_id}/statscard?spaceId={self.space_id}"
+        # 優先端點: 同時查詢 /stats (101+項完整統計，含 headshotKills) 與 /statscard
+        stats_url = f"{UBI_BASE_URL}/v1/profiles/{profile_id}/stats?spaceId={effective_space_id}"
+        statscard_url = f"{UBI_BASE_URL}/v1/profiles/{profile_id}/statscard?spaceId={effective_space_id}"
 
         combined_raw: Dict[str, Any] = {}
         extracted_stats: Dict[str, Any] = {}
