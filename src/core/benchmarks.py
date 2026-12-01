@@ -153,42 +153,42 @@ def detect_playstyle_tags(
         })
 
     # --- 【四大派系擊殺成就】 ---
-    # 8. 黑色獠牙剋星
+    # 8. 黑色獠牙擊殺成就
     bt_kills = max(0, int(player.black_tusk_kills or 0))
     if bt_kills >= 10000:
         tags.append({
             "code": "FACTION_BLACK_TUSK",
-            "label": "🦅 黑色獠牙剋星",
+            "label": "🦅 潮汐鎮壓者",
             "description": f"黑色獠牙累積擊殺 {bt_kills:,} 次（≥ 10,000）",
             "color": "slate",
         })
 
-    # 9. 真實之子剋星
+    # 9. 真實之子擊殺成就
     ts_kills = max(0, int(player.true_sons_kills or 0))
     if ts_kills >= 10000:
         tags.append({
             "code": "FACTION_TRUE_SONS",
-            "label": "🛡️ 真實之子剋星",
+            "label": "🛡️ 國會光復者",
             "description": f"真實之子累積擊殺 {ts_kills:,} 次（≥ 10,000）",
             "color": "slate",
         })
 
-    # 10. 流亡者剋星
+    # 10. 流亡者擊殺成就
     oc_kills = max(0, int(player.outcasts_kills or 0))
     if oc_kills >= 10000:
         tags.append({
             "code": "FACTION_OUTCASTS",
-            "label": "☣️ 流亡者剋星",
+            "label": "☣️ 隔離區封鎖者",
             "description": f"流亡者累積擊殺 {oc_kills:,} 次（≥ 10,000）",
             "color": "slate",
         })
 
-    # 11. 鬣狗剋星
+    # 11. 鬣狗擊殺成就
     hy_kills = max(0, int(player.hyenas_kills or 0))
     if hy_kills >= 10000:
         tags.append({
             "code": "FACTION_HYENAS",
-            "label": "🐺 鬣狗剋星",
+            "label": "🐺 街頭清道夫",
             "description": f"鬣狗累積擊殺 {hy_kills:,} 次（≥ 10,000）",
             "color": "slate",
         })
