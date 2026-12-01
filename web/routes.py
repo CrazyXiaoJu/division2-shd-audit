@@ -572,24 +572,31 @@ class VerifiedRecordUpsertRequest(BaseModel):
 
 @router.get("/health")
 async def health_check():
-    """Oracle Cloud 24/7 健康檢查端點：回傳運行狀態、記憶體估算、憑證狀態與快取數量"""
+    """Oracle Cloud 24/7 健康檢查端點：回傳運行狀態、記憶體估算、多通道憑證狀態與快取數量（絕不暴露 IP 或機密）"""
     auth_mgr = get_browser_auth_manager()
     auth_status = auth_mgr.get_status()
     client = get_ubi_client()
     cached_count = await client.cache_db.get_cache_count()
+    channels = client.get_channels_health()
 
     cloud = is_cloud_mode()
-    cred_valid = bool(auth_status.get("is_authenticated"))
-    overall_status = "degraded" if (cloud and not cred_valid) else "ok"
+    any_ready = any(bool(ch.get("ready")) for ch in channels.values()) or bool(auth_status.get("is_authenticated"))
+    overall_status = "degraded" if (cloud and not any_ready) else "ok"
 
     return {
         "status": overall_status,
         "deploy_mode": get_deploy_mode(),
         "uptime_seconds": round(time.monotonic() - _PROCESS_START_MONOTONIC, 1),
         "memory_rss_mb": _get_memory_rss_mb(),
-        "credential_valid": cred_valid,
-        "credential_remaining_seconds": auth_status.get("remaining_seconds", 0),
-        "has_remember_me": bool(auth_status.get("has_remember_me", False)),
+        "credential_valid": any_ready,
+        "credential_remaining_seconds": max(
+            [int(auth_status.get("remaining_seconds", 0))]
+            + [int(ch.get("remaining_seconds", 0)) for ch in channels.values()]
+        ),
+        "has_remember_me": bool(auth_status.get("has_remember_me", False)) or any(
+            bool(ch.get("has_remember_me")) for ch in channels.values()
+        ),
+        "channels": channels,
         "cached_players": cached_count,
     }
 
@@ -601,7 +608,8 @@ async def health_check():
 def _base_page_context(request: Request, active_page: str) -> dict:
     """組裝所有 HTML 頁面的共同模板參數（含雲端雙模式與維護提示狀態）"""
     cloud = is_cloud_mode()
-    auth_status = get_browser_auth_manager().get_status()
+    client = get_ubi_client()
+    any_ready = client.is_any_channel_ready()
     is_admin = _is_admin_authorized(request)
     sess = _verify_session_token(request.cookies.get(SESSION_COOKIE_NAME, "").strip())
     return {
@@ -610,7 +618,7 @@ def _base_page_context(request: Request, active_page: str) -> dict:
         "deploy_mode": get_deploy_mode(),
         "is_admin": is_admin,
         "is_admin_logged_in": is_admin or (sess is not None),
-        "cloud_maintenance": cloud and not bool(auth_status.get("is_authenticated")),
+        "cloud_maintenance": cloud and not any_ready,
         "batch_max_ids": get_batch_max_ids_cloud() if cloud else 100,
         "public_base_url": get_public_base_url(),
     }

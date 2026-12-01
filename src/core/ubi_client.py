@@ -8,7 +8,9 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, List, Optional
+
+import httpx
 
 from src.config import is_cloud_mode
 from src.models import Platform, PlayerStats
@@ -25,10 +27,12 @@ from src.storage.cache_db import CacheDB
 
 logger = logging.getLogger("shd_audit.core.ubi_client")
 TOKEN_CACHE_FILE = Path("data/token_cache.json")
+DEFAULT_ACC2_SESSION_FILE = Path(__file__).resolve().parent.parent.parent / "data" / "local_session_acc2.json"
+CHANNEL_DEGRADED_ALERT_THRESHOLD = 2
 
 
 class UbisoftClient:
-    """Ubisoft Connect API 客戶端"""
+    """Ubisoft Connect API 客戶端（支援雙 IP 雙帳號憑證池：輪詢分流、短逾時與自動無縫 Failover）"""
 
     def __init__(
         self,
@@ -47,12 +51,84 @@ class UbisoftClient:
             self.use_mock = use_mock
 
         self._mock_provider = MockProvider()
+        # 通道 1 (acc_1_jp)：既有 Oracle 本機直連通道，完全維持原本行為與狀態檔
         self._ubi_provider = UbiServicesProvider(
             cache_db=self.cache_db,
+            channel_name="acc_1_jp",
+            proxy_url=None,
+            session_file=None,
+            use_sqlite_session=True,
+        )
+        self._ubi_provider_acc2: Optional[UbiServicesProvider] = self._init_acc2_provider()
+        self._providers: List[UbiServicesProvider] = [self._ubi_provider]
+        if self._ubi_provider_acc2 is not None:
+            self._providers.append(self._ubi_provider_acc2)
+        self._rr_index: int = 0
+        self._consecutive_failures: Dict[str, int] = {p.channel_name: 0 for p in self._providers}
+
+    def _init_acc2_provider(self) -> Optional[UbiServicesProvider]:
+        """初始化獨立的通道 2 (acc_2_tw)：強制走 SOCKS5 代理、獨立狀態檔與短逾時"""
+        enabled_flag = os.getenv("UBI_ACC2_ENABLED", "").strip().lower()
+        if enabled_flag in ("false", "0", "no"):
+            return None
+
+        proxy_url = os.getenv("UBI_ACC2_PROXY_URL", "").strip()
+        rm_env = os.getenv("UBI_ACC2_REMEMBER_ME_TICKET", "").strip()
+        session_path_env = os.getenv("UBI_ACC2_SESSION_PATH", "").strip()
+        session_path = Path(session_path_env) if session_path_env else DEFAULT_ACC2_SESSION_FILE
+
+        if not (proxy_url or rm_env or session_path.exists() or enabled_flag in ("true", "1", "yes")):
+            return None
+
+        try:
+            connect_timeout = float(os.getenv("UBI_ACC2_CONNECT_TIMEOUT", "2.5"))
+        except ValueError:
+            connect_timeout = 2.5
+        try:
+            read_timeout = float(os.getenv("UBI_ACC2_READ_TIMEOUT", "6.0"))
+        except ValueError:
+            read_timeout = 6.0
+
+        logger.info(
+            "已啟用雙通道憑證池：通道 2 [acc_2_tw] 獨立狀態檔就緒（proxy=%s, connect_timeout=%.1fs）",
+            "socks5_enabled" if proxy_url else "direct",
+            connect_timeout,
+        )
+        return UbiServicesProvider(
+            cache_db=self.cache_db,
+            channel_name="acc_2_tw",
+            proxy_url=proxy_url or None,
+            session_file=session_path,
+            use_sqlite_session=False,
+            connect_timeout=connect_timeout,
+            read_timeout=read_timeout,
+            env_remember_me_var="UBI_ACC2_REMEMBER_ME_TICKET",
         )
 
+    def get_channel_providers(self) -> List[UbiServicesProvider]:
+        """回傳所有已啟用之 Ubisoft 通道實例清單"""
+        return list(self._providers)
+
+    def get_channels_health(self) -> Dict[str, Dict[str, Any]]:
+        """回傳各通道之安全健康狀態（絕不暴露真實 IP、代理位址或機密字串）"""
+        result: Dict[str, Dict[str, Any]] = {}
+        for prov in self._providers:
+            st = prov.get_channel_status()
+            result[prov.channel_name] = {
+                "ready": bool(st["ready"]),
+                "remaining_seconds": int(st["remaining_seconds"]),
+                "has_remember_me": bool(st["has_remember_me"]),
+                "consecutive_failures": int(self._consecutive_failures.get(prov.channel_name, 0)),
+            }
+        return result
+
+    def is_any_channel_ready(self) -> bool:
+        """只要任一憑證通道仍有效就緒，網站即維持綠燈運作"""
+        health = self.get_channels_health()
+        return any(bool(v.get("ready")) for v in health.values())
+
     def _sync_token_file(self, ticket: str, session_id: str, expiration: str) -> None:
-        """同步儲存 token 至 data/token_cache.json 與 local_session.json"""
+        """同步儲存主通道 token 至 data/token_cache.json"""
         try:
             self.token_cache_path.parent.mkdir(parents=True, exist_ok=True)
             payload = {
@@ -74,8 +150,8 @@ class UbisoftClient:
         force_refresh: bool = False,
     ) -> PlayerStats:
         """
-        查詢玩家戰績
-        :param mode: 'auto' (測試案例優先使用內建資料), 'mock' (強制離線), 'live' (強制官方直連)
+        查詢玩家戰績（支援雙通道輪詢分流與無縫 Failover）
+        :param mode: 'auto' (預設), 'mock' (強制離線), 'live' (強制官方直連)
         :param force_refresh: True 時繞過快取直連 Ubisoft 拉取最新數據並覆寫快取
         """
         # 1. 僅於明確啟用 MOCK_MODE 環境變數或單元測試指定 use_mock/mode="mock" 時走離線模擬
@@ -87,29 +163,90 @@ class UbisoftClient:
                 debug_raw=debug_raw,
             )
 
-        # 2. 官方直連與 SQLite 快取查詢
-        try:
-            stats = await self._ubi_provider.get_player_stats(
-                username=username,
-                platform=platform,
-                debug_raw=debug_raw,
-                force_refresh=force_refresh,
-            )
+        # 2. 優先檢查共享 SQLite 快取（命中快取不消耗任何通道配額）
+        if not force_refresh:
+            cached_result = await self.cache_db.get_cached_player(username, platform)
+            if cached_result:
+                player_stats, updated_at = cached_result
+                logger.info("命中特工 [%s (%s)] 本地快取 (更新於: %s)", username, platform.value, updated_at.isoformat())
+                return player_stats
 
-            # 同步儲存至 token_cache.json
-            session_row = await self.cache_db.get_valid_ubi_session(buffer_minutes=0)
-            if session_row:
-                ticket, session_id, exp_dt = session_row
-                self._sync_token_file(ticket, session_id, exp_dt.isoformat())
+        # 3. 雙通道輪詢分流 + 異常立即無縫 Failover
+        providers = self.get_channel_providers()
+        start_idx = self._rr_index % len(providers)
+        self._rr_index = (self._rr_index + 1) % len(providers)
+        ordered_providers = providers[start_idx:] + providers[:start_idx]
 
-            return stats
-
-        except (CircuitBreakerError, UbisoftAuthError, CloudCredentialMaintenanceError) as err:
-            # 雲端模式憑證過期／未同步時，發送單次站長告警並優先嘗試提供歷史快取備援
-            if is_cloud_mode() and not isinstance(err, CircuitBreakerError):
+        last_error: Optional[Exception] = None
+        for idx, provider in enumerate(ordered_providers):
+            ch_name = provider.channel_name
+            try:
+                stats = await provider.get_player_stats(
+                    username=username,
+                    platform=platform,
+                    debug_raw=debug_raw,
+                    force_refresh=True,
+                )
+                self._consecutive_failures[ch_name] = 0
                 try:
                     from src.core.alerts import get_owner_alert_notifier
-                    await get_owner_alert_notifier().notify_credential_outage(str(err))
+                    get_owner_alert_notifier().reset_channel_degraded_state(ch_name)
+                except Exception:
+                    pass
+
+                # 僅主通道同步儲存至 token_cache.json
+                if ch_name == "acc_1_jp":
+                    session_row = await self.cache_db.get_valid_ubi_session(buffer_minutes=0)
+                    if session_row:
+                        ticket, session_id, exp_dt = session_row
+                        self._sync_token_file(ticket, session_id, exp_dt.isoformat())
+
+                return stats
+
+            except PlayerNotFoundError:
+                # 404 屬官方正常回應，不計入通道異常亦不切換備援
+                self._consecutive_failures[ch_name] = 0
+                raise
+
+            except (
+                CircuitBreakerError,
+                UbisoftAuthError,
+                CloudCredentialMaintenanceError,
+                UbisoftAPIError,
+                httpx.RequestError,
+            ) as err:
+                last_error = err
+                fail_cnt = self._consecutive_failures.get(ch_name, 0) + 1
+                self._consecutive_failures[ch_name] = fail_cnt
+                has_next = (idx + 1) < len(ordered_providers)
+                if has_next:
+                    next_ch = ordered_providers[idx + 1].channel_name
+                    logger.warning(
+                        "通道 [%s] 查詢失敗（連續 %d 次: %s），立即無縫切換至 [%s] 重試...",
+                        ch_name,
+                        fail_cnt,
+                        err,
+                        next_ch,
+                    )
+                if fail_cnt >= CHANNEL_DEGRADED_ALERT_THRESHOLD and len(ordered_providers) > 1:
+                    try:
+                        from src.core.alerts import get_owner_alert_notifier
+                        await get_owner_alert_notifier().notify_channel_degraded(
+                            channel_name=ch_name,
+                            consecutive_failures=fail_cnt,
+                            reason=str(err),
+                        )
+                    except Exception:
+                        pass
+                if has_next:
+                    continue
+
+        # 4. 所有通道皆失敗時：雲端模式發送站長告警並嘗試歷史快取備援
+        if isinstance(last_error, (CircuitBreakerError, UbisoftAuthError, CloudCredentialMaintenanceError)):
+            if is_cloud_mode() and not isinstance(last_error, CircuitBreakerError):
+                try:
+                    from src.core.alerts import get_owner_alert_notifier
+                    await get_owner_alert_notifier().notify_credential_outage(str(last_error))
                 except Exception:
                     pass
             if is_cloud_mode():
@@ -124,25 +261,35 @@ class UbisoftClient:
                         stale_stats.raw_data["_cached_at"] = stale_time.isoformat()
                     return stale_stats
 
-            if is_cloud_mode() and not isinstance(err, CircuitBreakerError):
+            if is_cloud_mode() and not isinstance(last_error, CircuitBreakerError):
                 raise CloudCredentialMaintenanceError(
                     "系統憑證維護中（目前僅提供歷史快取查詢，資料庫尚無此特工歷史紀錄）。"
-                ) from err
-            raise
+                ) from last_error
 
-    async def renew_via_remember_me(self):
-        """使用 rememberMeTicket 執行單次 rm_v1 滾動續票"""
+        assert last_error is not None
+        raise last_error
+
+    async def renew_via_remember_me(self, channel_name: Optional[str] = None):
+        """使用 rememberMeTicket 執行單次 rm_v1 滾動續票（預設主通道，亦可指定通道名稱）"""
+        if channel_name:
+            for prov in self._providers:
+                if prov.channel_name == channel_name:
+                    return await prov.renew_via_remember_me()
+            return None
         return await self._ubi_provider.renew_via_remember_me()
 
     async def reset_circuit_breaker(self) -> None:
-        """手動解除熔斷冷卻鎖定"""
-        await self.cache_db.clear_circuit_breaker("auth")
-        await self.cache_db.clear_circuit_breaker("query")
-        logger.info("已手動重設 auth 與 query 熔斷器。")
+        """手動解除所有通道熔斷冷卻鎖定"""
+        for prov in self._providers:
+            await self.cache_db.clear_circuit_breaker(prov._cb_auth_key)
+            await self.cache_db.clear_circuit_breaker(prov._cb_query_key)
+            self._consecutive_failures[prov.channel_name] = 0
+        logger.info("已手動重設所有通道 auth 與 query 熔斷器。")
 
     async def close(self) -> None:
-        """釋放連線資源"""
-        await self._ubi_provider.close()
+        """釋放所有通道連線資源"""
+        for prov in self._providers:
+            await prov.close()
 
 
 # 全域單例

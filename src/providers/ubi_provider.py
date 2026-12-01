@@ -7,7 +7,9 @@ import asyncio
 import base64
 import json
 import logging
+import os
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 import weakref
 
@@ -129,15 +131,54 @@ class UbiServicesProvider(StatsProvider):
         cache_db: Optional[CacheDB] = None,
         email: Optional[str] = None,
         password: Optional[str] = None,
+        channel_name: str = "acc_1_jp",
+        proxy_url: Optional[str] = None,
+        session_file: Optional[Path] = None,
+        use_sqlite_session: bool = True,
+        connect_timeout: float = 10.0,
+        read_timeout: float = 15.0,
+        env_remember_me_var: str = "UBI_REMEMBER_ME_TICKET",
     ):
         self.app_id = app_id
         self.space_id = space_id
         self.cache_db = cache_db or CacheDB()
         self._explicit_email = (email or "").strip()
         self._explicit_password = password or ""
+        self.channel_name = (channel_name or "acc_1_jp").strip()
+        self.proxy_url = (proxy_url or "").strip() or None
+        self._session_file: Optional[Path] = Path(session_file) if session_file else None
+        self.use_sqlite_session = bool(use_sqlite_session)
+        self.connect_timeout = float(connect_timeout)
+        self.read_timeout = float(read_timeout)
+        self.env_remember_me_var = (env_remember_me_var or "UBI_REMEMBER_ME_TICKET").strip()
+        self._cb_auth_key = "auth" if self.channel_name == "acc_1_jp" else f"auth:{self.channel_name}"
+        self._cb_query_key = "query" if self.channel_name == "acc_1_jp" else f"query:{self.channel_name}"
+        self._dedicated_auth_mgr = None
         self._http_client: Optional[httpx.AsyncClient] = None
         self._last_request_time: float = 0.0
         self._auth_lock: Optional[asyncio.Lock] = None
+
+    def _get_auth_manager(self):
+        """取得此通道專屬之 BrowserAuthManager（acc_1_jp 沿用全域單例；acc_2_tw 使用獨立狀態檔完全隔離）"""
+        from src.core.browser_auth import BrowserAuthManager, get_browser_auth_manager
+        if self._session_file is None:
+            return get_browser_auth_manager()
+        if self._dedicated_auth_mgr is None:
+            self._dedicated_auth_mgr = BrowserAuthManager(session_file=self._session_file)
+        return self._dedicated_auth_mgr
+
+    def get_channel_status(self) -> Dict[str, Any]:
+        """回傳此通道之安全健康狀態（絕不包含代理位址、IP 或憑證密鑰）"""
+        auth_mgr = self._get_auth_manager()
+        st = auth_mgr.get_status()
+        has_env_rm = bool(os.getenv(self.env_remember_me_var, "").strip())
+        return {
+            "channel": self.channel_name,
+            "ready": bool(st.get("is_authenticated")),
+            "remaining_seconds": int(st.get("remaining_seconds", 0)),
+            "has_remember_me": bool(st.get("has_remember_me")) or has_env_rm,
+            "uses_proxy": bool(self.proxy_url),
+        }
 
     def _get_auth_lock(self) -> asyncio.Lock:
         if self._auth_lock is None:
@@ -146,13 +187,22 @@ class UbiServicesProvider(StatsProvider):
 
     @property
     def client(self) -> httpx.AsyncClient:
-        """取得或建立 httpx.AsyncClient 實例（自訂 User-Agent）"""
+        """取得或建立 httpx.AsyncClient 實例（依通道設定 SOCKS5 代理與短逾時）"""
         if self._http_client is None or self._http_client.is_closed:
             headers = {
                 "User-Agent": DEFAULT_USER_AGENT,
                 "Accept": "application/json",
             }
-            self._http_client = httpx.AsyncClient(headers=headers, timeout=15.0)
+            timeout = httpx.Timeout(
+                connect=self.connect_timeout,
+                read=self.read_timeout,
+                write=self.connect_timeout,
+                pool=self.connect_timeout,
+            )
+            client_kwargs: Dict[str, Any] = {"headers": headers, "timeout": timeout}
+            if self.proxy_url:
+                client_kwargs["proxy"] = self.proxy_url
+            self._http_client = httpx.AsyncClient(**client_kwargs)
         return self._http_client
 
     async def _throttle(self) -> None:
@@ -161,14 +211,22 @@ class UbiServicesProvider(StatsProvider):
 
     def _get_effective_service_credentials(self) -> Tuple[str, str, str]:
         """取得服務小號憑證設定：(email, password, remember_me_ticket)"""
+        if self.channel_name != "acc_1_jp":
+            rm_ticket = ""
+            try:
+                rm_ticket = self._get_auth_manager().get_remember_me_ticket()
+            except Exception:
+                pass
+            if not rm_ticket:
+                rm_ticket = os.getenv(self.env_remember_me_var, "").strip()
+            return "", "", rm_ticket
         cfg = get_service_account_config()
         email = self._explicit_email or cfg.get("email", "")
         password = self._explicit_password or cfg.get("password", "")
         rm_ticket = cfg.get("remember_me_ticket", "")
         if not rm_ticket:
             try:
-                from src.core.browser_auth import get_browser_auth_manager
-                rm_ticket = get_browser_auth_manager().get_remember_me_ticket()
+                rm_ticket = self._get_auth_manager().get_remember_me_ticket()
             except Exception:
                 pass
         return email, password, rm_ticket
@@ -182,15 +240,16 @@ class UbiServicesProvider(StatsProvider):
         remember_me_ticket: str = "",
         app_id: str = UBI_AUTH_APP_ID,
     ) -> Tuple[str, str, str]:
-        """將新取得的官方 Session 持久化至 SQLite 與 local_session.json"""
+        """將新取得的官方 Session 持久化至此通道獨立狀態檔（acc_1_jp 同步寫入 SQLite）"""
         final_exp = expiration or (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
-        await self.cache_db.save_ubi_session(ticket, session_id or "service-session", final_exp)
+        if self.use_sqlite_session:
+            await self.cache_db.save_ubi_session(ticket, session_id or "service-session", final_exp)
         try:
-            from src.core.browser_auth import get_browser_auth_manager, parse_ticket_claims
+            from src.core.browser_auth import parse_ticket_claims
             claims = parse_ticket_claims(ticket)
             final_app_id = claims.get("aid") or app_id or self.app_id
             final_sid = session_id or claims.get("sid") or ""
-            get_browser_auth_manager().save_session(
+            self._get_auth_manager().save_session(
                 ticket=ticket,
                 session_id=final_sid,
                 expiration=final_exp,
@@ -201,12 +260,15 @@ class UbiServicesProvider(StatsProvider):
             self.app_id = final_app_id
             try:
                 from src.core.alerts import get_owner_alert_notifier
-                get_owner_alert_notifier().reset_credential_outage_state()
+                notifier = get_owner_alert_notifier()
+                notifier.reset_channel_degraded_state(self.channel_name)
+                if self.channel_name == "acc_1_jp":
+                    notifier.reset_credential_outage_state()
             except Exception:
                 pass
             return ticket, final_sid, final_app_id
         except Exception as e:
-            logger.debug("同步憑證至 BrowserAuthManager 失敗 (已存入 SQLite): %s", e)
+            logger.debug("[%s] 同步憑證至 BrowserAuthManager 失敗: %s", self.channel_name, e)
             self.app_id = app_id
             return ticket, session_id, app_id
 
@@ -217,12 +279,12 @@ class UbiServicesProvider(StatsProvider):
         ubi_app_id: Optional[str] = None,
     ) -> Optional[Tuple[str, str, str]]:
         """
-        向 POST /v3/profiles/sessions 請求新 Session（共用核心：內建 auth 熔斷保護與 2FA/風控偵測）
+        向 POST /v3/profiles/sessions 請求新 Session（共用核心：內建每通道獨立 auth 熔斷保護與 2FA/風控偵測）
         """
-        cb_auth = await self.cache_db.check_circuit_breaker("auth")
+        cb_auth = await self.cache_db.check_circuit_breaker(self._cb_auth_key)
         if cb_auth:
             rem_sec, reason = cb_auth
-            raise CircuitBreakerError("auth", rem_sec, reason)
+            raise CircuitBreakerError(self._cb_auth_key, rem_sec, reason)
 
         await self._throttle()
         effective_app_id = (ubi_app_id or "").strip() or UBI_AUTH_APP_ID
@@ -236,13 +298,13 @@ class UbiServicesProvider(StatsProvider):
         try:
             resp = await self.client.post(UBI_AUTH_URL, headers=headers, json={"rememberMe": True})
         except httpx.RequestError as exc:
-            raise UbisoftAuthError(f"連線至 Ubisoft 認證伺服器失敗: {exc}") from exc
+            raise UbisoftAuthError(f"[{self.channel_name}] 連線至 Ubisoft 認證伺服器失敗: {exc}") from exc
 
         if resp.status_code == 200:
             data = resp.json()
             if data.get("twoFactorAuthenticationTicket") and not data.get("ticket"):
                 reason = "空殼小號已開啟兩步驟驗證 (2FA)"
-                await self.cache_db.trip_circuit_breaker("auth", AUTH_CIRCUIT_TIMEOUT_MINUTES, reason)
+                await self.cache_db.trip_circuit_breaker(self._cb_auth_key, AUTH_CIRCUIT_TIMEOUT_MINUTES, reason)
                 raise UbisoftAuthError(
                     "空殼小號已開啟兩步驟驗證 (2FA)，無法無人值守登入！請先關閉該小號的 2FA，或改用【本機驗證 (/auth)】貼入長期 Token。"
                 )
@@ -256,7 +318,8 @@ class UbiServicesProvider(StatsProvider):
             profile_id = data.get("profileId", "")
             new_rm = (data.get("rememberMeTicket") or "").strip()
             logger.info(
-                "已成功透過 %s 取得最新 Ubisoft Session (Ubi-AppId=%s)！",
+                "[%s] 已成功透過 %s 取得最新 Ubisoft Session (Ubi-AppId=%s)！",
+                self.channel_name,
                 "RememberMe 續期" if is_remember_me else "服務空殼小號登入",
                 effective_app_id,
             )
@@ -270,36 +333,29 @@ class UbiServicesProvider(StatsProvider):
             )
 
         if resp.status_code == 429:
-            reason = "HTTP 429 - 認證端點請求頻率過高"
-            await self.cache_db.trip_circuit_breaker("auth", AUTH_CIRCUIT_TIMEOUT_MINUTES, reason)
-            raise CircuitBreakerError("auth", AUTH_CIRCUIT_TIMEOUT_MINUTES * 60, reason)
+            reason = f"[{self.channel_name}] HTTP 429 - 認證端點請求頻率過高"
+            await self.cache_db.trip_circuit_breaker(self._cb_auth_key, AUTH_CIRCUIT_TIMEOUT_MINUTES, reason)
+            raise CircuitBreakerError(self._cb_auth_key, AUTH_CIRCUIT_TIMEOUT_MINUTES * 60, reason)
 
-        # RememberMe 過期失效時清掉舊票，避免後續無限重試
+        # RememberMe 過期失效時僅清掉此通道的舊票，絕不影響另一通道
         if is_remember_me and resp.status_code in (401, 403):
             err_excerpt = (resp.text or "")[:160].replace("\n", " ")
             logger.warning(
-                "RememberMeTicket 已失效或被拒 (狀態碼 %s, Ubi-AppId=%s, 回應=%s)，已停止重試並清除舊票。",
+                "[%s] RememberMeTicket 已失效或被拒 (狀態碼 %s, Ubi-AppId=%s, 回應=%s)，已停止重試並清除舊票。",
+                self.channel_name,
                 resp.status_code,
                 effective_app_id,
                 err_excerpt,
             )
             try:
-                from src.core.browser_auth import get_browser_auth_manager
-                get_browser_auth_manager().clear_remember_me_ticket()
-            except Exception:
-                pass
-            try:
-                from src.core.alerts import get_owner_alert_notifier
-                await get_owner_alert_notifier().notify_credential_outage(
-                    f"rm_v1 續票遭拒 (HTTP {resp.status_code}, Ubi-AppId={effective_app_id}): {err_excerpt}"
-                )
+                self._get_auth_manager().clear_remember_me_ticket()
             except Exception:
                 pass
             return None
 
         # Basic auth 遭遇 401/403 時，立即觸發 auth 熔斷鎖定，嚴禁重複試錯導致帳號被鎖
-        reason = f"服務小號登入遭拒 (HTTP {resp.status_code})"
-        await self.cache_db.trip_circuit_breaker("auth", AUTH_CIRCUIT_TIMEOUT_MINUTES, reason)
+        reason = f"[{self.channel_name}] 服務小號登入遭拒 (HTTP {resp.status_code})"
+        await self.cache_db.trip_circuit_breaker(self._cb_auth_key, AUTH_CIRCUIT_TIMEOUT_MINUTES, reason)
         if resp.status_code == 401:
             raise UbisoftAuthError(
                 "空殼小號帳號或密碼錯誤 (HTTP 401)，已啟動 60 分鐘 auth 安全熔斷保護，請檢查 .env 或 /auth 設定。"
@@ -364,16 +420,16 @@ class UbiServicesProvider(StatsProvider):
         raise UbisoftAuthError("無法使用提供的空殼小號憑證完成授權，請檢查信箱、密碼或 RememberMeTicket 是否正確。")
 
     async def _invalidate_cached_session(self) -> None:
-        """清除已過期的短期 Ticket（保留 rememberMeTicket 供續期使用）"""
+        """清除已過期的短期 Ticket（保留 rememberMeTicket 供續期使用；僅操作此通道自身狀態）"""
+        if self.use_sqlite_session:
+            try:
+                async with aiosqlite.connect(self.cache_db.db_path) as db:
+                    await db.execute("DELETE FROM ubi_session")
+                    await db.commit()
+            except Exception:
+                pass
         try:
-            async with aiosqlite.connect(self.cache_db.db_path) as db:
-                await db.execute("DELETE FROM ubi_session")
-                await db.commit()
-        except Exception:
-            pass
-        try:
-            from src.core.browser_auth import get_browser_auth_manager
-            auth_mgr = get_browser_auth_manager()
+            auth_mgr = self._get_auth_manager()
             session = auth_mgr.get_session_data()
             if session and session.get("ticket"):
                 session["ticket"] = ""
@@ -387,11 +443,11 @@ class UbiServicesProvider(StatsProvider):
         """
         使用長效 rememberMeTicket (Authorization: rm_v1 t=...) 自主換發新 Ticket 與滾動 rememberMeTicket。
         - 單次呼叫最多向 Ubisoft 請求 1 次，絕不無限重試，避免觸發帳號風控鎖定。
-        - 支援雲端與本機雙模式；換票失敗則立即回傳 None 讓上層切入維護中。
+        - 支援每通道獨立狀態檔與 SOCKS5 代理；換票失敗則回傳 None。
         """
         async with self._get_auth_lock():
-            from src.core.browser_auth import get_browser_auth_manager, parse_ticket_claims
-            auth_mgr = get_browser_auth_manager()
+            from src.core.browser_auth import parse_ticket_claims
+            auth_mgr = self._get_auth_manager()
 
             # 雙重檢查：若其他併發協程剛完成續期（剩餘 >= 20 分鐘），直接沿用新票
             status = auth_mgr.get_status()
@@ -407,6 +463,8 @@ class UbiServicesProvider(StatsProvider):
 
             rm_ticket = auth_mgr.get_remember_me_ticket()
             if not rm_ticket:
+                rm_ticket = os.getenv(self.env_remember_me_var, "").strip()
+            if not rm_ticket:
                 return None
 
             session_data = auth_mgr.get_session_data() or {}
@@ -420,25 +478,25 @@ class UbiServicesProvider(StatsProvider):
                     is_remember_me=True,
                     ubi_app_id=rm_app_id,
                 )
-            except (CircuitBreakerError, UbisoftAuthError) as exc:
-                logger.warning("RememberMe 滾動續票失敗，立即停止重試並切入維護備援: %s", exc)
+            except (CircuitBreakerError, UbisoftAuthError, httpx.RequestError) as exc:
+                logger.warning("[%s] RememberMe 滾動續票失敗，立即停止重試: %s", self.channel_name, exc)
                 return None
 
     async def get_valid_session(self) -> Tuple[str, str, str]:
         """
-        獲取有效之 Ubi Session (ticket, session_id, app_id)
+        獲取此通道有效之 Ubi Session (ticket, session_id, app_id)
         - 若距離真實 expiration 不足 20 分鐘且存有 rememberMeTicket，主動觸發單次 rm_v1 滾動續票。
-        - 雲端模式支援 rm_v1 自主續票（失敗即切維護中，絕不嘗試 Basic 帳密登入或桌面端同步）。
+        - 雲端模式支援 rm_v1 自主續票（失敗即拋出 CloudCredentialMaintenanceError 交由上層 Failover）。
         """
-        # 1. 優先從 browser_auth_manager 取得
+        # 1. 優先從此通道專屬之 browser_auth_manager 取得
         try:
-            from src.core.browser_auth import get_browser_auth_manager, parse_ticket_claims
-            auth_mgr = get_browser_auth_manager()
+            from src.core.browser_auth import parse_ticket_claims
+            auth_mgr = self._get_auth_manager()
             status = auth_mgr.get_status()
             if status.get("is_authenticated"):
                 rem_sec = int(status.get("remaining_seconds", 0))
-                if rem_sec < 1200 and auth_mgr.get_remember_me_ticket():
-                    logger.info("Ticket 距離到期僅剩 %s 秒 (< 20 分鐘)，主動執行 rm_v1 滾動續票...", rem_sec)
+                if rem_sec < 1200 and (auth_mgr.get_remember_me_ticket() or os.getenv(self.env_remember_me_var, "").strip()):
+                    logger.info("[%s] Ticket 距離到期僅剩 %s 秒 (< 20 分鐘)，主動執行 rm_v1 滾動續票...", self.channel_name, rem_sec)
                     renewed = await self.renew_via_remember_me()
                     if renewed:
                         return renewed
@@ -451,46 +509,47 @@ class UbiServicesProvider(StatsProvider):
                     self.app_id = final_app_id
                     return ticket, final_sid, final_app_id
         except Exception as e:
-            logger.debug("讀取本機瀏覽器憑證時發生輕微例外: %s", e)
+            logger.debug("[%s] 讀取憑證狀態檔時發生輕微例外: %s", self.channel_name, e)
 
-        # 2. 嘗試從 SQLite 快取讀取有效 Session（過期前 2 分鐘以內視為過期）
-        cached_session = await self.cache_db.get_valid_ubi_session(buffer_minutes=2)
-        if cached_session:
-            ticket, session_id, exp_dt = cached_session
-            rem_sec = int((exp_dt - datetime.now(timezone.utc)).total_seconds())
-            if rem_sec < 1200:
-                renewed = await self.renew_via_remember_me()
-                if renewed:
-                    return renewed
-            from src.core.browser_auth import parse_ticket_claims
-            claims = parse_ticket_claims(ticket)
-            final_app_id = claims.get("aid") or self.app_id
-            final_sid = session_id or claims.get("sid") or ""
-            self.app_id = final_app_id
-            try:
-                from src.core.alerts import get_owner_alert_notifier
-                get_owner_alert_notifier().reset_credential_outage_state()
-            except Exception:
-                pass
-            return ticket, final_sid, final_app_id
+        # 2. 僅 acc_1_jp 嘗試從 SQLite 快取讀取有效 Session（acc_2_tw 完全獨立，絕不共用）
+        if self.use_sqlite_session:
+            cached_session = await self.cache_db.get_valid_ubi_session(buffer_minutes=2)
+            if cached_session:
+                ticket, session_id, exp_dt = cached_session
+                rem_sec = int((exp_dt - datetime.now(timezone.utc)).total_seconds())
+                if rem_sec < 1200:
+                    renewed = await self.renew_via_remember_me()
+                    if renewed:
+                        return renewed
+                from src.core.browser_auth import parse_ticket_claims
+                claims = parse_ticket_claims(ticket)
+                final_app_id = claims.get("aid") or self.app_id
+                final_sid = session_id or claims.get("sid") or ""
+                self.app_id = final_app_id
+                try:
+                    from src.core.alerts import get_owner_alert_notifier
+                    get_owner_alert_notifier().reset_credential_outage_state()
+                except Exception:
+                    pass
+                return ticket, final_sid, final_app_id
 
-        # 3. 雲端公開模式 (DEPLOY_MODE=cloud)：僅允許單次 rm_v1 滾動續票，失敗立即切維護中
+        # 3. 雲端公開模式 (DEPLOY_MODE=cloud)：僅允許單次 rm_v1 滾動續票，失敗立即切維護／Failover
         if is_cloud_mode():
             renewed = await self.renew_via_remember_me()
             if renewed:
                 return renewed
             raise CloudCredentialMaintenanceError(
-                "系統憑證維護中（目前僅提供歷史快取查詢），請管理員從本機同步最新憑證。"
+                f"[{self.channel_name}] 通道憑證維護中，請稍候或切換備援通道。"
             )
 
-        # 4. 本機模式：嘗試方案 C 自動取票（RememberMe 續期 / 空殼小號登入 / 桌面端快取同步）
-        acquired = await self._acquire_session_automatically(allow_launcher_sync=True)
+        # 4. 本機模式：嘗試方案 C 自動取票
+        acquired = await self._acquire_session_automatically(allow_launcher_sync=(self.channel_name == "acc_1_jp"))
         if acquired:
             return acquired
 
         # 5. 全部不可用時才提示前往 /auth
         raise UbisoftAuthError(
-            "本機尚未設定服務小號或官方憑證已過期！請前往【本機驗證 (/auth)】設定空殼服務小號或完成登入授權。"
+            f"[{self.channel_name}] 本機尚未設定服務小號或官方憑證已過期！請前往【本機驗證 (/auth)】完成登入授權。"
         )
 
     async def get_player_stats(
@@ -511,11 +570,11 @@ class UbiServicesProvider(StatsProvider):
                 logger.info("命中特工 [%s (%s)] 本地快取 (更新於: %s)", username, platform.value, updated_at.isoformat())
                 return player_stats
 
-        # 2. 檢查查詢端點熔斷狀態
-        cb_status = await self.cache_db.check_circuit_breaker("query")
+        # 2. 檢查此通道查詢端點熔斷狀態
+        cb_status = await self.cache_db.check_circuit_breaker(self._cb_query_key)
         if cb_status:
             rem_sec, reason = cb_status
-            raise CircuitBreakerError("query", rem_sec, reason)
+            raise CircuitBreakerError(self._cb_query_key, rem_sec, reason)
 
         # 3. 獲取有效 Session，若遇 401 Ticket Expired：本機模式自動續期重試；雲端模式絕不自動登入
         ticket, session_id, app_id = await self.get_valid_session()
@@ -634,9 +693,9 @@ class UbiServicesProvider(StatsProvider):
             raise TicketExpiredError(response.text)
 
         if response.status_code == 429:
-            reason = "HTTP 429 - 查詢 Profile 頻率過高"
-            await self.cache_db.trip_circuit_breaker("query", QUERY_CIRCUIT_TIMEOUT_MINUTES, reason)
-            raise CircuitBreakerError("query", QUERY_CIRCUIT_TIMEOUT_MINUTES * 60, reason)
+            reason = f"[{self.channel_name}] HTTP 429 - 查詢 Profile 頻率過高"
+            await self.cache_db.trip_circuit_breaker(self._cb_query_key, QUERY_CIRCUIT_TIMEOUT_MINUTES, reason)
+            raise CircuitBreakerError(self._cb_query_key, QUERY_CIRCUIT_TIMEOUT_MINUTES * 60, reason)
 
         if response.status_code != 200:
             raise UbisoftAPIError(f"查詢特工 Profile 異常 (狀態碼: {response.status_code}): {response.text}")
@@ -734,9 +793,9 @@ class UbiServicesProvider(StatsProvider):
                 elif resp.status_code == 401:
                     raise TicketExpiredError(resp.text)
                 elif resp.status_code == 429:
-                    reason = "HTTP 429 - 查詢統計資料速率受限"
-                    await self.cache_db.trip_circuit_breaker("query", QUERY_CIRCUIT_TIMEOUT_MINUTES, reason)
-                    raise CircuitBreakerError("query", QUERY_CIRCUIT_TIMEOUT_MINUTES * 60, reason)
+                    reason = f"[{self.channel_name}] HTTP 429 - 查詢統計資料速率受限"
+                    await self.cache_db.trip_circuit_breaker(self._cb_query_key, QUERY_CIRCUIT_TIMEOUT_MINUTES, reason)
+                    raise CircuitBreakerError(self._cb_query_key, QUERY_CIRCUIT_TIMEOUT_MINUTES * 60, reason)
                 else:
                     combined_raw[url] = {"status_code": resp.status_code, "text": resp.text}
             except (CircuitBreakerError, TicketExpiredError):
