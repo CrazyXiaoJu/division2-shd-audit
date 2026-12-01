@@ -13,7 +13,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.core.scoring import get_scorer
-from src.models import PlayerStats, RiskLevel
+from src.models import PlayerStats, RiskLevel, ScoringResult
 from src.storage.cache_db import CacheDB
 
 logger = logging.getLogger("shd_audit.core.benchmarks")
@@ -29,31 +29,131 @@ CORE_PR_METRICS: List[Tuple[str, str, str]] = [
 ]
 
 
-def detect_playstyle_tags(player: PlayerStats) -> List[Dict[str, str]]:
+MAX_PLAYSTYLE_TAGS = 3
+
+
+def detect_playstyle_tags(
+    player: PlayerStats,
+    scoring: Optional[ScoringResult] = None,
+) -> List[Dict[str, str]]:
     """
-    偵測玩家戰鬥風格中性標籤（純特徵標註，絕不影響風險評分）。
-    條件：
-    - Weapon Hits/hr >= 30,000 且 Headshot Hit % < 5%
-    - 或 Skill Kills / NPC Kills >= 25%
+    特工戰鬥流派稱號系統（純趣味與流派識別，絕不影響風險評分）。
+    僅限總遊玩時間 >= 20h 觸發，依優先順序最多回傳前 3 個稱號。
     """
+    playtime_h = float(player.total_playtime_hours or 0.0)
+    if playtime_h < 20.0:
+        return []
+
+    if scoring is None:
+        scoring = get_scorer().score_player(player)
+
+    is_clean = scoring.risk_level == RiskLevel.CLEAN
+    flags_set = {t.flag.value for t in (scoring.filter_tags or [])}
+    is_toxic_dz_filtered = "TOXIC_DZ_PVE_FILTERED" in flags_set
+
+    npc_kills = max(0, int(player.npc_kills or 0))
+    skill_kills = max(0, int(player.skill_kills or 0))
+    skill_ratio = (float(skill_kills) / float(npc_kills)) if npc_kills > 0 else 0.0
+
     tags: List[Dict[str, str]] = []
+
+    # 1. 電工（海馬悖論氧化劑／塔防流）
     high_hit_low_hs = (
         float(player.hits_per_hour) >= 30000.0
         and float(player.real_hs_hit_rate) < 5.0
     )
-    high_skill_ratio = (
-        int(player.npc_kills) > 0
-        and (float(player.skill_kills) / float(player.npc_kills)) >= 0.25
-    )
-
+    high_skill_ratio = npc_kills > 0 and skill_ratio >= 0.25
     if high_hit_low_hs or high_skill_ratio:
         tags.append({
             "code": "SKILL_BUILD_OXIDIZER",
-            "label": "電工（海馬悖論氧化劑／塔防流）",
-            "description": "高頻命中／技能跳字屬正常流派特徵，不列入作弊扣分",
+            "label": "⚡ 電工（海馬悖論氧化劑／塔防流）",
+            "description": (
+                f"每小時命中 {player.hits_per_hour:,.0f} / 技能擊殺佔比 {skill_ratio * 100:.1f}%，"
+                "高頻命中／技能跳字屬正常流派特徵，不列入作弊扣分"
+            ),
             "color": "cyan",
         })
-    return tags
+
+    # 2. 異常狀態師（日蝕／火法流）
+    status_kills = (
+        max(0, int(player.burn_kills or 0))
+        + max(0, int(player.bleed_kills or 0))
+        + max(0, int(player.shock_kills or 0))
+    )
+    status_ratio = (float(status_kills) / float(npc_kills)) if npc_kills > 0 else 0.0
+    if npc_kills > 0 and status_ratio >= 0.10:
+        tags.append({
+            "code": "STATUS_EFFECT_ECLIPSE",
+            "label": "🔥 異常狀態師（日蝕／火法流）",
+            "description": f"燃燒＋流血＋電擊擊殺佔總 NPC 擊殺 {status_ratio * 100:.1f}%（≥ 10%），典型日蝕／異常狀態流派",
+            "color": "sky",
+        })
+
+    # 3. 獵頭狙擊手（決心／獵頭流）— 僅限 CLEAN 玩家
+    hsk_ratio = (float(player.headshot_kills or 0) / float(npc_kills)) if npc_kills > 0 else 0.0
+    is_headhunter = is_clean and (
+        (npc_kills > 0 and hsk_ratio >= 0.25)
+        or (float(player.real_hs_hit_rate) >= 14.0 and float(player.headshots_per_hour) <= 699.0)
+    )
+    if is_headhunter:
+        tags.append({
+            "code": "HEADHUNTER_SNIPER",
+            "label": "🎯 獵頭狙擊手（決心／獵頭流）",
+            "description": (
+                f"正常評級下爆頭擊殺佔比 {hsk_ratio * 100:.1f}% / 真實爆頭率 {player.real_hs_hit_rate:.1f}%"
+                f"（時均 {player.headshots_per_hour:.0f}/h），精準狙擊流派"
+            ),
+            "color": "indigo",
+        })
+
+    # 4. 全火突襲手（高暴擊輸出流）— 僅限 CLEAN 玩家
+    if (
+        is_clean
+        and float(player.critical_hit_rate) >= 35.0
+        and skill_ratio < 0.10
+        and float(player.kills_per_hour) >= 220.0
+    ):
+        tags.append({
+            "code": "ALL_RED_STRIKER",
+            "label": "💥 全火突襲手（高暴擊輸出流）",
+            "description": (
+                f"暴擊率 {player.critical_hit_rate:.1f}%、技能擊殺 {skill_ratio * 100:.1f}%、"
+                f"時均 NPC 擊殺 {player.kills_per_hour:.0f}/h，高火力純槍輸出流"
+            ),
+            "color": "teal",
+        })
+
+    # 5. 暗區老獵人（未觸發毒性暗區純 PvE 過濾）
+    dz_hours = float(player.dz_playtime_hours or 0.0)
+    rogue_kills = max(0, int(player.rogue_kills or 0))
+    if dz_hours >= 100.0 and rogue_kills >= 100 and not is_toxic_dz_filtered:
+        tags.append({
+            "code": "DZ_VETERAN_HUNTER",
+            "label": "☠️ 暗區老獵人",
+            "description": f"暗區累積 {dz_hours:.1f}h、叛變特工擊殺 {rogue_kills:,} 次，資深暗區特工",
+            "color": "violet",
+        })
+
+    # 6. 拾荒倉鼠
+    loot_ratio = (float(player.items_looted or 0) / float(npc_kills)) if npc_kills > 0 else 0.0
+    if playtime_h >= 50.0 and npc_kills > 0 and loot_ratio >= 0.20:
+        tags.append({
+            "code": "LOOT_HOARDER",
+            "label": "📦 拾荒倉鼠",
+            "description": f"總時數 {playtime_h:.1f}h、拾取物品佔 NPC 擊殺比 {loot_ratio * 100:.1f}%（≥ 20%），熱愛撿裝拆料",
+            "color": "slate",
+        })
+
+    # 7. 華盛頓活化石
+    if playtime_h >= 2000.0:
+        tags.append({
+            "code": "WASHINGTON_FOSSIL",
+            "label": "🏛️ 華盛頓活化石",
+            "description": f"全生涯累積遊玩 {playtime_h:,.1f} 小時（≥ 2,000h），資深華盛頓元老特工",
+            "color": "cyan",
+        })
+
+    return tags[:MAX_PLAYSTYLE_TAGS]
 
 
 def _percentile(sorted_vals: List[float], pct: float) -> float:

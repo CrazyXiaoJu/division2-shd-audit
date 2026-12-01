@@ -12,6 +12,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import secrets
 import time
 from typing import Deque, Dict, List, Optional, Tuple
@@ -758,6 +759,24 @@ async def page_admin_reports(request: Request):
 # 查詢 API (Audit Endpoints)
 # ==============================================================================
 
+_PLATFORM_PREFIX_RE = re.compile(r"^(pc|uplay|psn|xbl)\s*:\s*(.+)$", re.IGNORECASE)
+
+
+def parse_platform_prefix(raw_username: str, default_platform: str) -> Tuple[str, str]:
+    """
+    解析選填平台前綴（psn:ID / xbl:ID / pc:ID / uplay:ID，不分大小寫）。
+    若輸入包含前綴，強制覆蓋預設平台並回傳 (platform_str, clean_username)。
+    """
+    text = (raw_username or "").strip()
+    m = _PLATFORM_PREFIX_RE.match(text)
+    if m:
+        prefix = m.group(1).lower()
+        target_name = m.group(2).strip()
+        mapped = "uplay" if prefix == "pc" else prefix
+        return mapped, target_name
+    return (default_platform or "uplay").strip().lower(), text
+
+
 async def _execute_single_audit(
     request: Request,
     username: str,
@@ -765,16 +784,62 @@ async def _execute_single_audit(
     mode: str,
     force_refresh: bool = False,
 ) -> dict:
-    """單筆特工查詢共用核心：含快取命中直通、手動強制更新 (3 分鐘冷卻)、單 IP 限流與分析報告組裝"""
-    clean_name = username.strip()
+    """單筆特工查詢入口：支援前綴指定平台（psn:/xbl:/pc:）與 auto 自動跨平台（PC→PSN→Xbox）"""
+    effective_platform_str, clean_name = parse_platform_prefix(username, platform_str)
     if not clean_name:
         raise HTTPException(status_code=400, detail="特工名稱不可為空！")
 
+    if effective_platform_str == "auto":
+        fallback_zero_report: Optional[dict] = None
+        for plat in (Platform.UPLAY, Platform.PSN, Platform.XBL):
+            try:
+                res = await _execute_single_audit_for_platform(
+                    request=request,
+                    clean_name=clean_name,
+                    platform_enum=plat,
+                    mode=mode,
+                    force_refresh=force_refresh,
+                )
+            except HTTPException as exc:
+                if exc.status_code == 404:
+                    continue
+                raise
+
+            p_info = res.get("player") or {}
+            if float(p_info.get("total_playtime_hours") or 0.0) > 0.0:
+                return res
+            if fallback_zero_report is None:
+                fallback_zero_report = res
+
+        if fallback_zero_report is not None:
+            return fallback_zero_report
+        raise HTTPException(
+            status_code=404,
+            detail=f"在 PC / PlayStation / Xbox 皆找不到名為 [{clean_name}] 的特工，請確認拼寫是否正確！",
+        )
+
     try:
-        platform_enum = Platform(platform_str.lower())
+        platform_enum = Platform(effective_platform_str)
     except ValueError:
         platform_enum = Platform.UPLAY
 
+    return await _execute_single_audit_for_platform(
+        request=request,
+        clean_name=clean_name,
+        platform_enum=platform_enum,
+        mode=mode,
+        force_refresh=force_refresh,
+    )
+
+
+async def _execute_single_audit_for_platform(
+    request: Request,
+    clean_name: str,
+    platform_enum: Platform,
+    mode: str,
+    force_refresh: bool = False,
+) -> dict:
+    """單筆指定平台特工查詢共用核心：含快取命中直通、手動強制更新 (3 分鐘冷卻)、單 IP 限流與分析報告組裝"""
     client = get_ubi_client()
     # 公開 API 預設直接走真實查詢與快取（僅在環境變數明確啟用 MOCK_MODE=true 時允許離線模擬測試）
     env_mock_enabled = os.getenv("MOCK_MODE", "false").lower() in ("true", "1", "yes")
@@ -876,7 +941,7 @@ async def _execute_single_audit(
             )
         except Exception:
             report_data["snapshot_delta"] = None
-        report_data["playstyle_tags"] = detect_playstyle_tags(player_stats)
+        report_data["playstyle_tags"] = detect_playstyle_tags(player_stats, scoring=report.scoring)
         raw_dict = player_stats.raw_data if isinstance(player_stats.raw_data, dict) else {}
         if (
             float(player_stats.total_playtime_hours or 0.0) <= 0.0
@@ -2057,7 +2122,7 @@ async def api_bot_query_player(
         except Exception:
             snapshot_delta = None
 
-        playstyle_tags = detect_playstyle_tags(player_stats)
+        playstyle_tags = detect_playstyle_tags(player_stats, scoring=sc)
         try:
             population_pr = await get_population_benchmark_cache().evaluate_player_pr(
                 client.cache_db, player_stats

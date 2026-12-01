@@ -746,22 +746,26 @@
         document.getElementById('agent-profile-id').textContent = p.profile_id;
         document.getElementById('agent-pid-short').textContent = p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '';
 
-        // 玩家戰鬥風格中性標籤（緊接在 UPLAY 標籤右側，青藍色膠囊，滑鼠懸停顯示簡短說明）
+        // 特工戰鬥流派稱號（緊接在平台標籤右側，中性青藍／柔和戰術膠囊最多 3 個，滑鼠懸停顯示觸發數據說明）
         const styleTagsBox = document.getElementById('agent-playstyle-tags');
-        const styleTags = report.playstyle_tags || [];
+        const styleTags = (report.playstyle_tags || []).slice(0, 3);
         if (styleTagsBox) {
             styleTagsBox.textContent = '';
             if (styleTags.length > 0) {
+                const tagColorMap = {
+                    cyan: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/50',
+                    sky: 'bg-sky-500/15 text-sky-300 border-sky-500/50',
+                    indigo: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/50',
+                    teal: 'bg-teal-500/15 text-teal-300 border-teal-500/50',
+                    violet: 'bg-violet-500/15 text-violet-300 border-violet-500/50',
+                    slate: 'bg-slate-500/20 text-slate-200 border-slate-400/45',
+                };
                 styleTags.forEach(tag => {
                     const pill = document.createElement('span');
-                    pill.className = 'inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/50 cursor-help';
+                    const colorCls = tagColorMap[tag.color] || tagColorMap.cyan;
+                    pill.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold border cursor-help ${colorCls}`;
                     pill.title = tag.description || '';
-                    const ic = document.createElement('i');
-                    ic.className = 'fa-solid fa-bolt text-[11px]';
-                    const txt = document.createElement('span');
-                    txt.textContent = tag.label;
-                    pill.appendChild(ic);
-                    pill.appendChild(txt);
+                    pill.textContent = tag.label || '';
                     styleTagsBox.appendChild(pill);
                 });
                 styleTagsBox.classList.remove('hidden');
