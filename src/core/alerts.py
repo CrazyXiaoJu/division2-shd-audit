@@ -10,6 +10,7 @@ import argparse
 import asyncio
 from datetime import datetime, timezone, timedelta
 import logging
+import time
 from typing import Any, Dict, Optional
 
 import httpx
@@ -89,15 +90,73 @@ def build_new_report_embed(
     }
 
 
+def build_channel_degraded_embed(
+    channel_name: str,
+    consecutive_failures: int,
+    reason: str,
+    occurred_at: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """組裝單一憑證通道連續異常告警之 Discord Embed（絕不包含代理位址、IP 或憑證密鑰）"""
+    clean_reason = (reason or "通道連線逾時或驗證失敗").strip()[:600]
+    admin_url = f"{get_public_base_url()}/admin/reports"
+    return {
+        "title": f"⚠️ SHD-Audit 憑證通道異常告警 ({channel_name})",
+        "description": (
+            f"通道 `{channel_name}` 已連續失敗 **{consecutive_failures}** 次，系統已自動切換至健康通道維持服務運作。"
+        ),
+        "color": COLOR_NEW_REPORT,
+        "fields": [
+            {"name": "異常通道", "value": f"`{channel_name}`", "inline": True},
+            {"name": "連續失敗次數", "value": str(consecutive_failures), "inline": True},
+            {"name": "發生時間", "value": _format_tw_time(occurred_at), "inline": True},
+            {"name": "錯誤摘要", "value": f"```{clean_reason}```", "inline": False},
+            {"name": "管理後台", "value": f"[前往檢查狀態]({admin_url})", "inline": False},
+        ],
+        "footer": {"text": "SHD-Audit Channel Pool Monitor · 同通道具 15 分鐘冷卻防洗版"},
+        "timestamp": (occurred_at or datetime.now(timezone.utc)).isoformat(),
+    }
+
+
 class OwnerAlertNotifier:
     """站長私人 Discord Webhook 非同步通知器"""
 
     def __init__(self) -> None:
         self._credential_outage_notified: bool = False
+        self._channel_alert_last_sent: Dict[str, float] = {}
 
     def reset_credential_outage_state(self) -> None:
         """當憑證恢復正常（成功續票或手動同步）時重置告警去重狀態"""
         self._credential_outage_notified = False
+
+    def reset_channel_degraded_state(self, channel_name: str) -> None:
+        """當指定通道恢復健康時清除其冷卻狀態"""
+        self._channel_alert_last_sent.pop(channel_name, None)
+
+    async def notify_channel_degraded(
+        self,
+        channel_name: str,
+        consecutive_failures: int,
+        reason: str,
+        cooldown_seconds: int = 900,
+    ) -> bool:
+        """單一通道連續失敗時發送 Discord 警告（含冷卻時間避免洗版）"""
+        if not self.is_configured:
+            return False
+        now_mono = time.monotonic()
+        last_sent = self._channel_alert_last_sent.get(channel_name, 0.0)
+        if last_sent > 0.0 and (now_mono - last_sent) < cooldown_seconds:
+            return False
+
+        embed = build_channel_degraded_embed(
+            channel_name=channel_name,
+            consecutive_failures=consecutive_failures,
+            reason=reason,
+        )
+        sent = await self._post_embed(embed)
+        if sent:
+            self._channel_alert_last_sent[channel_name] = now_mono
+            logger.info("已發送通道 [%s] 連續異常 Discord 告警通知。", channel_name)
+        return sent
 
     @property
     def is_configured(self) -> bool:
