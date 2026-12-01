@@ -223,7 +223,7 @@
             </div>
         </div>
 
-        <!-- 進階數據分析切換式寬卡片（Tab 1 預設：母體 PR 百分位對比 ／ Tab 2：近期區間增量趨勢） -->
+        <!-- 進階數據分析切換式寬卡片（Tab 1 預設：母體 PR 百分位對比 ／ Tab 2：近期活躍紀錄） -->
         <div id="analytics-tabs-card" class="hud-panel p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
                 <div class="flex flex-wrap items-center gap-2">
@@ -233,10 +233,9 @@
                         <span>母體 PR 百分位對比</span>
                     </button>
                     <button type="button" id="atab-btn-delta" onclick="switchAnalyticsTab('delta')"
-                        class="px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
-                        <i class="fa-solid fa-chart-line"></i>
-                        <span>近期區間增量趨勢</span>
-                        <span id="atab-delta-spike-dot" class="hidden w-2 h-2 rounded-full bg-orange-400 animate-pulse"></span>
+                        class="hidden px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                        <span>近期活躍紀錄</span>
                     </button>
                 </div>
                 <span id="pr-sample-badge" class="px-3 py-1 rounded text-xs sm:text-sm font-mono font-bold bg-[#0C1016] text-slate-300 border border-white/15 tabular-nums"></span>
@@ -248,18 +247,15 @@
                 <p class="text-xs sm:text-sm text-slate-400">※ 正常母體定義：已收錄之獨立玩家中「總時數 ≥ 20h、評級為 CLEAN 且非黑名單」者；中位數（P50）與 P95 為參考線，遊玩時數與總命中速率不列入異常偏離警告。</p>
             </div>
 
-            <!-- Tab 2：近期區間增量趨勢 (Snapshot Delta) -->
+            <!-- Tab 2：近期活躍紀錄（純中性歷史效率紀錄，無警示、不計分） -->
             <div id="atab-panel-delta" class="hidden space-y-4">
                 <div id="delta-empty-state" class="hidden hud-inset p-4 text-sm text-slate-400 font-mono">
-                    此特工尚未累積足夠的跨日歷史快照（需 ≥ 2 筆快照且比對區間時數差 ≥ 0.1 小時），系統將於後續查詢時每 24 小時自動記錄。
+                    尚無近期活躍區間資料。
                 </div>
                 <div id="delta-content-wrap" class="hidden space-y-4">
-                    <div class="flex items-center justify-between text-sm font-mono text-slate-300 tabular-nums">
-                        <span id="delta-range-label"></span>
-                    </div>
-                    <div id="delta-spike-alert" class="hidden px-4 py-3.5 rounded border border-orange-500/80 bg-orange-950/45 text-orange-100 text-sm sm:text-base font-bold leading-relaxed flex items-start space-x-3">
-                        <i class="fa-solid fa-fire text-orange-400 text-lg mt-0.5 flex-shrink-0"></i>
-                        <span id="delta-spike-text"></span>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-mono text-slate-300 tabular-nums">
+                        <span class="font-bold text-slate-200">近期活躍紀錄</span>
+                        <span id="delta-range-label" class="text-slate-400"></span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono tabular-nums">
                         <div class="hud-inset p-4 space-y-1">
@@ -275,10 +271,7 @@
                             <div id="delta-kills-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
                         </div>
                     </div>
-                    <p id="delta-short-note" class="hidden text-xs sm:text-sm text-slate-300 font-medium">
-                        <i class="fa-solid fa-circle-info text-slate-400 mr-1.5"></i>區間新增時數未滿 2 小時，短期波動較大僅供參考
-                    </p>
-                    <p class="text-xs sm:text-sm text-slate-400">※ 本區間增量僅作為老帳號近期異動之輔助趨勢警示，不影響上方四項全生涯總分計算。</p>
+                    <p class="text-xs sm:text-sm text-slate-400">※ 純屬近期遊玩效率紀錄，不計入風險評分。</p>
                 </div>
             </div>
         </div>
@@ -540,9 +533,11 @@
                 : 'px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10';
         }
         if (btnDelta) {
+            const keepHidden = btnDelta.classList.contains('hidden');
             btnDelta.className = !isPr
                 ? 'px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]'
                 : 'px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10';
+            if (keepHidden) btnDelta.classList.add('hidden');
         }
     }
 
@@ -879,55 +874,35 @@
             tracksCards.appendChild(card);
         });
 
-        // 4b. 進階分析切換式寬卡片：Tab 1 母體 PR 百分位對比（預設） ／ Tab 2 近期區間增量趨勢
-        switchAnalyticsTab('pr');
+        // 4b. 進階分析切換式寬卡片：Tab 1 母體 PR 百分位對比（預設） ／ Tab 2 近期活躍紀錄（純中性）
         renderPopulationPrPanel(report.population_pr || null);
 
         const delta = report.snapshot_delta || null;
+        const deltaBtn = document.getElementById('atab-btn-delta');
         const deltaEmpty = document.getElementById('delta-empty-state');
         const deltaWrap = document.getElementById('delta-content-wrap');
-        const spikeDot = document.getElementById('atab-delta-spike-dot');
-        const shortNoteEl = document.getElementById('delta-short-note');
-        if (delta && deltaWrap) {
+        const hasValidDelta = Boolean(delta && Number(delta.delta_playtime_hours || 0) > 0);
+        if (deltaBtn) {
+            deltaBtn.classList.toggle('hidden', !hasValidDelta);
+        }
+        switchAnalyticsTab('pr');
+
+        if (hasValidDelta && deltaWrap) {
             const deltaHours = Number(delta.delta_playtime_hours || 0);
-            const isShortInterval = Boolean(delta.is_short_interval) || deltaHours < 2.0;
-            document.getElementById('delta-range-label').textContent = `比對區間：${delta.from_date} → ${delta.to_date}（共 ${delta.snapshot_count} 筆快照）`;
+            document.getElementById('delta-range-label').textContent = `紀錄區間：${delta.from_date} → ${delta.to_date}（共 ${delta.snapshot_count} 筆快照）`;
             document.getElementById('delta-playtime-val').textContent = `+${deltaHours.toFixed(1)}h`;
             const dHsEl = document.getElementById('delta-hs-ph-val');
             const dHsVal = Number(delta.delta_headshots_per_hour || 0);
             dHsEl.textContent = `${dHsVal.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} /h`;
-            if (isShortInterval) {
-                dHsEl.className = 'text-2xl font-black text-white';
-            } else {
-                dHsEl.className = `text-2xl font-black ${dHsVal >= 1000 ? 'text-orange-400' : (dHsVal >= 700 ? 'text-amber-300' : 'text-emerald-400')}`;
-            }
+            dHsEl.className = 'text-2xl font-black text-white';
             const dKillsVal = Number(delta.delta_npc_kills_per_hour || 0);
             document.getElementById('delta-kills-ph-val').textContent = `${dKillsVal.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} /h`;
 
-            const spikeBox = document.getElementById('delta-spike-alert');
-            const spikeTxt = document.getElementById('delta-spike-text');
-            if (!isShortInterval && delta.is_recent_spike && delta.spike_warning) {
-                spikeTxt.textContent = delta.spike_warning;
-                spikeBox.classList.remove('hidden');
-                if (spikeDot) spikeDot.classList.remove('hidden');
-            } else {
-                spikeBox.classList.add('hidden');
-                if (spikeDot) spikeDot.classList.add('hidden');
-            }
-            if (shortNoteEl) {
-                if (isShortInterval) {
-                    shortNoteEl.classList.remove('hidden');
-                } else {
-                    shortNoteEl.classList.add('hidden');
-                }
-            }
             deltaWrap.classList.remove('hidden');
             if (deltaEmpty) deltaEmpty.classList.add('hidden');
         } else {
             if (deltaWrap) deltaWrap.classList.add('hidden');
             if (deltaEmpty) deltaEmpty.classList.remove('hidden');
-            if (spikeDot) spikeDot.classList.add('hidden');
-            if (shortNoteEl) shortNoteEl.classList.add('hidden');
         }
 
         // 5. 第三層：詳細戰績抽屜內容
