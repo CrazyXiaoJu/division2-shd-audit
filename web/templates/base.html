@@ -195,6 +195,17 @@
         html.light .text-sky-300 {
             color: #0369A1 !important;
         }
+        html.light .text-indigo-300 {
+            color: #4338CA !important;
+        }
+        html.light #toast.bg-red-950 {
+            background-color: #FEF2F2 !important;
+            color: #991B1B !important;
+        }
+        html.light #toast.bg-emerald-950 {
+            background-color: #ECFDF5 !important;
+            color: #065F46 !important;
+        }
         .font-agent-id {
             font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
             font-variant-numeric: slashed-zero tabular-nums;
@@ -371,17 +382,53 @@
     </main>
 
     <!-- 頁尾 -->
-    <footer class="border-t border-white/10 bg-[#080A0E] py-6 text-center text-sm text-slate-500">
-        <div class="max-w-[1280px] mx-auto px-4 space-y-1.5 leading-relaxed">
-            <p class="text-slate-400">※ 本平台為非官方第三方專案，與 Ubisoft 官方及 Massive Entertainment 開發團隊無任何關聯；相關商標與統計數據皆歸原權利人所有。</p>
-            <p class="text-slate-500">相關數據與分析結果僅供統計技術交流及研究之用，本平台不為任何個人行為、社群爭議或處分結果背書或負責。</p>
+    <footer class="border-t border-white/10 bg-[#080A0E] py-7 text-sm text-slate-500">
+        <div class="max-w-[1280px] mx-auto px-4 space-y-4 leading-relaxed">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start text-center md:text-left">
+                <!-- 左側：非官方與研究免責聲明 -->
+                <div class="md:col-span-7 space-y-1.5">
+                    <p class="text-slate-400">※ 本平台為非官方第三方專案，與 Ubisoft 官方及 Massive Entertainment 開發團隊無任何關聯；相關商標與統計數據皆歸原權利人所有。</p>
+                    <p class="text-slate-500">相關數據與分析結果僅供統計技術交流及研究之用，本平台不為任何個人行為、社群爭議或處分結果背書或負責。</p>
+                </div>
+
+                <!-- 右側：開源專案連結與製作者聯絡方式 -->
+                <div class="md:col-span-5 md:border-l md:border-white/10 md:pl-5 space-y-2 text-sm">
+                    <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 text-slate-300">
+                        <i class="fa-brands fa-github text-base text-white"></i>
+                        <span>本專案已於 GitHub 開放原始碼：</span>
+                        <a href="https://github.com/CrazyXiaoJu/division2-shd-audit" target="_blank" rel="noopener noreferrer"
+                            class="text-[#FF6B00] hover:underline font-mono font-semibold">
+                            CrazyXiaoJu/division2-shd-audit
+                            <i class="fa-solid fa-arrow-up-right-from-square text-[11px] ml-0.5"></i>
+                        </a>
+                    </div>
+                    <div class="space-y-1 text-slate-400">
+                        <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
+                            <span class="font-bold text-slate-300">製作者聯絡方式：</span>
+                            <span class="inline-flex items-center space-x-1.5 font-mono text-indigo-300">
+                                <i class="fa-brands fa-discord"></i>
+                                <span>@deltedu53r</span>
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-center md:justify-start gap-1.5 text-xs sm:text-sm">
+                            <span class="text-slate-500">問題回報／建議：</span>
+                            <a href="https://github.com/CrazyXiaoJu/division2-shd-audit/issues" target="_blank" rel="noopener noreferrer"
+                                class="text-sky-400 hover:underline font-mono">
+                                GitHub Issues
+                                <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-0.5"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </footer>
 
-    <!-- Toast 提示組件 -->
-    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-200 px-4 py-2.5 rounded text-xs font-medium flex items-center space-x-2 border bg-[#11161D] text-white border-white/15">
-        <span id="toast-icon"></span>
-        <span id="toast-msg"></span>
+    <!-- Toast 動作提示組件（放大高對比設計，支援全站與後台審核操作） -->
+    <div id="toast" role="status" aria-live="polite"
+        class="pointer-events-none fixed bottom-6 right-6 z-50 transform translate-y-24 opacity-0 transition-all duration-200 min-w-[300px] sm:min-w-[380px] max-w-[92vw] sm:max-w-lg px-5 py-4 rounded-md text-base sm:text-lg font-bold shadow-2xl flex items-center space-x-3.5 border-2 bg-[#11161D] text-white border-white/25">
+        <span id="toast-icon" class="text-xl flex-shrink-0"></span>
+        <span id="toast-msg" class="leading-snug break-words"></span>
     </div>
 
     <script>
@@ -416,27 +463,31 @@
             if (icon) icon.className = isHidden ? 'fa-solid fa-bars text-sm' : 'fa-solid fa-xmark text-sm';
         }
 
+        let _toastHideTimer = null;
+
         function showToast(msg, type = 'success') {
             const toast = document.getElementById('toast');
             const icon = document.getElementById('toast-icon');
             const msgEl = document.getElementById('toast-msg');
             msgEl.textContent = msg;
 
+            const baseCls = "fixed bottom-6 right-6 z-50 transform transition-all duration-200 min-w-[300px] sm:min-w-[380px] max-w-[92vw] sm:max-w-lg px-5 py-4 rounded-md text-base sm:text-lg font-bold shadow-2xl flex items-center space-x-3.5 border-2";
             if (type === 'success') {
-                toast.className = "fixed bottom-5 right-5 z-50 transform transition-all duration-200 px-4 py-2.5 rounded text-xs font-medium flex items-center space-x-2 border bg-emerald-950/95 text-emerald-200 border-emerald-600/70";
-                icon.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i>';
+                toast.className = `${baseCls} bg-emerald-950 text-emerald-100 border-emerald-400 shadow-emerald-950/60`;
+                icon.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400 text-2xl"></i>';
             } else if (type === 'error') {
-                toast.className = "fixed bottom-5 right-5 z-50 transform transition-all duration-200 px-4 py-2.5 rounded text-xs font-medium flex items-center space-x-2 border bg-red-950/95 text-red-200 border-red-600/70";
-                icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400"></i>';
+                toast.className = `${baseCls} bg-red-950 text-red-100 border-red-400 shadow-red-950/60`;
+                icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400 text-2xl"></i>';
             } else {
-                toast.className = "fixed bottom-5 right-5 z-50 transform transition-all duration-200 px-4 py-2.5 rounded text-xs font-medium flex items-center space-x-2 border bg-[#11161D] text-white border-[#FF6B00]/60";
-                icon.innerHTML = '<i class="fa-solid fa-info-circle text-[#FF6B00]"></i>';
+                toast.className = `${baseCls} bg-[#11161D] text-white border-[#FF6B00] shadow-black/60`;
+                icon.innerHTML = '<i class="fa-solid fa-circle-info text-[#FF6B00] text-2xl"></i>';
             }
 
-            toast.classList.remove('translate-y-20', 'opacity-0');
-            setTimeout(() => {
-                toast.classList.add('translate-y-20', 'opacity-0');
-            }, 3000);
+            if (_toastHideTimer) clearTimeout(_toastHideTimer);
+            toast.classList.remove('translate-y-24', 'opacity-0', 'pointer-events-none');
+            _toastHideTimer = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
+            }, 4000);
         }
 
         // 全域導覽列憑證狀態更新
