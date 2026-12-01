@@ -1160,7 +1160,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         renderRecentSearches();
         const params = new URLSearchParams(window.location.search);
-        const initUser = ({{ (init_user or '') | tojson }}) || (params.get('username') || params.get('u') || '').trim();
+        const initUser = ({{ (init_user or '') | tojson }}) || (params.get('username') || params.get('player') || params.get('u') || '').trim();
         const rawPlat = (({{ (init_platform or '') | tojson }}) || (params.get('platform') || params.get('p') || 'uplay')).trim().toLowerCase();
         const initPlatform = ['uplay', 'psn', 'xbl'].includes(rawPlat) ? rawPlat : 'uplay';
         if (initUser) {

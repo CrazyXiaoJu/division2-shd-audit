@@ -2,7 +2,9 @@
 全域設定與環境變數管理（支援 local 本機與 cloud Oracle 24/7 雙模式）
 """
 
+import hmac
 import os
+from typing import Dict, Optional
 from dotenv import load_dotenv
 
 load_dotenv(override=False)
@@ -53,6 +55,35 @@ def get_owner_alert_webhook_url() -> str:
 def get_public_base_url() -> str:
     """取得公開網站基底網址（用於 OG 預覽卡與 Discord 告警連結，未設定時預設 http://localhost:8000）"""
     return os.getenv("PUBLIC_BASE_URL", "http://localhost:8000").strip().rstrip("/")
+
+
+def get_bot_api_keys() -> Dict[str, str]:
+    """解析外部 Bot 專屬金鑰設定（格式：name1:secret1,name2:secret2）"""
+    raw = os.getenv("BOT_API_KEYS", "").strip()
+    keys: Dict[str, str] = {}
+    if not raw:
+        return keys
+    for entry in raw.split(","):
+        item = entry.strip()
+        if ":" not in item:
+            continue
+        name, secret = item.split(":", 1)
+        clean_name = name.strip().lower()
+        clean_secret = secret.strip()
+        if clean_name and clean_secret:
+            keys[clean_name] = clean_secret
+    return keys
+
+
+def verify_bot_api_key(provided_key: str) -> Optional[str]:
+    """以常數時間比對驗證外部 Bot API Key，成功回傳 bot:<name>，失敗回傳 None"""
+    token = (provided_key or "").strip()
+    if not token:
+        return None
+    for bot_name, expected_secret in get_bot_api_keys().items():
+        if hmac.compare_digest(token, expected_secret):
+            return f"bot:{bot_name}"
+    return None
 
 
 def get_cache_ttl_minutes() -> int:
