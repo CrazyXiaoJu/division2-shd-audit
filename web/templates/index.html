@@ -144,7 +144,7 @@
                 </h1>
                 <p class="text-sm sm:text-base text-slate-400 mt-1">直連 Ubisoft Connect 取得官方統計，依前置過濾器與四項主要判斷標準計算風險評分。</p>
             </div>
-            {% if not is_cloud or is_admin %}
+            {% if not is_cloud %}
             <a href="/auth" class="text-sm text-[#FF6B00] hover:underline font-mono font-bold whitespace-nowrap">
                 <i class="fa-solid fa-key mr-1.5"></i>本機驗證 (/auth) ➔
             </a>
@@ -197,7 +197,7 @@
 
         <div class="mt-4 pt-3.5 border-t border-white/10 text-sm text-slate-400 flex items-center space-x-2">
             <i class="fa-solid fa-circle-info text-[#FF6B00]/80"></i>
-            {% if is_cloud and not is_admin %}
+            {% if is_cloud %}
             <span>公開免登入查詢已啟用 · 直連 Ubisoft 官方統計並快取 <b class="text-slate-200 tabular-nums">30 分鐘</b>（可手動更新最新戰績）。</span>
             {% else %}
             <span>直連 Ubisoft 官方統計與 SQLite 快取；若尚未授權請先完成本機驗證。</span>
@@ -890,17 +890,19 @@
             document.getElementById('error-message').textContent = (err.message || '查詢過程發生錯誤') + hint;
             document.getElementById('error-alert').classList.remove('hidden');
 
+            const btnContainer = document.getElementById('btn-reset-cb-container');
+            let buttonsHtml = '';
+            {% if not is_cloud %}
             const isMaintenance = (respStatus === 503) || (err.message || '').includes('系統憑證維護中');
             const isAuthNeeded = !isMaintenance && ((err.message || '').includes('尚未') || (err.message || '').includes('401') || (err.message || '').includes('過期'));
             const isLocked = (err.message || '').includes('熔斷') || (err.message || '').includes('429');
-            const btnContainer = document.getElementById('btn-reset-cb-container');
-            let buttonsHtml = '';
-            if (isAuthNeeded && !IS_CLOUD) {
+            if (isAuthNeeded) {
                 buttonsHtml += `<a href="/auth" class="px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] rounded text-sm font-bold">前往本機驗證 (/auth)</a>`;
             }
-            if (isLocked && !IS_CLOUD) {
+            if (isLocked) {
                 buttonsHtml += `<button type="button" onclick="resetCircuitBreaker()" class="px-4 py-2 bg-red-700 hover:bg-red-600 text-white rounded text-sm font-bold">解除熔斷</button>`;
             }
+            {% endif %}
             btnContainer.innerHTML = buttonsHtml;
         }
     });
