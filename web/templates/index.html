@@ -160,6 +160,8 @@
                             <h2 id="agent-username" class="text-2xl sm:text-4xl font-black text-white font-agent-id truncate"></h2>
                             <span id="agent-pid-short" class="px-2 py-0.5 text-sm font-agent-id rounded bg-[#0C1016] text-slate-300 border border-white/10"></span>
                             <span id="agent-platform" class="px-2 py-0.5 text-sm font-mono font-bold uppercase rounded bg-[#0C1016] text-slate-200 border border-white/10"></span>
+                            <!-- 玩家戰鬥風格中性標籤（緊接在 UPLAY 標籤右側，純流派標註不加減分） -->
+                            <div id="agent-playstyle-tags" class="hidden flex flex-wrap items-center gap-1.5"></div>
                         </div>
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-400 font-mono">
                             <span class="truncate">ID: <span id="agent-profile-id" class="text-slate-300 font-agent-id"></span></span>
@@ -221,34 +223,61 @@
             </div>
         </div>
 
-        <!-- 近期區間增量趨勢卡片（Snapshot Delta：累積 >= 2 筆快照且時數差 >= 1.0h 時自動顯示） -->
-        <div id="snapshot-delta-card" class="hidden hud-panel p-6 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-                <div class="flex items-center space-x-2.5">
-                    <i class="fa-solid fa-chart-line text-[#FF6B00] text-lg"></i>
-                    <h3 class="text-lg font-black text-white">📈 近期區間增量趨勢</h3>
+        <!-- 進階數據分析切換式寬卡片（Tab 1 預設：母體 PR 百分位對比 ／ Tab 2：近期區間增量趨勢） -->
+        <div id="analytics-tabs-card" class="hud-panel p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="atab-btn-pr" onclick="switchAnalyticsTab('pr')"
+                        class="px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]">
+                        <i class="fa-solid fa-chart-simple"></i>
+                        <span>母體 PR 百分位對比</span>
+                    </button>
+                    <button type="button" id="atab-btn-delta" onclick="switchAnalyticsTab('delta')"
+                        class="px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <span>近期區間增量趨勢</span>
+                        <span id="atab-delta-spike-dot" class="hidden w-2 h-2 rounded-full bg-orange-400 animate-pulse"></span>
+                    </button>
                 </div>
-                <span id="delta-range-label" class="text-sm font-mono text-slate-300 tabular-nums"></span>
+                <span id="pr-sample-badge" class="px-3 py-1 rounded text-xs sm:text-sm font-mono font-bold bg-[#0C1016] text-slate-300 border border-white/15 tabular-nums"></span>
             </div>
-            <div id="delta-spike-alert" class="hidden px-4 py-3.5 rounded border border-orange-500/80 bg-orange-950/45 text-orange-100 text-sm sm:text-base font-bold leading-relaxed flex items-start space-x-3">
-                <i class="fa-solid fa-fire text-orange-400 text-lg mt-0.5 flex-shrink-0"></i>
-                <span id="delta-spike-text"></span>
+
+            <!-- Tab 1：正常玩家母體 PR 百分位對比 -->
+            <div id="atab-panel-pr" class="space-y-4">
+                <div id="pr-metrics-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono tabular-nums"></div>
+                <p class="text-xs sm:text-sm text-slate-400">※ 正常母體定義：已收錄之獨立玩家中「總時數 ≥ 20h、評級為 CLEAN 且非黑名單」者；中位數（P50）與 P95 為參考線，遊玩時數與總命中速率不列入異常偏離警告。</p>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono tabular-nums">
-                <div class="hud-inset p-4 space-y-1">
-                    <div class="text-sm text-slate-400">區間新增時數</div>
-                    <div id="delta-playtime-val" class="text-2xl font-black text-white">+0.0h</div>
+
+            <!-- Tab 2：近期區間增量趨勢 (Snapshot Delta) -->
+            <div id="atab-panel-delta" class="hidden space-y-4">
+                <div id="delta-empty-state" class="hidden hud-inset p-4 text-sm text-slate-400 font-mono">
+                    此特工尚未累積足夠的跨日歷史快照（需 ≥ 2 筆快照且比對區間時數差 ≥ 1.0 小時），系統將於後續查詢時每 24 小時自動記錄。
                 </div>
-                <div class="hud-inset p-4 space-y-1">
-                    <div class="text-sm text-slate-400">區間時均爆頭</div>
-                    <div id="delta-hs-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
-                </div>
-                <div class="hud-inset p-4 space-y-1">
-                    <div class="text-sm text-slate-400">區間時均 NPC 擊殺</div>
-                    <div id="delta-kills-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
+                <div id="delta-content-wrap" class="hidden space-y-4">
+                    <div class="flex items-center justify-between text-sm font-mono text-slate-300 tabular-nums">
+                        <span id="delta-range-label"></span>
+                    </div>
+                    <div id="delta-spike-alert" class="hidden px-4 py-3.5 rounded border border-orange-500/80 bg-orange-950/45 text-orange-100 text-sm sm:text-base font-bold leading-relaxed flex items-start space-x-3">
+                        <i class="fa-solid fa-fire text-orange-400 text-lg mt-0.5 flex-shrink-0"></i>
+                        <span id="delta-spike-text"></span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono tabular-nums">
+                        <div class="hud-inset p-4 space-y-1">
+                            <div class="text-sm text-slate-400">區間新增時數</div>
+                            <div id="delta-playtime-val" class="text-2xl font-black text-white">+0.0h</div>
+                        </div>
+                        <div class="hud-inset p-4 space-y-1">
+                            <div class="text-sm text-slate-400">區間時均爆頭</div>
+                            <div id="delta-hs-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
+                        </div>
+                        <div class="hud-inset p-4 space-y-1">
+                            <div class="text-sm text-slate-400">區間時均 NPC 擊殺</div>
+                            <div id="delta-kills-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
+                        </div>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-400">※ 本區間增量僅作為老帳號近期異動之輔助趨勢警示，不影響上方四項全生涯總分計算。</p>
                 </div>
             </div>
-            <p class="text-xs sm:text-sm text-slate-400">※ 本區間增量僅作為老帳號近期異動之輔助趨勢警示，不影響上方四項全生涯總分計算。</p>
         </div>
 
         <!-- 第三層：可折疊詳細戰績抽屜（預設收合，全繁體中文副標） -->
@@ -492,6 +521,78 @@
         });
     }
 
+    function switchAnalyticsTab(tab) {
+        const isPr = (tab !== 'delta');
+        const btnPr = document.getElementById('atab-btn-pr');
+        const btnDelta = document.getElementById('atab-btn-delta');
+        const panelPr = document.getElementById('atab-panel-pr');
+        const panelDelta = document.getElementById('atab-panel-delta');
+        const badge = document.getElementById('pr-sample-badge');
+        if (panelPr) panelPr.classList.toggle('hidden', !isPr);
+        if (panelDelta) panelDelta.classList.toggle('hidden', isPr);
+        if (badge) badge.classList.toggle('hidden', !isPr);
+        if (btnPr) {
+            btnPr.className = isPr
+                ? 'px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]'
+                : 'px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10';
+        }
+        if (btnDelta) {
+            btnDelta.className = !isPr
+                ? 'px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]'
+                : 'px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10';
+        }
+    }
+
+    function fmtPrMetricVal(val, unit) {
+        const num = Number(val || 0);
+        if (unit === 'XP/h') return `${Math.round(num).toLocaleString('en-US')} XP/h`;
+        if (unit === '%') return `${num.toFixed(1)}%`;
+        return `${num.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${unit}`;
+    }
+
+    function renderPopulationPrPanel(pop) {
+        const grid = document.getElementById('pr-metrics-grid');
+        const badge = document.getElementById('pr-sample-badge');
+        if (!grid || !badge) return;
+        if (!pop || !pop.metrics) {
+            badge.textContent = '尚無正常母體樣本';
+            grid.innerHTML = '<div class="md:col-span-2 hud-inset p-4 text-sm text-slate-400">目前資料庫尚未累積正常玩家樣本。</div>';
+            return;
+        }
+        badge.textContent = pop.sample_notice || '';
+        badge.className = pop.is_small_sample
+            ? 'px-3 py-1 rounded text-xs sm:text-sm font-mono font-bold bg-amber-950/50 text-amber-300 border border-amber-500/50 tabular-nums'
+            : 'px-3 py-1 rounded text-xs sm:text-sm font-mono font-bold bg-emerald-950/50 text-emerald-300 border border-emerald-500/50 tabular-nums';
+
+        grid.innerHTML = pop.metrics.map(m => {
+            const pr = Math.max(0, Math.min(99, Number(m.pr || 0)));
+            const barColor = pr >= 95 ? '#ef4444' : (pr >= 85 ? '#FF6B00' : (pr >= 50 ? '#38bdf8' : '#10b981'));
+            const prCls = pr >= 95 ? 'text-red-400' : (pr >= 85 ? 'text-[#FF6B00]' : (pr >= 50 ? 'text-sky-300' : 'text-emerald-400'));
+            const ratioTxt = (m.ratio_to_median !== null && m.ratio_to_median !== undefined) ? `${Number(m.ratio_to_median).toFixed(2).replace(/\.00$/, '')}x 中位數` : '—';
+            return `
+                <div class="hud-inset p-4 space-y-2.5">
+                    <div class="flex items-baseline justify-between gap-2">
+                        <span class="text-sm font-sans font-bold text-white">${m.label}</span>
+                        <div class="flex items-baseline space-x-2">
+                            <span class="text-xs text-slate-400">${ratioTxt}</span>
+                            <span class="text-base font-black ${prCls}">PR ${pr}%</span>
+                        </div>
+                    </div>
+                    <div class="text-lg font-bold text-slate-100">${fmtPrMetricVal(m.value, m.unit)}</div>
+                    <div class="relative w-full h-2.5 bg-white/10 rounded-sm overflow-visible">
+                        <div class="h-full rounded-sm transition-all duration-300" style="width: ${Math.max(2, pr)}%; background-color: ${barColor};"></div>
+                        <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-slate-300/80" style="left: 50%;" title="正常中位數 P50"></div>
+                        <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-amber-400/90" style="left: 95%;" title="P95 參考線"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-slate-400">
+                        <span>P50 中位數：${fmtPrMetricVal(m.p50, m.unit)}</span>
+                        <span>P95：${fmtPrMetricVal(m.p95, m.unit)}</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
     function toggleDetailsDrawer() {
         const drawer = document.getElementById('details-drawer');
         const chev = document.getElementById('details-chevron');
@@ -595,6 +696,30 @@
         document.getElementById('agent-platform').textContent = p.platform;
         document.getElementById('agent-profile-id').textContent = p.profile_id;
         document.getElementById('agent-pid-short').textContent = p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '';
+
+        // 玩家戰鬥風格中性標籤（緊接在 UPLAY 標籤右側，青藍色膠囊，滑鼠懸停顯示簡短說明）
+        const styleTagsBox = document.getElementById('agent-playstyle-tags');
+        const styleTags = report.playstyle_tags || [];
+        if (styleTagsBox) {
+            styleTagsBox.textContent = '';
+            if (styleTags.length > 0) {
+                styleTags.forEach(tag => {
+                    const pill = document.createElement('span');
+                    pill.className = 'inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/50 cursor-help';
+                    pill.title = tag.description || '';
+                    const ic = document.createElement('i');
+                    ic.className = 'fa-solid fa-bolt text-[11px]';
+                    const txt = document.createElement('span');
+                    txt.textContent = tag.label;
+                    pill.appendChild(ic);
+                    pill.appendChild(txt);
+                    styleTagsBox.appendChild(pill);
+                });
+                styleTagsBox.classList.remove('hidden');
+            } else {
+                styleTagsBox.classList.add('hidden');
+            }
+        }
         document.getElementById('btn-report-agent').href = `/report?u=${encodeURIComponent(p.username)}&p=${encodeURIComponent(p.platform)}`;
         document.getElementById('quick-playtime-shd').textContent = `${p.total_playtime_hours.toFixed(1)}h · Lv.${fmtNum(p.shd_level)}`;
 
@@ -751,10 +876,15 @@
             tracksCards.appendChild(card);
         });
 
-        // 4b. 近期區間增量趨勢卡片 (Snapshot Delta)
-        const deltaCard = document.getElementById('snapshot-delta-card');
+        // 4b. 進階分析切換式寬卡片：Tab 1 母體 PR 百分位對比（預設） ／ Tab 2 近期區間增量趨勢
+        switchAnalyticsTab('pr');
+        renderPopulationPrPanel(report.population_pr || null);
+
         const delta = report.snapshot_delta || null;
-        if (delta && deltaCard) {
+        const deltaEmpty = document.getElementById('delta-empty-state');
+        const deltaWrap = document.getElementById('delta-content-wrap');
+        const spikeDot = document.getElementById('atab-delta-spike-dot');
+        if (delta && deltaWrap) {
             document.getElementById('delta-range-label').textContent = `比對區間：${delta.from_date} → ${delta.to_date}（共 ${delta.snapshot_count} 筆快照）`;
             document.getElementById('delta-playtime-val').textContent = `+${Number(delta.delta_playtime_hours || 0).toFixed(1)}h`;
             const dHsEl = document.getElementById('delta-hs-ph-val');
@@ -769,12 +899,17 @@
             if (delta.is_recent_spike && delta.spike_warning) {
                 spikeTxt.textContent = delta.spike_warning;
                 spikeBox.classList.remove('hidden');
+                if (spikeDot) spikeDot.classList.remove('hidden');
             } else {
                 spikeBox.classList.add('hidden');
+                if (spikeDot) spikeDot.classList.add('hidden');
             }
-            deltaCard.classList.remove('hidden');
-        } else if (deltaCard) {
-            deltaCard.classList.add('hidden');
+            deltaWrap.classList.remove('hidden');
+            if (deltaEmpty) deltaEmpty.classList.add('hidden');
+        } else {
+            if (deltaWrap) deltaWrap.classList.add('hidden');
+            if (deltaEmpty) deltaEmpty.classList.remove('hidden');
+            if (spikeDot) spikeDot.classList.add('hidden');
         }
 
         // 5. 第三層：詳細戰績抽屜內容

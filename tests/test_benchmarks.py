@@ -1,0 +1,158 @@
+"""
+單元測試：玩家戰鬥風格中性標籤 (playstyle_tags) 與正常玩家母體 PR 百分位數統計 (population_pr)
+"""
+
+import asyncio
+import pytest
+from starlette.testclient import TestClient
+
+from src.analyzer.engine import AnalysisEngine
+from src.core.benchmarks import PopulationBenchmarkCache, detect_playstyle_tags
+from src.models import Platform, PlayerStats
+from src.storage.cache_db import CacheDB
+from tests.test_community_reports import _setup_test_env
+from web.app import app
+import web.routes as web_routes
+
+
+def test_playstyle_tag_detection_and_zero_score_impact():
+    """驗證電工／氧化劑中性風格標籤觸發條件，且絕不影響風險評分"""
+    # 1. Weapon Hits/hr >= 30,000 且 Headshot Hit % < 5%
+    ox_player = PlayerStats(
+        username="OxidizerPlayer",
+        profile_id="ox-001",
+        total_playtime_hours=100.0,
+        weapon_hits=3500000,   # 35,000 hits/h
+        headshot_hits=35000,   # 350/h (正常), real_hs_hit_rate = 1.0% (< 5%)
+        npc_kills=20000,
+    )
+    tags_ox = detect_playstyle_tags(ox_player)
+    assert len(tags_ox) == 1
+    assert tags_ox[0]["label"] == "電工（海馬悖論氧化劑／塔防流）"
+    assert tags_ox[0]["color"] == "cyan"
+    assert AnalysisEngine.analyze(ox_player).scoring.total_score == 0.0
+
+    # 2. Skill Kills / NPC Kills >= 25%
+    turret_player = PlayerStats(
+        username="TurretPlayer",
+        profile_id="tur-001",
+        total_playtime_hours=100.0,
+        weapon_hits=200000,
+        headshot_hits=20000,
+        npc_kills=20000,
+        skill_kills=6000,  # 30%
+    )
+    tags_tur = detect_playstyle_tags(turret_player)
+    assert len(tags_tur) == 1
+    assert tags_tur[0]["label"] == "電工（海馬悖論氧化劑／塔防流）"
+
+    # 3. 一般槍械玩家不觸發
+    normal_gun = PlayerStats(
+        username="NormalGunner",
+        profile_id="gun-001",
+        total_playtime_hours=100.0,
+        weapon_hits=500000,
+        headshot_hits=80000,
+        npc_kills=20000,
+        skill_kills=1000,  # 5%
+    )
+    assert detect_playstyle_tags(normal_gun) == []
+
+
+@pytest.mark.asyncio
+async def test_population_pr_filters_and_percentiles(tmp_path):
+    """驗證有效正常母體過濾（>=20h、CLEAN、排除黑名單）與 4 項核心指標 PR 計算"""
+    db = CacheDB(db_path=str(tmp_path / "bench.db"))
+    await db.init_db()
+
+    # 寫入 10 名正常玩家（>= 20h, CLEAN）
+    for i in range(1, 11):
+        p = PlayerStats(
+            username=f"CleanPlayer_{i}",
+            profile_id=f"clean-pid-{i}",
+            total_playtime_hours=100.0,
+            weapon_hits=100000,
+            headshot_hits=i * 1000,   # 10..100 /h
+            npc_kills=i * 2000,       # 20..200 /h
+            xp_ow=i * 5000000,        # 50,000..500,000 XP/h
+        )
+        await db.set_cached_player(p)
+
+    # 應被排除 1：未滿 20 小時
+    await db.set_cached_player(PlayerStats(
+        username="Newbie", profile_id="newbie-pid", total_playtime_hours=5.0,
+        weapon_hits=5000, headshot_hits=500, npc_kills=200,
+    ))
+    # 應被排除 2：高危外掛（>= 1000 hs/h -> HIGH_RISK）
+    await db.set_cached_player(PlayerStats(
+        username="CheaterHigh", profile_id="cheat-pid", total_playtime_hours=100.0,
+        weapon_hits=200000, headshot_hits=150000, npc_kills=120000,
+    ))
+    # 應被排除 3：雖為 CLEAN 但已被人工標記 confirmed_cheater
+    await db.set_cached_player(PlayerStats(
+        username="BlacklistedClean", profile_id="bl-pid", total_playtime_hours=100.0,
+        weapon_hits=100000, headshot_hits=5000, npc_kills=10000,
+    ))
+    await db.upsert_verified_record(
+        profile_id="bl-pid",
+        current_username="BlacklistedClean",
+        platform="uplay",
+        record_type="confirmed_cheater",
+        evidence_urls=["https://youtu.be/test"],
+        summary="人工確認外掛",
+    )
+
+    bench = PopulationBenchmarkCache(ttl_seconds=3600)
+    target = PlayerStats(
+        username="QueryAgent",
+        profile_id="query-pid",
+        total_playtime_hours=100.0,
+        weapon_hits=100000,
+        headshot_hits=8500,   # 85/h -> 高於前 8 名 (PR 80%)
+        npc_kills=11000,      # 110/h (中位數為 110/h -> 1.0x)
+        xp_ow=27500000,       # 275,000 XP/h (中位數)
+    )
+    res = await bench.evaluate_player_pr(db, target, force_refresh_benchmark=True)
+    assert res["sample_size"] == 10
+    assert res["is_small_sample"] is True
+    assert "母體樣本累積中 (N = 10)" in res["sample_notice"]
+    keys = [m["key"] for m in res["metrics"]]
+    assert keys == ["headshots_per_hour", "kills_per_hour", "real_hs_hit_rate", "xp_per_hour"]
+    hs_m = res["metrics"][0]
+    assert hs_m["pr"] == 80
+    assert hs_m["p50"] == 55.0
+    assert hs_m["ratio_to_median"] == round(85.0 / 55.0, 2)
+
+
+def test_bot_player_endpoint_includes_playstyle_and_pr_backwards_compatible(monkeypatch, tmp_path):
+    """驗證 /api/bot/player/{username} 新增 playstyle_tags 與 population_pr 且維持 100% 向下相容"""
+    client, _ = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-bench-key")
+    monkeypatch.setenv("BOT_API_KEYS", "anna:anna-bench-secret")
+    web_routes._bot_live_rate_limiter.reset()
+    web_routes._bot_cache_rate_limiter.reset()
+
+    async def fake_get_stats(username, platform=Platform.UPLAY, mode="live", force_refresh=False):
+        return PlayerStats(
+            username="SkillBotTarget",
+            profile_id="bot-skill-pid",
+            platform=platform,
+            total_playtime_hours=100.0,
+            weapon_hits=3200000,  # 32,000 hits/h
+            headshot_hits=30000,  # 300/h, 0.94% (< 5%)
+            npc_kills=20000,
+        )
+
+    monkeypatch.setattr(client, "get_player_stats", fake_get_stats)
+    with TestClient(app) as tc:
+        r = tc.get("/api/bot/player/SkillBotTarget", headers={"X-Bot-Api-Key": "anna-bench-secret"})
+        assert r.status_code == 200
+        d = r.json()
+        # 既有欄位完整保留
+        assert d["source"] == "bot:anna"
+        assert d["player"]["username"] == "SkillBotTarget"
+        assert d["risk"]["risk_level"] == "CLEAN"
+        # 新增欄位正確出現
+        assert len(d["playstyle_tags"]) == 1
+        assert d["playstyle_tags"][0]["label"] == "電工（海馬悖論氧化劑／塔防流）"
+        assert "population_pr" in d
+        assert len(d["population_pr"]["metrics"]) == 4

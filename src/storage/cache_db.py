@@ -338,6 +338,45 @@ class CacheDB:
                 row = await cursor.fetchone()
                 return int(row[0]) if row else 0
 
+    async def get_latest_cached_players_for_benchmark(self) -> Tuple[List[PlayerStats], set]:
+        """
+        讀取 SQLite 快取中每位獨立特工的最新一筆戰績（依 profile_id 去重）與已確認黑名單集合，
+        供正常玩家母體 PR 百分位數統計使用。
+        """
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT profile_id, stats_json, updated_at
+                FROM player_cache
+                ORDER BY updated_at DESC
+                """
+            ) as cursor:
+                rows = await cursor.fetchall()
+
+            async with db.execute(
+                """
+                SELECT profile_id
+                FROM verified_records
+                WHERE record_type IN ('confirmed_cheater', 'cheater_companion')
+                """
+            ) as cursor:
+                bl_rows = await cursor.fetchall()
+
+        blacklisted_ids = {str(r[0]).strip() for r in bl_rows if r and r[0]}
+        seen_pids = set()
+        players: List[PlayerStats] = []
+        for pid, stats_json, _ in rows:
+            clean_pid = str(pid or "").strip()
+            if not clean_pid or clean_pid in seen_pids:
+                continue
+            seen_pids.add(clean_pid)
+            try:
+                players.append(PlayerStats.model_validate(json.loads(stats_json)))
+            except Exception:
+                continue
+        return players, blacklisted_ids
+
     async def set_cached_player(self, player: PlayerStats) -> None:
         """寫入玩家查詢快取，並依 24 小時節流條件寫入歷史快照與更名紀錄"""
         await self.init_db()
