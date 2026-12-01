@@ -197,6 +197,11 @@
                                 <i class="fa-brands fa-discord text-indigo-400"></i>
                                 <span>複製 Discord 報告</span>
                             </button>
+                            <button type="button" id="btn-export-png" onclick="generateReportImage()"
+                                class="px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 rounded text-sm font-bold transition flex items-center space-x-2">
+                                <i class="fa-solid fa-image text-[#FF6B00]"></i>
+                                <span>生成戰報圖片</span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -977,60 +982,10 @@
         document.getElementById('rate-xp-ph').textContent = `${fmtNum(Math.round(p.xp_per_hour || 0))} /h`;
         document.getElementById('rate-loot-ph').textContent = `每小時拾取: ${(p.items_looted_per_hour || 0).toFixed(1)} /h`;
 
-        const calcPveHours = Math.max(0, (p.total_playtime_hours || 0) - (p.dz_playtime_hours || 0));
-        renderKvList('isac-col-account', [
-            ['總遊玩時間', `${p.total_playtime_hours.toFixed(1)}h`],
-            ['PvE 遊玩時間', `${calcPveHours.toFixed(1)}h`],
-            ['暗區遊玩時間 (DZ)', `${(p.dz_playtime_hours || 0).toFixed(2)}h`],
-            ['叛變時間 (Rogue)', fmtDur(p.rogue_playtime_sec)],
-            ['最長叛變時間', fmtDur(p.longest_rogue_sec)],
-            ['角色等級 (Level)', fmtNum(p.shd_level)],
-            ['功勳分數 (不計分)', fmtNum(p.commendation_score)],
-            ['衝突戰等級 / XP', `${p.conflict_rank} / ${fmtNum(p.conflict_xp)}`],
-            ['暗區等級 / XP', `${p.dz_level} / ${fmtNum(p.dz_xp)}`],
-            ['開放世界經驗 (OW XP)', fmtNum(p.xp_ow)],
-            ['戰隊經驗 (Clan XP)', fmtNum(p.clan_xp)],
-            ['拾取物品數', fmtNum(p.items_looted)],
-            ['懸賞完成數', fmtNum(p.bounties_completed)],
-            ['裝備分數 / 奇特製作', `${fmtNum(p.latest_gearscore)} / ${fmtNum(p.crafted_exotics)}`],
-            ['E-Credits', fmtNum(p.e_credits)],
-        ]);
-
-        renderKvList('isac-col-combat', [
-            ['NPC 總擊殺', fmtNum(p.npc_kills)],
-            ['PvP 擊殺', fmtNum(p.pvp_kills)],
-            ['叛變特工擊殺', fmtNum(p.rogue_kills)],
-            ['爆頭擊殺', fmtNum(p.headshot_kills)],
-            ['技能擊殺', fmtNum(p.skill_kills)],
-            ['燃燒 / 流血擊殺', `${fmtNum(p.burn_kills)} / ${fmtNum(p.bleed_kills)}`],
-            ['電擊 / 誘捕擊殺', `${fmtNum(p.shock_kills)} / ${fmtNum(p.ensnare_kills)}`],
-            ['手榴彈擊殺', fmtNum(p.grenade_kills)],
-            ['黑色獠牙擊殺', fmtNum(p.black_tusk_kills)],
-            ['真實之子擊殺', fmtNum(p.true_sons_kills)],
-            ['流亡者擊殺', fmtNum(p.outcasts_kills)],
-            ['鬣狗擊殺', fmtNum(p.hyenas_kills)],
-            ['爆破 / 機槍手擊殺', `${fmtNum(p.demolitionist_kills)} / ${fmtNum(p.gunner_kills)}`],
-            ['技師 / 烈焰擊殺', `${fmtNum(p.technician_kills)} / ${fmtNum(p.firewall_kills)}`],
-            ['精準 / 生存專家擊殺', `${fmtNum(p.sharpshooter_kills)} / ${fmtNum(p.survivalist_kills)}`],
-        ]);
-
-        renderKvList('isac-col-analysis', [
-            ['武器總命中 (SumHits)', fmtNum(p.weapon_hits)],
-            ['爆頭命中 (SumHeadShots)', fmtNum(p.headshot_hits)],
-            ['真實爆頭命中率', `${p.real_hs_hit_rate.toFixed(2)}%`],
-            ['暴擊命中 / 暴擊率', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`],
-            ['打身 / 爆頭比', (p.bs_to_hs_ratio || 0).toFixed(2)],
-            ['爆頭擊殺 / 總擊殺比', `${(p.hsk_to_total_ratio * 100).toFixed(1)}%`],
-            ['每小時爆頭命中', `${hsPh.toFixed(1)} /h`],
-            ['每小時爆頭擊殺', `${(p.headshot_kills_per_hour || 0).toFixed(1)} /h`],
-            ['每小時 NPC 擊殺', `${(p.kills_per_hour || 0).toFixed(1)} /h`],
-            ['每小時技能擊殺', `${(p.skill_kills_per_hour || 0).toFixed(1)} /h`],
-            ['每小時武器命中 (參考)', `${(p.hits_per_hour || 0).toFixed(1)} /h`],
-            ['每小時開放世界 XP', `${fmtNum(Math.round(p.xp_per_hour || 0))} /h`],
-            ['每小時戰隊 XP', `${fmtNum(Math.round(p.clan_xp_per_hour || 0))} /h`],
-            ['每小時懸賞完成', `${(p.bounties_per_hour || 0).toFixed(2)} /h`],
-            ['拾取 / NPC 擊殺比', p.npc_kills > 0 ? `${((p.items_looted / p.npc_kills) * 100).toFixed(2)}%` : 'N/A'],
-        ]);
+        const cols = buildAgentDetailColumns(p);
+        renderKvList('isac-col-account', cols.account);
+        renderKvList('isac-col-combat', cols.combat);
+        renderKvList('isac-col-analysis', cols.analysis);
 
         document.getElementById('raw-json-output').textContent = JSON.stringify(report, null, 2);
         document.getElementById('report-container').classList.remove('hidden');
@@ -1183,6 +1138,406 @@
             .replace(/\s*[（(][\d.]+\s*\/\s*[\d.]+[）)]\s*$/g, '')
             .replace(/[；;、\s]+$/, '')
             .trim();
+    }
+
+    function buildAgentDetailColumns(p) {
+        const hsPh = p.headshots_per_hour || 0;
+        const calcPveHours = Math.max(0, (p.total_playtime_hours || 0) - (p.dz_playtime_hours || 0));
+        return {
+            account: [
+                ['總遊玩時間', `${(p.total_playtime_hours || 0).toFixed(1)}h`],
+                ['PvE 遊玩時間', `${calcPveHours.toFixed(1)}h`],
+                ['暗區遊玩時間 (DZ)', `${(p.dz_playtime_hours || 0).toFixed(2)}h`],
+                ['叛變時間 (Rogue)', fmtDur(p.rogue_playtime_sec)],
+                ['最長叛變時間', fmtDur(p.longest_rogue_sec)],
+                ['角色等級 (Level)', fmtNum(p.shd_level)],
+                ['功勳分數 (不計分)', fmtNum(p.commendation_score)],
+                ['衝突戰等級 / XP', `${p.conflict_rank || 0} / ${fmtNum(p.conflict_xp)}`],
+                ['暗區等級 / XP', `${p.dz_level || 0} / ${fmtNum(p.dz_xp)}`],
+                ['開放世界經驗 (OW XP)', fmtNum(p.xp_ow)],
+                ['戰隊經驗 (Clan XP)', fmtNum(p.clan_xp)],
+                ['拾取物品數', fmtNum(p.items_looted)],
+                ['懸賞完成數', fmtNum(p.bounties_completed)],
+                ['裝備分數 / 奇特製作', `${fmtNum(p.latest_gearscore)} / ${fmtNum(p.crafted_exotics)}`],
+                ['E-Credits', fmtNum(p.e_credits)],
+            ],
+            combat: [
+                ['NPC 總擊殺', fmtNum(p.npc_kills)],
+                ['PvP 擊殺', fmtNum(p.pvp_kills)],
+                ['叛變特工擊殺', fmtNum(p.rogue_kills)],
+                ['爆頭擊殺', fmtNum(p.headshot_kills)],
+                ['技能擊殺', fmtNum(p.skill_kills)],
+                ['燃燒 / 流血擊殺', `${fmtNum(p.burn_kills)} / ${fmtNum(p.bleed_kills)}`],
+                ['電擊 / 誘捕擊殺', `${fmtNum(p.shock_kills)} / ${fmtNum(p.ensnare_kills)}`],
+                ['手榴彈擊殺', fmtNum(p.grenade_kills)],
+                ['黑色獠牙擊殺', fmtNum(p.black_tusk_kills)],
+                ['真實之子擊殺', fmtNum(p.true_sons_kills)],
+                ['流亡者擊殺', fmtNum(p.outcasts_kills)],
+                ['鬣狗擊殺', fmtNum(p.hyenas_kills)],
+                ['爆破 / 機槍手擊殺', `${fmtNum(p.demolitionist_kills)} / ${fmtNum(p.gunner_kills)}`],
+                ['技師 / 烈焰擊殺', `${fmtNum(p.technician_kills)} / ${fmtNum(p.firewall_kills)}`],
+                ['精準 / 生存專家擊殺', `${fmtNum(p.sharpshooter_kills)} / ${fmtNum(p.survivalist_kills)}`],
+            ],
+            analysis: [
+                ['武器總命中 (SumHits)', fmtNum(p.weapon_hits)],
+                ['爆頭命中 (SumHeadShots)', fmtNum(p.headshot_hits)],
+                ['真實爆頭命中率', `${(p.real_hs_hit_rate || 0).toFixed(2)}%`],
+                ['暴擊命中 / 暴擊率', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`],
+                ['打身 / 爆頭比', (p.bs_to_hs_ratio || 0).toFixed(2)],
+                ['爆頭擊殺 / 總擊殺比', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`],
+                ['每小時爆頭命中', `${hsPh.toFixed(1)} /h`],
+                ['每小時爆頭擊殺', `${(p.headshot_kills_per_hour || 0).toFixed(1)} /h`],
+                ['每小時 NPC 擊殺', `${(p.kills_per_hour || 0).toFixed(1)} /h`],
+                ['每小時技能擊殺', `${(p.skill_kills_per_hour || 0).toFixed(1)} /h`],
+                ['每小時武器命中 (參考)', `${(p.hits_per_hour || 0).toFixed(1)} /h`],
+                ['每小時開放世界 XP', `${fmtNum(Math.round(p.xp_per_hour || 0))} /h`],
+                ['每小時戰隊 XP', `${fmtNum(Math.round(p.clan_xp_per_hour || 0))} /h`],
+                ['每小時懸賞完成', `${(p.bounties_per_hour || 0).toFixed(2)} /h`],
+                ['拾取 / NPC 擊殺比', p.npc_kills > 0 ? `${((p.items_looted / p.npc_kills) * 100).toFixed(2)}%` : 'N/A'],
+            ],
+        };
+    }
+
+    function _canvasRoundRect(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+    }
+
+    function _drawHudCard(ctx, x, y, w, h, bg = '#11161D', border = 'rgba(255,255,255,0.12)', accent = true) {
+        _canvasRoundRect(ctx, x, y, w, h, 6);
+        ctx.fillStyle = bg;
+        ctx.fill();
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        if (accent) {
+            ctx.strokeStyle = 'rgba(255, 107, 0, 0.75)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x, y + 10); ctx.lineTo(x, y); ctx.lineTo(x + 10, y);
+            ctx.moveTo(x + w - 10, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - 10);
+            ctx.stroke();
+        }
+    }
+
+    async function generateReportImage() {
+        if (!currentReport || !currentReport.player) {
+            showToast('請先查詢一位特工再生成戰報圖片', 'error');
+            return;
+        }
+        const btn = document.getElementById('btn-export-png');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[#FF6B00]"></i><span>生成中...</span>';
+        }
+        try {
+            const p = currentReport.player;
+            const sc = currentReport.scoring || { total_score: 0, risk_level: 'CLEAN', tracks: [] };
+            const tracks = (sc.tracks || []).slice(0, 4);
+            const styleTags = (currentReport.playstyle_tags || []).slice(0, 3);
+            const cols = buildAgentDetailColumns(p);
+            const maxRows = Math.max(cols.account.length, cols.combat.length, cols.analysis.length);
+
+            const W = 1200;
+            const PAD = 32;
+            const INNER_W = W - PAD * 2;
+            const HEADER_H = 192;
+            const TRACK_SEC_H = 264;
+            const ROW_H = 30;
+            const DETAIL_H = 56 + maxRows * ROW_H + 18;
+            const FOOTER_H = 60;
+            const H = PAD + HEADER_H + 22 + TRACK_SEC_H + 22 + DETAIL_H + FOOTER_H;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = W;
+            canvas.height = H;
+            const ctx = canvas.getContext('2d');
+            const SANS = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
+            const MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
+
+            // 1. 深色 SHD 戰術底圖 + 頂部橘色刻度條
+            ctx.fillStyle = '#090C10';
+            ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = '#FF6B00';
+            ctx.fillRect(0, 0, W, 4);
+
+            // 2. 頂部特工卡片（左：識別 + 流派稱號 + 遊玩時數 ／ 右：綜合風險評分）
+            let curY = PAD;
+            _drawHudCard(ctx, PAD, curY, INNER_W, HEADER_H);
+
+            ctx.font = `700 13px ${MONO}`;
+            ctx.fillStyle = '#FF6B00';
+            ctx.fillText('SHD·AUDIT // THE DIVISION 2 AGENT REPORT', PAD + 26, curY + 34);
+
+            // 特工名稱 + 平台 + 短 ID
+            const agentName = String(p.username || 'Unknown');
+            ctx.font = `900 34px ${MONO}`;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(agentName, PAD + 26, curY + 78);
+            const nameW = ctx.measureText(agentName).width;
+
+            const platLabel = String(p.platform || 'uplay').toUpperCase();
+            const platX = PAD + 26 + Math.min(nameW, 470) + 14;
+            _canvasRoundRect(ctx, platX, curY + 53, 66, 28, 4);
+            ctx.fillStyle = '#0C1016';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.font = `700 13px ${MONO}`;
+            ctx.fillStyle = '#E2E8F0';
+            ctx.fillText(platLabel, platX + 12, curY + 72);
+
+            const shortPid = p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '';
+            if (shortPid) {
+                ctx.font = `600 13px ${MONO}`;
+                ctx.fillStyle = '#94A3B8';
+                ctx.fillText(shortPid, platX + 78, curY + 72);
+            }
+
+            // 流派稱號徽章（最多 3 個）
+            let pillX = PAD + 26;
+            const pillY = curY + 96;
+            const pillPalette = {
+                cyan:   { bg: 'rgba(6,182,212,0.16)',  border: 'rgba(6,182,212,0.55)',  fg: '#67E8F9' },
+                sky:    { bg: 'rgba(14,165,233,0.16)', border: 'rgba(14,165,233,0.55)', fg: '#7DD3FC' },
+                indigo: { bg: 'rgba(99,102,241,0.16)', border: 'rgba(99,102,241,0.55)', fg: '#A5B4FC' },
+                teal:   { bg: 'rgba(20,184,166,0.16)', border: 'rgba(20,184,166,0.55)', fg: '#5EEAD4' },
+                violet: { bg: 'rgba(139,92,246,0.16)', border: 'rgba(139,92,246,0.55)', fg: '#C4B5FD' },
+                slate:  { bg: 'rgba(100,116,139,0.2)', border: 'rgba(148,163,184,0.5)', fg: '#E2E8F0' },
+            };
+            ctx.font = `700 13px ${SANS}`;
+            styleTags.forEach(tag => {
+                const lbl = String(tag.label || '');
+                const pal = pillPalette[tag.color] || pillPalette.cyan;
+                const tw = ctx.measureText(lbl).width + 22;
+                if (pillX + tw > PAD + INNER_W - 350) return;
+                _canvasRoundRect(ctx, pillX, pillY, tw, 28, 14);
+                ctx.fillStyle = pal.bg;
+                ctx.fill();
+                ctx.strokeStyle = pal.border;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.fillStyle = pal.fg;
+                ctx.fillText(lbl, pillX + 11, pillY + 19);
+                pillX += tw + 8;
+            });
+
+            // 總遊玩時間 + 等級 + 白名單/認證狀態
+            ctx.font = `600 15px ${MONO}`;
+            ctx.fillStyle = '#CBD5E1';
+            const vr = currentReport.verified_record || null;
+            const vrTag = vr
+                ? (vr.record_type === 'verified_clean' ? '  ｜  ✅ 人工認證白名單' : '  ｜  🚨 社群人工認證紀錄')
+                : '';
+            ctx.fillText(
+                `總遊玩時間: ${(p.total_playtime_hours || 0).toFixed(1)}h  ｜  角色等級: Lv.${fmtNum(p.shd_level)}  ｜  功勳: ${fmtNum(p.commendation_score)}${vrTag}`,
+                PAD + 26,
+                curY + 162
+            );
+
+            // 右側綜合風險評分盒
+            const scoreBoxW = 310;
+            const scoreBoxX = PAD + INNER_W - scoreBoxW - 22;
+            const scoreBoxY = curY + 22;
+            const scoreBoxH = HEADER_H - 44;
+            _drawHudCard(ctx, scoreBoxX, scoreBoxY, scoreBoxW, scoreBoxH, '#0C1016', 'rgba(255,255,255,0.12)', false);
+
+            const rkMap = {
+                CLEAN:      { text: '正常 CLEAN',      color: '#10B981', bg: 'rgba(16,185,129,0.18)' },
+                WATCHLIST:  { text: '觀察名單',        color: '#F59E0B', bg: 'rgba(245,158,11,0.18)' },
+                SUSPICIOUS: { text: '高度可疑',        color: '#FF6B00', bg: 'rgba(255,107,0,0.20)' },
+                HIGH_RISK:  { text: '極高風險',        color: '#EF4444', bg: 'rgba(239,68,68,0.22)' },
+            };
+            const rk = rkMap[sc.risk_level] || rkMap.CLEAN;
+
+            ctx.font = `700 13px ${SANS}`;
+            ctx.fillStyle = '#94A3B8';
+            ctx.fillText('綜合風險評分', scoreBoxX + 18, scoreBoxY + 30);
+
+            ctx.font = `700 12px ${SANS}`;
+            const rkW = ctx.measureText(rk.text).width + 18;
+            _canvasRoundRect(ctx, scoreBoxX + scoreBoxW - rkW - 18, scoreBoxY + 13, rkW, 24, 4);
+            ctx.fillStyle = rk.bg;
+            ctx.fill();
+            ctx.fillStyle = rk.color;
+            ctx.fillText(rk.text, scoreBoxX + scoreBoxW - rkW - 9, scoreBoxY + 30);
+
+            const scoreVal = Number(sc.total_score || 0);
+            ctx.font = `900 40px ${MONO}`;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(scoreVal.toFixed(1), scoreBoxX + 18, scoreBoxY + 86);
+            const svW = ctx.measureText(scoreVal.toFixed(1)).width;
+            ctx.font = `600 16px ${MONO}`;
+            ctx.fillStyle = '#64748B';
+            ctx.fillText('/ 100', scoreBoxX + 26 + svW, scoreBoxY + 86);
+
+            // 風險進度條
+            const barX = scoreBoxX + 18;
+            const barY = scoreBoxY + 106;
+            const barW = scoreBoxW - 36;
+            ctx.fillStyle = 'rgba(255,255,255,0.1)';
+            ctx.fillRect(barX, barY, barW, 10);
+            ctx.fillStyle = rk.color;
+            ctx.fillRect(barX, barY, Math.max(2, (Math.min(100, scoreVal) / 100) * barW), 10);
+
+            // 3. 四項主要判斷標準（2×2 網格）
+            curY += HEADER_H + 22;
+            ctx.fillStyle = '#FF6B00';
+            ctx.fillRect(PAD, curY + 2, 8, 16);
+            ctx.font = `700 16px ${SANS}`;
+            ctx.fillStyle = '#E2E8F0';
+            ctx.fillText('四項主要判斷標準', PAD + 16, curY + 16);
+
+            const gridY = curY + 30;
+            const cardGap = 16;
+            const cardW = (INNER_W - cardGap) / 2;
+            const cardH = 108;
+            tracks.forEach((trk, idx) => {
+                const col = idx % 2;
+                const row = Math.floor(idx / 2);
+                const cx = PAD + col * (cardW + cardGap);
+                const cy = gridY + row * (cardH + cardGap);
+                _drawHudCard(ctx, cx, cy, cardW, cardH);
+
+                const pct = trk.max_score > 0 ? Math.min(100, (trk.score / trk.max_score) * 100) : 0;
+                const tColor = pct >= 75 ? '#EF4444' : (pct >= 40 ? '#FF6B00' : (pct > 0 ? '#F59E0B' : '#10B981'));
+
+                ctx.font = `700 12px ${MONO}`;
+                ctx.fillStyle = '#FF6B00';
+                ctx.fillText(`判斷依據 ${trk.track_id}`, cx + 18, cy + 26);
+
+                ctx.font = `800 17px ${SANS}`;
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText(String(trk.name || ''), cx + 18, cy + 50);
+
+                const scStr = `${Number(trk.score || 0).toFixed(0)} / ${Number(trk.max_score || 0).toFixed(0)}`;
+                ctx.font = `900 22px ${MONO}`;
+                ctx.fillStyle = tColor;
+                const scW = ctx.measureText(scStr).width;
+                ctx.fillText(scStr, cx + cardW - scW - 18, cy + 44);
+
+                ctx.fillStyle = 'rgba(255,255,255,0.1)';
+                ctx.fillRect(cx + 18, cy + 62, cardW - 36, 6);
+                ctx.fillStyle = tColor;
+                ctx.fillRect(cx + 18, cy + 62, Math.max(0, (pct / 100) * (cardW - 36)), 6);
+
+                ctx.font = `600 13px ${SANS}`;
+                ctx.fillStyle = '#94A3B8';
+                ctx.fillText('關鍵數值', cx + 18, cy + 92);
+
+                const indStr = String(trk.indicator_value || '-');
+                ctx.font = `700 15px ${MONO}`;
+                ctx.fillStyle = '#F1F5F9';
+                const indW = ctx.measureText(indStr).width;
+                ctx.fillText(indStr, cx + cardW - indW - 18, cy + 92);
+            });
+
+            // 4. 完整展開三欄戰績明細（帳號資訊 ／ 戰鬥紀錄 ／ 戰鬥分析）
+            curY += TRACK_SEC_H + 22;
+            const colGap = 16;
+            const colW = (INNER_W - colGap * 2) / 3;
+            const colDefs = [
+                { title: '帳號資訊', rows: cols.account },
+                { title: '戰鬥紀錄', rows: cols.combat },
+                { title: '戰鬥分析', rows: cols.analysis },
+            ];
+            colDefs.forEach((cDef, cIdx) => {
+                const cx = PAD + cIdx * (colW + colGap);
+                _drawHudCard(ctx, cx, curY, colW, DETAIL_H);
+
+                ctx.font = `800 15px ${SANS}`;
+                ctx.fillStyle = '#FF6B00';
+                ctx.fillText(cDef.title, cx + 18, curY + 32);
+
+                ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(cx + 18, curY + 44);
+                ctx.lineTo(cx + colW - 18, curY + 44);
+                ctx.stroke();
+
+                cDef.rows.forEach(([k, v], rIdx) => {
+                    const ry = curY + 68 + rIdx * ROW_H;
+                    ctx.font = `500 13px ${SANS}`;
+                    ctx.fillStyle = '#94A3B8';
+                    ctx.fillText(String(k), cx + 18, ry);
+
+                    ctx.font = `700 13px ${MONO}`;
+                    ctx.fillStyle = '#F1F5F9';
+                    const vw = ctx.measureText(String(v)).width;
+                    ctx.fillText(String(v), cx + colW - vw - 18, ry);
+
+                    if (rIdx < cDef.rows.length - 1) {
+                        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+                        ctx.beginPath();
+                        ctx.moveTo(cx + 18, ry + 8);
+                        ctx.lineTo(cx + colW - 18, ry + 8);
+                        ctx.stroke();
+                    }
+                });
+            });
+
+            // 5. 底部時間戳記與來源標註
+            const footY = H - 24;
+            const queryTs = currentReport.cache_updated_at || currentReport.query_time || new Date().toISOString();
+            const dt = new Date(queryTs);
+            const tsStr = isNaN(dt.getTime())
+                ? new Date().toLocaleString('zh-TW', { hour12: false })
+                : dt.toLocaleString('zh-TW', { hour12: false });
+
+            ctx.font = `600 13px ${MONO}`;
+            ctx.fillStyle = '#64748B';
+            ctx.fillText(`查詢時間：${tsStr} (UTC+8)`, PAD, footY);
+
+            const srcText = 'shd-audit1.com  ｜  非官方第三方戰績統計分析，僅供技術研究與社群參考';
+            const srcW = ctx.measureText(srcText).width;
+            ctx.fillText(srcText, W - PAD - srcW, footY);
+
+            // 匯出 PNG：優先寫入剪貼簿（方便進 Discord 直接 Ctrl+V），同時下載 PNG 檔案
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            if (!blob) throw new Error('無法產出 PNG 圖片');
+
+            let copied = false;
+            if (navigator.clipboard && window.ClipboardItem) {
+                try {
+                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                    copied = true;
+                } catch (_) {
+                    copied = false;
+                }
+            }
+
+            const safeName = String(p.username || 'agent').replace(/[^a-zA-Z0-9._-]/g, '_');
+            const dlUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = dlUrl;
+            a.download = `SHD-Audit_${safeName}_${platLabel}.png`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+
+            if (copied) {
+                showToast('已複製戰報圖片至剪貼簿（可直接 Ctrl+V 貼上 Discord），並同步下載 PNG！', 'success');
+            } else {
+                showToast('已自動下載 1200px 戰報 PNG 圖片（可直接上傳至 Discord）！', 'success');
+            }
+        } catch (err) {
+            showToast('生成戰報圖片失敗: ' + (err.message || err), 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
     }
 
     function copyDiscordReport() {
