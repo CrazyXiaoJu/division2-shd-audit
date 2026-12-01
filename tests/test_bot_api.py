@@ -1,0 +1,186 @@
+"""
+單元測試：外部 Discord Bot 專屬串接 API (/api/bot/player/{username}, /api/bot/reports)
+涵蓋：X-Bot-Api-Key 驗證、權限嚴格隔離、快取／即時雙軌限流、舉報提交與重複目標歸併
+"""
+
+import pytest
+from starlette.testclient import TestClient
+
+from src.models import Platform, PlayerStats
+from tests.test_community_reports import _setup_test_env
+from web.app import app
+import web.routes as web_routes
+
+
+def _reset_bot_limiters():
+    web_routes._bot_live_rate_limiter.reset()
+    web_routes._bot_cache_rate_limiter.reset()
+    web_routes._bot_report_rate_limiter.reset()
+
+
+def test_bot_api_auth_and_strict_permission_isolation(monkeypatch, tmp_path):
+    """驗證 X-Bot-Api-Key 驗證與嚴格權限隔離（禁止存取任何 /api/admin/* 或 /api/weights）"""
+    _setup_test_env(monkeypatch, tmp_path, admin_key="owner-secret-xyz")
+    monkeypatch.setenv("BOT_API_KEYS", "anna:anna-super-secret-token-64hex")
+    _reset_bot_limiters()
+
+    with TestClient(app) as tc:
+        # 1. 缺少或錯誤 Key -> 401
+        assert tc.get("/api/bot/player/TestAgent").status_code == 401
+        assert tc.get("/api/bot/player/TestAgent", headers={"X-Bot-Api-Key": "wrong-key"}).status_code == 401
+        assert tc.post(
+            "/api/bot/reports",
+            json={"target_player": "A", "evidence_url": "https://youtu.be/1", "reason": "test"},
+        ).status_code == 401
+
+        # 2. Bot Key 嚴禁存取 /api/admin/* 與修改 /api/weights（即使放在 X-Admin-Key 或 X-Bot-Api-Key 皆 403）
+        bot_hdrs = {
+            "X-Bot-Api-Key": "anna-super-secret-token-64hex",
+            "X-Admin-Key": "anna-super-secret-token-64hex",
+        }
+        assert tc.get("/api/admin/reports", headers=bot_hdrs).status_code == 403
+        assert tc.get("/api/admin/keys", headers=bot_hdrs).status_code == 403
+        assert tc.get("/api/admin/audit-logs", headers=bot_hdrs).status_code == 403
+        assert tc.post("/api/weights", json={"yaml": "tracks: {}"}, headers=bot_hdrs).status_code == 403
+        assert tc.post(
+            "/api/admin/verified",
+            json={"username": "X", "profile_id": "p1", "record_type": "verified_clean"},
+            headers=bot_hdrs,
+        ).status_code == 403
+
+
+def test_bot_player_query_and_rate_limits(monkeypatch, tmp_path):
+    """驗證 GET /api/bot/player/{username} 回傳結構、快取命中與 15/min 穿透限流"""
+    client, _ = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-secret-bot")
+    monkeypatch.setenv("BOT_API_KEYS", "anna:anna-live-secret-123")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://example.com")
+    _reset_bot_limiters()
+
+    pid = "bot-player-uuid-0001"
+
+    async def fake_get_stats(username, platform=Platform.UPLAY, mode="live", force_refresh=False):
+        return PlayerStats(
+            username="AnnaTestAgent",
+            profile_id=pid,
+            platform=platform,
+            total_playtime_hours=100.0,
+            dz_playtime_sec=36000.0,  # 10.0h
+            shd_level=40,
+            headshot_hits=20000,
+            weapon_hits=150000,
+            npc_kills=25000,
+        )
+
+    monkeypatch.setattr(client, "get_player_stats", fake_get_stats)
+    hdr = {"X-Bot-Api-Key": "anna-live-secret-123"}
+
+    with TestClient(app) as tc:
+        # 1. 查詢成功並檢查乾淨 JSON 結構與直達網址
+        r = tc.get("/api/bot/player/AnnaTestAgent?platform=uplay", headers=hdr)
+        assert r.status_code == 200
+        data = r.json()
+        assert data["source"] == "bot:anna"
+        assert data["player"]["username"] == "AnnaTestAgent"
+        assert data["player"]["pve_playtime_hours"] == 90.0
+        assert data["player"]["dz_playtime_hours"] == 10.0
+        assert data["risk"]["risk_level"] == "CLEAN"
+        assert data["risk"]["risk_label_zh"] == "正常"
+        assert len(data["risk"]["tracks"]) == 4
+        assert data["verification"]["status"] == "none"
+        assert data["report_url"] == "https://example.com/?player=AnnaTestAgent"
+
+        # 2. 無效平台 -> 422
+        assert tc.get("/api/bot/player/AnnaTestAgent?platform=switch", headers=hdr).status_code == 422
+
+        # 3. 驗證穿透即時查詢 15/min 限流（第 1 次已消耗，再打 14 次皆 200，第 16 次回傳 429 + Retry-After）
+        for _ in range(14):
+            assert tc.get("/api/bot/player/AnnaTestAgent", headers=hdr).status_code == 200
+        r_limit = tc.get("/api/bot/player/AnnaTestAgent", headers=hdr)
+        assert r_limit.status_code == 429
+        assert "Retry-After" in r_limit.headers
+
+
+def test_bot_report_submission_merge_and_rate_limit(monkeypatch, tmp_path):
+    """驗證 POST /api/bot/reports 建單、bot:anna 來源標記、重複目標歸併與 10/min 限流"""
+    _setup_test_env(monkeypatch, tmp_path, admin_key="owner-secret-rep")
+    monkeypatch.setenv("BOT_API_KEYS", "anna:anna-report-secret-456")
+    _reset_bot_limiters()
+
+    hdr = {"X-Bot-Api-Key": "anna-report-secret-456"}
+
+    with TestClient(app) as tc:
+        # 1. 無效佐證網址 -> 422
+        bad_url = tc.post(
+            "/api/bot/reports",
+            headers=hdr,
+            json={
+                "target_player": "CheaterBotTarget",
+                "evidence_url": "not-a-valid-url",
+                "reason": "無效連結測試",
+            },
+        )
+        assert bad_url.status_code == 422
+
+        # 2. 第一筆正常舉報 -> status == "created", pending_group_count == 1
+        r1 = tc.post(
+            "/api/bot/reports",
+            headers=hdr,
+            json={
+                "target_player": "CheaterBotTarget",
+                "evidence_url": "https://youtu.be/botclip01",
+                "reason": "暗區鎖頭瞬殺",
+                "reporter_name": "DiscordMember01",
+            },
+        )
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["status"] == "created"
+        assert d1["source"] == "bot:anna"
+        assert d1["pending_group_count"] == 1
+
+        # 3. 同目標第二筆舉報 -> status == "merged", pending_group_count == 2
+        r2 = tc.post(
+            "/api/bot/reports",
+            headers=hdr,
+            json={
+                "target_player": "cheaterbottarget",
+                "evidence_url": "https://imgur.com/a/botclip02",
+                "reason": "第二次目擊穿牆",
+                "reporter_name": "DiscordMember02",
+            },
+        )
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["status"] == "merged"
+        assert d2["pending_group_count"] == 2
+
+        # 確認後台看到的舉報來源標記包含 [bot:anna] 且狀態為 pending
+        assert tc.post("/api/admin/login", json={"admin_key": "owner-secret-rep"}).status_code == 200
+        admin_reps = tc.get("/api/admin/reports").json()["reports"]
+        assert len(admin_reps) == 2
+        assert all(rep["status"] == "pending" for rep in admin_reps)
+        assert any("[bot:anna] DiscordMember01" in rep["reporter_note"] for rep in admin_reps)
+
+        # 4. 驗證每分鐘 10 筆舉報防洗版限流（前 3 次請求已消耗額度，再送 7 次成功，第 11 次 429）
+        for i in range(7):
+            ok_more = tc.post(
+                "/api/bot/reports",
+                headers=hdr,
+                json={
+                    "target_player": f"SpamTarget_{i}",
+                    "evidence_url": f"https://youtu.be/clip_{i}",
+                    "reason": "限流測試",
+                },
+            )
+            assert ok_more.status_code == 200
+        r_rl = tc.post(
+            "/api/bot/reports",
+            headers=hdr,
+            json={
+                "target_player": "SpamTarget_Over",
+                "evidence_url": "https://youtu.be/clip_over",
+                "reason": "應觸發 429",
+            },
+        )
+        assert r_rl.status_code == 429
+        assert "Retry-After" in r_rl.headers

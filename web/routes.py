@@ -36,6 +36,7 @@ from src.config import (
     get_test_review_key,
     get_test_review_key_role,
     is_cloud_mode,
+    verify_bot_api_key,
 )
 from src.core.alerts import get_owner_alert_notifier
 from src.core.browser_auth import get_browser_auth_manager
@@ -150,6 +151,25 @@ class IPRateLimiter:
 
 
 _ip_rate_limiter = IPRateLimiter()
+_bot_live_rate_limiter = IPRateLimiter(window_seconds=60)
+_bot_cache_rate_limiter = IPRateLimiter(window_seconds=60)
+_bot_report_rate_limiter = IPRateLimiter(window_seconds=60)
+
+BOT_LIVE_RATE_LIMIT_PER_MIN = 15
+BOT_CACHE_RATE_LIMIT_PER_MIN = 60
+BOT_REPORT_RATE_LIMIT_PER_MIN = 10
+
+
+def _require_bot_identity(request: Request) -> str:
+    """驗證外部 Discord Bot 專屬 X-Bot-Api-Key，僅授予唯讀查詢與提交待審舉報權限"""
+    provided = request.headers.get("X-Bot-Api-Key", "").strip()
+    bot_source = verify_bot_api_key(provided)
+    if not bot_source:
+        raise HTTPException(
+            status_code=401,
+            detail="缺少或無效的 X-Bot-Api-Key 驗證金鑰。",
+        )
+    return bot_source
 
 
 def _extract_client_ip(request: Request) -> str:
@@ -510,6 +530,15 @@ class CommunityReportSubmitRequest(BaseModel):
     reporter_note: Optional[str] = ""
 
 
+class BotReportSubmitRequest(BaseModel):
+    target_player: str
+    evidence_url: str
+    reason: str
+    platform: Optional[str] = "uplay"
+    category: Optional[str] = "實戰外掛（自瞄／改射速／透視）"
+    reporter_name: Optional[str] = ""
+
+
 class ReportApproveRequest(BaseModel):
     record_type: str = "confirmed_cheater"
     summary: Optional[str] = ""
@@ -589,13 +618,14 @@ def _base_page_context(request: Request, active_page: str) -> dict:
 async def page_index(
     request: Request,
     username: Optional[str] = None,
+    player: Optional[str] = None,
     platform: Optional[str] = None,
     u: Optional[str] = None,
     p: Optional[str] = None,
 ):
-    """單人 ID 數據稽核頁面（支援 ?username=...&platform=... 與 ?u=...&p=... 自動查詢與動態 OG 預覽卡）"""
+    """單人 ID 數據稽核頁面（支援 ?username= / ?player= / ?u= 與 ?platform= / ?p= 自動查詢與動態 OG 預覽卡）"""
     ctx = _base_page_context(request, "single")
-    init_user = (username or u or "").strip() or None
+    init_user = (username or player or u or "").strip() or None
     raw_plat = (platform or p or "uplay").strip().lower()
     init_platform = raw_plat if raw_plat in ("uplay", "psn", "xbl") else "uplay"
 
@@ -1858,4 +1888,363 @@ async def api_admin_refresh_verified_names(request: Request):
         "renamed_count": len(renamed_list),
         "renamed": renamed_list,
         "message": f"已完成 {len(records)} 筆認證名單檢查，偵測到 {len(renamed_list)} 人改名並已自動更新歷史名稱。",
+    }
+
+
+# ==============================================================================
+# 外部 Discord Bot 專屬串接 API（嚴格權限隔離：僅限唯讀查詢與提交待審舉報）
+# ==============================================================================
+
+_BOT_RISK_LABELS_ZH = {
+    "CLEAN": "正常",
+    "WATCHLIST": "觀察名單",
+    "SUSPICIOUS": "高度可疑",
+    "HIGH_RISK": "極高風險",
+}
+
+_BOT_VERIFIED_LABELS_ZH = {
+    "verified_clean": "人工複核白名單",
+    "confirmed_cheater": "確認作弊者",
+    "cheater_companion": "確認外掛同夥",
+    "watchlist": "社群觀察名單",
+}
+
+
+@router.get("/api/bot/player/{username}")
+async def api_bot_query_player(
+    request: Request,
+    username: str,
+    platform: str = "uplay",
+    refresh: bool = False,
+):
+    """
+    外部 Discord Bot 專屬端點一：玩家戰績與風險查詢（Header: X-Bot-Api-Key）
+    - 預設優先讀取 30 分鐘 SQLite 快取（快取限流 60/min；穿透 Ubisoft 即時查詢限流 15/min）
+    - refresh=true 沿用 3 分鐘（180 秒）防刷冷卻保護
+    """
+    bot_source = _require_bot_identity(request)
+    clean_name = username.strip()
+    if not clean_name or len(clean_name) > 64:
+        raise HTTPException(status_code=422, detail="特工名稱長度須為 1–64 字元。")
+
+    plat_lower = (platform or "uplay").strip().lower()
+    if plat_lower not in ("uplay", "psn", "xbl"):
+        raise HTTPException(status_code=422, detail="無效的平台參數，僅支援 uplay / psn / xbl。")
+    platform_enum = Platform(plat_lower)
+
+    client = get_ubi_client()
+    env_mock_enabled = os.getenv("MOCK_MODE", "false").lower() in ("true", "1", "yes")
+    effective_mode = "mock" if (client.use_mock or env_mock_enabled) else "live"
+    is_mock_request = effective_mode == "mock"
+    cooldown_sec = get_force_refresh_cooldown_seconds()
+
+    pre_cached = None if refresh else await client.cache_db.get_cached_player(clean_name, platform_enum)
+
+    # 1. 強制重整冷卻保護（180 秒）
+    if refresh and not is_mock_request:
+        latest_cached = await client.cache_db.get_cached_player(clean_name, platform_enum, allow_stale=True)
+        if latest_cached is not None:
+            age_sec = (datetime.now(timezone.utc) - latest_cached[1]).total_seconds()
+            if age_sec < cooldown_sec:
+                rem = max(1, int(cooldown_sec - age_sec))
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"該特工剛剛已更新，請於 {rem} 秒後再試。",
+                    headers={"Retry-After": str(rem)},
+                )
+
+    # 2. Bot 專屬雙軌 Rate Limit（快取命中 60/min；穿透即時查詢 15/min）
+    if pre_cached is not None:
+        allowed, retry_after = _bot_cache_rate_limiter.check_and_consume(
+            bot_source, BOT_CACHE_RATE_LIMIT_PER_MIN
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Bot 快取查詢速率超限（上限 {BOT_CACHE_RATE_LIMIT_PER_MIN} 次/分鐘），請於 {retry_after} 秒後再試。",
+                headers={"Retry-After": str(retry_after)},
+            )
+    else:
+        allowed, retry_after = _bot_live_rate_limiter.check_and_consume(
+            bot_source, BOT_LIVE_RATE_LIMIT_PER_MIN
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Bot 即時查詢速率超限（上限 {BOT_LIVE_RATE_LIMIT_PER_MIN} 次/分鐘），請於 {retry_after} 秒後再試。",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+    matched_via_old_name: Optional[str] = None
+    try:
+        try:
+            player_stats = await client.get_player_stats(
+                username=clean_name,
+                platform=platform_enum,
+                mode=effective_mode,
+                force_refresh=bool(refresh and not is_mock_request),
+            )
+        except PlayerNotFoundError:
+            old_rec = await client.cache_db.find_verified_record_by_username(clean_name, plat_lower)
+            if old_rec and old_rec["current_username"].lower() != clean_name.lower():
+                matched_via_old_name = clean_name
+                player_stats = await client.get_player_stats(
+                    username=old_rec["current_username"],
+                    platform=platform_enum,
+                    mode=effective_mode,
+                    force_refresh=bool(refresh and not is_mock_request),
+                )
+            else:
+                raise
+
+        nicknames = await client.cache_db.get_nickname_history(player_stats.profile_id)
+        is_stale_fallback = bool(
+            isinstance(player_stats.raw_data, dict) and player_stats.raw_data.get("_stale_fallback")
+        )
+        is_cached = pre_cached is not None or is_stale_fallback
+        cache_updated_at = pre_cached[1] if pre_cached else None
+        if not cache_updated_at:
+            latest_row = await client.cache_db.get_cached_player(
+                player_stats.username, platform_enum, allow_stale=True
+            )
+            if latest_row:
+                cache_updated_at = latest_row[1]
+
+        verified_record = await client.cache_db.get_verified_record_by_profile_id(player_stats.profile_id)
+        if verified_record:
+            verified_record, _ = await client.cache_db.record_verified_username_sighting(
+                player_stats.profile_id, player_stats.username
+            )
+        else:
+            by_name = await client.cache_db.find_verified_record_by_username(player_stats.username, plat_lower)
+            if by_name:
+                verified_record = by_name
+
+        report = AnalysisEngine.analyze(
+            player=player_stats,
+            nickname_history=nicknames,
+            is_cached=is_cached,
+            cache_updated_at=cache_updated_at,
+        )
+        sc = report.scoring
+
+        try:
+            snapshot_delta = await client.cache_db.compute_snapshot_delta(
+                player_stats.profile_id, player_stats
+            )
+        except Exception:
+            snapshot_delta = None
+
+        refresh_rem = 0
+        if cache_updated_at is not None and not is_stale_fallback:
+            age_now = (datetime.now(timezone.utc) - cache_updated_at).total_seconds()
+            if age_now < cooldown_sec:
+                refresh_rem = max(0, int(cooldown_sec - age_now))
+
+        pve_hours = round(max(0.0, float(player_stats.total_playtime_hours) - float(player_stats.dz_playtime_hours)), 2)
+        avatar_url = player_stats.avatar_url or (
+            f"https://ubisoft-avatars.akamaized.net/{player_stats.profile_id}/default_256_256.png"
+            if player_stats.profile_id
+            else ""
+        )
+        rk_code = sc.risk_level.value if sc else "CLEAN"
+        filter_tags = sc.filter_tags if sc else []
+        flags_set = {t.flag.value for t in filter_tags}
+        triggers = [t.badge_text for t in filter_tags]
+        if sc and sc.tracks:
+            for trk in sc.tracks:
+                if trk.score > 0:
+                    triggers.append(f"依據 {trk.track_id} ({trk.name}): +{trk.score:.0f}/{trk.max_score:.0f}")
+
+        if verified_record:
+            v_type = verified_record.get("record_type", "")
+            verification_obj = {
+                "status": v_type,
+                "label_zh": _BOT_VERIFIED_LABELS_ZH.get(v_type, v_type),
+                "is_whitelisted": v_type == "verified_clean",
+                "is_confirmed_blacklist": v_type in ("confirmed_cheater", "cheater_companion"),
+                "verifier_name": verified_record.get("verifier_name", ""),
+                "verified_date": verified_record.get("verified_date", ""),
+                "summary": verified_record.get("summary", ""),
+                "evidence_urls": verified_record.get("evidence_urls", []),
+                "matched_via_old_name": matched_via_old_name,
+            }
+        else:
+            verification_obj = {
+                "status": "none",
+                "label_zh": "無紀錄",
+                "is_whitelisted": False,
+                "is_confirmed_blacklist": False,
+                "verifier_name": "",
+                "verified_date": "",
+                "summary": "",
+                "evidence_urls": [],
+                "matched_via_old_name": None,
+            }
+
+        public_base = get_public_base_url()
+        report_url = f"{public_base}/?player={quote(player_stats.username)}"
+        if plat_lower != "uplay":
+            report_url += f"&platform={plat_lower}"
+
+        logger.info("Bot 查詢特工 [%s] (%s) 來源=%s cached=%s", player_stats.username, plat_lower, bot_source, is_cached)
+        return {
+            "source": bot_source,
+            "player": {
+                "username": player_stats.username,
+                "profile_id": player_stats.profile_id,
+                "platform": plat_lower,
+                "avatar_url": avatar_url,
+                "level": player_stats.shd_level,
+                "total_playtime_hours": round(float(player_stats.total_playtime_hours), 2),
+                "pve_playtime_hours": pve_hours,
+                "dz_playtime_hours": round(float(player_stats.dz_playtime_hours), 2),
+                "npc_kills": player_stats.npc_kills,
+                "pvp_kills": player_stats.pvp_kills,
+                "rogue_kills": player_stats.rogue_kills,
+                "headshot_hits": player_stats.headshot_hits,
+                "weapon_hits": player_stats.weapon_hits,
+                "real_hs_hit_rate": round(float(player_stats.real_hs_hit_rate), 2),
+                "headshots_per_hour": round(float(player_stats.headshots_per_hour), 1),
+                "kills_per_hour": round(float(player_stats.kills_per_hour), 1),
+                "xp_per_hour": round(float(player_stats.xp_per_hour), 1),
+                "clan_xp_per_hour": round(float(player_stats.clan_xp_per_hour), 1),
+            },
+            "risk": {
+                "total_score": sc.total_score if sc else 0.0,
+                "risk_level": rk_code,
+                "risk_label_zh": _BOT_RISK_LABELS_ZH.get(rk_code, "正常"),
+                "tracks": [
+                    {
+                        "track_id": t.track_id,
+                        "name": t.name,
+                        "score": t.score,
+                        "max_score": t.max_score,
+                        "indicator_value": t.indicator_value,
+                        "reason": t.formula,
+                    }
+                    for t in (sc.tracks if sc else [])
+                ],
+                "triggers": triggers,
+                "toxic_dz_filtered": "TOXIC_DZ_PVE_FILTERED" in flags_set,
+                "data_integrity_anomaly": "DATA_INTEGRITY_ANOMALY" in flags_set,
+                "filter_tags": [
+                    {
+                        "flag": t.flag.value,
+                        "title": t.title,
+                        "badge_text": t.badge_text,
+                        "color": t.color,
+                    }
+                    for t in filter_tags
+                ],
+            },
+            "verification": verification_obj,
+            "snapshot_delta": snapshot_delta,
+            "cache": {
+                "cached": is_cached,
+                "stale_fallback": is_stale_fallback,
+                "updated_at": cache_updated_at.isoformat() if cache_updated_at else datetime.now(timezone.utc).isoformat(),
+                "refresh_cooldown_seconds": refresh_rem,
+            },
+            "report_url": report_url,
+        }
+
+    except (PlayerNotFoundError, ValueError) as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except CircuitBreakerError as e:
+        raise HTTPException(status_code=429, detail=str(e))
+    except CloudCredentialMaintenanceError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except (UbisoftAuthError, UbisoftAPIError) as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+
+@router.post("/api/bot/reports")
+async def api_bot_submit_report(request: Request, req: BotReportSubmitRequest):
+    """
+    外部 Discord Bot 專屬端點二：透過 Discord 彈窗表單即時提交待審舉報（Header: X-Bot-Api-Key）
+    - 嚴格寫入 pending 待審佇列，沿用同目標自動合併機制，並觸發管理員 Discord Webhook 通知
+    - 每組 Bot Key 每分鐘上限 10 筆舉報（防洗版）
+    """
+    bot_source = _require_bot_identity(request)
+
+    allowed, retry_after = _bot_report_rate_limiter.check_and_consume(
+        bot_source, BOT_REPORT_RATE_LIMIT_PER_MIN
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Bot 提交舉報過於頻繁（上限 {BOT_REPORT_RATE_LIMIT_PER_MIN} 筆/分鐘），請於 {retry_after} 秒後再試。",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    target_player = (req.target_player or "").strip()
+    if not target_player or len(target_player) > 64:
+        raise HTTPException(status_code=422, detail="target_player 不可為空且不可超過 64 字元。")
+
+    reason = (req.reason or "").strip()
+    if not reason or len(reason) > 500:
+        raise HTTPException(status_code=422, detail="reason（舉報原因）不可為空且不可超過 500 字。")
+
+    platform_str = (req.platform or "uplay").strip().lower()
+    if platform_str not in ("uplay", "psn", "xbl"):
+        raise HTTPException(status_code=422, detail="無效的 platform，僅支援 uplay / psn / xbl。")
+
+    raw_category = (req.category or "").strip()
+    category = raw_category if raw_category in VALID_REPORT_CATEGORIES else "實戰外掛（自瞄／改射速／透視）"
+
+    # 沿用現有外部佐證網址嚴格檢核，格式錯誤回傳 422
+    try:
+        evidence_urls = _validate_evidence_urls([req.evidence_url], require_at_least_one=True)
+    except HTTPException as exc:
+        raise HTTPException(status_code=422, detail=exc.detail) from exc
+
+    reporter_raw = (req.reporter_name or "").strip()[:45]
+    reporter_note = f"[{bot_source}] {reporter_raw}" if reporter_raw else f"[{bot_source}]"
+
+    client = get_ubi_client()
+    resolved_profile_id = ""
+    cached = await client.cache_db.get_cached_player(target_player, Platform(platform_str), allow_stale=True)
+    if cached:
+        resolved_profile_id = cached[0].profile_id
+    else:
+        try:
+            prof = await client._ubi_provider.lookup_profile_by_username(target_player, Platform(platform_str))
+            if prof:
+                resolved_profile_id, target_player = prof[0], prof[1]
+        except Exception:
+            pass
+
+    existing_pending = await client.cache_db.find_matching_pending_reports(
+        profile_id=resolved_profile_id,
+        target_username=target_player,
+        platform=platform_str,
+    )
+
+    created = await client.cache_db.create_community_report(
+        target_username=target_player,
+        platform=platform_str,
+        profile_id=resolved_profile_id,
+        category=category,
+        evidence_urls=evidence_urls,
+        description=reason,
+        reporter_note=reporter_note,
+        reporter_ip_hash=_hash_reporter_ip(bot_source),
+    )
+    await get_owner_alert_notifier().notify_new_report(created)
+
+    is_merged_group = len(existing_pending) > 0
+    total_in_group = len(existing_pending) + 1
+    logger.info("Bot 提交舉報 #%s 目標=[%s] 來源=%s group_count=%s", created["id"], target_player, bot_source, total_in_group)
+    return {
+        "status": "merged" if is_merged_group else "created",
+        "report_id": created["id"],
+        "target_player": target_player,
+        "pending_group_count": total_in_group,
+        "source": bot_source,
+        "message": (
+            f"已收到舉報 #{created['id']}，並自動歸併至目標「{target_player}」的待審分組（累計 {total_in_group} 筆），等待管理員核實。"
+            if is_merged_group
+            else f"已建立待審舉報 #{created['id']}（目標：{target_player}），將由管理員人工核實佐證後處理。"
+        ),
     }
