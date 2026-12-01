@@ -73,8 +73,8 @@ def test_playstyle_tag_detection_and_zero_score_impact():
 
 
 def test_agent_build_titles_all_rules_and_priority_cap():
-    """驗證 7 大特工戰鬥流派稱號判定、CLEAN 限制、非毒性暗區限制與最多取前 3 個上限"""
-    # 1. 異常狀態師 + 獵頭狙擊手 + 全火突襲手 + 暗區老獵人 + 拾荒倉鼠 + 華盛頓活化石 => 最多取前 3 個（依優先順序）
+    """驗證 7 大特工戰鬥流派稱號全部回傳（不截斷）、CLEAN 限制與電工／全火可同時取得"""
+    # 1. 全能老手同時達成全部 7 個稱號（含高技能擊殺 + 高暴擊率不互斥）=> 完整回傳全部 7 個
     multi_clean = PlayerStats(
         username="VeteranBuild",
         profile_id="vet-001",
@@ -83,21 +83,25 @@ def test_agent_build_titles_all_rules_and_priority_cap():
         rogue_kills=200,
         pvp_kills=250,
         dz_xp=5000000,
-        npc_kills=600000,        # 240 kills/h (>= 220)
-        burn_kills=70000,        # 11.7% status (>= 10%)
-        headshot_kills=180000,   # 30% hsk (>= 25%)
+        npc_kills=600000,        # 240 kills/h (>= 80)
+        burn_kills=70000,        # 11.7% status (>= 6%)
+        headshot_kills=180000,   # 30% hsk (>= 18%)
         weapon_hits=4000000,
         headshot_hits=600000,    # 15% hs hit, 240/h (CLEAN)
-        critical_hits=1600000,   # 40% crit (>= 35%)
-        skill_kills=10000,       # 1.7% (< 10%)
-        items_looted=150000,     # 25% loot (>= 20%)
+        critical_hits=1600000,   # 40% crit (>= 30%)
+        skill_kills=120000,      # 20% (>= 15%，與全火輸出手不互斥)
+        items_looted=150000,     # 25% loot (>= 15%)
     )
     tags = detect_playstyle_tags(multi_clean)
-    assert len(tags) == 3
+    assert len(tags) == 7
     assert [t["code"] for t in tags] == [
+        "SKILL_BUILD_OXIDIZER",
         "STATUS_EFFECT_ECLIPSE",
         "HEADHUNTER_SNIPER",
         "ALL_RED_STRIKER",
+        "DZ_VETERAN_HUNTER",
+        "LOOT_HOARDER",
+        "WASHINGTON_FOSSIL",
     ]
 
     # 2. 異常作弊帳號（非 CLEAN）絕不給獵頭狙擊手或全火突襲手，但保留純客觀稱號（如華盛頓活化石）
