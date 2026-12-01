@@ -109,9 +109,9 @@ def detect_playstyle_tags(
     # 4. 全火突襲手（高暴擊輸出流）— 僅限 CLEAN 玩家
     if (
         is_clean
-        and float(player.critical_hit_rate) >= 22.0
+        and float(player.critical_hit_rate) >= 30.0
         and skill_ratio < 0.12
-        and float(player.kills_per_hour) >= 180.0
+        and float(player.kills_per_hour) >= 80.0
     ):
         tags.append({
             "code": "ALL_RED_STRIKER",
