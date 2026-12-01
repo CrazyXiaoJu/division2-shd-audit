@@ -393,28 +393,29 @@ class CacheDB:
                 VALUES (?, ?, ?, ?, ?)
             """, (player.profile_id, player.username.lower(), platform_str, stats_json, now_str))
 
-            # 檢查距離上次快照是否超過 24 小時（尚無快照或 >= 24h 才寫入新快照）
-            should_capture = True
-            async with db.execute(
-                """
-                SELECT COALESCE(NULLIF(captured_at, ''), recorded_at) AS ts
-                FROM player_snapshots
-                WHERE profile_id = ?
-                ORDER BY ts DESC
-                LIMIT 1
-                """,
-                (player.profile_id,),
-            ) as cursor:
-                last_row = await cursor.fetchone()
-                if last_row and last_row[0]:
-                    try:
-                        last_dt = datetime.fromisoformat(last_row[0])
-                        if last_dt.tzinfo is None:
-                            last_dt = last_dt.replace(tzinfo=timezone.utc)
-                        if (now_utc - last_dt) < timedelta(hours=24):
-                            should_capture = False
-                    except Exception:
-                        pass
+            # 檢查距離上次快照是否超過 24 小時（0 時數／無戰績不寫入歷史快照；尚無快照或 >= 24h 才寫入新快照）
+            should_capture = float(player.total_playtime_hours or 0.0) > 0.0
+            if should_capture:
+                async with db.execute(
+                    """
+                    SELECT COALESCE(NULLIF(captured_at, ''), recorded_at) AS ts
+                    FROM player_snapshots
+                    WHERE profile_id = ?
+                    ORDER BY ts DESC
+                    LIMIT 1
+                    """,
+                    (player.profile_id,),
+                ) as cursor:
+                    last_row = await cursor.fetchone()
+                    if last_row and last_row[0]:
+                        try:
+                            last_dt = datetime.fromisoformat(last_row[0])
+                            if last_dt.tzinfo is None:
+                                last_dt = last_dt.replace(tzinfo=timezone.utc)
+                            if (now_utc - last_dt) < timedelta(hours=24):
+                                should_capture = False
+                        except Exception:
+                            pass
 
             if should_capture:
                 await db.execute("""

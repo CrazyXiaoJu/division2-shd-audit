@@ -19,8 +19,22 @@ UBI_APP_ID = os.getenv("UBI_APP_ID", "f35adcb5-1911-440c-b1c9-48fdc1701c68")
 # 服務小號直連登入 AppId（Ubisoft Connect 官方客戶端，可直通 /v3/profiles/sessions 免受 Web JS challenge 攔截）
 UBI_AUTH_APP_ID = os.getenv("UBI_AUTH_APP_ID", "f68a4bb5-608a-4ff2-8123-be8ef797e0a6")
 
-# The Division 2 官方正式 spaceId
+# The Division 2 各平台官方正式 RETAIL spaceId（parentSpaceId: dad14ccc-3c78-4524-afcc-bfc750881256）
 SPACE_ID = os.getenv("UBI_SPACE_ID", "60859c37-949d-49e2-8fc8-6d8dc40f1a9e")
+SPACE_ID_PSN = os.getenv("UBI_SPACE_ID_PSN", "8aecdffb-6372-48b6-a684-8085a288069f")
+SPACE_ID_XBL = os.getenv("UBI_SPACE_ID_XBL", "902e9524-f2bb-4039-8dc5-a36f7d261987")
+
+PLATFORM_SPACE_IDS: Dict[str, str] = {
+    "uplay": SPACE_ID,
+    "psn": SPACE_ID_PSN,
+    "xbl": SPACE_ID_XBL,
+}
+
+
+def get_space_id_for_platform(platform: str) -> str:
+    """依查詢平台（uplay / psn / xbl）回傳對應之《全境封鎖 2》官方 RETAIL spaceId"""
+    key = (platform or "uplay").strip().lower()
+    return PLATFORM_SPACE_IDS.get(key, SPACE_ID)
 
 # 自訂 User-Agent 防風控
 DEFAULT_USER_AGENT = os.getenv(
