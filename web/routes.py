@@ -39,6 +39,7 @@ from src.config import (
     verify_bot_api_key,
 )
 from src.core.alerts import get_owner_alert_notifier
+from src.core.benchmarks import detect_playstyle_tags, get_population_benchmark_cache
 from src.core.browser_auth import get_browser_auth_manager
 from src.core.scoring import get_scorer
 from src.core.ubi_client import get_ubi_client
@@ -875,6 +876,13 @@ async def _execute_single_audit(
             )
         except Exception:
             report_data["snapshot_delta"] = None
+        report_data["playstyle_tags"] = detect_playstyle_tags(player_stats)
+        try:
+            report_data["population_pr"] = await get_population_benchmark_cache().evaluate_player_pr(
+                client.cache_db, player_stats
+            )
+        except Exception:
+            report_data["population_pr"] = None
         report_data["raw_api_data"] = player_stats.raw_data or {}
         report_data["field_mappings"] = {
             "pve_playtime_hours": {"name": "PvE 遊玩時數", "source": "timeplayed / pve_time", "mapped_to": "軌道 2 (擊殺速率時數母數)"},
@@ -2035,6 +2043,14 @@ async def api_bot_query_player(
         except Exception:
             snapshot_delta = None
 
+        playstyle_tags = detect_playstyle_tags(player_stats)
+        try:
+            population_pr = await get_population_benchmark_cache().evaluate_player_pr(
+                client.cache_db, player_stats
+            )
+        except Exception:
+            population_pr = None
+
         refresh_rem = 0
         if cache_updated_at is not None and not is_stale_fallback:
             age_now = (datetime.now(timezone.utc) - cache_updated_at).total_seconds()
@@ -2139,6 +2155,8 @@ async def api_bot_query_player(
                 ],
             },
             "verification": verification_obj,
+            "playstyle_tags": playstyle_tags,
+            "population_pr": population_pr,
             "snapshot_delta": snapshot_delta,
             "cache": {
                 "cached": is_cached,
