@@ -59,10 +59,10 @@ def detect_playstyle_tags(
 
     # 1. 電工（海馬悖論氧化劑／塔防流）
     high_hit_low_hs = (
-        float(player.hits_per_hour) >= 30000.0
+        float(player.hits_per_hour) >= 20000.0
         and float(player.real_hs_hit_rate) < 5.0
     )
-    high_skill_ratio = npc_kills > 0 and skill_ratio >= 0.25
+    high_skill_ratio = npc_kills > 0 and skill_ratio >= 0.15
     if high_hit_low_hs or high_skill_ratio:
         tags.append({
             "code": "SKILL_BUILD_OXIDIZER",
@@ -81,19 +81,19 @@ def detect_playstyle_tags(
         + max(0, int(player.shock_kills or 0))
     )
     status_ratio = (float(status_kills) / float(npc_kills)) if npc_kills > 0 else 0.0
-    if npc_kills > 0 and status_ratio >= 0.10:
+    if npc_kills > 0 and status_ratio >= 0.06:
         tags.append({
             "code": "STATUS_EFFECT_ECLIPSE",
             "label": "🔥 異常狀態師（日蝕／火法流）",
-            "description": f"燃燒＋流血＋電擊擊殺佔總 NPC 擊殺 {status_ratio * 100:.1f}%（≥ 10%），典型日蝕／異常狀態流派",
+            "description": f"燃燒＋流血＋電擊擊殺佔總 NPC 擊殺 {status_ratio * 100:.1f}%（≥ 6%），典型日蝕／異常狀態流派",
             "color": "sky",
         })
 
     # 3. 獵頭狙擊手（決心／獵頭流）— 僅限 CLEAN 玩家
     hsk_ratio = (float(player.headshot_kills or 0) / float(npc_kills)) if npc_kills > 0 else 0.0
     is_headhunter = is_clean and (
-        (npc_kills > 0 and hsk_ratio >= 0.25)
-        or (float(player.real_hs_hit_rate) >= 14.0 and float(player.headshots_per_hour) <= 699.0)
+        (npc_kills > 0 and hsk_ratio >= 0.18)
+        or (float(player.real_hs_hit_rate) >= 12.0 and float(player.headshots_per_hour) <= 699.0)
     )
     if is_headhunter:
         tags.append({
@@ -109,9 +109,9 @@ def detect_playstyle_tags(
     # 4. 全火突襲手（高暴擊輸出流）— 僅限 CLEAN 玩家
     if (
         is_clean
-        and float(player.critical_hit_rate) >= 35.0
-        and skill_ratio < 0.10
-        and float(player.kills_per_hour) >= 220.0
+        and float(player.critical_hit_rate) >= 22.0
+        and skill_ratio < 0.12
+        and float(player.kills_per_hour) >= 180.0
     ):
         tags.append({
             "code": "ALL_RED_STRIKER",
@@ -126,7 +126,7 @@ def detect_playstyle_tags(
     # 5. 暗區老獵人（未觸發毒性暗區純 PvE 過濾）
     dz_hours = float(player.dz_playtime_hours or 0.0)
     rogue_kills = max(0, int(player.rogue_kills or 0))
-    if dz_hours >= 100.0 and rogue_kills >= 100 and not is_toxic_dz_filtered:
+    if dz_hours >= 50.0 and rogue_kills >= 30 and not is_toxic_dz_filtered:
         tags.append({
             "code": "DZ_VETERAN_HUNTER",
             "label": "☠️ 暗區老獵人",
@@ -136,20 +136,20 @@ def detect_playstyle_tags(
 
     # 6. 拾荒倉鼠
     loot_ratio = (float(player.items_looted or 0) / float(npc_kills)) if npc_kills > 0 else 0.0
-    if playtime_h >= 50.0 and npc_kills > 0 and loot_ratio >= 0.20:
+    if playtime_h >= 50.0 and npc_kills > 0 and loot_ratio >= 0.15:
         tags.append({
             "code": "LOOT_HOARDER",
             "label": "📦 拾荒倉鼠",
-            "description": f"總時數 {playtime_h:.1f}h、拾取物品佔 NPC 擊殺比 {loot_ratio * 100:.1f}%（≥ 20%），熱愛撿裝拆料",
+            "description": f"總時數 {playtime_h:.1f}h、拾取物品佔 NPC 擊殺比 {loot_ratio * 100:.1f}%（≥ 15%），熱愛撿裝拆料",
             "color": "slate",
         })
 
     # 7. 華盛頓活化石
-    if playtime_h >= 2000.0:
+    if playtime_h >= 1500.0:
         tags.append({
             "code": "WASHINGTON_FOSSIL",
             "label": "🏛️ 華盛頓活化石",
-            "description": f"全生涯累積遊玩 {playtime_h:,.1f} 小時（≥ 2,000h），資深華盛頓元老特工",
+            "description": f"全生涯累積遊玩 {playtime_h:,.1f} 小時（≥ 1,500h），資深華盛頓元老特工",
             "color": "cyan",
         })
 
