@@ -10,6 +10,8 @@ build/
 .env
 .env.*
 !.env.example
+*_handoff.md
+anna_api_handoff.md
 *.key
 *.pem
 *.p12
