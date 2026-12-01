@@ -2,6 +2,136 @@
 
 {% block title %}{{ og.title if og else 'SHD-Audit｜全境封鎖 2 戰績稽核系統' }}{% endblock %}
 
+{% block head %}
+<style>
+    @keyframes shd-spin-slow {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+    @keyframes shd-phoenix-breathe {
+        0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 107, 0, 0.35)); transform: scale(1); }
+        50% { filter: drop-shadow(0 0 14px rgba(255, 107, 0, 0.72)); transform: scale(1.04); }
+    }
+    @keyframes isac-ripple {
+        0% { transform: scale(0.8); opacity: 0.85; }
+        100% { transform: scale(2.4); opacity: 0; }
+    }
+    @keyframes isac-shimmer {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(260%); }
+    }
+    @keyframes isac-decode {
+        0% { opacity: 0.45; transform: translateX(-2px); letter-spacing: 0.04em; }
+        45% { opacity: 1; transform: translateX(1.5px); letter-spacing: 0.01em; }
+        100% { opacity: 1; transform: translateX(0); letter-spacing: 0; }
+    }
+
+    .shd-reticle-spin {
+        transform-origin: 70px 70px;
+        animation: shd-spin-slow 18s linear infinite;
+    }
+    .shd-phoenix-breathe {
+        animation: shd-phoenix-breathe 2.4s ease-in-out infinite;
+    }
+    .shd-ring-progress {
+        transition: stroke-dashoffset 150ms ease-out;
+        filter: drop-shadow(0 0 6px rgba(255, 107, 0, 0.55));
+    }
+    .shd-ring-track {
+        stroke: rgba(255, 255, 255, 0.12);
+    }
+    .shd-ring-reticle {
+        stroke: rgba(255, 107, 0, 0.45);
+    }
+    html.light .shd-ring-track {
+        stroke: rgba(15, 23, 42, 0.12);
+    }
+    html.light .shd-ring-reticle {
+        stroke: rgba(234, 88, 12, 0.42);
+    }
+    html.light .shd-ring-progress {
+        filter: drop-shadow(0 0 4px rgba(234, 88, 12, 0.35));
+    }
+
+    /* 版本 B：ISAC 戰術掃描線、脈衝光環與流光刻度 */
+    .isac-scanlines {
+        background-image: repeating-linear-gradient(
+            0deg,
+            rgba(255, 107, 0, 0.03) 0px,
+            rgba(255, 107, 0, 0.03) 1px,
+            transparent 1px,
+            transparent 4px
+        );
+    }
+    html.light .isac-scanlines {
+        background-image: repeating-linear-gradient(
+            0deg,
+            rgba(15, 23, 42, 0.025) 0px,
+            rgba(15, 23, 42, 0.025) 1px,
+            transparent 1px,
+            transparent 4px
+        );
+    }
+    .isac-pulse-dot {
+        position: relative;
+        width: 12px;
+        height: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .isac-pulse-dot::before,
+    .isac-pulse-dot::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+        border: 1.5px solid #FF6B00;
+        animation: isac-ripple 1.8s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+    }
+    .isac-pulse-dot::after {
+        animation-delay: 0.9s;
+    }
+    .isac-bar-track {
+        position: relative;
+        background-image: repeating-linear-gradient(
+            90deg,
+            transparent 0px,
+            transparent 11px,
+            rgba(255, 255, 255, 0.09) 11px,
+            rgba(255, 255, 255, 0.09) 12px
+        );
+    }
+    html.light .isac-bar-track {
+        background-image: repeating-linear-gradient(
+            90deg,
+            transparent 0px,
+            transparent 11px,
+            rgba(15, 23, 42, 0.09) 11px,
+            rgba(15, 23, 42, 0.09) 12px
+        );
+    }
+    .isac-bar-fill {
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 0 12px rgba(255, 107, 0, 0.55);
+    }
+    .isac-bar-fill::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 42%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+        animation: isac-shimmer 1.35s ease-in-out infinite;
+    }
+    .isac-decode-flash {
+        animation: isac-decode 240ms ease-out;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="space-y-6">
     <!-- 搜尋列面板 -->
@@ -75,21 +205,58 @@
         </div>
     </div>
 
-    <!-- 1%–100% 戰術進度條載入面板 -->
-    <div id="loading-state" class="hidden hud-panel p-7 sm:p-8 max-w-2xl mx-auto space-y-4">
-        <div class="flex items-baseline justify-between gap-4">
-            <div class="flex items-center space-x-2.5">
-                <span class="w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-pulse flex-shrink-0"></span>
-                <span id="loading-stage-text" class="text-base sm:text-lg font-bold text-white">正在解析特工識別碼...</span>
+    <!-- 1%–100% 雙版本隨機 SHD / ISAC 戰術載入面板（50% 環形核心 ／ 50% ISAC 流光進度條） -->
+    <div id="loading-state" class="hidden hud-panel max-w-2xl mx-auto overflow-hidden">
+        <!-- 版本 A：SHD 戰術核心圓形環狀填滿式 -->
+        <div id="loading-variant-ring" class="hidden p-7 sm:p-8 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-6 sm:gap-8">
+            <div class="relative w-[140px] h-[140px] flex-shrink-0 flex items-center justify-center">
+                <svg class="w-full h-full" viewBox="0 0 140 140" aria-hidden="true">
+                    <!-- 外圍慢速旋轉虛線戰術刻度環 -->
+                    <circle cx="70" cy="70" r="64" fill="none" stroke-width="1.5" stroke-dasharray="4 6" class="shd-ring-reticle shd-reticle-spin"></circle>
+                    <!-- 內側輔助細刻度 -->
+                    <circle cx="70" cy="70" r="42" fill="none" stroke-width="1" stroke-dasharray="2 8" class="shd-ring-track"></circle>
+                    <!-- 進度軌道底環 -->
+                    <circle cx="70" cy="70" r="52" fill="none" stroke-width="7" class="shd-ring-track"></circle>
+                    <!-- 橘色主進度環（12 點鐘方向順時針填滿，周長 2*pi*52 = 326.73） -->
+                    <circle id="loading-ring-arc" cx="70" cy="70" r="52" fill="none" stroke="#FF6B00" stroke-width="7" stroke-linecap="round"
+                        stroke-dasharray="326.73" stroke-dashoffset="323.46" transform="rotate(-90 70 70)" class="shd-ring-progress"></circle>
+                </svg>
+                <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="absolute w-14 h-14 object-contain shd-phoenix-breathe select-none pointer-events-none">
             </div>
-            <span id="loading-pct-text" class="text-2xl sm:text-3xl font-black font-mono text-[#FF6B00] tabular-nums">1%</span>
+
+            <div class="flex-grow min-w-0 text-center sm:text-left space-y-2">
+                <div class="text-xs font-mono font-bold tracking-widest text-[#FF6B00]/90 uppercase">
+                    SHD CORE // ISAC 戰術核心掃描
+                </div>
+                <div class="flex items-baseline justify-center sm:justify-start gap-3">
+                    <span id="loading-ring-pct-text" class="text-3xl sm:text-4xl font-black font-mono text-[#FF6B00] tabular-nums">1%</span>
+                    <span id="loading-ring-stage-text" class="text-base sm:text-lg font-bold text-white truncate">正在解析特工識別碼...</span>
+                </div>
+                <div class="text-sm font-mono text-slate-400 flex items-center justify-center sm:justify-start gap-2">
+                    <span>目標特工：</span>
+                    <span id="loading-ring-target-name" class="font-agent-id text-slate-200 font-semibold"></span>
+                </div>
+            </div>
         </div>
-        <div class="w-full h-3 bg-white/10 rounded-sm overflow-hidden">
-            <div id="loading-progress-bar" class="h-full bg-[#FF6B00] transition-all duration-150 ease-out" style="width: 1%;"></div>
-        </div>
-        <div class="flex items-center justify-between text-sm font-mono text-slate-400">
-            <span>SHD 戰術稽核分析流程</span>
-            <span id="loading-target-name" class="font-agent-id text-slate-300"></span>
+
+        <!-- 版本 B：長條進度條 ＋ ISAC 戰術掃描線／脈衝光環／高亮流光 -->
+        <div id="loading-variant-bar" class="hidden isac-scanlines p-7 sm:p-8 space-y-4">
+            <div class="flex items-baseline justify-between gap-4">
+                <div class="flex items-center space-x-3 min-w-0">
+                    <span class="isac-pulse-dot">
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#FF6B00]"></span>
+                    </span>
+                    <span id="loading-stage-text" class="text-base sm:text-lg font-bold text-white truncate">正在解析特工識別碼...</span>
+                </div>
+                <span id="loading-pct-text" class="text-2xl sm:text-3xl font-black font-mono text-[#FF6B00] tabular-nums flex-shrink-0">1%</span>
+            </div>
+            <div class="w-full h-3.5 bg-white/10 rounded-sm overflow-hidden isac-bar-track">
+                <div id="loading-progress-bar" class="h-full bg-[#FF6B00] transition-all duration-150 ease-out isac-bar-fill" style="width: 1%;"></div>
+            </div>
+            <div class="flex items-center justify-between text-sm font-mono text-slate-400">
+                <span>ISAC // SHD 戰術稽核分析流程</span>
+                <span id="loading-target-name" class="font-agent-id text-slate-300 font-semibold"></span>
+            </div>
         </div>
     </div>
 
@@ -487,19 +654,63 @@
         return '正在解析特工識別碼...';
     }
 
+    const SHD_RING_CIRCUMFERENCE = 2 * Math.PI * 52; // 326.7256
+    let _lastStageText = '';
+
+    function _triggerDecodeFlash(el) {
+        if (!el) return;
+        el.classList.remove('isac-decode-flash');
+        void el.offsetWidth;
+        el.classList.add('isac-decode-flash');
+    }
+
     function setLoadingProgress(pct, customLabel = null) {
         currentPct = Math.min(100, Math.max(1, Math.round(pct)));
+        const stageText = customLabel || stageLabelForPct(currentPct);
+        const stageChanged = stageText !== _lastStageText;
+        _lastStageText = stageText;
+
+        // 版本 B（長條進度條）
         const bar = document.getElementById('loading-progress-bar');
         const pctEl = document.getElementById('loading-pct-text');
         const stageEl = document.getElementById('loading-stage-text');
         if (bar) bar.style.width = `${currentPct}%`;
         if (pctEl) pctEl.textContent = `${currentPct}%`;
-        if (stageEl) stageEl.textContent = customLabel || stageLabelForPct(currentPct);
+        if (stageEl) {
+            stageEl.textContent = stageText;
+            if (stageChanged) _triggerDecodeFlash(stageEl);
+        }
+
+        // 版本 A（圓形核心環）
+        const ringArc = document.getElementById('loading-ring-arc');
+        const ringPctEl = document.getElementById('loading-ring-pct-text');
+        const ringStageEl = document.getElementById('loading-ring-stage-text');
+        if (ringArc) {
+            const offset = SHD_RING_CIRCUMFERENCE * (1 - currentPct / 100);
+            ringArc.style.strokeDashoffset = offset.toFixed(2);
+        }
+        if (ringPctEl) ringPctEl.textContent = `${currentPct}%`;
+        if (ringStageEl) {
+            ringStageEl.textContent = stageText;
+            if (stageChanged) _triggerDecodeFlash(ringStageEl);
+        }
     }
 
     function startLoadingProgress(username) {
         stopLoadingProgress();
-        document.getElementById('loading-target-name').textContent = username;
+        _lastStageText = '';
+        // 每次開始查詢 50% / 50% 隨機擇一顯示（版本 A 圓形核心環 ／ 版本 B ISAC 戰術進度條）
+        const useRing = Math.random() < 0.5;
+        const ringBox = document.getElementById('loading-variant-ring');
+        const barBox = document.getElementById('loading-variant-bar');
+        if (ringBox) ringBox.classList.toggle('hidden', !useRing);
+        if (barBox) barBox.classList.toggle('hidden', useRing);
+
+        const targetBar = document.getElementById('loading-target-name');
+        const targetRing = document.getElementById('loading-ring-target-name');
+        if (targetBar) targetBar.textContent = username;
+        if (targetRing) targetRing.textContent = username;
+
         setLoadingProgress(1, '正在解析特工識別碼...');
         document.getElementById('loading-state').classList.remove('hidden');
 
