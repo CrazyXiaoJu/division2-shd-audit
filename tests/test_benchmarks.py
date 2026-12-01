@@ -28,7 +28,7 @@ def test_playstyle_tag_detection_and_zero_score_impact():
     )
     tags_ox = detect_playstyle_tags(ox_player)
     assert len(tags_ox) == 1
-    assert tags_ox[0]["label"] == "電工（海馬悖論氧化劑／塔防流）"
+    assert tags_ox[0]["label"] == "⚡ 電工（海馬悖論氧化劑／塔防流）"
     assert tags_ox[0]["color"] == "cyan"
     assert AnalysisEngine.analyze(ox_player).scoring.total_score == 0.0
 
@@ -44,7 +44,7 @@ def test_playstyle_tag_detection_and_zero_score_impact():
     )
     tags_tur = detect_playstyle_tags(turret_player)
     assert len(tags_tur) == 1
-    assert tags_tur[0]["label"] == "電工（海馬悖論氧化劑／塔防流）"
+    assert tags_tur[0]["label"] == "⚡ 電工（海馬悖論氧化劑／塔防流）"
 
     # 3. 一般槍械玩家不觸發
     normal_gun = PlayerStats(
@@ -57,6 +57,91 @@ def test_playstyle_tag_detection_and_zero_score_impact():
         skill_kills=1000,  # 5%
     )
     assert detect_playstyle_tags(normal_gun) == []
+
+    # 4. 未滿 20 小時不觸發任何稱號
+    newbie = PlayerStats(
+        username="NewbieAgent",
+        profile_id="new-001",
+        total_playtime_hours=15.0,
+        weapon_hits=600000,
+        headshot_hits=6000,
+        npc_kills=5000,
+        skill_kills=2000,
+        burn_kills=1000,
+    )
+    assert detect_playstyle_tags(newbie) == []
+
+
+def test_agent_build_titles_all_rules_and_priority_cap():
+    """驗證 7 大特工戰鬥流派稱號判定、CLEAN 限制、非毒性暗區限制與最多取前 3 個上限"""
+    # 1. 異常狀態師 + 獵頭狙擊手 + 全火突襲手 + 暗區老獵人 + 拾荒倉鼠 + 華盛頓活化石 => 最多取前 3 個（依優先順序）
+    multi_clean = PlayerStats(
+        username="VeteranBuild",
+        profile_id="vet-001",
+        total_playtime_hours=2500.0,
+        dz_playtime_sec=120 * 3600,
+        rogue_kills=200,
+        pvp_kills=250,
+        dz_xp=5000000,
+        npc_kills=600000,        # 240 kills/h (>= 220)
+        burn_kills=70000,        # 11.7% status (>= 10%)
+        headshot_kills=180000,   # 30% hsk (>= 25%)
+        weapon_hits=4000000,
+        headshot_hits=600000,    # 15% hs hit, 240/h (CLEAN)
+        critical_hits=1600000,   # 40% crit (>= 35%)
+        skill_kills=10000,       # 1.7% (< 10%)
+        items_looted=150000,     # 25% loot (>= 20%)
+    )
+    tags = detect_playstyle_tags(multi_clean)
+    assert len(tags) == 3
+    assert [t["code"] for t in tags] == [
+        "STATUS_EFFECT_ECLIPSE",
+        "HEADHUNTER_SNIPER",
+        "ALL_RED_STRIKER",
+    ]
+
+    # 2. 異常作弊帳號（非 CLEAN）絕不給獵頭狙擊手或全火突襲手，但保留純客觀稱號（如華盛頓活化石）
+    cheater = PlayerStats(
+        username="SuspectSniper",
+        profile_id="sus-001",
+        total_playtime_hours=2100.0,
+        npc_kills=600000,
+        headshot_kills=200000,
+        weapon_hits=3000000,
+        headshot_hits=2500000,   # 1,190/h -> HIGH_RISK
+        critical_hits=1500000,
+        items_looted=150000,
+    )
+    ch_tags = detect_playstyle_tags(cheater)
+    ch_codes = [t["code"] for t in ch_tags]
+    assert "HEADHUNTER_SNIPER" not in ch_codes
+    assert "ALL_RED_STRIKER" not in ch_codes
+    assert "LOOT_HOARDER" in ch_codes
+    assert "WASHINGTON_FOSSIL" in ch_codes
+
+    # 3. 暗區老獵人（正常暗區玩家觸發；毒性暗區過濾者不觸發）
+    dz_hunter = PlayerStats(
+        username="DZHunter",
+        profile_id="dz-001",
+        total_playtime_hours=300.0,
+        dz_playtime_sec=150 * 3600,
+        rogue_kills=180,
+        pvp_kills=200,
+        dz_xp=5000000,           # 25,000 DZ XP / PvP (低於 100,000 毒性暗區過濾門檻)
+        npc_kills=30000,
+        weapon_hits=400000,
+        headshot_hits=30000,
+    )
+    dz_codes = [t["code"] for t in detect_playstyle_tags(dz_hunter)]
+    assert "DZ_VETERAN_HUNTER" in dz_codes
+
+
+def test_parse_platform_prefix_syntax():
+    """驗證批次查詢前綴語法 psn:/xbl:/pc:（不分大小寫）覆蓋預設平台"""
+    assert web_routes.parse_platform_prefix("psn:PTT_evaeva1028", "uplay") == ("psn", "PTT_evaeva1028")
+    assert web_routes.parse_platform_prefix("XBL: XboxAgent ", "auto") == ("xbl", "XboxAgent")
+    assert web_routes.parse_platform_prefix("PC:MyPcAgent", "psn") == ("uplay", "MyPcAgent")
+    assert web_routes.parse_platform_prefix("PlainAgent", "auto") == ("auto", "PlainAgent")
 
 
 @pytest.mark.asyncio
@@ -153,6 +238,6 @@ def test_bot_player_endpoint_includes_playstyle_and_pr_backwards_compatible(monk
         assert d["risk"]["risk_level"] == "CLEAN"
         # 新增欄位正確出現
         assert len(d["playstyle_tags"]) == 1
-        assert d["playstyle_tags"][0]["label"] == "電工（海馬悖論氧化劑／塔防流）"
+        assert d["playstyle_tags"][0]["label"] == "⚡ 電工（海馬悖論氧化劑／塔防流）"
         assert "population_pr" in d
         assert len(d["population_pr"]["metrics"]) == 4
