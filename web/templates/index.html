@@ -920,6 +920,19 @@
         const p = report.player;
         const sc = report.scoring || { total_score: 0, risk_level: 'CLEAN', filter_tags: [], tracks: [], rate_alerts: [] };
 
+        // 0a. A.N.N.A. 黑紅叛變終端自動觸發與生命週期管理（不鎖定；手動 5 連點鎖定時不自動退出）
+        const hasRogueTitle = Array.isArray(report.playstyle_tags) && report.playstyle_tags.some(t => t.code === 'ROGUE_AGENT_REDACTED');
+        const hitRandomAnna = !hasRogueTitle && (Math.random() < 0.03);
+        if (hasRogueTitle || hitRandomAnna) {
+            if (typeof window.enterAnnaNetwork === 'function') {
+                window.enterAnnaNetwork({ locked: false, animate: true });
+            }
+        } else if (typeof window.isAnnaActive === 'function' && window.isAnnaActive() && !window.isAnnaLocked()) {
+            if (typeof window.exitAnnaNetwork === 'function') {
+                window.exitAnnaNetwork();
+            }
+        }
+
         // 每次新查詢預設保持詳細抽屜收合，並同步手動更新按鈕冷卻狀態
         document.getElementById('details-drawer').classList.add('hidden');
         document.getElementById('details-chevron').style.transform = 'rotate(0deg)';

@@ -80,7 +80,7 @@ def test_agent_build_titles_all_rules_and_priority_cap():
         profile_id="vet-001",
         total_playtime_hours=2500.0,
         dz_playtime_sec=120 * 3600,
-        rogue_playtime_sec=15 * 3600,   # 15h (>= 10h)
+        rogue_playtime_sec=6 * 3600,    # 6h (> 5h)
         rogue_kills=200,
         pvp_kills=250,
         dz_xp=5000000,
