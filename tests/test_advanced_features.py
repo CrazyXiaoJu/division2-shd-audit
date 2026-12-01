@@ -146,6 +146,47 @@ async def test_snapshot_delta_recent_spike_and_24h_throttle(tmp_path):
     assert delta["delta_playtime_hours"] == 10.0
     assert delta["delta_headshots_per_hour"] == 1500.0
     assert delta["delta_npc_kills_per_hour"] == 500.0
+    assert delta["is_short_interval"] is False
+    assert delta["short_interval_note"] == ""
     assert delta["is_recent_spike"] is True
     assert "[近期暴衝警示]" in delta["spike_warning"]
     assert "1,500.0 次/小時" in delta["spike_warning"]
+
+
+@pytest.mark.asyncio
+async def test_snapshot_delta_short_interval_suppresses_spike_warning(tmp_path):
+    """驗證區間新增時數未滿 2.0 小時（如 30 分鐘速刷）不觸發橘色警示，改為中性顯示並附短期波動提示"""
+    db = CacheDB(db_path=str(tmp_path / "snap_short.db"))
+    await db.init_db()
+    pid = "short-burst-uuid-7777"
+
+    p_old = PlayerStats(
+        username="HeadhunterSpeedrun",
+        profile_id=pid,
+        platform=Platform.UPLAY,
+        total_playtime_hours=500.0,
+        headshot_hits=150000,   # 全生涯 300/hr
+        weapon_hits=1000000,
+        npc_kills=80000,
+    )
+    p_now = PlayerStats(
+        username="HeadhunterSpeedrun",
+        profile_id=pid,
+        platform=Platform.UPLAY,
+        total_playtime_hours=500.5,  # 僅新增 0.5 小時 (30 分鐘)
+        headshot_hits=151000,        # +1,000 爆頭 => 換算 2,000/hr（短期速刷波動）
+        weapon_hits=1001500,
+        npc_kills=80300,
+    )
+    await db.insert_player_snapshot(p_old, captured_at=datetime.now(timezone.utc) - timedelta(days=2))
+    await db.insert_player_snapshot(p_now, captured_at=datetime.now(timezone.utc))
+
+    delta = await db.compute_snapshot_delta(pid, current_player=p_now)
+    assert delta is not None
+    assert delta["delta_playtime_hours"] == 0.5
+    assert delta["delta_headshots_per_hour"] == 2000.0
+    assert delta["delta_npc_kills_per_hour"] == 600.0
+    assert delta["is_short_interval"] is True
+    assert delta["is_recent_spike"] is False
+    assert delta["spike_warning"] == ""
+    assert delta["short_interval_note"] == "區間新增時數未滿 2 小時，短期波動較大僅供參考"
