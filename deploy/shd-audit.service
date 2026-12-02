@@ -1,5 +1,5 @@
 [Unit]
-Description=SHD-Audit Division 2 Public Web Service (Oracle Cloud 1GB Always Free)
+Description=SHD-Audit Division 2 Web Service (Low-Memory 1GB RAM Optimized)
 After=network-online.target
 Wants=network-online.target
 

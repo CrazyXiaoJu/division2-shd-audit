@@ -1,8 +1,8 @@
-# SHD-Audit 外部 Discord Bot 串接 API 規格文件
+# SHD-Audit 外部 Discord Bot／自動化串接 API 規格文件
 
-本文件供外部 Discord Bot（例如 **ANNA**）對接 SHD-Audit 使用，提供「玩家即時戰績與風險查詢」及「Discord 彈窗表單即時提交舉報」兩項專屬端點。
+本文件供外部 Discord Bot 或自動化工作流（如自製社群 Bot、Webhook／n8n 等）對接 SHD-Audit 使用，提供「玩家即時戰績與風險查詢」及「即時提交待審舉報」兩項專屬端點。
 
-- **Base URL**：`https://shd-audit1.com`
+- **Base URL**：`https://your-domain.example`（本機測試為 `http://localhost:8000`）
 - **Content-Type**：`application/json; charset=utf-8`
 - **權限範圍**：外部 Bot API Key 嚴格隔離為 **「唯讀查詢」** 與 **「提交待審舉報」**，無法存取 `/admin`、不可核准／駁回舉報，亦不可修改白名單或系統權重。
 
@@ -16,7 +16,7 @@
 X-Bot-Api-Key: <由 SHD-Audit 站長核發之專屬金鑰>
 ```
 
-- 後端以常數時間比對（`hmac.compare_digest`）驗證金鑰，並自動於日誌與舉報來源標記呼叫方名稱（如 `bot:anna`）。
+- 後端以常數時間比對（`hmac.compare_digest`）驗證金鑰，並自動於日誌與舉報來源標記呼叫方名稱（如 `bot:mybot`）。
 - 驗證失敗或缺少 Header 時回傳 **`401 Unauthorized`**。
 - 請將金鑰妥善保存於 Bot 的環境變數或機密設定中，**切勿寫死在程式碼或公開至 GitHub**。
 
@@ -46,7 +46,7 @@ X-Bot-Api-Key: <由 SHD-Audit 站長核發之專屬金鑰>
 #### 請求範例
 
 ```bash
-curl -sS "https://shd-audit1.com/api/bot/player/AgentName_01?platform=uplay&refresh=false" \
+curl -sS "https://your-domain.example/api/bot/player/AgentName_01?platform=uplay&refresh=false" \
   -H "X-Bot-Api-Key: YOUR_BOT_API_KEY"
 ```
 
@@ -54,7 +54,7 @@ curl -sS "https://shd-audit1.com/api/bot/player/AgentName_01?platform=uplay&refr
 
 ```json
 {
-  "source": "bot:anna",
+  "source": "bot:mybot",
   "player": {
     "username": "AgentName_01",
     "profile_id": "11111111-2222-3333-4444-555555555555",
@@ -126,7 +126,7 @@ curl -sS "https://shd-audit1.com/api/bot/player/AgentName_01?platform=uplay&refr
     "updated_at": "2026-12-01T07:30:00+00:00",
     "refresh_cooldown_seconds": 120
   },
-  "report_url": "https://shd-audit1.com/?player=AgentName_01"
+  "report_url": "https://your-domain.example/?player=AgentName_01"
 }
 ```
 
@@ -149,7 +149,7 @@ curl -sS "https://shd-audit1.com/api/bot/player/AgentName_01?platform=uplay&refr
 | `population_pr` | `object \| null` | 與本站快取母體對比之玩家數據百分位排行（PR 值與樣本數） |
 | `snapshot_delta` | `object \| null` | 若資料庫累積 2 筆以上快照且時數差 `>= 1.0h`，回傳近期區間增量（Bot 端點預設不啟用暴衝警告旗標） |
 | `cache.cached` / `updated_at` | `bool` / `string` | 是否命中快取與資料更新時間（ISO-8601 UTC） |
-| `report_url` | `string` | 網頁完整報告直達連結（`https://shd-audit1.com/?player=...`） |
+| `report_url` | `string` | 網頁完整報告直達連結（`https://your-domain.example/?player=...`） |
 
 ---
 
@@ -172,12 +172,12 @@ curl -sS "https://shd-audit1.com/api/bot/player/AgentName_01?platform=uplay&refr
 | `reason` | `string` | 是 | 舉報原因與情況說明（1–500 字元） |
 | `platform` | `string` | 否 | 遊戲平台，預設 `uplay`（支援 `uplay` / `psn` / `xbl`） |
 | `category` | `string` | 否 | 違規分類，預設 `實戰外掛（自瞄／改射速／透視）`；亦支援 `確認坐掛車／外掛同夥`、`異常刷經驗／代刷`、`其他違規` |
-| `reporter_name` | `string` | 否 | Discord 舉報者暱稱或 ID（便於後台追溯來源，後端會自動加上 `[bot:anna]` 前綴） |
+| `reporter_name` | `string` | 否 | Discord 舉報者暱稱或 ID（便於後台追溯來源，後端會自動加上 `[bot:mybot]` 前綴） |
 
 #### 請求範例
 
 ```bash
-curl -sS -X POST "https://shd-audit1.com/api/bot/reports" \
+curl -sS -X POST "https://your-domain.example/api/bot/reports" \
   -H "Content-Type: application/json" \
   -H "X-Bot-Api-Key: YOUR_BOT_API_KEY" \
   -d '{
@@ -197,7 +197,7 @@ curl -sS -X POST "https://shd-audit1.com/api/bot/reports" \
   "report_id": 58,
   "target_player": "SuspectAgent_99",
   "pending_group_count": 1,
-  "source": "bot:anna",
+  "source": "bot:mybot",
   "message": "已建立待審舉報 #58（目標：SuspectAgent_99），將由管理員人工核實佐證後處理。"
 }
 ```
