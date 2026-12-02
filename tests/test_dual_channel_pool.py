@@ -110,3 +110,62 @@ def test_health_exposes_channel_status_without_secrets(monkeypatch, tmp_path):
         assert "10810" not in text
         assert "socks5" not in text
         assert "super-secret-rm-token-xyz" not in text
+
+
+@pytest.mark.asyncio
+async def test_three_channel_round_robin_and_failover(monkeypatch, tmp_path):
+    """驗證三通道 (acc_1_jp + acc_2_tw + acc_3_jp2) 輪詢分流、多重 Failover 與 /health 零外洩"""
+    monkeypatch.setenv("UBI_ACC2_ENABLED", "true")
+    monkeypatch.setenv("UBI_ACC2_PROXY_URL", "socks5://127.0.0.1:10810")
+    monkeypatch.setenv("UBI_ACC2_SESSION_PATH", str(tmp_path / "local_session_acc2.json"))
+    monkeypatch.setenv("UBI_ACC3_ENABLED", "true")
+    monkeypatch.setenv("UBI_ACC3_PROXY_URL", "socks5://127.0.0.1:10811")
+    monkeypatch.setenv("UBI_ACC3_SESSION_PATH", str(tmp_path / "local_session_acc3.json"))
+    monkeypatch.setenv("UBI_ACC3_REMEMBER_ME_TICKET", "super-secret-acc3-token")
+
+    db = CacheDB(db_path=str(tmp_path / "tri_pool.db"))
+    await db.init_db()
+    client = UbisoftClient(cache_db=db, use_mock=False)
+
+    providers = client.get_channel_providers()
+    assert [p.channel_name for p in providers] == ["acc_1_jp", "acc_2_tw", "acc_3_jp2"]
+    assert providers[2].proxy_url == "socks5://127.0.0.1:10811"
+    assert providers[2].use_sqlite_session is False
+
+    call_log = []
+
+    def make_fake(ch_name, should_fail=False):
+        async def _fn(username, platform=Platform.UPLAY, debug_raw=False, force_refresh=False):
+            call_log.append((ch_name, username))
+            if should_fail:
+                raise httpx.ConnectTimeout(f"{ch_name} timeout")
+            return PlayerStats(username=username, profile_id=f"pid-{username}", platform=platform, total_playtime_hours=80.0)
+        return _fn
+
+    monkeypatch.setattr(providers[0], "get_player_stats", make_fake("acc_1_jp"))
+    monkeypatch.setattr(providers[1], "get_player_stats", make_fake("acc_2_tw"))
+    monkeypatch.setattr(providers[2], "get_player_stats", make_fake("acc_3_jp2"))
+
+    # 三通道依序輪詢
+    await client.get_player_stats("A1", Platform.UPLAY, mode="live", force_refresh=True)
+    await client.get_player_stats("A2", Platform.UPLAY, mode="live", force_refresh=True)
+    await client.get_player_stats("A3", Platform.UPLAY, mode="live", force_refresh=True)
+    assert call_log == [("acc_1_jp", "A1"), ("acc_2_tw", "A2"), ("acc_3_jp2", "A3")]
+
+    # acc_2_tw 與 acc_3_jp2 同時故障 -> 自動無縫切換至健康的 acc_1_jp
+    call_log.clear()
+    monkeypatch.setattr(providers[1], "get_player_stats", make_fake("acc_2_tw", should_fail=True))
+    monkeypatch.setattr(providers[2], "get_player_stats", make_fake("acc_3_jp2", should_fail=True))
+    client._rr_index = 1
+    s = await client.get_player_stats("A4", Platform.UPLAY, mode="live", force_refresh=True)
+    assert s.username == "A4"
+    assert call_log == [("acc_2_tw", "A4"), ("acc_3_jp2", "A4"), ("acc_1_jp", "A4")]
+
+    # 確認 health dict 完整回報三通道且不含機密
+    health = client.get_channels_health()
+    assert set(health.keys()) == {"acc_1_jp", "acc_2_tw", "acc_3_jp2"}
+    assert health["acc_3_jp2"]["has_remember_me"] is True
+    assert "10811" not in str(health)
+    assert "super-secret-acc3-token" not in str(health)
+
+    await client.close()

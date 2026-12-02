@@ -28,11 +28,12 @@ from src.storage.cache_db import CacheDB
 logger = logging.getLogger("shd_audit.core.ubi_client")
 TOKEN_CACHE_FILE = Path("data/token_cache.json")
 DEFAULT_ACC2_SESSION_FILE = Path(__file__).resolve().parent.parent.parent / "data" / "local_session_acc2.json"
+DEFAULT_ACC3_SESSION_FILE = Path(__file__).resolve().parent.parent.parent / "data" / "local_session_acc3.json"
 CHANNEL_DEGRADED_ALERT_THRESHOLD = 2
 
 
 class UbisoftClient:
-    """Ubisoft Connect API 客戶端（支援雙 IP 雙帳號憑證池：輪詢分流、短逾時與自動無縫 Failover）"""
+    """Ubisoft Connect API 客戶端（支援多 IP 多帳號憑證池：acc_1_jp + acc_2_tw + acc_3_jp2 輪詢分流與自動無縫 Failover）"""
 
     def __init__(
         self,
@@ -51,7 +52,7 @@ class UbisoftClient:
             self.use_mock = use_mock
 
         self._mock_provider = MockProvider()
-        # 通道 1 (acc_1_jp)：既有 Oracle 本機直連通道，完全維持原本行為與狀態檔
+        # 通道 1 (acc_1_jp)：既有 Oracle 主機 1 本機直連通道，完全維持原本行為與狀態檔
         self._ubi_provider = UbiServicesProvider(
             cache_db=self.cache_db,
             channel_name="acc_1_jp",
@@ -59,50 +60,76 @@ class UbisoftClient:
             session_file=None,
             use_sqlite_session=True,
         )
-        self._ubi_provider_acc2: Optional[UbiServicesProvider] = self._init_acc2_provider()
+        # 通道 2 (acc_2_tw)：台灣家用 SOCKS5 通道
+        self._ubi_provider_acc2: Optional[UbiServicesProvider] = self._init_extra_provider(
+            channel_name="acc_2_tw",
+            env_prefix="UBI_ACC2",
+            default_session_file=DEFAULT_ACC2_SESSION_FILE,
+            default_connect_timeout=2.5,
+            default_read_timeout=6.0,
+        )
+        # 通道 3 (acc_3_jp2)：Oracle 第二台日本主機內網 SOCKS5 通道
+        self._ubi_provider_acc3: Optional[UbiServicesProvider] = self._init_extra_provider(
+            channel_name="acc_3_jp2",
+            env_prefix="UBI_ACC3",
+            default_session_file=DEFAULT_ACC3_SESSION_FILE,
+            default_connect_timeout=3.0,
+            default_read_timeout=8.0,
+        )
         self._providers: List[UbiServicesProvider] = [self._ubi_provider]
         if self._ubi_provider_acc2 is not None:
             self._providers.append(self._ubi_provider_acc2)
+        if self._ubi_provider_acc3 is not None:
+            self._providers.append(self._ubi_provider_acc3)
         self._rr_index: int = 0
         self._consecutive_failures: Dict[str, int] = {p.channel_name: 0 for p in self._providers}
 
-    def _init_acc2_provider(self) -> Optional[UbiServicesProvider]:
-        """初始化獨立的通道 2 (acc_2_tw)：強制走 SOCKS5 代理、獨立狀態檔與短逾時"""
-        enabled_flag = os.getenv("UBI_ACC2_ENABLED", "").strip().lower()
+    def _init_extra_provider(
+        self,
+        channel_name: str,
+        env_prefix: str,
+        default_session_file: Path,
+        default_connect_timeout: float = 2.5,
+        default_read_timeout: float = 6.0,
+    ) -> Optional[UbiServicesProvider]:
+        """初始化獨立擴充通道（強制走各自 SOCKS5 代理、獨立狀態檔與短逾時，絕不與主通道共用）"""
+        enabled_flag = os.getenv(f"{env_prefix}_ENABLED", "").strip().lower()
         if enabled_flag in ("false", "0", "no"):
             return None
 
-        proxy_url = os.getenv("UBI_ACC2_PROXY_URL", "").strip()
-        rm_env = os.getenv("UBI_ACC2_REMEMBER_ME_TICKET", "").strip()
-        session_path_env = os.getenv("UBI_ACC2_SESSION_PATH", "").strip()
-        session_path = Path(session_path_env) if session_path_env else DEFAULT_ACC2_SESSION_FILE
+        proxy_url = os.getenv(f"{env_prefix}_PROXY_URL", "").strip()
+        rm_var = f"{env_prefix}_REMEMBER_ME_TICKET"
+        rm_env = os.getenv(rm_var, "").strip()
+        session_path_env = os.getenv(f"{env_prefix}_SESSION_PATH", "").strip()
+        session_path = Path(session_path_env) if session_path_env else default_session_file
 
         if not (proxy_url or rm_env or session_path.exists() or enabled_flag in ("true", "1", "yes")):
             return None
 
         try:
-            connect_timeout = float(os.getenv("UBI_ACC2_CONNECT_TIMEOUT", "2.5"))
+            connect_timeout = float(os.getenv(f"{env_prefix}_CONNECT_TIMEOUT", str(default_connect_timeout)))
         except ValueError:
-            connect_timeout = 2.5
+            connect_timeout = default_connect_timeout
         try:
-            read_timeout = float(os.getenv("UBI_ACC2_READ_TIMEOUT", "6.0"))
+            read_timeout = float(os.getenv(f"{env_prefix}_READ_TIMEOUT", str(default_read_timeout)))
         except ValueError:
-            read_timeout = 6.0
+            read_timeout = default_read_timeout
 
         logger.info(
-            "已啟用雙通道憑證池：通道 2 [acc_2_tw] 獨立狀態檔就緒（proxy=%s, connect_timeout=%.1fs）",
+            "已啟用多通道憑證池：通道 [%s] 獨立狀態檔就緒（proxy=%s, connect_timeout=%.1fs）",
+            channel_name,
             "socks5_enabled" if proxy_url else "direct",
             connect_timeout,
         )
         return UbiServicesProvider(
             cache_db=self.cache_db,
-            channel_name="acc_2_tw",
+            channel_name=channel_name,
             proxy_url=proxy_url or None,
             session_file=session_path,
             use_sqlite_session=False,
             connect_timeout=connect_timeout,
             read_timeout=read_timeout,
-            env_remember_me_var="UBI_ACC2_REMEMBER_ME_TICKET",
+            env_remember_me_var=rm_var,
         )
 
     def get_channel_providers(self) -> List[UbiServicesProvider]:
