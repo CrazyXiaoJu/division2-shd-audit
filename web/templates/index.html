@@ -323,14 +323,15 @@
                     class="hud-input w-full h-[54px] pl-11 pr-4 text-base sm:text-lg font-agent-id placeholder-slate-500">
             </div>
 
-            <div class="relative w-full sm:w-52">
+            <div class="relative w-full sm:w-64">
                 <select id="platform" name="platform"
-                    class="hud-input w-full h-[54px] px-4 text-base appearance-none cursor-pointer">
-                    <option value="uplay" selected>PC (Ubisoft)</option>
+                    class="hud-input w-full h-[54px] pl-4 pr-9 text-base appearance-none cursor-pointer">
+                    <option value="auto" selected>自動偵測 (PC→PSN→Xbox)</option>
+                    <option value="uplay">PC (Ubisoft)</option>
                     <option value="psn">PlayStation (PSN)</option>
-                    <option value="xbl">Xbox Live (XBL)</option>
+                    <option value="xbl">Xbox (XBL)</option>
                 </select>
-                <div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-400">
+                <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
                     <i class="fa-solid fa-chevron-down text-sm"></i>
                 </div>
             </div>
@@ -1146,9 +1147,17 @@
             phBanner.classList.add('hidden');
         }
 
-        // 1. 特工識別
+        // 1. 特工識別（顯示實際命中的真實平台徽章 UPLAY / PSN / XBL）
         document.getElementById('agent-username').textContent = p.username;
-        document.getElementById('agent-platform').textContent = p.platform;
+        const platBadgeEl = document.getElementById('agent-platform');
+        const resolvedPlat = String(p.platform || 'uplay').toLowerCase();
+        const platBadgeStyles = {
+            uplay: 'px-2.5 py-0.5 text-sm font-mono font-bold uppercase rounded bg-[#0C1016] text-slate-200 border border-white/15',
+            psn: 'px-2.5 py-0.5 text-sm font-mono font-bold uppercase rounded bg-sky-500/15 text-sky-300 border border-sky-500/50',
+            xbl: 'px-2.5 py-0.5 text-sm font-mono font-bold uppercase rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/50',
+        };
+        platBadgeEl.textContent = resolvedPlat.toUpperCase();
+        platBadgeEl.className = platBadgeStyles[resolvedPlat] || platBadgeStyles.uplay;
         document.getElementById('agent-profile-id').textContent = p.profile_id;
         document.getElementById('agent-pid-short').textContent = p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '';
 
@@ -2231,8 +2240,8 @@
         renderRecentSearches();
         const params = new URLSearchParams(window.location.search);
         const initUser = ({{ (init_user or '') | tojson }}) || (params.get('username') || params.get('player') || params.get('u') || '').trim();
-        const rawPlat = (({{ (init_platform or '') | tojson }}) || (params.get('platform') || params.get('p') || 'uplay')).trim().toLowerCase();
-        const initPlatform = ['uplay', 'psn', 'xbl'].includes(rawPlat) ? rawPlat : 'uplay';
+        const rawPlat = (({{ (init_platform or '') | tojson }}) || (params.get('platform') || params.get('p') || 'auto')).trim().toLowerCase();
+        const initPlatform = ['auto', 'uplay', 'psn', 'xbl'].includes(rawPlat) ? rawPlat : 'auto';
         if (initUser) {
             document.getElementById('username').value = initUser;
             document.getElementById('platform').value = initPlatform;

@@ -184,3 +184,77 @@ def test_bot_report_submission_merge_and_rate_limit(monkeypatch, tmp_path):
         )
         assert r_rl.status_code == 429
         assert "Retry-After" in r_rl.headers
+
+
+@pytest.mark.asyncio
+async def test_smart_auto_platform_detection_web_and_bot(monkeypatch, tmp_path):
+    """驗證 platform=auto 智慧偵測（快取優先、空白鍵直查 Xbox、PC→PSN→Xbox 依序探測）與 /api/bot/ 預設 uplay 向下相容"""
+    from src.core.ubi_client import PlayerNotFoundError
+    from src.models import Platform, PlayerStats
+
+    client, cache_db = _setup_test_env(monkeypatch, tmp_path, admin_key="auto-plat-owner")
+    await cache_db.init_db()
+    _reset_bot_limiters()
+    monkeypatch.setenv("BOT_API_KEYS", "testbot:bot-auto-secret-key")
+    monkeypatch.setattr("web.routes.is_cloud_mode", lambda: True)
+
+    calls = []
+
+    async def fake_get_player_stats(username, platform=Platform.UPLAY, mode="live", force_refresh=False):
+        calls.append((username, platform.value))
+        # 1. 含空白鍵 Xbox Gamertag
+        if username == "Dark Stars 96" and platform == Platform.XBL:
+            ps = PlayerStats(profile_id="xbl-dark-96", username="Dark Stars 96", platform=Platform.XBL, total_playtime_hours=120.5)
+            await cache_db.set_cached_player(ps)
+            return ps
+        # 2. PSN 玩家（uplay 查無，psn 有實質時數）
+        if username == "PsnAgent_01" and platform == Platform.PSN:
+            ps = PlayerStats(profile_id="psn-agent-01", username="PsnAgent_01", platform=Platform.PSN, total_playtime_hours=88.0)
+            await cache_db.set_cached_player(ps)
+            return ps
+        # 3. 一般 PC 玩家
+        if username == "PcAgent_01" and platform == Platform.UPLAY:
+            ps = PlayerStats(profile_id="pc-agent-01", username="PcAgent_01", platform=Platform.UPLAY, total_playtime_hours=210.0)
+            await cache_db.set_cached_player(ps)
+            return ps
+        raise PlayerNotFoundError(f"not found on {platform.value}")
+
+    monkeypatch.setattr(client, "get_player_stats", fake_get_player_stats)
+
+    with TestClient(app) as tc:
+        # A. 含空白 ID + platform=auto -> 直接只查 xbl，完全不浪費查 uplay / psn
+        calls.clear()
+        r_xbl = tc.post("/api/audit", json={"username": "Dark Stars 96", "platform": "auto"})
+        assert r_xbl.status_code == 200
+        assert r_xbl.json()["player"]["platform"] == "xbl"
+        assert calls == [("Dark Stars 96", "xbl")]
+
+        # B. PSN 玩家 + platform=auto -> uplay 404 後自動續查 psn 命中
+        calls.clear()
+        r_psn = tc.post("/api/audit", json={"username": "PsnAgent_01", "platform": "auto"})
+        assert r_psn.status_code == 200
+        assert r_psn.json()["player"]["platform"] == "psn"
+        assert calls == [("PsnAgent_01", "uplay"), ("PsnAgent_01", "psn")]
+
+        # C. 第二次查同一位 PSN 玩家（已在 SQLite 4h 快取）-> 先命中 psn 快取，不再重查 uplay！
+        calls.clear()
+        r_psn_cached = tc.post("/api/audit", json={"username": "PsnAgent_01", "platform": "auto"})
+        assert r_psn_cached.status_code == 200
+        assert r_psn_cached.json()["player"]["platform"] == "psn"
+        assert calls == [("PsnAgent_01", "psn")]
+
+        # D. /api/bot/player/{username} 未帶 platform 仍維持預設 uplay（100% 向下相容）
+        hdr = {"X-Bot-Api-Key": "bot-auto-secret-key"}
+        calls.clear()
+        r_bot_default = tc.get("/api/bot/player/PsnAgent_01", headers=hdr)
+        assert r_bot_default.status_code == 404
+        assert calls == [("PsnAgent_01", "uplay")]
+
+        # E. /api/bot/player/{username}?platform=auto 正常支援並命中快取且不改動 JSON 欄位
+        calls.clear()
+        r_bot_auto = tc.get("/api/bot/player/Dark%20Stars%2096?platform=auto", headers=hdr)
+        assert r_bot_auto.status_code == 200
+        body = r_bot_auto.json()
+        assert body["player"]["platform"] == "xbl"
+        assert set(["source", "player", "risk", "verification", "playstyle_tags", "population_pr", "snapshot_delta", "cache", "report_url"]).issubset(body.keys())
+        assert calls == [("Dark Stars 96", "xbl")]

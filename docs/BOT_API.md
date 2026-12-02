@@ -33,7 +33,7 @@ X-Bot-Api-Key: <由 SHD-Audit 站長核發之專屬金鑰>
 | 參數 | 位置 | 必填 | 預設值 | 說明 |
 | :--- | :--- | :--- | :--- | :--- |
 | `username` | Path | 是 | — | Ubisoft 特工 ID（1–64 字元，建議 URL-encode） |
-| `platform` | Query | 否 | `uplay` | 遊戲平台：`uplay`（PC）、`psn`（PlayStation）、`xbl`（Xbox） |
+| `platform` | Query | 否 | `uplay` | 遊戲平台：`uplay`（PC，預設維持 `uplay` 確保向下相容）、`psn`（PlayStation）、`xbl`（Xbox），或傳入 `auto` 自動偵測跨平台（優先命中 4 小時快取、含空白鍵 Gamertag 直查 `xbl`，其餘依序 `uplay` → `psn` → `xbl`） |
 | `refresh` | Query | 否 | `false` | `false` 優先讀取 4 小時 SQLite 快取；`true` 強制穿透抓取最新數據（單一特工受 180 秒冷卻限制） |
 
 #### 速率限制（Rate Limit）

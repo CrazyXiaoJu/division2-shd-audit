@@ -802,6 +802,30 @@ def parse_platform_prefix(raw_username: str, default_platform: str) -> Tuple[str
     return (default_platform or "uplay").strip().lower(), text
 
 
+def _get_auto_platform_order(clean_name: str) -> Tuple[Platform, ...]:
+    """
+    智慧決定自動偵測平台順序：
+    - 僅 Xbox Gamertag 允許空白字元（如 'Dark Stars 96'），含空白直接優先查 xbl，不浪費查詢 uplay/psn。
+    - 一般 ID 依序查詢 uplay -> psn -> xbl。
+    """
+    if " " in (clean_name or ""):
+        return (Platform.XBL,)
+    return (Platform.UPLAY, Platform.PSN, Platform.XBL)
+
+
+async def _find_cached_active_platform(
+    client,
+    clean_name: str,
+    platforms: Tuple[Platform, ...],
+) -> Optional[Platform]:
+    """優先掃描 SQLite 有效快取，回傳第一個已有實質遊玩時數 (> 0) 的平台以省去即時 API 消耗"""
+    for plat in platforms:
+        hit = await client.cache_db.get_cached_player(clean_name, plat)
+        if hit is not None and float(hit[0].total_playtime_hours or 0.0) > 0.0:
+            return plat
+    return None
+
+
 async def _execute_single_audit(
     request: Request,
     username: str,
@@ -809,14 +833,27 @@ async def _execute_single_audit(
     mode: str,
     force_refresh: bool = False,
 ) -> dict:
-    """單筆特工查詢入口：支援前綴指定平台（psn:/xbl:/pc:）與 auto 自動跨平台（PC→PSN→Xbox）"""
+    """單筆特工查詢入口：支援前綴指定平台（psn:/xbl:/pc:）與 auto 智慧自動偵測（快取優先→空白鍵 Xbox 捷徑→PC→PSN→Xbox）"""
     effective_platform_str, clean_name = parse_platform_prefix(username, platform_str)
     if not clean_name:
         raise HTTPException(status_code=400, detail="特工名稱不可為空！")
 
     if effective_platform_str == "auto":
+        order = _get_auto_platform_order(clean_name)
+        client = get_ubi_client()
+        if not force_refresh:
+            cached_plat = await _find_cached_active_platform(client, clean_name, order)
+            if cached_plat is not None:
+                return await _execute_single_audit_for_platform(
+                    request=request,
+                    clean_name=clean_name,
+                    platform_enum=cached_plat,
+                    mode=mode,
+                    force_refresh=False,
+                )
+
         fallback_zero_report: Optional[dict] = None
-        for plat in (Platform.UPLAY, Platform.PSN, Platform.XBL):
+        for plat in order:
             try:
                 res = await _execute_single_audit_for_platform(
                     request=request,
@@ -2032,6 +2069,7 @@ async def api_bot_query_player(
     """
     外部 Discord Bot 專屬端點一：玩家戰績與風險查詢（Header: X-Bot-Api-Key）
     - 預設優先讀取 4 小時 SQLite 快取（快取限流 60/min；穿透 Ubisoft 即時查詢限流 15/min）
+    - 未帶 platform 時維持預設 uplay（100% 向下相容）；另支援 platform=auto 智慧偵測跨平台
     - refresh=true 沿用 3 分鐘（180 秒）防刷冷卻保護
     """
     bot_source = _require_bot_identity(request)
@@ -2040,9 +2078,65 @@ async def api_bot_query_player(
         raise HTTPException(status_code=422, detail="特工名稱長度須為 1–64 字元。")
 
     plat_lower = (platform or "uplay").strip().lower()
-    if plat_lower not in ("uplay", "psn", "xbl"):
-        raise HTTPException(status_code=422, detail="無效的平台參數，僅支援 uplay / psn / xbl。")
-    platform_enum = Platform(plat_lower)
+    if plat_lower not in ("uplay", "psn", "xbl", "auto"):
+        raise HTTPException(status_code=422, detail="無效的平台參數，僅支援 uplay / psn / xbl / auto。")
+
+    if plat_lower == "auto":
+        order = _get_auto_platform_order(clean_name)
+        client = get_ubi_client()
+        if not refresh:
+            cached_plat = await _find_cached_active_platform(client, clean_name, order)
+            if cached_plat is not None:
+                return await _execute_bot_query_for_platform(
+                    bot_source=bot_source,
+                    clean_name=clean_name,
+                    platform_enum=cached_plat,
+                    refresh=False,
+                )
+
+        fallback_zero: Optional[dict] = None
+        for plat in order:
+            try:
+                res = await _execute_bot_query_for_platform(
+                    bot_source=bot_source,
+                    clean_name=clean_name,
+                    platform_enum=plat,
+                    refresh=refresh,
+                )
+            except HTTPException as exc:
+                if exc.status_code == 404:
+                    continue
+                raise
+
+            p_info = res.get("player") or {}
+            if float(p_info.get("total_playtime_hours") or 0.0) > 0.0:
+                return res
+            if fallback_zero is None:
+                fallback_zero = res
+
+        if fallback_zero is not None:
+            return fallback_zero
+        raise HTTPException(
+            status_code=404,
+            detail=f"在 PC / PlayStation / Xbox 皆找不到名為 [{clean_name}] 的特工，請確認拼寫是否正確！",
+        )
+
+    return await _execute_bot_query_for_platform(
+        bot_source=bot_source,
+        clean_name=clean_name,
+        platform_enum=Platform(plat_lower),
+        refresh=refresh,
+    )
+
+
+async def _execute_bot_query_for_platform(
+    bot_source: str,
+    clean_name: str,
+    platform_enum: Platform,
+    refresh: bool = False,
+) -> dict:
+    """外部 Bot 單一指定平台查詢核心（維持 100% 既有 JSON 回傳欄位不變）"""
+    plat_lower = platform_enum.value
 
     client = get_ubi_client()
     env_mock_enabled = os.getenv("MOCK_MODE", "false").lower() in ("true", "1", "yes")
