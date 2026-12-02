@@ -233,6 +233,48 @@ class CacheDB:
                 await db.execute("ALTER TABLE admin_keys ADD COLUMN signature_name TEXT NOT NULL DEFAULT ''")
                 await db.execute("UPDATE admin_keys SET signature_name = label WHERE signature_name = '' OR signature_name IS NULL")
 
+            # 10. custom_titles: 後台手動頒發之永久專屬稱號（綁定 profile_id，獨立於 4 小時快取）
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS custom_titles (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    profile_id TEXT NOT NULL,
+                    display_name TEXT NOT NULL DEFAULT '',
+                    platform TEXT NOT NULL DEFAULT 'uplay',
+                    title_text TEXT NOT NULL,
+                    badge_style TEXT NOT NULL DEFAULT 'gold',
+                    description TEXT NOT NULL DEFAULT '',
+                    granted_by TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                )
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_custom_titles_profile
+                ON custom_titles(profile_id)
+            """)
+
+            # 11. system_telemetry: 輕量事件計數（Bot API 呼叫、通道異常／429，供每週健康簡報統計）
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS system_telemetry (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_type TEXT NOT NULL,
+                    detail TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                )
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_telemetry_type_time
+                ON system_telemetry(event_type, created_at)
+            """)
+
+            # 12. system_kv: 系統持久化狀態（例如每週健康簡報最後發送週次，防止重啟重複發送）
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS system_kv (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+
             await db.commit()
 
     # ==========================================
@@ -1375,4 +1417,238 @@ class CacheDB:
             }
             for r in rows
         ]
+
+    # ==========================================
+    # 10. 永久專屬稱號 (custom_titles，獨立於快取)
+    # ==========================================
+    async def add_custom_title(
+        self,
+        profile_id: str,
+        display_name: str,
+        platform: str,
+        title_text: str,
+        badge_style: str = "gold",
+        description: str = "",
+        granted_by: str = "站長",
+    ) -> dict:
+        """頒發一筆綁定 Ubisoft profile_id 的永久專屬稱號"""
+        await self.init_db()
+        pid = (profile_id or "").strip()
+        if not pid:
+            raise ValueError("profile_id 不可為空")
+        clean_title = (title_text or "").strip()[:48]
+        if not clean_title:
+            raise ValueError("稱號文字不可為空")
+        style = (badge_style or "gold").strip().lower()
+        if style not in ("gold", "cyan", "purple", "crimson"):
+            style = "gold"
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            cursor = await db.execute(
+                """
+                INSERT INTO custom_titles
+                    (profile_id, display_name, platform, title_text, badge_style, description, granted_by, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    pid,
+                    (display_name or "").strip()[:64],
+                    (platform or "uplay").strip().lower(),
+                    clean_title,
+                    style,
+                    (description or "").strip()[:240],
+                    (granted_by or "站長").strip()[:48],
+                    now_iso,
+                ),
+            )
+            new_id = int(cursor.lastrowid)
+            await db.commit()
+        return {
+            "id": new_id,
+            "profile_id": pid,
+            "display_name": (display_name or "").strip()[:64],
+            "platform": (platform or "uplay").strip().lower(),
+            "title_text": clean_title,
+            "badge_style": style,
+            "description": (description or "").strip()[:240],
+            "granted_by": (granted_by or "站長").strip()[:48],
+            "created_at": now_iso,
+        }
+
+    async def get_custom_titles_for_profile(self, profile_id: str) -> List[dict]:
+        """取得指定 Ubisoft profile_id 擁有的所有永久專屬稱號"""
+        pid = (profile_id or "").strip()
+        if not pid:
+            return []
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT id, profile_id, display_name, platform, title_text,
+                       badge_style, description, granted_by, created_at
+                FROM custom_titles
+                WHERE profile_id = ?
+                ORDER BY id ASC
+                """,
+                (pid,),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [
+            {
+                "id": r[0],
+                "profile_id": r[1],
+                "display_name": r[2] or "",
+                "platform": r[3] or "uplay",
+                "title_text": r[4],
+                "badge_style": r[5] or "gold",
+                "description": r[6] or "",
+                "granted_by": r[7] or "",
+                "created_at": r[8],
+            }
+            for r in rows
+        ]
+
+    async def list_custom_titles(self, limit: int = 300) -> List[dict]:
+        """列出所有已頒發之永久專屬稱號（最新在前）"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT id, profile_id, display_name, platform, title_text,
+                       badge_style, description, granted_by, created_at
+                FROM custom_titles
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (max(1, min(int(limit), 1000)),),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [
+            {
+                "id": r[0],
+                "profile_id": r[1],
+                "display_name": r[2] or "",
+                "platform": r[3] or "uplay",
+                "title_text": r[4],
+                "badge_style": r[5] or "gold",
+                "description": r[6] or "",
+                "granted_by": r[7] or "",
+                "created_at": r[8],
+            }
+            for r in rows
+        ]
+
+    async def delete_custom_title(self, title_id: int) -> Optional[dict]:
+        """移除指定 ID 的永久專屬稱號並回傳被刪除紀錄（供寫入稽核日誌）"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT id, profile_id, display_name, platform, title_text,
+                       badge_style, description, granted_by, created_at
+                FROM custom_titles
+                WHERE id = ?
+                """,
+                (int(title_id),),
+            ) as cursor:
+                row = await cursor.fetchone()
+            if not row:
+                return None
+            await db.execute("DELETE FROM custom_titles WHERE id = ?", (int(title_id),))
+            await db.commit()
+        return {
+            "id": row[0],
+            "profile_id": row[1],
+            "display_name": row[2] or "",
+            "platform": row[3] or "uplay",
+            "title_text": row[4],
+            "badge_style": row[5] or "gold",
+            "description": row[6] or "",
+            "granted_by": row[7] or "",
+            "created_at": row[8],
+        }
+
+    # ==========================================
+    # 11. 系統週報遙測計數與持久化 KV
+    # ==========================================
+    async def record_telemetry_event(self, event_type: str, detail: str = "") -> None:
+        """寫入一筆輕量系統事件（例如 bot_api_call、channel_error、rate_limit_429）"""
+        try:
+            await self.init_db()
+            now_iso = datetime.now(timezone.utc).isoformat()
+            async with aiosqlite.connect(self.db_path, timeout=5.0) as db:
+                await db.execute(
+                    "INSERT INTO system_telemetry (event_type, detail, created_at) VALUES (?, ?, ?)",
+                    ((event_type or "").strip()[:40], (detail or "").strip()[:120], now_iso),
+                )
+                await db.commit()
+        except Exception:
+            pass
+
+    async def get_kv(self, key: str) -> Optional[str]:
+        """讀取 system_kv 持久化設定值"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute("SELECT value FROM system_kv WHERE key = ?", (key,)) as cursor:
+                row = await cursor.fetchone()
+        return row[0] if row else None
+
+    async def set_kv(self, key: str, value: str) -> None:
+        """寫入或更新 system_kv 持久化設定值"""
+        await self.init_db()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            await db.execute(
+                """
+                INSERT INTO system_kv (key, value, updated_at) VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+                """,
+                (key, str(value), now_iso),
+            )
+            await db.commit()
+
+    async def get_weekly_report_db_stats(self, days: int = 7) -> dict:
+        """彙整過去 N 天之資料庫與遙測統計，供 Discord 每週系統健康簡報使用"""
+        await self.init_db()
+        cutoff_iso = (datetime.now(timezone.utc) - timedelta(days=max(1, int(days)))).isoformat()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute("SELECT COUNT(*) FROM player_cache") as c:
+                total_players = int((await c.fetchone())[0])
+            async with db.execute(
+                "SELECT COUNT(DISTINCT profile_id) FROM nickname_history WHERE first_seen >= ?",
+                (cutoff_iso,),
+            ) as c:
+                new_players_7d = int((await c.fetchone())[0])
+            async with db.execute("SELECT COUNT(*) FROM community_reports WHERE status = 'pending'") as c:
+                pending_reports = int((await c.fetchone())[0])
+            async with db.execute("SELECT COUNT(*) FROM verified_records WHERE record_type = 'verified_clean'") as c:
+                whitelist_count = int((await c.fetchone())[0])
+            async with db.execute("SELECT COUNT(*) FROM custom_titles") as c:
+                custom_titles_count = int((await c.fetchone())[0])
+            async with db.execute(
+                "SELECT COUNT(*) FROM system_telemetry WHERE event_type = 'bot_api_call' AND created_at >= ?",
+                (cutoff_iso,),
+            ) as c:
+                bot_calls_7d = int((await c.fetchone())[0])
+            async with db.execute(
+                "SELECT COUNT(*) FROM system_telemetry WHERE event_type = 'channel_error' AND created_at >= ?",
+                (cutoff_iso,),
+            ) as c:
+                channel_errors_7d = int((await c.fetchone())[0])
+            async with db.execute(
+                "SELECT COUNT(*) FROM system_telemetry WHERE event_type = 'rate_limit_429' AND created_at >= ?",
+                (cutoff_iso,),
+            ) as c:
+                rate_limit_429_7d = int((await c.fetchone())[0])
+        return {
+            "total_players": total_players,
+            "new_players_7d": new_players_7d,
+            "pending_reports": pending_reports,
+            "whitelist_count": whitelist_count,
+            "custom_titles_count": custom_titles_count,
+            "bot_calls_7d": bot_calls_7d,
+            "channel_errors_7d": channel_errors_7d,
+            "rate_limit_429_7d": rate_limit_429_7d,
+        }
+
 

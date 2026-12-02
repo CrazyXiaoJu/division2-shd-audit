@@ -1166,6 +1166,9 @@
         const styleTags = Array.isArray(report.playstyle_tags) ? report.playstyle_tags : [];
         if (styleTagsBox) {
             const tagColorMap = {
+                gold: 'bg-amber-500/20 text-amber-300 border-amber-400/70 shadow-[0_0_10px_rgba(245,158,11,0.22)]',
+                purple: 'bg-purple-500/20 text-purple-300 border-purple-400/60',
+                crimson: 'bg-red-600/20 text-red-300 border-red-500/65',
                 cyan: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/50',
                 sky: 'bg-sky-500/15 text-sky-300 border-sky-500/50',
                 indigo: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/50',
@@ -1843,13 +1846,16 @@
             let pillY = curY + 96;
             const pillMaxX = PAD + INNER_W - 350;
             const pillPalette = {
-                cyan:   { bg: 'rgba(6,182,212,0.16)',  border: 'rgba(6,182,212,0.55)',  fg: '#67E8F9' },
-                sky:    { bg: 'rgba(14,165,233,0.16)', border: 'rgba(14,165,233,0.55)', fg: '#7DD3FC' },
-                indigo: { bg: 'rgba(99,102,241,0.16)', border: 'rgba(99,102,241,0.55)', fg: '#A5B4FC' },
-                teal:   { bg: 'rgba(20,184,166,0.16)', border: 'rgba(20,184,166,0.55)', fg: '#5EEAD4' },
-                violet: { bg: 'rgba(139,92,246,0.16)', border: 'rgba(139,92,246,0.55)', fg: '#C4B5FD' },
-                rose:   { bg: 'rgba(136,19,55,0.45)',  border: 'rgba(244,63,94,0.48)',  fg: '#FDA4AF' },
-                slate:  { bg: 'rgba(100,116,139,0.2)', border: 'rgba(148,163,184,0.5)', fg: '#E2E8F0' },
+                gold:    { bg: 'rgba(245,158,11,0.20)', border: 'rgba(251,191,36,0.75)', fg: '#FCD34D' },
+                purple:  { bg: 'rgba(168,85,247,0.20)', border: 'rgba(192,132,252,0.65)', fg: '#D8B4FE' },
+                crimson: { bg: 'rgba(220,38,38,0.22)',  border: 'rgba(239,68,68,0.70)',  fg: '#FCA5A5' },
+                cyan:    { bg: 'rgba(6,182,212,0.16)',  border: 'rgba(6,182,212,0.55)',  fg: '#67E8F9' },
+                sky:     { bg: 'rgba(14,165,233,0.16)', border: 'rgba(14,165,233,0.55)', fg: '#7DD3FC' },
+                indigo:  { bg: 'rgba(99,102,241,0.16)', border: 'rgba(99,102,241,0.55)', fg: '#A5B4FC' },
+                teal:    { bg: 'rgba(20,184,166,0.16)', border: 'rgba(20,184,166,0.55)', fg: '#5EEAD4' },
+                violet:  { bg: 'rgba(139,92,246,0.16)', border: 'rgba(139,92,246,0.55)', fg: '#C4B5FD' },
+                rose:    { bg: 'rgba(136,19,55,0.45)',  border: 'rgba(244,63,94,0.48)',  fg: '#FDA4AF' },
+                slate:   { bg: 'rgba(100,116,139,0.2)', border: 'rgba(148,163,184,0.5)', fg: '#E2E8F0' },
             };
             ctx.font = `700 13px ${SANS}`;
             styleTags.forEach(tag => {

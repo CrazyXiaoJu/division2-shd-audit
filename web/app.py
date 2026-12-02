@@ -8,6 +8,7 @@ import logging
 import os
 import sys
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import uvicorn
@@ -94,6 +95,40 @@ async def _background_session_renewer(client) -> None:
         return
 
 
+async def _background_weekly_health_reporter(client) -> None:
+    """
+    每週一上午 09:00 (UTC+8) 自動發送一次 Discord 系統健康簡報。
+    使用 SQLite system_kv 紀錄已發送之 ISO 週次（例如 2026-W49），防止服務重啟重複發送。
+    """
+    tw_tz = timezone(timedelta(hours=8))
+    try:
+        await asyncio.sleep(20)
+        while True:
+            try:
+                now_tw = datetime.now(tw_tz)
+                # 週一 (weekday == 0) 且 09:00–09:15 視窗內檢查是否尚未發送本週週報
+                if now_tw.weekday() == 0 and now_tw.hour == 9 and now_tw.minute < 15:
+                    iso_year, iso_week, _ = now_tw.isocalendar()
+                    week_key = f"{iso_year}-W{iso_week:02d}"
+                    last_sent = await client.cache_db.get_kv("weekly_health_report_last_week")
+                    if last_sent != week_key:
+                        notifier = get_owner_alert_notifier()
+                        if notifier.is_configured:
+                            from web.routes import build_weekly_health_summary
+                            summary = await build_weekly_health_summary(client)
+                            res = await notifier.send_weekly_health_report(summary=summary, is_test=False)
+                            if res.get("sent"):
+                                await client.cache_db.set_kv("weekly_health_report_last_week", week_key)
+                                logger.info("每週系統健康簡報已發送完成（週次 %s）。", week_key)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.warning("每週系統健康簡報排程檢查發生例外: %s", exc)
+            await asyncio.sleep(60)
+    except asyncio.CancelledError:
+        return
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """應用程式生命週期管理"""
@@ -103,16 +138,19 @@ async def lifespan(app: FastAPI):
     client = get_ubi_client()
     await client.cache_db.init_db()
     renew_task = asyncio.create_task(_background_session_renewer(client))
-    logger.info("SHD-Audit Web 核心模組就緒，伺服器已啟動（已啟用每 25 分鐘主動續票排程）。")
+    weekly_task = asyncio.create_task(_background_weekly_health_reporter(client))
+    logger.info("SHD-Audit Web 核心模組就緒，伺服器已啟動（已啟用每 25 分鐘主動續票與每週一 09:00 健康簡報排程）。")
 
     yield
 
     logger.info("正在關閉 SHD-Audit Web 服務與釋放連線資源...")
     renew_task.cancel()
-    try:
-        await renew_task
-    except asyncio.CancelledError:
-        pass
+    weekly_task.cancel()
+    for task in (renew_task, weekly_task):
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
     await client.close()
 
 

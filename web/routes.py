@@ -1003,7 +1003,10 @@ async def _execute_single_audit_for_platform(
             )
         except Exception:
             report_data["snapshot_delta"] = None
-        report_data["playstyle_tags"] = detect_playstyle_tags(player_stats, scoring=report.scoring)
+        base_tags = detect_playstyle_tags(player_stats, scoring=report.scoring)
+        report_data["playstyle_tags"] = await _merge_custom_and_playstyle_tags(
+            client.cache_db, player_stats.profile_id, base_tags
+        )
         raw_dict = player_stats.raw_data if isinstance(player_stats.raw_data, dict) else {}
         if (
             float(player_stats.total_playtime_hours or 0.0) <= 0.0
@@ -1696,6 +1699,234 @@ async def api_admin_test_alerts(request: Request, req: AlertTestRequest = AlertT
     }
 
 
+_UUID_PROFILE_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    re.IGNORECASE,
+)
+
+
+async def _merge_custom_and_playstyle_tags(
+    cache_db,
+    profile_id: str,
+    base_tags: List[dict],
+) -> List[dict]:
+    """將後台頒發之永久專屬稱號置頂排在 playstyle_tags 最前面（維持與 /api/bot/ 完全相容的陣列結構）"""
+    try:
+        custom_rows = await cache_db.get_custom_titles_for_profile(profile_id)
+    except Exception:
+        custom_rows = []
+    if not custom_rows:
+        return list(base_tags or [])
+
+    merged: List[dict] = []
+    for row in custom_rows:
+        desc = (row.get("description") or "").strip()
+        grantor = (row.get("granted_by") or "管理員").strip()
+        full_desc = f"{desc}（由 {grantor} 頒發之永久專屬稱號）" if desc else f"由 {grantor} 頒發之永久專屬稱號"
+        merged.append(
+            {
+                "code": f"CUSTOM_TITLE_{row['id']}",
+                "label": row["title_text"],
+                "description": full_desc,
+                "color": row.get("badge_style") or "gold",
+                "is_custom": True,
+                "granted_by": grantor,
+            }
+        )
+    merged.extend(base_tags or [])
+    return merged
+
+
+async def build_weekly_health_summary(client) -> dict:
+    """組裝每週系統健康簡報所需之資料庫、匿名通道與主機資源摘要（絕不含任何 IP 或機密）"""
+    from src.core.alerts import get_host_resource_snapshot
+
+    db_stats = await client.cache_db.get_weekly_report_db_stats(days=7)
+    internal_channels = client.get_channels_health()
+    public_channels = []
+    for idx, ch_info in enumerate(internal_channels.values(), start=1):
+        is_on = bool(ch_info.get("ready"))
+        public_channels.append(
+            {
+                "id": idx,
+                "label": f"通道 {idx}",
+                "status": "online" if is_on else "degraded",
+                "online": is_on,
+            }
+        )
+    pop_n = 0
+    try:
+        snap = await get_population_benchmark_cache().get_snapshot(client.cache_db)
+        pop_n = int(snap.sample_size) if snap else 0
+    except Exception:
+        pop_n = 0
+    host_resources = get_host_resource_snapshot(str(client.cache_db.db_path))
+    return {
+        "db_stats": db_stats,
+        "population_normal_count": pop_n,
+        "channels": public_channels,
+        "host_resources": host_resources,
+    }
+
+
+class CustomTitleCreateRequest(BaseModel):
+    target: str = ""          # 玩家 ID 或直接貼入 Ubisoft profile_id (UUID)
+    platform: str = "auto"    # auto / uplay / psn / xbl
+    title_text: str           # 例如：🛠️ 先鋒測試員
+    badge_style: str = "gold" # gold / cyan / purple / crimson
+    description: str = ""     # 頒發說明（點擊／懸停氣泡顯示）
+
+
+@router.get("/api/admin/custom-titles")
+async def api_admin_list_custom_titles(request: Request):
+    """取得所有已頒發之永久專屬稱號清單（限 owner 與 senior_admin）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] not in ("owner", "senior_admin"):
+        raise HTTPException(status_code=403, detail="僅限站長或高階管理員檢視與管理專屬稱號。")
+    client = get_ubi_client()
+    titles = await client.cache_db.list_custom_titles()
+    return {"titles": titles, "count": len(titles)}
+
+
+@router.post("/api/admin/custom-titles")
+async def api_admin_create_custom_title(request: Request, req: CustomTitleCreateRequest):
+    """頒發永久專屬稱號（支援輸入玩家 ID + 平台自動反查 profile_id，或直接貼 UUID；限 owner / senior_admin）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] not in ("owner", "senior_admin"):
+        raise HTTPException(status_code=403, detail="僅限站長或高階管理員頒發專屬稱號。")
+
+    raw_target = (req.target or "").strip()
+    if not raw_target:
+        raise HTTPException(status_code=400, detail="請輸入目標特工 ID 或 Ubisoft profile_id (UUID)。")
+    clean_title = (req.title_text or "").strip()
+    if not clean_title or len(clean_title) > 48:
+        raise HTTPException(status_code=400, detail="稱號文字長度須為 1–48 字元。")
+    style = (req.badge_style or "gold").strip().lower()
+    if style not in ("gold", "cyan", "purple", "crimson"):
+        raise HTTPException(status_code=400, detail="無效的稱號配色，僅支援 gold / cyan / purple / crimson。")
+
+    client = get_ubi_client()
+    resolved_pid = ""
+    resolved_name = raw_target
+    resolved_plat = (req.platform or "auto").strip().lower()
+
+    if _UUID_PROFILE_RE.match(raw_target):
+        resolved_pid = raw_target.lower()
+        # 嘗試從歷史名稱表補齊備忘名稱
+        try:
+            nicks = await client.cache_db.get_nickname_history(resolved_pid)
+            if nicks:
+                resolved_name = nicks[-1]
+        except Exception:
+            pass
+        if resolved_plat not in ("uplay", "psn", "xbl"):
+            resolved_plat = "uplay"
+    else:
+        # 依序從快取或即時查詢解析對應 profile_id
+        order = _get_auto_platform_order(raw_target) if resolved_plat == "auto" else (
+            Platform(resolved_plat) if resolved_plat in ("uplay", "psn", "xbl") else Platform.UPLAY,
+        )
+        cached_plat = await _find_cached_active_platform(client, raw_target, order)
+        if cached_plat is not None:
+            hit = await client.cache_db.get_cached_player(raw_target, cached_plat)
+            if hit:
+                resolved_pid = hit[0].profile_id
+                resolved_name = hit[0].username
+                resolved_plat = cached_plat.value
+        if not resolved_pid:
+            # 退而查 stale 快取
+            for plat in order:
+                stale_hit = await client.cache_db.get_cached_player(raw_target, plat, allow_stale=True)
+                if stale_hit and stale_hit[0].profile_id:
+                    resolved_pid = stale_hit[0].profile_id
+                    resolved_name = stale_hit[0].username
+                    resolved_plat = plat.value
+                    break
+        if not resolved_pid:
+            # 最後透過 Ubisoft 即時查詢取得正確 profile_id
+            env_mock = os.getenv("MOCK_MODE", "false").lower() in ("true", "1", "yes")
+            eff_mode = "mock" if (client.use_mock or env_mock) else "live"
+            for plat in order:
+                try:
+                    ps = await client.get_player_stats(username=raw_target, platform=plat, mode=eff_mode, force_refresh=False)
+                    if ps and ps.profile_id:
+                        resolved_pid = ps.profile_id
+                        resolved_name = ps.username
+                        resolved_plat = plat.value
+                        break
+                except PlayerNotFoundError:
+                    continue
+                except Exception as exc:
+                    raise HTTPException(status_code=502, detail=f"查詢特工 profile_id 失敗：{exc}")
+        if not resolved_pid:
+            raise HTTPException(
+                status_code=404,
+                detail=f"找不到特工 [{raw_target}] 對應的 Ubisoft profile_id，請確認 ID 與平台拼字，或直接貼入 UUID。",
+            )
+
+    record = await client.cache_db.add_custom_title(
+        profile_id=resolved_pid,
+        display_name=resolved_name,
+        platform=resolved_plat,
+        title_text=clean_title,
+        badge_style=style,
+        description=(req.description or "").strip(),
+        granted_by=ident["signature_name"],
+    )
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="grant_custom_title",
+        target_username=resolved_name,
+        target_profile_id=resolved_pid,
+        summary=f"頒發永久專屬稱號「{clean_title}」(配色={style})：{req.description or '無附加說明'}",
+    )
+    return {"status": "ok", "title": record, "message": f"已頒發永久專屬稱號「{clean_title}」予 {resolved_name}！"}
+
+
+@router.delete("/api/admin/custom-titles/{title_id}")
+async def api_admin_delete_custom_title(request: Request, title_id: int):
+    """移除一筆已頒發之永久專屬稱號（限 owner / senior_admin，寫入稽核日誌）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] not in ("owner", "senior_admin"):
+        raise HTTPException(status_code=403, detail="僅限站長或高階管理員移除專屬稱號。")
+    client = get_ubi_client()
+    deleted = await client.cache_db.delete_custom_title(title_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"找不到編號 #{title_id} 的專屬稱號。")
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="revoke_custom_title",
+        target_username=deleted.get("display_name", ""),
+        target_profile_id=deleted.get("profile_id", ""),
+        summary=f"移除永久專屬稱號 #{title_id}「{deleted.get('title_text', '')}」",
+    )
+    return {"status": "ok", "deleted": deleted, "message": f"已移除專屬稱號「{deleted.get('title_text', '')}」。"}
+
+
+@router.post("/api/admin/weekly-report/test")
+async def api_admin_send_weekly_report_test(request: Request):
+    """站長專屬：立即彙整並發送一次測試版「每週系統健康簡報」至管理員 Discord Webhook"""
+    _require_owner(request)
+    notifier = get_owner_alert_notifier()
+    if not notifier.is_configured:
+        raise HTTPException(
+            status_code=400,
+            detail="尚未設定 OWNER_ALERT_WEBHOOK_URL 環境變數，無法發送測試週報。",
+        )
+    client = get_ubi_client()
+    summary = await build_weekly_health_summary(client)
+    res = await notifier.send_weekly_health_report(summary=summary, is_test=True)
+    if not res.get("sent"):
+        raise HTTPException(status_code=502, detail="Discord Webhook 測試週報發送失敗，請檢查 Webhook 網址。")
+    return {
+        "status": "ok",
+        "message": "已成功發送測試版「每週系統健康簡報」至管理員 Discord 頻道！",
+        "summary": summary,
+    }
+
+
 @router.get("/api/admin/reports")
 async def api_admin_list_reports(request: Request, status: Optional[str] = None):
     """取得舉報佇列與所有已認證作弊紀錄"""
@@ -2073,6 +2304,7 @@ async def api_bot_query_player(
     - refresh=true 沿用 3 分鐘（180 秒）防刷冷卻保護
     """
     bot_source = _require_bot_identity(request)
+    await get_ubi_client().cache_db.record_telemetry_event("bot_api_call", bot_source)
     clean_name = username.strip()
     if not clean_name or len(clean_name) > 64:
         raise HTTPException(status_code=422, detail="特工名稱長度須為 1–64 字元。")
@@ -2246,7 +2478,10 @@ async def _execute_bot_query_for_platform(
         except Exception:
             snapshot_delta = None
 
-        playstyle_tags = detect_playstyle_tags(player_stats, scoring=sc)
+        base_tags = detect_playstyle_tags(player_stats, scoring=sc)
+        playstyle_tags = await _merge_custom_and_playstyle_tags(
+            client.cache_db, player_stats.profile_id, base_tags
+        )
         try:
             population_pr = await get_population_benchmark_cache().evaluate_player_pr(
                 client.cache_db, player_stats

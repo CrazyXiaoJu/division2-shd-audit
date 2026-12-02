@@ -245,6 +245,12 @@ class UbisoftClient:
                 last_error = err
                 fail_cnt = self._consecutive_failures.get(ch_name, 0) + 1
                 self._consecutive_failures[ch_name] = fail_cnt
+                try:
+                    err_str = str(err)
+                    ev_type = "rate_limit_429" if "429" in err_str else "channel_error"
+                    await self.cache_db.record_telemetry_event(ev_type, ch_name)
+                except Exception:
+                    pass
                 has_next = (idx + 1) < len(ordered_providers)
                 if has_next:
                     next_ch = ordered_providers[idx + 1].channel_name

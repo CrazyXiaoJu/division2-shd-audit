@@ -64,6 +64,10 @@
                 class="px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]">
                 <span>⚖️ 舉報審核與名單管理</span>
             </button>
+            <button type="button" id="tab-btn-custom-titles" onclick="switchAdminTab('custom-titles')"
+                class="{% if auth_role not in ['owner', 'senior_admin'] %}hidden {% endif %}px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
+                <span>🏅 專屬稱號</span>
+            </button>
             <button type="button" id="tab-btn-audit-logs" onclick="switchAdminTab('audit-logs')"
                 class="{% if auth_role not in ['owner', 'senior_admin'] %}hidden {% endif %}px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
                 <span>📋 團隊操作稽核日誌</span>
@@ -203,6 +207,71 @@
             </div>
         </div><!-- /tab-panel-audit-logs -->
 
+        <!-- 分頁：專屬稱號管理（限 owner 與 senior_admin） -->
+        <div id="tab-panel-custom-titles" class="hidden space-y-6">
+            <div class="hud-panel p-6 sm:p-7 space-y-5">
+                <div>
+                    <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
+                        <i class="fa-solid fa-award text-amber-400"></i>
+                        <span>頒發永久專屬稱號</span>
+                    </h2>
+                    <p class="text-sm sm:text-base text-slate-400 mt-1">
+                        綁定 Ubisoft 永久 <code class="font-mono text-slate-200">profile_id</code>，獨立於 4 小時快取（即使改名或強制重整皆永久保留），查詢結果與 2x PNG 戰報會自動置頂顯示。
+                    </p>
+                </div>
+                <form id="custom-title-form" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 text-base">
+                    <div class="md:col-span-4">
+                        <label class="block text-sm text-slate-300 font-mono mb-1.5">玩家 ID 或 Ubisoft UUID *</label>
+                        <input type="text" id="ct-target" required maxlength="64" placeholder="輸入玩家 ID（或直接貼 UUID）"
+                            class="hud-input w-full h-[46px] px-3.5 text-base font-agent-id">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-sm text-slate-300 font-mono mb-1.5">平台</label>
+                        <select id="ct-platform" class="hud-input w-full h-[46px] px-3 text-base cursor-pointer">
+                            <option value="auto" selected>自動偵測</option>
+                            <option value="uplay">PC (UPLAY)</option>
+                            <option value="psn">PSN</option>
+                            <option value="xbl">Xbox (XBL)</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block text-sm text-slate-300 font-mono mb-1.5">稱號文字 *</label>
+                        <input type="text" id="ct-title-text" required maxlength="48" placeholder="例：🛠️ 先鋒測試員"
+                            class="hud-input w-full h-[46px] px-3.5 text-base">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block text-sm text-slate-300 font-mono mb-1.5">徽章配色</label>
+                        <select id="ct-badge-style" class="hud-input w-full h-[46px] px-3 text-base cursor-pointer">
+                            <option value="gold" selected>金色 (Gold)</option>
+                            <option value="cyan">青藍 (Cyan)</option>
+                            <option value="purple">紫色 (Purple)</option>
+                            <option value="crimson">緋紅 (Crimson)</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-9">
+                        <label class="block text-sm text-slate-300 font-mono mb-1.5">頒發說明（點擊／懸停稱號氣泡顯示）</label>
+                        <input type="text" id="ct-description" maxlength="240" placeholder="例：感謝協助測試三通道與戰績系統回報"
+                            class="hud-input w-full h-[46px] px-3.5 text-base">
+                    </div>
+                    <div class="md:col-span-3 flex items-end">
+                        <button type="submit" id="btn-grant-title"
+                            class="w-full h-[46px] px-5 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] text-base font-black rounded transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-award"></i>
+                            <span>頒發稱號</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="hud-panel p-6 sm:p-7 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-black text-white">已頒發永久專屬稱號清單</h3>
+                    <button type="button" onclick="loadCustomTitles()" class="px-3.5 py-1.5 bg-[#0C1016] hover:bg-white/10 text-slate-300 border border-white/15 rounded text-xs font-mono">重新整理</button>
+                </div>
+                <div id="custom-titles-list" class="space-y-3 text-sm sm:text-base"></div>
+            </div>
+        </div>
+
         <!-- 分頁三（僅站長 owner 可見）：金鑰管理與流量監控 -->
         <div id="tab-panel-owner-keys" class="hidden space-y-6">
         <!-- 站長專屬：即時系統與快取監控摘要 -->
@@ -212,7 +281,14 @@
                     <i class="fa-solid fa-heart-pulse text-emerald-400"></i>
                     <span>站長專屬：系統運行與快取狀態監控</span>
                 </h2>
-                <button type="button" onclick="loadOwnerMonitor()" class="px-3.5 py-1.5 bg-[#0C1016] hover:bg-white/10 text-slate-300 border border-white/15 rounded text-xs font-mono">刷新狀態</button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="btn-weekly-report-test" onclick="sendWeeklyTestReport()"
+                        class="px-3.5 py-1.5 bg-[#FF6B00]/15 hover:bg-[#FF6B00]/25 text-[#FF6B00] border border-[#FF6B00]/60 rounded text-xs font-bold transition flex items-center space-x-1.5">
+                        <i class="fa-brands fa-discord"></i>
+                        <span>立即發送測試週報</span>
+                    </button>
+                    <button type="button" onclick="loadOwnerMonitor()" class="px-3.5 py-1.5 bg-[#0C1016] hover:bg-white/10 text-slate-300 border border-white/15 rounded text-xs font-mono">刷新狀態</button>
+                </div>
             </div>
             <div id="owner-monitor-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono tabular-nums text-sm">
                 <div class="hud-inset p-3.5"><div class="text-slate-400 text-xs">系統狀態</div><div id="mon-status" class="text-lg font-black text-emerald-400 mt-1">-</div></div>
@@ -312,17 +388,19 @@
         add_triage_note: '初審內部備註',
         create_key: '發放專屬金鑰',
         revoke_key: '撤銷專屬金鑰',
-        update_weights: '更新權重設定'
+        update_weights: '更新權重設定',
+        grant_custom_title: '頒發永久專屬稱號',
+        revoke_custom_title: '移除永久專屬稱號'
     };
 
     function switchAdminTab(tabName) {
         const canAudit = (currentAuthRole === 'owner' || currentAuthRole === 'senior_admin');
         const isOwner = (currentAuthRole === 'owner');
-        if (tabName === 'audit-logs' && !canAudit) tabName = 'reviews';
+        if ((tabName === 'audit-logs' || tabName === 'custom-titles') && !canAudit) tabName = 'reviews';
         if (tabName === 'owner-keys' && !isOwner) tabName = 'reviews';
         currentAdminTab = tabName;
 
-        const tabs = ['reviews', 'audit-logs', 'owner-keys'];
+        const tabs = ['reviews', 'custom-titles', 'audit-logs', 'owner-keys'];
         tabs.forEach(t => {
             const panel = document.getElementById(`tab-panel-${t}`);
             const btn = document.getElementById(`tab-btn-${t}`);
@@ -336,9 +414,119 @@
             }
         });
         applyRolePermissionsUI(currentAuthRole);
+        if (tabName === 'custom-titles') loadCustomTitles();
         if (tabName === 'audit-logs') loadAuditLogs();
         if (tabName === 'owner-keys') { loadAdminKeys(); loadOwnerMonitor(); }
     }
+
+    const CT_STYLE_CLS = {
+        gold: 'bg-amber-500/20 text-amber-300 border border-amber-400/70',
+        cyan: 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/50',
+        purple: 'bg-purple-500/20 text-purple-300 border border-purple-400/60',
+        crimson: 'bg-red-600/20 text-red-300 border border-red-500/65',
+    };
+
+    async function loadCustomTitles() {
+        const box = document.getElementById('custom-titles-list');
+        if (!box) return;
+        try {
+            const resp = await fetch('/api/admin/custom-titles');
+            if (!resp.ok) {
+                const err = await resp.json().catch(() => ({}));
+                box.innerHTML = `<div class="text-red-400 font-mono">${esc(err.detail || '無法讀取專屬稱號')}</div>`;
+                return;
+            }
+            const data = await resp.json();
+            const list = data.titles || [];
+            if (!list.length) {
+                box.innerHTML = '<div class="text-slate-500 font-mono py-4">目前尚未頒發任何永久專屬稱號。</div>';
+                return;
+            }
+            box.innerHTML = list.map(t => {
+                const pillCls = CT_STYLE_CLS[t.badge_style] || CT_STYLE_CLS.gold;
+                const shortPid = t.profile_id ? `#${t.profile_id.slice(0, 8)}` : '';
+                return `
+                <div class="hud-inset p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-1.5 min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold ${pillCls}">${esc(t.title_text)}</span>
+                            <span class="font-agent-id font-bold text-white">${esc(t.display_name || '未知特工')}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-white/10 text-xs font-mono uppercase text-slate-300">${esc(t.platform)}</span>
+                            <span class="text-xs font-mono text-slate-400">${esc(shortPid)}</span>
+                        </div>
+                        ${t.description ? `<div class="text-slate-300 text-sm">${esc(t.description)}</div>` : ''}
+                        <div class="text-xs font-mono text-slate-400">
+                            頒發者：${esc(t.granted_by || '管理員')} · ${new Date(t.created_at).toLocaleString('zh-TW', {hour12:false})}
+                        </div>
+                    </div>
+                    <button type="button" onclick="deleteCustomTitle(${t.id}, ${JSON.stringify(t.title_text)})"
+                        class="px-3.5 py-1.5 rounded bg-red-950/60 hover:bg-red-900/80 text-red-200 border border-red-500/50 text-xs sm:text-sm font-bold transition whitespace-nowrap flex-shrink-0">
+                        移除
+                    </button>
+                </div>`;
+            }).join('');
+        } catch (e) {
+            box.innerHTML = `<div class="text-red-400 font-mono">載入失敗：${esc(e.message)}</div>`;
+        }
+    }
+
+    async function deleteCustomTitle(id, titleText) {
+        if (!confirm(`確定要移除永久專屬稱號「${titleText}」嗎？`)) return;
+        try {
+            const resp = await fetch(`/api/admin/custom-titles/${id}`, { method: 'DELETE' });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.detail || '移除失敗');
+            showToast(data.message || '已移除專屬稱號', 'success');
+            loadCustomTitles();
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+
+    async function sendWeeklyTestReport() {
+        const btn = document.getElementById('btn-weekly-report-test');
+        if (btn) btn.disabled = true;
+        try {
+            const resp = await fetch('/api/admin/weekly-report/test', { method: 'POST' });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.detail || '發送測試週報失敗');
+            showToast(data.message || '已發送測試週報至 Discord！', 'success');
+        } catch (e) {
+            showToast(e.message, 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    document.getElementById('custom-title-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn-grant-title');
+        if (btn) btn.disabled = true;
+        try {
+            const payload = {
+                target: (document.getElementById('ct-target')?.value || '').trim(),
+                platform: (document.getElementById('ct-platform')?.value || 'auto').trim(),
+                title_text: (document.getElementById('ct-title-text')?.value || '').trim(),
+                badge_style: (document.getElementById('ct-badge-style')?.value || 'gold').trim(),
+                description: (document.getElementById('ct-description')?.value || '').trim(),
+            };
+            const resp = await fetch('/api/admin/custom-titles', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.detail || '頒發稱號失敗');
+            showToast(data.message || '已頒發永久專屬稱號！', 'success');
+            document.getElementById('ct-title-text').value = '';
+            document.getElementById('ct-description').value = '';
+            loadCustomTitles();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
 
     async function loadAuditLogs() {
         const box = document.getElementById('audit-logs-list');
@@ -400,6 +588,9 @@
         const isTriage = role === 'triage_viewer';
         const canWhitelist = isOwner || isSenior;
         const canAuditLogs = isOwner || isSenior;
+
+        const tabCustomTitlesBtn = document.getElementById('tab-btn-custom-titles');
+        if (tabCustomTitlesBtn) tabCustomTitlesBtn.classList.toggle('hidden', !canAuditLogs);
 
         const tabAuditBtn = document.getElementById('tab-btn-audit-logs');
         if (tabAuditBtn) tabAuditBtn.classList.toggle('hidden', !canAuditLogs);
