@@ -175,6 +175,88 @@ division2-shd-audit/
 
 </details>
 
+<details>
+<summary><strong>🔑 取得 Ubisoft <code>rememberMeTicket</code> 完整步驟（空頭帳號建議＋F12 腳本）</strong></summary>
+
+### 事前注意事項（重要）
+1. **建議使用免費註冊的空頭小號**：查詢玩家公開統計**不需要購買《全境封鎖 2》本體**，直接免費註冊一組專用 Ubisoft 帳號即可，避免與個人主帳號混用。
+2. **地區一致性（Geo-lock）**：Ubisoft 核發的 `rememberMeTicket`（`rm_v1`）綁定登入時的國家／地區。若你要部署到海外 VPS，登入取票時請確保瀏覽器出口與 VPS 位於相同地區（例如透過 VPS 建立臨時 SSH SOCKS5 隧道讓瀏覽器走一次登入）。
+3. **抓完票後「直接關閉分頁／視窗」，絕對不要點擊登出**：點擊 Ubisoft 網站的「登出」按鈕會立即作廢剛剛核發的票券。
+
+### 方法一：本機一鍵自動取票（最簡單，適合 `DEPLOY_MODE=local`）
+1. 確認已安裝完整依賴並初始化 Playwright 瀏覽器：
+   ```bash
+   pip install -r requirements.txt
+   playwright install chromium
+   ```
+2. 執行 `python login_browser.py`（或啟動服務後前往 `http://127.0.0.1:8000/auth`），在彈出的視窗中勾選 **「記住我（Remember me）」** 完成登入。
+3. 程式會自動攔截並將憑證保存至 `data/local_session.json`；**存檔成功後直接關閉視窗即可**。
+
+### 方法二：純瀏覽器 F12 手動抓取（免裝 Playwright，適合直接填入 VPS 的 `.env`）
+1. 開啟無痕視窗前往 Ubisoft Connect 登入頁（`https://connect.ubisoft.com/`），**先不要按登入**。
+2. 按 **`F12`** 開啟開發者工具，切到 **Console（主控台）** 分頁，貼上並執行以下輔助腳本（僅在記憶體中攔截並印出本次登入回應的 `rememberMeTicket`，不會外傳任何資料）：
+   ```javascript
+   (() => {
+     const origFetch = window.fetch;
+     window.fetch = async (...args) => {
+       const res = await origFetch(...args);
+       try {
+         const url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
+         if (url.includes('/v3/profiles/sessions')) {
+           const clone = res.clone();
+           const data = await clone.json();
+           if (data && data.rememberMeTicket) {
+             console.log('%c[SHD-Audit] 已擷取 rememberMeTicket（請直接複製下方完整字串）：', 'color:#FF6B00;font-weight:bold');
+             console.log(data.rememberMeTicket);
+           }
+         }
+       } catch (_) {}
+       return res;
+     };
+     console.log('[SHD-Audit] 攔截器已就緒，請勾選「記住我」後登入。');
+   })();
+   ```
+3. 回到頁面勾選 **「記住我」** 並完成登入，Console 即會印出一串以 `ewogIC...` 開頭、由兩個 `.` 分隔三段的 JWE 字串（若未觸發 `fetch`，也可切到 **Network** 分頁篩選 `sessions`，點開 `POST /v3/profiles/sessions` 的 Response JSON 複製 `rememberMeTicket` 欄位）。
+4. 複製完整字串填入 `.env` 的 `UBI_REMEMBER_ME_TICKET=`（留意前後不可多出空白或換行），**然後直接關閉該無痕視窗（切勿點登出）**。
+
+</details>
+
+<details>
+<summary><strong>🛡️ 管理員後台 <code>/admin/reports</code> 金鑰格式與多層權限登入方式</strong></summary>
+
+### 1. 設定站長主金鑰（`owner`）
+在 `.env` 中設定高強度隨機字串作為 `ADMIN_SYNC_KEY`（可用下列指令快速產生）：
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+- `ADMIN_SYNC_KEY` 代表最高權限 **`owner`（站長）**，同時保護 `/admin/reports` 後台、團隊金鑰核發、`/weights` 權重熱重載，以及 `DEPLOY_MODE=cloud` 下的 `/auth` 路由。
+- 可透過 `OWNER_DISPLAY_NAME` 自訂站長對外顯示的審核簽名（預設為 `站長`）。
+
+### 2. 登入後台與核發團隊審核金鑰（RBAC）
+1. 啟動服務後開啟 `http://127.0.0.1:8000/admin/reports`（或你的網域 `/admin/reports`）。
+2. 在登入框貼上 `ADMIN_SYNC_KEY` 即可取得 `owner` 身分進入後台。
+3. 切至 **「金鑰管理」** 分頁，可為社群管理團隊核發獨立金鑰並綁定專屬簽名（不可冒名、可隨時撤銷）：
+   - **`senior_admin`（高階管理員）**：審核舉報、檢視操作稽核日誌、管理人工複核白名單與撤銷紀錄。
+   - **`reviewer`（一般審核員）**：核准／駁回社群舉報與手動建檔（不可操作白名單或撤銷）。
+   - **`triage_viewer`（初審觀察員）**：唯讀檢視待審舉報與新增初審備註。
+4. 若本機測試需要一組固定非站長金鑰，也可於 `.env` 選填 `TEST_REVIEW_KEY` 與 `TEST_REVIEW_KEY_ROLE=senior_admin`（或 `reviewer` / `triage_viewer`）。
+
+</details>
+
+<details>
+<summary><strong>🩺 常見首次啟動錯誤排解（FAQ）</strong></summary>
+
+| 常見現象／錯誤訊息 | 原因說明 | 排解方式 |
+| :--- | :--- | :--- |
+| **`HTTP 401: ClientIp country doesn't match`** | `rememberMeTicket` 有地區鎖（Geo-lock），取票時的國家／地區與目前伺服器 IP 不一致 | 確認取票瀏覽器與執行服務的主機位於同地區，重新取一次票並覆寫 `.env` 與刪除舊的 `data/local_session.json` |
+| **`HTTP 401: Nonce was not found` 或 `Ticket is invalid`** | 常見三種原因：(1) 多台主機同時共用同一組小號票券互搶滾動；(2) 抓完票後誤按了網站「登出」；(3) 貼進 `.env` 時多複製了空白或字元 | 確保同一組小號只給單一實例使用、抓完票直接關分頁不按登出，並檢查 `.env` 中 `UBI_REMEMBER_ME_TICKET` 無多餘字元 |
+| **`ModuleNotFoundError` 或 `ImportError: socksio`** | 尚未啟用 `.venv` 虛擬環境，或安裝依賴時漏裝 SOCKS 代理套件 | 先啟用 `.venv`，再執行 `pip install -r requirements.txt`（或 `pip install "httpx[socks]"`） |
+| **`Address already in use`（埠號 8000 衝突）** | 本機 8000 埠已被其他程式佔用 | 改用其他埠啟動，例如 `uvicorn web.app:app --host 127.0.0.1 --port 8080` |
+| **本機 `/auth` 無法啟動瀏覽器（Playwright 報錯）** | 尚未下載 Playwright 內建 Chromium 瀏覽器 | 執行 `playwright install chromium` 後再試，或改用上方「方法二：純瀏覽器 F12 手動抓取」 |
+| **雲端模式開啟 `/auth` 回傳 `403` 或找不到入口** | 此為預期安全設計：`DEPLOY_MODE=cloud` 會自動對公開訪客隱藏並鎖定 `/auth` | 先至 `/admin/reports` 以 `owner` 主金鑰登入，即可存取 `/auth` |
+
+</details>
+
 ---
 
 ## 免責聲明與授權
