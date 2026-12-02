@@ -16,19 +16,14 @@
 
 ## 介面預覽
 
-> 目前尚未放入實機截圖，可將截圖依下列建議路徑加入 `docs/screenshots/` 後取消註解下方圖片連結：
->
-> | 建議檔名 | 建議展示畫面 |
-> | :--- | :--- |
-> | `docs/screenshots/home-dark.png` | 首頁單人查詢、四項判斷依據明細與母體 PR 排行（深色模式） |
-> | `docs/screenshots/report-card.png` | 一鍵匯出 2 倍高清 PNG 戰報圖與 18 項特工稱號 |
-> | `docs/screenshots/anna-mode.png` | A.N.N.A. 叛變終端主題與頂部匿名三通道服務狀態面板 |
-
-<!--
+### 單人查詢、四項判斷標準與母體 PR 排行（深色模式）
 ![SHD-Audit 首頁與戰績報告](docs/screenshots/home-dark.png)
+
+### 一鍵匯出 2 倍高清 PNG 戰報圖片（2560px）
 ![2 倍高清 PNG 戰報圖](docs/screenshots/report-card.png)
+
+### A.N.N.A. 叛變終端主題與匿名三通道服務狀態面板
 ![A.N.N.A. 叛變終端主題](docs/screenshots/anna-mode.png)
--->
 
 ---
 
