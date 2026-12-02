@@ -105,6 +105,20 @@ curl -sS "https://shd-audit1.com/api/bot/player/AgentName_01?platform=uplay&refr
     "evidence_urls": [],
     "matched_via_old_name": null
   },
+  "playstyle_tags": [
+    {
+      "code": "ALL_RED_STRIKER",
+      "label": "💥 全火輸出手",
+      "description": "暴擊率 42.5%、時均 NPC 擊殺 254/h，高火力暴擊輸出流",
+      "color": "teal"
+    }
+  ],
+  "population_pr": {
+    "sample_size": 250,
+    "metrics": {
+      "playtime_hours": { "value": 489.7, "pr": 68 }
+    }
+  },
   "snapshot_delta": null,
   "cache": {
     "cached": true,
@@ -131,7 +145,9 @@ curl -sS "https://shd-audit1.com/api/bot/player/AgentName_01?platform=uplay&refr
 | `risk.data_integrity_anomaly` | `bool` | 是否觸發「爆頭擊殺倒掛／資料源異常」標記 |
 | `verification.status` | `string` | `none`、`verified_clean`（人工複核白名單）、`confirmed_cheater`（確認作弊者）、`cheater_companion`（外掛同夥）、`watchlist`（觀察名單） |
 | `verification.is_whitelisted` / `is_confirmed_blacklist` | `bool` | 快速判斷是否已人工確認清白或確認黑名單 |
-| `snapshot_delta` | `object \| null` | 若資料庫累積 2 筆以上快照且時數差 `>= 1.0h`，回傳近期區間增量與 `is_recent_spike` 暴衝警示 |
+| `playstyle_tags` | `array` | 依戰績自動推斷之特工流派／資歷稱號（最多 18 項，含 `code`、`label`、`description`、`color`） |
+| `population_pr` | `object \| null` | 與本站快取母體對比之玩家數據百分位排行（PR 值與樣本數） |
+| `snapshot_delta` | `object \| null` | 若資料庫累積 2 筆以上快照且時數差 `>= 1.0h`，回傳近期區間增量（Bot 端點預設不啟用暴衝警告旗標） |
 | `cache.cached` / `updated_at` | `bool` / `string` | 是否命中快取與資料更新時間（ISO-8601 UTC） |
 | `report_url` | `string` | 網頁完整報告直達連結（`https://shd-audit1.com/?player=...`） |
 
