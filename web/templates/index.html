@@ -129,6 +129,91 @@
     .isac-decode-flash {
         animation: isac-decode 240ms ease-out;
     }
+
+    /* ==============================================================
+       A.N.N.A. 叛變終端專屬讀取視覺（零效能負擔純 CSS / SVG）
+       ============================================================== */
+    @keyframes anna-core-breathe {
+        0%, 100% { filter: drop-shadow(0 0 6px rgba(217, 43, 43, 0.42)); transform: scale(1); }
+        50% { filter: drop-shadow(0 0 15px rgba(239, 68, 68, 0.85)); transform: scale(1.05); }
+    }
+    @keyframes anna-stripe-flow {
+        0% { background-position: 0 0, 0 0; }
+        100% { background-position: 28px 0, 0 0; }
+    }
+    @keyframes anna-tip-pulse {
+        0%, 100% { opacity: 0.78; box-shadow: 0 0 8px #EF4444, 0 0 14px rgba(239, 68, 68, 0.75); }
+        50% { opacity: 1; box-shadow: 0 0 12px #FFFFFF, 0 0 20px rgba(239, 68, 68, 0.95); }
+    }
+    .anna-core-breathe {
+        animation: anna-core-breathe 2.2s ease-in-out infinite;
+    }
+    html[data-network="anna"] .shd-reticle-spin {
+        animation-direction: reverse;
+    }
+    html[data-network="anna"] .isac-scanlines {
+        background-image: repeating-linear-gradient(
+            0deg,
+            rgba(217, 43, 43, 0.045) 0px,
+            rgba(217, 43, 43, 0.045) 1px,
+            transparent 1px,
+            transparent 4px
+        );
+    }
+    html[data-network="anna"] .isac-pulse-dot > span {
+        background-color: #EF4444 !important;
+        box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+    }
+    html[data-network="anna"] .isac-pulse-dot::before,
+    html[data-network="anna"] .isac-pulse-dot::after {
+        border-color: #EF4444 !important;
+        box-shadow: 0 0 6px rgba(217, 43, 43, 0.55);
+    }
+    html[data-network="anna"] .isac-bar-track {
+        background-image: repeating-linear-gradient(
+            90deg,
+            transparent 0px,
+            transparent 9px,
+            rgba(239, 68, 68, 0.14) 9px,
+            rgba(239, 68, 68, 0.14) 10px
+        );
+    }
+    html[data-network="anna"] .isac-bar-fill {
+        background-color: #D92B2B !important;
+        background-image:
+            repeating-linear-gradient(
+                -45deg,
+                rgba(239, 68, 68, 0.95) 0px,
+                rgba(239, 68, 68, 0.95) 5px,
+                rgba(153, 27, 27, 0.92) 5px,
+                rgba(153, 27, 27, 0.92) 10px
+            ),
+            repeating-linear-gradient(
+                90deg,
+                transparent 0px,
+                transparent 9px,
+                rgba(9, 11, 16, 0.35) 9px,
+                rgba(9, 11, 16, 0.35) 10px
+            );
+        background-size: 28px 28px, 10px 100%;
+        animation: anna-stripe-flow 1.1s linear infinite;
+        box-shadow: 0 0 14px rgba(217, 43, 43, 0.65) !important;
+    }
+    html[data-network="anna"] .isac-bar-fill::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 0;
+        width: 5px;
+        background: linear-gradient(90deg, rgba(239, 68, 68, 0.2), #FCA5A5 55%, #FFFFFF 100%);
+        animation: anna-tip-pulse 0.95s ease-in-out infinite;
+        z-index: 2;
+    }
+    html[data-network="anna"] .isac-bar-fill::after {
+        width: 30%;
+        background: linear-gradient(90deg, transparent, rgba(254, 202, 202, 0.42), transparent);
+    }
 </style>
 {% endblock %}
 
@@ -221,12 +306,14 @@
                     <circle id="loading-ring-arc" cx="70" cy="70" r="52" fill="none" stroke="#FF6B00" stroke-width="7" stroke-linecap="round"
                         stroke-dasharray="326.73" stroke-dashoffset="323.46" transform="rotate(-90 70 70)" class="shd-ring-progress"></circle>
                 </svg>
-                <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="absolute w-14 h-14 object-contain shd-phoenix-breathe select-none pointer-events-none">
+                <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="anna-hide absolute w-14 h-14 object-contain shd-phoenix-breathe select-none pointer-events-none">
+                <img src="/static/ANNA.webp" alt="A.N.N.A." class="anna-only absolute w-14 h-14 object-contain anna-core-breathe select-none pointer-events-none">
             </div>
 
             <div class="flex-grow min-w-0 text-center sm:text-left space-y-2">
-                <div class="text-xs font-mono font-bold tracking-widest text-[#FF6B00]/90 uppercase">
-                    SHD CORE // ISAC 戰術核心掃描
+                <div class="text-xs font-mono font-bold tracking-widest uppercase">
+                    <span class="anna-hide text-[#FF6B00]/90">SHD CORE // ISAC 戰術核心掃描</span>
+                    <span class="anna-only text-red-400">ANNA CORE // 叛變網路戰術解析</span>
                 </div>
                 <div class="flex items-baseline justify-center sm:justify-start gap-3">
                     <span id="loading-ring-pct-text" class="text-3xl sm:text-4xl font-black font-mono text-[#FF6B00] tabular-nums">1%</span>
@@ -254,7 +341,8 @@
                 <div id="loading-progress-bar" class="h-full bg-[#FF6B00] transition-all duration-150 ease-out isac-bar-fill" style="width: 1%;"></div>
             </div>
             <div class="flex items-center justify-between text-sm font-mono text-slate-400">
-                <span>ISAC // SHD 戰術稽核分析流程</span>
+                <span class="anna-hide">ISAC // SHD 戰術稽核分析流程</span>
+                <span class="anna-only text-red-400/90">ANNA // 叛變網路戰術解析</span>
                 <span id="loading-target-name" class="font-agent-id text-slate-300 font-semibold"></span>
             </div>
         </div>
