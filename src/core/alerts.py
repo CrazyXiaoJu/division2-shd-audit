@@ -10,8 +10,11 @@ import argparse
 import asyncio
 from datetime import datetime, timezone, timedelta
 import logging
+import os
+from pathlib import Path
+import shutil
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -22,6 +25,7 @@ logger = logging.getLogger("shd_audit.core.alerts")
 TW_TZ = timezone(timedelta(hours=8))
 COLOR_CREDENTIAL_ALERT = 0xEA580C  # 橘紅色
 COLOR_NEW_REPORT = 0xF59E0B        # 琥珀色
+COLOR_WEEKLY_REPORT = 0xFF6B00     # SHD 戰術橘
 
 
 def _format_tw_time(dt: Optional[datetime] = None) -> str:
@@ -237,6 +241,143 @@ class OwnerAlertNotifier:
             results["report_sent"] = await self._post_embed(embed)
 
         return results
+
+    async def send_weekly_health_report(
+        self,
+        summary: Dict[str, Any],
+        is_test: bool = False,
+    ) -> Dict[str, Any]:
+        """發送每週系統健康簡報 Embed 至管理員 Discord Webhook（絕不含任何 IP 或密鑰）"""
+        if not self.is_configured:
+            return {"configured": False, "sent": False}
+        embed = build_weekly_health_report_embed(summary=summary, is_test=is_test)
+        sent = await self._post_embed(embed)
+        if sent:
+            logger.info("已發送 SHD-Audit %s每週系統健康簡報至 Discord Webhook。", "[測試] " if is_test else "")
+        return {"configured": True, "sent": sent}
+
+
+def get_host_resource_snapshot(db_path: str) -> Dict[str, Any]:
+    """收集主機 RAM 使用率、硬碟剩餘空間與 SQLite 檔案大小（純標準庫，不含任何 IP 或機密）"""
+    ram_used_pct: Optional[float] = None
+    ram_used_mb: Optional[float] = None
+    ram_total_mb: Optional[float] = None
+    try:
+        meminfo = Path("/proc/meminfo")
+        if meminfo.exists():
+            vals: Dict[str, int] = {}
+            for line in meminfo.read_text(encoding="utf-8", errors="ignore").splitlines():
+                parts = line.split()
+                if len(parts) >= 2 and parts[0].endswith(":"):
+                    vals[parts[0][:-1]] = int(parts[1])
+            total_kb = vals.get("MemTotal", 0)
+            avail_kb = vals.get("MemAvailable", vals.get("MemFree", 0))
+            if total_kb > 0:
+                used_kb = max(0, total_kb - avail_kb)
+                ram_total_mb = round(total_kb / 1024.0, 1)
+                ram_used_mb = round(used_kb / 1024.0, 1)
+                ram_used_pct = round((used_kb / total_kb) * 100.0, 1)
+    except Exception:
+        pass
+
+    disk_free_gb: Optional[float] = None
+    disk_total_gb: Optional[float] = None
+    try:
+        target_dir = Path(db_path).resolve().parent if db_path else Path.cwd()
+        du = shutil.disk_usage(str(target_dir))
+        disk_free_gb = round(du.free / (1024 ** 3), 2)
+        disk_total_gb = round(du.total / (1024 ** 3), 2)
+    except Exception:
+        pass
+
+    db_size_mb = 0.0
+    try:
+        p = Path(db_path)
+        total_bytes = 0
+        for suffix in ("", "-wal", "-shm"):
+            cand = Path(f"{p}{suffix}")
+            if cand.exists():
+                total_bytes += cand.stat().st_size
+        db_size_mb = round(total_bytes / (1024 * 1024), 2)
+    except Exception:
+        pass
+
+    return {
+        "ram_used_pct": ram_used_pct,
+        "ram_used_mb": ram_used_mb,
+        "ram_total_mb": ram_total_mb,
+        "disk_free_gb": disk_free_gb,
+        "disk_total_gb": disk_total_gb,
+        "db_size_mb": db_size_mb,
+    }
+
+
+def build_weekly_health_report_embed(
+    summary: Dict[str, Any],
+    is_test: bool = False,
+) -> Dict[str, Any]:
+    """組裝 SHD-Audit 每週系統健康簡報之 Discord Embed（嚴禁輸出真實 IP 或任何金鑰）"""
+    prefix = "[測試] " if is_test else ""
+    now_utc = datetime.now(timezone.utc)
+    admin_url = f"{get_public_base_url()}/admin/reports"
+
+    db_stats = summary.get("db_stats") or {}
+    channels: List[Dict[str, Any]] = summary.get("channels") or []
+    res = summary.get("host_resources") or {}
+    pop_n = int(summary.get("population_normal_count") or 0)
+
+    player_field = (
+        f"• 本週新增收錄：**{int(db_stats.get('new_players_7d', 0)):,}** 位\n"
+        f"• 累計收錄總數：**{int(db_stats.get('total_players', 0)):,}** 位\n"
+        f"• 正常玩家母體 (N)：**{pop_n:,}** 位\n"
+        f"• 待審舉報：**{int(db_stats.get('pending_reports', 0)):,}** 筆 ｜ 白名單：**{int(db_stats.get('whitelist_count', 0)):,}** 位\n"
+        f"• 已頒發專屬稱號：**{int(db_stats.get('custom_titles_count', 0)):,}** 筆"
+    )
+
+    ch_lines = []
+    online_cnt = 0
+    for idx, ch in enumerate(channels, start=1):
+        is_on = bool(ch.get("online"))
+        if is_on:
+            online_cnt += 1
+        label = str(ch.get("label") or f"通道 {idx}")
+        ch_lines.append(f"{'🟢' if is_on else '🔴'} {label}：{'線上' if is_on else '異常'}")
+    ch_text = " ｜ ".join(ch_lines) if ch_lines else "（無通道資訊）"
+
+    bot_field = (
+        f"• 憑證通道狀態 (**{online_cnt}/{len(channels)}**)：\n  {ch_text}\n"
+        f"• 近 7 天 `/api/bot/` 呼叫：**{int(db_stats.get('bot_calls_7d', 0)):,}** 次\n"
+        f"• 近 7 天通道異常：**{int(db_stats.get('channel_errors_7d', 0)):,}** 次 ｜ 429 限流：**{int(db_stats.get('rate_limit_429_7d', 0)):,}** 次"
+    )
+
+    if res.get("ram_used_pct") is not None:
+        ram_str = f"**{res['ram_used_pct']}%**（{res.get('ram_used_mb', 0):.0f} / {res.get('ram_total_mb', 0):.0f} MB）"
+    else:
+        ram_str = "N/A（非 Linux 主機）"
+    if res.get("disk_free_gb") is not None:
+        disk_str = f"剩餘 **{res['disk_free_gb']} GB** / 共 {res.get('disk_total_gb', 0)} GB"
+    else:
+        disk_str = "N/A"
+    db_str = f"**{res.get('db_size_mb', 0.0):.2f} MB**"
+
+    host_field = (
+        f"• 主機 RAM 使用率：{ram_str}\n"
+        f"• 硬碟空間：{disk_str}\n"
+        f"• SQLite 資料庫大小：{db_str}"
+    )
+
+    return {
+        "title": f"📊 {prefix}SHD-Audit 每週系統健康簡報",
+        "description": f"過去 7 天系統運行與資料庫摘要 · [開啟管理後台]({admin_url})",
+        "color": COLOR_WEEKLY_REPORT,
+        "fields": [
+            {"name": "👥 玩家與資料庫統計", "value": player_field, "inline": False},
+            {"name": "🤖 Bot API 與通道健康", "value": bot_field, "inline": False},
+            {"name": "🖥️ 主機資源快照", "value": host_field, "inline": False},
+        ],
+        "footer": {"text": f"SHD-Audit Weekly Health Brief · {_format_tw_time(now_utc)}"},
+        "timestamp": now_utc.isoformat(),
+    }
 
 
 _global_notifier: Optional[OwnerAlertNotifier] = None
