@@ -1,7 +1,7 @@
-# SHD-Audit Oracle Cloud (1GB RAM) 輕量化執行依賴清單
+# SHD-Audit 雲端輕量化執行依賴清單（適用於 1GB RAM Linux VPS）
 # 嚴格排除 playwright、chromium 瀏覽器、discord.py 與測試套件
 
-httpx>=0.28.0
+httpx[socks]>=0.28.0
 pydantic>=2.10.0
 aiosqlite>=0.21.0
 python-dotenv>=1.0.0
