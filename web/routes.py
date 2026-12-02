@@ -572,15 +572,30 @@ class VerifiedRecordUpsertRequest(BaseModel):
 
 @router.get("/health")
 async def health_check():
-    """Oracle Cloud 24/7 健康檢查端點：回傳運行狀態、記憶體估算、多通道憑證狀態與快取數量（絕不暴露 IP 或機密）"""
+    """Oracle Cloud 24/7 健康檢查端點：回傳運行狀態、記憶體估算、匿名化多通道健康狀態與快取數量（絕不暴露 IP、地區或內部代號）"""
     auth_mgr = get_browser_auth_manager()
     auth_status = auth_mgr.get_status()
     client = get_ubi_client()
     cached_count = await client.cache_db.get_cache_count()
-    channels = client.get_channels_health()
+    internal_channels = client.get_channels_health()
+
+    public_channels = []
+    for idx, ch_info in enumerate(internal_channels.values(), start=1):
+        is_online = bool(ch_info.get("ready"))
+        public_channels.append(
+            {
+                "id": idx,
+                "label": f"通道 {idx}",
+                "status": "online" if is_online else "degraded",
+                "online": is_online,
+            }
+        )
+
+    total_channels = len(public_channels)
+    online_channels = sum(1 for ch in public_channels if ch["online"])
 
     cloud = is_cloud_mode()
-    any_ready = any(bool(ch.get("ready")) for ch in channels.values()) or bool(auth_status.get("is_authenticated"))
+    any_ready = online_channels > 0 or bool(auth_status.get("is_authenticated"))
     overall_status = "degraded" if (cloud and not any_ready) else "ok"
 
     return {
@@ -591,12 +606,14 @@ async def health_check():
         "credential_valid": any_ready,
         "credential_remaining_seconds": max(
             [int(auth_status.get("remaining_seconds", 0))]
-            + [int(ch.get("remaining_seconds", 0)) for ch in channels.values()]
+            + [int(ch.get("remaining_seconds", 0)) for ch in internal_channels.values()]
         ),
         "has_remember_me": bool(auth_status.get("has_remember_me", False)) or any(
-            bool(ch.get("has_remember_me")) for ch in channels.values()
+            bool(ch.get("has_remember_me")) for ch in internal_channels.values()
         ),
-        "channels": channels,
+        "channels": public_channels,
+        "channels_online": online_channels,
+        "channels_total": total_channels,
         "cached_players": cached_count,
     }
 
@@ -2014,7 +2031,7 @@ async def api_bot_query_player(
 ):
     """
     外部 Discord Bot 專屬端點一：玩家戰績與風險查詢（Header: X-Bot-Api-Key）
-    - 預設優先讀取 30 分鐘 SQLite 快取（快取限流 60/min；穿透 Ubisoft 即時查詢限流 15/min）
+    - 預設優先讀取 4 小時 SQLite 快取（快取限流 60/min；穿透 Ubisoft 即時查詢限流 15/min）
     - refresh=true 沿用 3 分鐘（180 秒）防刷冷卻保護
     """
     bot_source = _require_bot_identity(request)

@@ -563,9 +563,9 @@ class UbiServicesProvider(StatsProvider):
         force_refresh: bool = False,
     ) -> PlayerStats:
         """
-        獲取特工完整戰績數據（預設命中 30 分鐘快取；force_refresh=True 時強制直連 Ubisoft 並覆寫快取）
+        獲取特工完整戰績數據（預設命中 4 小時快取；force_refresh=True 時強制直連 Ubisoft 並覆寫快取）
         """
-        # 1. 查詢本地 SQLite 快取（預設 TTL 30 分鐘；force_refresh 時繞過快取）
+        # 1. 查詢本地 SQLite 快取（預設 TTL 4 小時；force_refresh 時繞過快取）
         if not force_refresh:
             cached_result = await self.cache_db.get_cached_player(username, platform)
             if cached_result:

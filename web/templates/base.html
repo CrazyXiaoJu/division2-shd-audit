@@ -360,6 +360,43 @@
         .anna-only {
             display: none;
         }
+        /* 三通道服務狀態戰術氣泡面板（支援深色／淺色／A.N.N.A. 三主題） */
+        .nav-channel-popover {
+            background-color: var(--shd-panel);
+            border: 1px solid var(--shd-border);
+            border-top: 2px solid var(--shd-orange);
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+            color: var(--shd-text-body);
+        }
+        html.light .nav-channel-popover {
+            background-color: #FFFFFF;
+            border-color: rgba(15, 23, 42, 0.14);
+            border-top-color: #FF6B00;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+        }
+        html.light .nav-channel-popover .text-red-400 {
+            color: #DC2626 !important;
+        }
+        html[data-network="anna"] .nav-channel-popover {
+            background-color: #11141B;
+            border-color: rgba(255, 255, 255, 0.09);
+            border-top-color: #D92B2B;
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+        }
+        @media (hover: hover) and (pointer: fine) {
+            #nav-status-wrapper:hover #nav-channel-popover-wrap {
+                opacity: 1;
+                visibility: visible;
+                transform: translateY(0);
+                pointer-events: auto;
+            }
+        }
+        #nav-status-wrapper.is-open #nav-channel-popover-wrap {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
         html[data-network="anna"] .anna-only {
             display: block;
         }
@@ -427,17 +464,44 @@
 
                 <!-- 右側狀態與管理員入口（桌面版等高 44px；窄螢幕精簡防裁切） -->
                 <div class="flex items-center space-x-1.5 sm:space-x-2.5 lg:space-x-3 flex-shrink-0">
-                    {% if is_cloud %}
-                    <div id="nav-auth-pill" class="h-9 sm:h-10 md:h-11 px-2 sm:px-3 md:px-4 rounded border border-white/10 bg-[#11161D] text-slate-400 text-xs sm:text-sm md:text-[15px] font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap">
-                        <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
-                        <span id="nav-auth-text">檢測中</span>
+                    <div id="nav-status-wrapper" class="relative">
+                        {% if is_cloud %}
+                        <button type="button" id="nav-auth-pill" onclick="toggleChannelPopover(event)" aria-haspopup="true" aria-expanded="false"
+                            class="h-9 sm:h-10 md:h-11 px-2 sm:px-3 md:px-4 rounded border border-white/10 bg-[#11161D] hover:border-white/25 text-slate-400 text-xs sm:text-sm md:text-[15px] font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition cursor-pointer">
+                            <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
+                            <span id="nav-auth-text">檢測中</span>
+                            <i class="fa-solid fa-chevron-down text-[10px] opacity-60 hidden sm:inline"></i>
+                        </button>
+                        {% else %}
+                        <button type="button" id="nav-auth-pill" onclick="toggleChannelPopover(event)" aria-haspopup="true" aria-expanded="false"
+                            class="h-9 sm:h-10 md:h-11 px-2 sm:px-3 md:px-4 rounded border border-white/10 bg-[#11161D] hover:border-white/25 text-slate-400 text-xs sm:text-sm md:text-[15px] font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition cursor-pointer">
+                            <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
+                            <span id="nav-auth-text">檢測中</span>
+                            <i class="fa-solid fa-chevron-down text-[10px] opacity-60 hidden sm:inline"></i>
+                        </button>
+                        {% endif %}
+
+                        <!-- 通道即時健康狀態氣泡面板（桌面 hover / 手機點擊展開） -->
+                        <div id="nav-channel-popover-wrap"
+                            class="absolute right-0 top-full pt-2 w-56 z-50 opacity-0 invisible translate-y-1 pointer-events-none transition-all duration-150">
+                            <div id="nav-channel-popover" class="nav-channel-popover rounded p-3 text-xs font-mono">
+                                <div class="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
+                                    <span class="font-bold tracking-wider text-slate-200">服務通道狀態</span>
+                                    <span id="nav-channel-summary" class="text-[11px] font-bold text-slate-400 tabular-nums">--/--</span>
+                                </div>
+                                <div id="nav-channel-list" class="space-y-1.5">
+                                    <div class="text-slate-400 text-center py-1">檢測中...</div>
+                                </div>
+                                {% if not is_cloud %}
+                                <div class="mt-2.5 pt-2 border-t border-white/10">
+                                    <a href="/auth" class="block text-center text-[11px] font-bold text-[#FF6B00] hover:underline">
+                                        前往本機驗證設定 →
+                                    </a>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
                     </div>
-                    {% else %}
-                    <a href="/auth" id="nav-auth-pill" class="h-9 sm:h-10 md:h-11 px-2 sm:px-3 md:px-4 rounded border border-white/10 bg-[#11161D] text-slate-400 hover:border-white/25 text-xs sm:text-sm md:text-[15px] font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition">
-                        <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
-                        <span id="nav-auth-text">檢測中</span>
-                    </a>
-                    {% endif %}
 
                     <a href="/admin/reports"
                         class="h-9 sm:h-10 md:h-11 px-2.5 sm:px-3.5 md:px-4 rounded border text-xs sm:text-sm md:text-[15px] font-bold transition flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
@@ -722,11 +786,79 @@
             }, 4000);
         }
 
-        // 全域導覽列憑證狀態更新
+        // 展開／收合三通道狀態氣泡面板（支援手機點擊與無障礙操作）
+        function toggleChannelPopover(evt) {
+            if (evt) evt.stopPropagation();
+            const wrapper = document.getElementById('nav-status-wrapper');
+            const btn = document.getElementById('nav-auth-pill');
+            if (!wrapper) return;
+            const willOpen = !wrapper.classList.contains('is-open');
+            wrapper.classList.toggle('is-open', willOpen);
+            if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        }
+        document.addEventListener('click', (evt) => {
+            const wrapper = document.getElementById('nav-status-wrapper');
+            const btn = document.getElementById('nav-auth-pill');
+            if (wrapper && wrapper.classList.contains('is-open') && !wrapper.contains(evt.target)) {
+                wrapper.classList.remove('is-open');
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+            }
+        });
+        document.addEventListener('keydown', (evt) => {
+            if (evt.key === 'Escape') {
+                const wrapper = document.getElementById('nav-status-wrapper');
+                const btn = document.getElementById('nav-auth-pill');
+                if (wrapper && wrapper.classList.contains('is-open')) {
+                    wrapper.classList.remove('is-open');
+                    if (btn) btn.setAttribute('aria-expanded', 'false');
+                }
+            }
+        });
+
+        function renderChannelPopover(channels, onlineCount, totalCount) {
+            const listEl = document.getElementById('nav-channel-list');
+            const sumEl = document.getElementById('nav-channel-summary');
+            if (!listEl) return;
+            if (!Array.isArray(channels) || channels.length === 0) {
+                listEl.innerHTML = '<div class="text-slate-400 text-center py-1">尚無通道資訊</div>';
+                if (sumEl) sumEl.textContent = '0/0';
+                return;
+            }
+            if (sumEl) {
+                sumEl.textContent = `${onlineCount}/${totalCount} 在線`;
+                if (onlineCount === totalCount && totalCount > 0) {
+                    sumEl.className = 'text-[11px] font-bold text-emerald-400 tabular-nums';
+                } else if (onlineCount > 0) {
+                    sumEl.className = 'text-[11px] font-bold text-amber-400 tabular-nums';
+                } else {
+                    sumEl.className = 'text-[11px] font-bold text-red-400 tabular-nums';
+                }
+            }
+            listEl.innerHTML = channels.map((ch) => {
+                const isOnline = Boolean(ch && (ch.online === true || ch.status === 'online'));
+                const label = String((ch && ch.label) || `通道 ${ch && ch.id ? ch.id : ''}`);
+                const dotCls = isOnline ? 'bg-emerald-400' : 'bg-red-500';
+                const statusTxt = isOnline ? '線上' : '異常';
+                const statusCls = isOnline ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold';
+                return `<div class="flex items-center justify-between py-1 px-2 rounded bg-white/5">`
+                    + `<span class="text-slate-200 font-semibold">${label}</span>`
+                    + `<span class="inline-flex items-center space-x-1.5 ${statusCls}">`
+                    + `<span class="w-2 h-2 rounded-full ${dotCls} flex-shrink-0"></span>`
+                    + `<span>${statusTxt}</span>`
+                    + `</span></div>`;
+            }).join('');
+        }
+
+        // 全域導覽列憑證與多通道健康狀態更新
         async function updateNavAuthBadge() {
             try {
-                const resp = await fetch('/api/auth/status');
-                const data = await resp.json();
+                const [authRes, healthRes] = await Promise.allSettled([
+                    fetch('/api/auth/status'),
+                    fetch('/health'),
+                ]);
+                const data = (authRes.status === 'fulfilled' && authRes.value.ok) ? await authRes.value.json() : {};
+                const health = (healthRes.status === 'fulfilled' && healthRes.value.ok) ? await healthRes.value.json() : null;
+
                 const dot = document.getElementById('nav-auth-dot');
                 const indicator = document.getElementById('nav-auth-indicator');
                 const text = document.getElementById('nav-auth-text');
@@ -740,15 +872,42 @@
                 }
                 if (!indicator || !text) return;
 
-                if (data.deploy_mode === 'cloud') {
+                const channels = (health && Array.isArray(health.channels)) ? health.channels : [];
+                const total = health && typeof health.channels_total === 'number' ? health.channels_total : channels.length;
+                const online = health && typeof health.channels_online === 'number'
+                    ? health.channels_online
+                    : channels.filter((c) => c && (c.online === true || c.status === 'online')).length;
+
+                renderChannelPopover(channels, online, total);
+
+                if (data.deploy_mode === 'cloud' || total > 0) {
+                    if (total > 0) {
+                        if (online === total) {
+                            if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
+                            indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
+                            text.textContent = `運作中 (${online}/${total})`;
+                            text.className = 'text-emerald-300 font-bold tabular-nums';
+                        } else if (online > 0) {
+                            if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
+                            indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 flex-shrink-0';
+                            text.textContent = `部分降級 (${online}/${total})`;
+                            text.className = 'text-amber-300 font-bold tabular-nums';
+                        } else {
+                            if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500 inline-block';
+                            indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 flex-shrink-0';
+                            text.textContent = `異常 (0/${total})`;
+                            text.className = 'text-red-400 font-bold tabular-nums';
+                        }
+                        return;
+                    }
                     if (data.cloud_maintenance) {
-                        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
-                        indicator.className = 'w-2 h-2 rounded-full bg-amber-400 flex-shrink-0';
-                        text.textContent = '維護中';
-                        text.className = 'text-amber-300 font-bold';
+                        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500 inline-block';
+                        indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 flex-shrink-0';
+                        text.textContent = '異常 (0/0)';
+                        text.className = 'text-red-400 font-bold tabular-nums';
                     } else if (data.is_authenticated) {
                         if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
-                        indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0';
+                        indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
                         text.textContent = '運作中';
                         text.className = 'text-emerald-300 font-bold';
                     }
@@ -757,17 +916,17 @@
 
                 if (data.is_authenticated) {
                     if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
-                    indicator.className = 'w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0';
+                    indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
                     text.textContent = '運作中';
                     text.className = 'text-emerald-300 font-bold';
                 } else if (data.is_running) {
                     if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-[#FF6B00] inline-block animate-ping';
-                    indicator.className = 'w-2 h-2 rounded-full bg-[#FF6B00] animate-ping flex-shrink-0';
+                    indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#FF6B00] animate-ping flex-shrink-0';
                     text.textContent = '驗證中';
                     text.className = 'text-[#FF6B00] font-bold';
                 } else {
                     if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
-                    indicator.className = 'w-2 h-2 rounded-full bg-amber-400 flex-shrink-0';
+                    indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 flex-shrink-0';
                     text.textContent = '未驗證';
                     text.className = 'text-amber-300 font-bold';
                 }

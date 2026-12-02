@@ -34,7 +34,7 @@ X-Bot-Api-Key: <由 SHD-Audit 站長核發之專屬金鑰>
 | :--- | :--- | :--- | :--- | :--- |
 | `username` | Path | 是 | — | Ubisoft 特工 ID（1–64 字元，建議 URL-encode） |
 | `platform` | Query | 否 | `uplay` | 遊戲平台：`uplay`（PC）、`psn`（PlayStation）、`xbl`（Xbox） |
-| `refresh` | Query | 否 | `false` | `false` 優先讀取 30 分鐘 SQLite 快取；`true` 強制穿透抓取最新數據（單一特工受 180 秒冷卻限制） |
+| `refresh` | Query | 否 | `false` | `false` 優先讀取 4 小時 SQLite 快取；`true` 強制穿透抓取最新數據（單一特工受 180 秒冷卻限制） |
 
 #### 速率限制（Rate Limit）
 
@@ -207,7 +207,7 @@ curl -sS -X POST "https://shd-audit1.com/api/bot/reports" \
 ## 5. Discord Bot 對接建議（Slash Command + Modal）
 
 1. **先 `defer()` 再呼叫查詢 API**：穿透 Ubisoft 即時查詢可能耗時 3–6 秒（因全域 3 秒防風控佇列），建議 Slash Command（如 `/audit <player>`）先呼叫 `interaction.response.defer()`，避免超過 Discord 3 秒回覆時限。
-2. **預設不要帶 `refresh=true`**：一般查詢請保持預設 `refresh=false` 優先命中 30 分鐘快取（回應 < 100ms 且額度高達 60 次/分鐘）；僅在 Embed 底下附一顆「🔄 更新最新戰績」按鈕，讓使用者主動點擊時才帶 `refresh=true`。
+2. **預設不要帶 `refresh=true`**：一般查詢請保持預設 `refresh=false` 優先命中 4 小時快取（回應 < 100ms 且額度高達 60 次/分鐘）；僅在 Embed 底下附一顆「🔄 更新最新戰績」按鈕，讓使用者主動點擊時才帶 `refresh=true`。
 3. **Modal 彈窗提交舉報**：建議以 Slash Command 或查詢結果上的「🚩 舉報此特工」按鈕彈出 Discord Modal（收集 `target_player`、`evidence_url`、`reason`），並將 `interaction.user.name`（或 `f"{user.name} ({user.id})"`）帶入 `reporter_name`，回覆結果設為 `ephemeral=True` 保護舉報人隱私。
 4. **Embed 顏色建議**：
    - 若 `verification.is_whitelisted == true`：綠色 `#10B981`（標註人工複核白名單與驗證日期）

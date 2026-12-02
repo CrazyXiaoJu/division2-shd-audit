@@ -61,11 +61,11 @@ def _setup_isolated_env(monkeypatch, tmp_path: Path, deploy_mode: str = "cloud",
 
 
 @pytest.mark.asyncio
-async def test_sqlite_wal_mode_and_30m_default_ttl(monkeypatch, tmp_path):
-    """驗證 SQLite 啟用 WAL 模式與預設 30 分鐘 (0.5 小時) 快取 TTL / 歷史快取備援"""
+async def test_sqlite_wal_mode_and_4h_default_ttl(monkeypatch, tmp_path):
+    """驗證 SQLite 啟用 WAL 模式與預設 4 小時 (240 分鐘) 快取 TTL / 歷史快取備援"""
     monkeypatch.delenv("CACHE_TTL_HOURS", raising=False)
     monkeypatch.delenv("CACHE_TTL_MINUTES", raising=False)
-    assert app_config.get_cache_ttl_minutes() == 30
+    assert app_config.get_cache_ttl_minutes() == 240
     assert app_config.get_outbound_min_interval_seconds() == 3.0
 
     db_file = tmp_path / "wal_check.db"
@@ -85,12 +85,12 @@ async def test_sqlite_wal_mode_and_30m_default_ttl(monkeypatch, tmp_path):
     )
     await db.set_cached_player(sample)
 
-    # 設為 20 分鐘前：仍在 30 分鐘有效 TTL 內
-    twenty_min_ago = (datetime.now(timezone.utc) - timedelta(minutes=20)).isoformat()
+    # 設為 180 分鐘前：仍在 240 分鐘 (4 小時) 有效 TTL 內
+    three_hours_ago = (datetime.now(timezone.utc) - timedelta(minutes=180)).isoformat()
     async with aiosqlite.connect(db_file) as conn:
         await conn.execute(
             "UPDATE player_cache SET updated_at = ? WHERE profile_id = ?",
-            (twenty_min_ago, sample.profile_id),
+            (three_hours_ago, sample.profile_id),
         )
         await conn.commit()
 
@@ -98,12 +98,12 @@ async def test_sqlite_wal_mode_and_30m_default_ttl(monkeypatch, tmp_path):
     assert valid_hit is not None
     assert valid_hit[0].username == "WalAgent"
 
-    # 設為 35 分鐘前：一般查詢視同過期，allow_stale=True 仍可取回歷史備援
-    thirty_five_min_ago = (datetime.now(timezone.utc) - timedelta(minutes=35)).isoformat()
+    # 設為 250 分鐘前：一般查詢視同過期，allow_stale=True 仍可取回歷史備援
+    over_four_hours_ago = (datetime.now(timezone.utc) - timedelta(minutes=250)).isoformat()
     async with aiosqlite.connect(db_file) as conn:
         await conn.execute(
             "UPDATE player_cache SET updated_at = ? WHERE profile_id = ?",
-            (thirty_five_min_ago, sample.profile_id),
+            (over_four_hours_ago, sample.profile_id),
         )
         await conn.commit()
 
