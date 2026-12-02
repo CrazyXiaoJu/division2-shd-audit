@@ -216,74 +216,103 @@
     }
 
     /* ==============================================================
-       獵人 EMP 干擾微閃特效（一次性 0.45s，結束後立即歸零靜止）
+       獵人 EMP 干擾微閃特效（一次性 0.8s 三連電弧撕裂，結束後立即歸零靜止）
        ============================================================== */
     @keyframes hunter-emp-glitch {
         0% {
             transform: translate3d(0, 0, 0);
             filter: none;
         }
-        14% {
-            transform: translate3d(-3px, 0, 0) skewX(-1.2deg);
-            filter: brightness(1.24) contrast(1.22) drop-shadow(-2.5px 0 0 rgba(34, 211, 238, 0.65)) drop-shadow(2.5px 0 0 rgba(239, 68, 68, 0.72));
+        /* Burst 1: 強烈左扯＋青紅 RGB 分裂＋高對比電弧閃光 */
+        10% {
+            transform: translate3d(-6px, 0, 0) skewX(-2deg);
+            filter: brightness(1.35) contrast(1.4) drop-shadow(-4px 0 0 rgba(34, 211, 238, 0.85)) drop-shadow(4px 0 0 rgba(239, 68, 68, 0.92));
+        }
+        19% {
+            transform: translate3d(5px, 1px, 0) skewX(1.8deg);
+            filter: brightness(0.78) contrast(1.45) drop-shadow(4px 0 0 rgba(34, 211, 238, 0.78)) drop-shadow(-4px 0 0 rgba(239, 68, 68, 0.85));
         }
         28% {
-            transform: translate3d(3px, 1px, 0) skewX(1deg);
-            filter: brightness(0.84) contrast(1.3) drop-shadow(2px 0 0 rgba(34, 211, 238, 0.55)) drop-shadow(-2px 0 0 rgba(239, 68, 68, 0.65));
+            transform: translate3d(0, 0, 0);
+            filter: brightness(1.05);
         }
-        46% {
-            transform: translate3d(-2px, -0.5px, 0) skewX(-0.6deg);
-            filter: brightness(1.16) contrast(1.15) drop-shadow(-1.5px 0 0 rgba(34, 211, 238, 0.45)) drop-shadow(1.5px 0 0 rgba(239, 68, 68, 0.52));
+        /* Burst 2: 二次訊號撕裂 */
+        40% {
+            transform: translate3d(6px, -1px, 0) skewX(2deg);
+            filter: brightness(1.35) contrast(1.4) drop-shadow(4.5px 0 0 rgba(34, 211, 238, 0.82)) drop-shadow(-4.5px 0 0 rgba(239, 68, 68, 0.9));
         }
-        68% {
-            transform: translate3d(1.5px, 0, 0);
-            filter: brightness(0.92) contrast(1.1) drop-shadow(1px 0 0 rgba(239, 68, 68, 0.35));
+        50% {
+            transform: translate3d(-5px, 1px, 0) skewX(-1.6deg);
+            filter: brightness(0.8) contrast(1.35) drop-shadow(-3.5px 0 0 rgba(34, 211, 238, 0.72)) drop-shadow(3.5px 0 0 rgba(239, 68, 68, 0.8));
         }
-        84% {
-            transform: translate3d(-0.5px, 0, 0);
-            filter: brightness(1.06);
+        60% {
+            transform: translate3d(0, 0, 0);
+            filter: brightness(1.04);
+        }
+        /* Burst 3: 末段餘震收尾 */
+        74% {
+            transform: translate3d(-4px, 0, 0) skewX(-1.2deg);
+            filter: brightness(1.26) contrast(1.3) drop-shadow(-3px 0 0 rgba(34, 211, 238, 0.65)) drop-shadow(3px 0 0 rgba(239, 68, 68, 0.72));
+        }
+        85% {
+            transform: translate3d(2px, 0, 0) skewX(0.6deg);
+            filter: brightness(0.92) contrast(1.12);
         }
         100% {
             transform: none;
             filter: none;
         }
     }
-    @keyframes hunter-emp-scan-slice {
-        0% { opacity: 0; background-position: 0 0; }
-        18% { opacity: 0.85; background-position: 0 6px; }
-        42% { opacity: 0.45; background-position: 0 -10px; }
-        68% { opacity: 0.65; background-position: 0 4px; }
-        100% { opacity: 0; background-position: 0 0; }
+    @keyframes hunter-emp-overlay-burst {
+        0%   { opacity: 0; background-position: 0 0, 0 0; }
+        10%  { opacity: 0.92; background-position: 0 8px, 6px 0; }
+        22%  { opacity: 0.15; background-position: 0 -10px, -4px 0; }
+        42%  { opacity: 0.88; background-position: 0 14px, -6px 0; }
+        56%  { opacity: 0.12; background-position: 0 -8px, 4px 0; }
+        74%  { opacity: 0.72; background-position: 0 6px, -3px 0; }
+        90%  { opacity: 0.1; background-position: 0 0, 0 0; }
+        100% { opacity: 0; background-position: 0 0, 0 0; }
     }
     .hunter-emp-glitch {
-        animation: hunter-emp-glitch 0.45s cubic-bezier(0.25, 0.46, 0.45, 0.94) 1 both;
+        animation: hunter-emp-glitch 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) 1 both;
         will-change: transform, filter;
     }
-    .hunter-emp-scanline-overlay {
+    /* 覆蓋整個結果區的 EMP 靜電掃描線與電弧噪點遮罩 */
+    .hunter-emp-overlay {
         position: absolute;
-        inset: 0;
+        inset: -4px;
         pointer-events: none;
         opacity: 0;
-        border-radius: inherit;
-        z-index: 20;
-        background-image: repeating-linear-gradient(
-            0deg,
-            rgba(239, 68, 68, 0.14) 0px,
-            rgba(239, 68, 68, 0.14) 1px,
-            transparent 1px,
-            transparent 3px,
-            rgba(34, 211, 238, 0.11) 3px,
-            rgba(34, 211, 238, 0.11) 4px,
-            transparent 4px,
-            transparent 7px
-        );
+        z-index: 30;
+        border-radius: 6px;
+        background-image:
+            repeating-linear-gradient(
+                0deg,
+                rgba(239, 68, 68, 0.22) 0px,
+                rgba(239, 68, 68, 0.22) 2px,
+                transparent 2px,
+                transparent 5px,
+                rgba(34, 211, 238, 0.18) 5px,
+                rgba(34, 211, 238, 0.18) 6px,
+                transparent 6px,
+                transparent 10px
+            ),
+            repeating-linear-gradient(
+                90deg,
+                rgba(255, 255, 255, 0.06) 0px,
+                transparent 2px,
+                transparent 14px,
+                rgba(239, 68, 68, 0.08) 14px,
+                transparent 18px
+            );
+        mix-blend-mode: screen;
     }
-    .hunter-emp-glitch .hunter-emp-scanline-overlay {
-        animation: hunter-emp-scan-slice 0.45s linear 1 both;
+    .hunter-emp-overlay.is-active {
+        animation: hunter-emp-overlay-burst 0.8s linear 1 both;
     }
     @media (prefers-reduced-motion: reduce) {
         .hunter-emp-glitch,
-        .hunter-emp-glitch .hunter-emp-scanline-overlay {
+        .hunter-emp-overlay.is-active {
             animation: none !important;
             opacity: 0 !important;
         }
@@ -435,7 +464,9 @@
     </div>
 
     <!-- 稽核報告三層式極簡 HUD 區塊 -->
-    <div id="report-container" class="hidden space-y-6">
+    <div id="report-container" class="hidden relative space-y-6">
+        <!-- 獵人 EMP 全結果區靜電掃描線遮罩（僅於觸發瞬間閃動 0.8s 後歸零） -->
+        <div id="hunter-emp-overlay" class="hunter-emp-overlay" aria-hidden="true"></div>
 
         <!-- 平台無紀錄友善提示橫幅（總時數為 0 且無戰績時顯示） -->
         <div id="platform-hint-banner" class="hidden p-5 rounded border border-sky-500/60 bg-sky-950/35 text-sky-100 space-y-3">
@@ -487,7 +518,6 @@
 
         <!-- 第一層：特工識別與總評橫幅（桌面 80×80 / 手機 64×64 頭貼＋緊湊橫向進度條） -->
         <div id="agent-summary-card" class="hud-panel p-6 sm:p-7">
-            <div class="hunter-emp-scanline-overlay" aria-hidden="true"></div>
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                 <!-- 左側：頭貼 + 官方 ID + 識別資訊 + 動作鈕 -->
                 <div class="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
@@ -1409,7 +1439,8 @@
         triggerHunterEmpFeedback(report, sc);
     }
 
-    let _hunterEmpTimer = null;
+    let _hunterEmpDelayTimer = null;
+    let _hunterEmpEndTimer = null;
     function triggerHunterEmpFeedback(report, sc) {
         const vr = report && report.verified_record ? report.verified_record : null;
         const isWhitelisted = Boolean(vr && vr.record_type === 'verified_clean');
@@ -1422,13 +1453,19 @@
             document.getElementById('agent-summary-card'),
             document.getElementById('tracks-cards'),
         ].filter(Boolean);
+        const overlay = document.getElementById('hunter-emp-overlay');
 
-        // 先清除任何殘留動畫狀態
-        if (_hunterEmpTimer) {
-            clearTimeout(_hunterEmpTimer);
-            _hunterEmpTimer = null;
+        // 先清除任何殘留計時器與動畫狀態
+        if (_hunterEmpDelayTimer) {
+            clearTimeout(_hunterEmpDelayTimer);
+            _hunterEmpDelayTimer = null;
+        }
+        if (_hunterEmpEndTimer) {
+            clearTimeout(_hunterEmpEndTimer);
+            _hunterEmpEndTimer = null;
         }
         targets.forEach(el => el.classList.remove('hunter-emp-glitch'));
+        if (overlay) overlay.classList.remove('is-active');
 
         // 白名單嚴格豁免：絕不觸發 EMP 干擾，僅顯示正向核驗 Toast
         if (isWhitelisted) {
@@ -1454,15 +1491,23 @@
             return;
         }
 
-        // 強制 reflow 確保連續查詢皆可觸發一次 0.45s 動畫，結束後立即歸零靜止
-        targets.forEach(el => {
-            void el.offsetWidth;
-            el.classList.add('hunter-emp-glitch');
-        });
-        _hunterEmpTimer = setTimeout(() => {
-            targets.forEach(el => el.classList.remove('hunter-emp-glitch'));
-            _hunterEmpTimer = null;
-        }, 480);
+        // 確保讀取面板已完全隱藏、結果卡片真正繪製後再延遲 80ms 觸發 0.8s 一次性 EMP 撕裂脈衝
+        _hunterEmpDelayTimer = setTimeout(() => {
+            _hunterEmpDelayTimer = null;
+            targets.forEach(el => {
+                void el.offsetWidth;
+                el.classList.add('hunter-emp-glitch');
+            });
+            if (overlay) {
+                void overlay.offsetWidth;
+                overlay.classList.add('is-active');
+            }
+            _hunterEmpEndTimer = setTimeout(() => {
+                targets.forEach(el => el.classList.remove('hunter-emp-glitch'));
+                if (overlay) overlay.classList.remove('is-active');
+                _hunterEmpEndTimer = null;
+            }, 840);
+        }, 80);
     }
 
     function formatVerifiedDateSlash(dateStr) {
