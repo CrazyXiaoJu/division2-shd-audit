@@ -214,6 +214,80 @@
         width: 30%;
         background: linear-gradient(90deg, transparent, rgba(254, 202, 202, 0.42), transparent);
     }
+
+    /* ==============================================================
+       獵人 EMP 干擾微閃特效（一次性 0.45s，結束後立即歸零靜止）
+       ============================================================== */
+    @keyframes hunter-emp-glitch {
+        0% {
+            transform: translate3d(0, 0, 0);
+            filter: none;
+        }
+        14% {
+            transform: translate3d(-3px, 0, 0) skewX(-1.2deg);
+            filter: brightness(1.24) contrast(1.22) drop-shadow(-2.5px 0 0 rgba(34, 211, 238, 0.65)) drop-shadow(2.5px 0 0 rgba(239, 68, 68, 0.72));
+        }
+        28% {
+            transform: translate3d(3px, 1px, 0) skewX(1deg);
+            filter: brightness(0.84) contrast(1.3) drop-shadow(2px 0 0 rgba(34, 211, 238, 0.55)) drop-shadow(-2px 0 0 rgba(239, 68, 68, 0.65));
+        }
+        46% {
+            transform: translate3d(-2px, -0.5px, 0) skewX(-0.6deg);
+            filter: brightness(1.16) contrast(1.15) drop-shadow(-1.5px 0 0 rgba(34, 211, 238, 0.45)) drop-shadow(1.5px 0 0 rgba(239, 68, 68, 0.52));
+        }
+        68% {
+            transform: translate3d(1.5px, 0, 0);
+            filter: brightness(0.92) contrast(1.1) drop-shadow(1px 0 0 rgba(239, 68, 68, 0.35));
+        }
+        84% {
+            transform: translate3d(-0.5px, 0, 0);
+            filter: brightness(1.06);
+        }
+        100% {
+            transform: none;
+            filter: none;
+        }
+    }
+    @keyframes hunter-emp-scan-slice {
+        0% { opacity: 0; background-position: 0 0; }
+        18% { opacity: 0.85; background-position: 0 6px; }
+        42% { opacity: 0.45; background-position: 0 -10px; }
+        68% { opacity: 0.65; background-position: 0 4px; }
+        100% { opacity: 0; background-position: 0 0; }
+    }
+    .hunter-emp-glitch {
+        animation: hunter-emp-glitch 0.45s cubic-bezier(0.25, 0.46, 0.45, 0.94) 1 both;
+        will-change: transform, filter;
+    }
+    .hunter-emp-scanline-overlay {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        border-radius: inherit;
+        z-index: 20;
+        background-image: repeating-linear-gradient(
+            0deg,
+            rgba(239, 68, 68, 0.14) 0px,
+            rgba(239, 68, 68, 0.14) 1px,
+            transparent 1px,
+            transparent 3px,
+            rgba(34, 211, 238, 0.11) 3px,
+            rgba(34, 211, 238, 0.11) 4px,
+            transparent 4px,
+            transparent 7px
+        );
+    }
+    .hunter-emp-glitch .hunter-emp-scanline-overlay {
+        animation: hunter-emp-scan-slice 0.45s linear 1 both;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .hunter-emp-glitch,
+        .hunter-emp-glitch .hunter-emp-scanline-overlay {
+            animation: none !important;
+            opacity: 0 !important;
+        }
+    }
 </style>
 {% endblock %}
 
@@ -412,7 +486,8 @@
         <div id="rate-alerts-container" class="hidden space-y-2.5"></div>
 
         <!-- 第一層：特工識別與總評橫幅（桌面 80×80 / 手機 64×64 頭貼＋緊湊橫向進度條） -->
-        <div class="hud-panel p-6 sm:p-7">
+        <div id="agent-summary-card" class="hud-panel p-6 sm:p-7">
+            <div class="hunter-emp-scanline-overlay" aria-hidden="true"></div>
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                 <!-- 左側：頭貼 + 官方 ID + 識別資訊 + 動作鈕 -->
                 <div class="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
@@ -1329,6 +1404,65 @@
 
         document.getElementById('raw-json-output').textContent = JSON.stringify(report, null, 2);
         document.getElementById('report-container').classList.remove('hidden');
+
+        // 獵人 EMP 干擾微閃特效與白名單嚴格豁免
+        triggerHunterEmpFeedback(report, sc);
+    }
+
+    let _hunterEmpTimer = null;
+    function triggerHunterEmpFeedback(report, sc) {
+        const vr = report && report.verified_record ? report.verified_record : null;
+        const isWhitelisted = Boolean(vr && vr.record_type === 'verified_clean');
+        const isConfirmedBlacklist = Boolean(
+            vr && (vr.record_type === 'confirmed_cheater' || vr.record_type === 'cheater_companion')
+        );
+        const isHighRisk = Boolean(sc && sc.risk_level === 'HIGH_RISK');
+
+        const targets = [
+            document.getElementById('agent-summary-card'),
+            document.getElementById('tracks-cards'),
+        ].filter(Boolean);
+
+        // 先清除任何殘留動畫狀態
+        if (_hunterEmpTimer) {
+            clearTimeout(_hunterEmpTimer);
+            _hunterEmpTimer = null;
+        }
+        targets.forEach(el => el.classList.remove('hunter-emp-glitch'));
+
+        // 白名單嚴格豁免：絕不觸發 EMP 干擾，僅顯示正向核驗 Toast
+        if (isWhitelisted) {
+            showToast('[ISAC] 檔案核驗通過：已登錄至國土戰略局白名單', 'success');
+            return;
+        }
+
+        // 僅於非白名單且為極高風險 (HIGH_RISK) 或確認作弊名單時觸發
+        if (!isHighRisk && !isConfirmedBlacklist) {
+            return;
+        }
+
+        const isAnna = typeof window.isAnnaActive === 'function'
+            ? window.isAnnaActive()
+            : document.documentElement.getAttribute('data-network') === 'anna';
+        const prefix = isAnna ? '[ANNA]' : '[ISAC]';
+        showToast(`${prefix} 警告：偵測到高度異常特工訊號`, 'error');
+
+        const prefersReducedMotion = Boolean(
+            window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        );
+        if (prefersReducedMotion) {
+            return;
+        }
+
+        // 強制 reflow 確保連續查詢皆可觸發一次 0.45s 動畫，結束後立即歸零靜止
+        targets.forEach(el => {
+            void el.offsetWidth;
+            el.classList.add('hunter-emp-glitch');
+        });
+        _hunterEmpTimer = setTimeout(() => {
+            targets.forEach(el => el.classList.remove('hunter-emp-glitch'));
+            _hunterEmpTimer = null;
+        }, 480);
     }
 
     function formatVerifiedDateSlash(dateStr) {
