@@ -59,11 +59,14 @@
                     </div>
                 </div>
 
-                <button type="button" id="btn-start-batch" onclick="startBatchScan()"
-                    class="h-[52px] px-7 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] font-black text-base rounded transition flex items-center justify-center space-x-2 whitespace-nowrap">
-                    <i class="fa-solid fa-play text-sm"></i>
-                    <span data-i18n="batch.btn_start">開始批次掃描</span>
-                </button>
+                <div class="flex flex-col items-stretch sm:items-end gap-1.5">
+                    <button type="button" id="btn-start-batch" onclick="startBatchScan()"
+                        class="h-[52px] px-7 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] font-black text-base rounded transition flex items-center justify-center space-x-2 whitespace-nowrap">
+                        <i class="fa-solid fa-play text-sm"></i>
+                        <span data-i18n="batch.btn_start">開始批次掃描</span>
+                    </button>
+                    <div id="batch-detected-count" class="text-xs font-mono text-slate-400 tabular-nums text-right"></div>
+                </div>
             </div>
         </div>
 
@@ -295,6 +298,46 @@
         return Array.from(document.querySelectorAll('#agent-slots-grid .agent-slot-input'));
     }
 
+    function cleanBatchAgentName(raw) {
+        let s = String(raw || '').trim();
+        if (!s) return '';
+        // 移除行首編號（如 1. / 2) / - / * / •）與常見戰隊標籤（如 [SHD] / 【戰隊】）
+        for (let i = 0; i < 3; i++) {
+            const prev = s;
+            s = s.replace(/^\s*(?:\d+[\.\)\]]\s*|[-•*]\s+)/, '');
+            s = s.replace(/^\s*(?:\[[^\]]{1,12}\]|【[^】]{1,12}】)\s*/, '');
+            s = s.trim();
+            if (s === prev) break;
+        }
+        return s;
+    }
+
+    function collectCleanedUniqueAgents() {
+        const seen = new Set();
+        const out = [];
+        getSlotInputs().forEach(el => {
+            const cleaned = cleanBatchAgentName(el.value);
+            if (!cleaned) return;
+            const key = cleaned.toLowerCase();
+            if (seen.has(key)) return;
+            seen.add(key);
+            out.push(cleaned);
+        });
+        return out;
+    }
+
+    function updateDetectedCount() {
+        const el = document.getElementById('batch-detected-count');
+        if (!el) return;
+        const n = collectCleanedUniqueAgents().length;
+        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+        if (isEn) {
+            el.textContent = _btr(n === 1 ? 'batch.detected_count_one' : 'batch.detected_count', { n });
+        } else {
+            el.textContent = _btr('batch.detected_count', { n });
+        }
+    }
+
     function refreshSlotNumbers() {
         const rows = Array.from(document.querySelectorAll('#agent-slots-grid .agent-slot-row'));
         rows.forEach((row, idx) => {
@@ -310,6 +353,7 @@
             addBtn.classList.toggle('opacity-50', count >= MAX_SLOTS);
             addBtn.classList.toggle('cursor-not-allowed', count >= MAX_SLOTS);
         }
+        updateDetectedCount();
     }
 
     function addAgentSlot(initialValue = '', shouldFocus = false) {
@@ -336,13 +380,23 @@
 
         const input = row.querySelector('.agent-slot-input');
         input.value = initialValue;
+        input.addEventListener('input', updateDetectedCount);
 
-        // 支援多行智慧貼上：自動拆分並依序填入／新增欄位（上限 15 筆）
+        // 支援多行智慧貼上：自動清洗雜訊、去重並依序填入／新增欄位（上限 15 筆）
         input.addEventListener('paste', (e) => {
             const pasted = (e.clipboardData || window.clipboardData).getData('text');
             if (!pasted || !/[\r\n]/.test(pasted)) return;
             e.preventDefault();
-            const lines = pasted.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean);
+            const rawLines = pasted.split(/[\r\n]+/).map(cleanBatchAgentName).filter(Boolean);
+            const seenPaste = new Set();
+            const lines = [];
+            rawLines.forEach(name => {
+                const k = name.toLowerCase();
+                if (!seenPaste.has(k)) {
+                    seenPaste.add(k);
+                    lines.push(name);
+                }
+            });
             if (!lines.length) return;
 
             let inputs = getSlotInputs();
@@ -393,6 +447,7 @@
             if (rows.length <= 1) {
                 input.value = '';
                 input.focus();
+                updateDetectedCount();
                 return;
             }
             row.remove();
@@ -472,7 +527,7 @@
     async function startBatchScan() {
         if (isScanning) return;
         const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
-        const names = getSlotInputs().map(el => el.value.trim()).filter(Boolean);
+        const names = collectCleanedUniqueAgents();
         if (names.length === 0) {
             showToast(isEn ? 'Please enter at least one Agent ID' : '請先輸入至少一個特工 ID', 'error');
             return;
@@ -789,6 +844,7 @@
 
     function syncBatchLang() {
         if (window.SHD_I18N) document.title = window.SHD_I18N.t('batch.title');
+        updateDetectedCount();
         updateCompareButton();
         updateRetryButton();
         if (batchResults.length > 0) renderTableRows();

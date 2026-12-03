@@ -1005,6 +1005,12 @@ async def _execute_single_audit_for_platform(
             )
         except Exception:
             report_data["snapshot_delta"] = None
+        try:
+            report_data["delta"] = await client.cache_db.compute_previous_delta(
+                player_stats.profile_id, player_stats
+            )
+        except Exception:
+            report_data["delta"] = None
         base_tags = detect_playstyle_tags(player_stats, scoring=report.scoring)
         report_data["playstyle_tags"] = await _merge_custom_and_playstyle_tags(
             client.cache_db, player_stats.profile_id, base_tags
