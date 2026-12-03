@@ -27,9 +27,21 @@ from src.storage.cache_db import CacheDB
 
 logger = logging.getLogger("shd_audit.core.ubi_client")
 TOKEN_CACHE_FILE = Path("data/token_cache.json")
-DEFAULT_ACC2_SESSION_FILE = Path(__file__).resolve().parent.parent.parent / "data" / "local_session_acc2.json"
-DEFAULT_ACC3_SESSION_FILE = Path(__file__).resolve().parent.parent.parent / "data" / "local_session_acc3.json"
+DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
+DEFAULT_ACC2_SESSION_FILE = DATA_DIR / "local_session_acc2.json"
+DEFAULT_ACC3_SESSION_FILE = DATA_DIR / "local_session_acc3.json"
 CHANNEL_DEGRADED_ALERT_THRESHOLD = 2
+
+EXTRA_CHANNEL_SPECS = [
+    ("acc_2_tw", "UBI_ACC2", 2.5, 6.0),
+    ("acc_3_jp2", "UBI_ACC3", 3.0, 8.0),
+    ("acc_4_jp3", "UBI_ACC4", 3.0, 8.0),
+    ("acc_5_jp4", "UBI_ACC5", 3.0, 8.0),
+    ("acc_6_jp5", "UBI_ACC6", 3.0, 8.0),
+    ("acc_7_jp6", "UBI_ACC7", 3.0, 8.0),
+    ("acc_8_jp7", "UBI_ACC8", 3.0, 8.0),
+    ("acc_9_jp8", "UBI_ACC9", 3.0, 8.0),
+]
 
 
 class UbisoftClient:
@@ -60,27 +72,24 @@ class UbisoftClient:
             session_file=None,
             use_sqlite_session=True,
         )
-        # 通道 2 (acc_2_tw)：台灣家用 SOCKS5 通道
-        self._ubi_provider_acc2: Optional[UbiServicesProvider] = self._init_extra_provider(
-            channel_name="acc_2_tw",
-            env_prefix="UBI_ACC2",
-            default_session_file=DEFAULT_ACC2_SESSION_FILE,
-            default_connect_timeout=2.5,
-            default_read_timeout=6.0,
-        )
-        # 通道 3 (acc_3_jp2)：Oracle 第二台日本主機內網 SOCKS5 通道
-        self._ubi_provider_acc3: Optional[UbiServicesProvider] = self._init_extra_provider(
-            channel_name="acc_3_jp2",
-            env_prefix="UBI_ACC3",
-            default_session_file=DEFAULT_ACC3_SESSION_FILE,
-            default_connect_timeout=3.0,
-            default_read_timeout=8.0,
-        )
         self._providers: List[UbiServicesProvider] = [self._ubi_provider]
-        if self._ubi_provider_acc2 is not None:
-            self._providers.append(self._ubi_provider_acc2)
-        if self._ubi_provider_acc3 is not None:
-            self._providers.append(self._ubi_provider_acc3)
+        self._ubi_provider_acc2: Optional[UbiServicesProvider] = None
+        self._ubi_provider_acc3: Optional[UbiServicesProvider] = None
+        for ch_name, env_prefix, def_conn_to, def_read_to in EXTRA_CHANNEL_SPECS:
+            idx_num = env_prefix.replace("UBI_ACC", "")
+            prov = self._init_extra_provider(
+                channel_name=ch_name,
+                env_prefix=env_prefix,
+                default_session_file=DATA_DIR / f"local_session_acc{idx_num}.json",
+                default_connect_timeout=def_conn_to,
+                default_read_timeout=def_read_to,
+            )
+            if ch_name == "acc_2_tw":
+                self._ubi_provider_acc2 = prov
+            elif ch_name == "acc_3_jp2":
+                self._ubi_provider_acc3 = prov
+            if prov is not None:
+                self._providers.append(prov)
         self._rr_index: int = 0
         self._consecutive_failures: Dict[str, int] = {p.channel_name: 0 for p in self._providers}
 
@@ -103,7 +112,7 @@ class UbisoftClient:
         session_path_env = os.getenv(f"{env_prefix}_SESSION_PATH", "").strip()
         session_path = Path(session_path_env) if session_path_env else default_session_file
 
-        if not (proxy_url or rm_env or session_path.exists() or enabled_flag in ("true", "1", "yes")):
+        if enabled_flag not in ("true", "1", "yes") and not (rm_env or session_path.exists()):
             return None
 
         try:
