@@ -502,12 +502,14 @@
                         <span class="hidden sm:inline" data-i18n="{{ 'nav.admin_logged_in' if is_admin_logged_in else 'nav.admin_entry' }}">{{ '管理員後台' if is_admin_logged_in else '管理員入口' }}</span>
                     </a>
 
-                    <!-- 語系切換按鈕（繁中 / EN，與運作中／深淺鈕等高 44px） -->
-                    <button type="button" id="lang-toggle-btn" onclick="SHD_I18N.toggleLang()" data-i18n-title="nav.lang_switch_title" title="切換語言 (繁體中文 / English)" aria-label="Switch Language"
-                        class="hidden md:inline-flex h-11 px-3 rounded border border-white/15 bg-[#11161D] hover:border-[#FF6B00] text-slate-200 hover:text-[#FF6B00] items-center justify-center space-x-1.5 text-sm font-mono font-bold transition cursor-pointer flex-shrink-0">
-                        <i class="fa-solid fa-globe text-xs text-[#FF6B00]"></i>
-                        <span id="lang-toggle-label">EN</span>
-                    </button>
+                    <!-- 雙段語系切換鈕（繁中 | EN，高亮標示目前生效語系，與運作中／深淺鈕等高 44px） -->
+                    <div id="lang-segmented" role="group" aria-label="Language Switcher" data-i18n-title="nav.lang_switch_title" title="切換語言 (繁體中文 / English)"
+                        class="hidden md:inline-flex h-11 p-1 rounded border border-white/15 bg-[#11161D] items-center space-x-1 text-xs font-mono font-bold flex-shrink-0">
+                        <button type="button" data-lang-opt="zh-TW" onclick="SHD_I18N.setLang('zh-TW')"
+                            class="h-full px-2.5 rounded transition cursor-pointer bg-[#FF6B00] text-[#090C10] font-black">繁中</button>
+                        <button type="button" data-lang-opt="en" onclick="SHD_I18N.setLang('en')"
+                            class="h-full px-2.5 rounded transition cursor-pointer text-slate-400 hover:text-white">EN</button>
+                    </div>
 
                     <!-- 桌面版深色／淺色模式切換鈕（置於導覽列最右側，與運作中／管理員後台等高 44px） -->
                     <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" title="切換為淺色模式" aria-label="切換深色／淺色模式"
@@ -543,10 +545,18 @@
             <a href="/weights" class="block px-3.5 py-2.5 rounded {% if active_page == 'weights' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
                 <i class="fa-solid fa-sliders w-5 text-center mr-1.5"></i><span data-i18n="nav.weights">判斷標準</span>
             </a>
-            <button type="button" onclick="SHD_I18N.toggleLang()" class="w-full text-left px-3.5 py-2.5 rounded text-slate-200 hover:bg-white/5 border border-white/10 flex items-center space-x-2">
-                <i class="fa-solid fa-globe w-5 text-center text-[#FF6B00]"></i>
-                <span id="mobile-lang-toggle-label">Switch to English (EN)</span>
-            </button>
+            <div class="w-full px-3.5 py-2 rounded border border-white/10 bg-[#11161D] flex items-center justify-between text-xs font-mono font-bold">
+                <span class="flex items-center space-x-2 text-slate-300">
+                    <i class="fa-solid fa-globe text-[#FF6B00]"></i>
+                    <span>Language</span>
+                </span>
+                <div class="inline-flex items-center space-x-1 bg-[#090C10] p-0.5 rounded border border-white/10">
+                    <button type="button" data-lang-opt="zh-TW" onclick="SHD_I18N.setLang('zh-TW')"
+                        class="px-2.5 py-1 rounded transition cursor-pointer bg-[#FF6B00] text-[#090C10] font-black">繁中</button>
+                    <button type="button" data-lang-opt="en" onclick="SHD_I18N.setLang('en')"
+                        class="px-2.5 py-1 rounded transition cursor-pointer text-slate-400 hover:text-white">EN</button>
+                </div>
+            </div>
             <button type="button" onclick="toggleTheme()" class="w-full text-left px-3.5 py-2.5 rounded text-slate-200 hover:bg-white/5 border border-white/10 flex items-center space-x-2">
                 <i id="mobile-theme-icon" class="fa-solid fa-sun w-5 text-center text-[#FF6B00]"></i>
                 <span id="mobile-theme-label">切換為光亮模式</span>
@@ -591,8 +601,7 @@
         <div id="cloud-maintenance-banner" class="{% if not (is_cloud and cloud_maintenance) %}hidden {% endif %}mb-6 p-4 rounded border border-amber-500/50 bg-amber-950/30 text-amber-200 text-sm flex items-center space-x-3">
             <i class="fa-solid fa-triangle-exclamation text-amber-400 text-lg flex-shrink-0"></i>
             <div>
-                <div class="font-bold text-base text-amber-100">系統憑證維護中（目前僅提供歷史快取查詢）</div>
-                <div class="text-amber-200/85 mt-0.5">雲端官方憑證尚未同步或續期失敗，已查詢過之特工仍可直接讀取歷史快取，請稍候管理員更新。</div>
+                <div data-i18n="banner.maintenance" class="font-bold text-base text-amber-100">系統憑證維護中（目前僅提供歷史快取查詢，站長正在更新憑證，稍後即恢復即時查詢）</div>
             </div>
         </div>
         {% block content %}{% endblock %}
@@ -611,7 +620,7 @@
                 <div class="md:col-span-5 md:border-l md:border-white/10 md:pl-5 space-y-2 text-sm">
                     <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 text-slate-300">
                         <i class="fa-brands fa-github text-base text-white"></i>
-                        <span>本專案已於 GitHub 開放原始碼：</span>
+                        <span data-i18n="footer.opensource">本專案已於 GitHub 開放原始碼：</span>
                         <a href="https://github.com/CrazyXiaoJu/division2-shd-audit" target="_blank" rel="noopener noreferrer"
                             class="text-[#FF6B00] hover:underline font-mono font-semibold">
                             CrazyXiaoJu/division2-shd-audit
@@ -620,14 +629,14 @@
                     </div>
                     <div class="space-y-1 text-slate-400">
                         <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
-                            <span class="font-bold text-slate-300">製作者聯絡方式：</span>
+                            <span data-i18n="footer.contact" class="font-bold text-slate-300">製作者聯絡方式：</span>
                             <span class="inline-flex items-center space-x-1.5 font-mono text-indigo-300">
                                 <i class="fa-brands fa-discord"></i>
                                 <span>@deltedu53r</span>
                             </span>
                         </div>
                         <div class="flex flex-wrap items-center justify-center md:justify-start gap-1.5 text-xs sm:text-sm">
-                            <span class="text-slate-500">問題回報／建議：</span>
+                            <span data-i18n="footer.issues" class="text-slate-500">問題回報／建議：</span>
                             <a href="https://github.com/CrazyXiaoJu/division2-shd-audit/issues" target="_blank" rel="noopener noreferrer"
                                 class="text-sky-400 hover:underline font-mono">
                                 GitHub Issues
@@ -654,7 +663,8 @@
             const icon = document.getElementById('theme-toggle-icon');
             const mIcon = document.getElementById('mobile-theme-icon');
             const mLabel = document.getElementById('mobile-theme-label');
-            const nextTip = isLight ? '切換為深色模式' : '切換為淺色模式';
+            const tr = (k) => (window.SHD_I18N ? window.SHD_I18N.t(k) : k);
+            const nextTip = isLight ? tr('nav.theme_dark') : tr('nav.theme_light');
             if (btn) {
                 btn.title = nextTip;
                 btn.setAttribute('aria-label', nextTip);
@@ -947,6 +957,7 @@
         document.addEventListener('DOMContentLoaded', updateNavAuthBadge);
         window.addEventListener('shd:langchange', () => {
             updateNavAuthBadge();
+            syncThemeToggleUI();
         });
     </script>
     {% block scripts %}{% endblock %}

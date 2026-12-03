@@ -9,9 +9,9 @@
         <div>
             <h1 class="text-2xl sm:text-3xl font-black text-white tracking-wide flex items-center space-x-2.5">
                 <i class="fa-solid fa-sliders text-[#FF6B00] text-2xl"></i>
-                <span>四項主要判斷標準與門檻設定</span>
+                <span data-i18n="weights.heading">四項主要判斷標準與門檻設定</span>
             </h1>
-            <p class="text-sm sm:text-base text-slate-400 mt-1.5">
+            <p data-i18n="weights.subheading" class="text-sm sm:text-base text-slate-400 mt-1.5">
                 滿分 100 分（依據 1：40 分 ／ 依據 2：20 分 ／ 依據 3：30 分 ／ 依據 4：10 分）。功勳分數與每小時總命中僅顯示參考，不計分。
             </p>
         </div>
@@ -20,17 +20,17 @@
             <button type="button" onclick="reloadWeights()"
                 class="px-4 py-2.5 bg-[#0C1016] hover:bg-white/5 text-slate-200 rounded text-sm font-mono border border-white/15 transition flex items-center space-x-2">
                 <i class="fa-solid fa-arrows-rotate text-[#FF6B00]"></i>
-                <span>從檔案重載</span>
+                <span data-i18n="weights.btn_reload">從檔案重載</span>
             </button>
             <button type="button" onclick="saveWeights()" id="btn-save"
                 class="px-5 py-2.5 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] rounded text-sm font-bold transition flex items-center space-x-2">
                 <i class="fa-solid fa-floppy-disk"></i>
-                <span>儲存並套用</span>
+                <span data-i18n="weights.btn_save">儲存並套用</span>
             </button>
             {% else %}
             <span class="px-4 py-2 bg-[#0C1016] text-slate-300 border border-white/15 rounded text-sm font-mono flex items-center space-x-2">
                 <i class="fa-solid fa-lock text-[#FF6B00]"></i>
-                <span>公開檢視（唯讀）</span>
+                <span data-i18n="weights.badge_readonly">公開檢視（唯讀）</span>
             </span>
             {% endif %}
         </div>
@@ -43,19 +43,19 @@
             <div class="hud-panel p-6 space-y-4">
                 <div class="text-lg font-bold text-white tracking-wide flex items-center space-x-2 border-b border-white/10 pb-2.5">
                     <i class="fa-solid fa-filter text-sky-400"></i>
-                    <span>前置防誤判過濾器（獨立標記）</span>
+                    <span data-i18n="weights.pre_title">前置防誤判過濾器（獨立標記）</span>
                 </div>
                 <div class="space-y-3 text-sm sm:text-base text-slate-300 leading-relaxed">
                     <div class="hud-inset p-4 border-l-2 border-l-sky-500">
-                        <div class="font-bold text-sky-300 mb-1">1. 毒性暗區 PvE 過濾器</div>
-                        <p class="text-sm text-slate-300">
-                            只要衝突戰等級 = <b class="text-white tabular-nums">0</b>、PvP 經驗 = <b class="text-white tabular-nums">0</b> 且叛變擊殺 ≤ <b class="text-white tabular-nums">5</b>，即判定為 PvE 毒性暗區 NPC 誤記，強制將<b>判斷依據 4 歸零</b>。
+                        <div data-i18n="weights.pre1_title" class="font-bold text-sky-300 mb-1">1. 毒性暗區 PvE 過濾器</div>
+                        <p data-i18n="weights.pre1_desc" class="text-sm text-slate-300">
+                            只要衝突戰等級 = 0、PvP 經驗 = 0 且叛變擊殺 ≤ 5，即判定為 PvE 毒性暗區 NPC 誤記，強制將「判斷依據 4」歸零。
                         </p>
                     </div>
                     <div class="hud-inset p-4 border-l-2 border-l-amber-500">
-                        <div class="font-bold text-amber-300 mb-1">2. 爆頭擊殺倒掛標記</div>
-                        <p class="text-sm text-slate-300">
-                            <code class="font-mono text-slate-100">Headshot Kills &gt; Total Kills</code> 時僅標記「資料源異常」，不單獨加分。
+                        <div data-i18n="weights.pre2_title" class="font-bold text-amber-300 mb-1">2. 爆頭擊殺倒掛標記</div>
+                        <p data-i18n="weights.pre2_desc" class="text-sm text-slate-300">
+                            當 Headshot Kills &gt; Total Kills 時僅標記「資料源異常」，不單獨加分。
                         </p>
                     </div>
                 </div>
@@ -65,48 +65,48 @@
             <div class="hud-panel p-6 space-y-4">
                 <div class="text-lg font-bold text-white tracking-wide flex items-center space-x-2 border-b border-white/10 pb-2.5">
                     <i class="fa-solid fa-layer-group text-[#FF6B00]"></i>
-                    <span>四項主要判斷標準（總分 100 分）</span>
+                    <span data-i18n="weights.tracks_title">四項主要判斷標準（總分 100 分）</span>
                 </div>
                 <ul class="space-y-3.5 text-sm text-slate-300 leading-relaxed tabular-nums">
                     <li class="hud-inset p-4 space-y-1.5">
                         <div class="flex items-center justify-between text-base font-bold text-white">
-                            <span>判斷依據 1：每小時爆頭數與真實爆頭率</span>
-                            <span class="text-[#FF6B00] font-mono">40 分 + 紅線</span>
+                            <span data-i18n="weights.t1_title">判斷依據 1：每小時爆頭數與真實爆頭率</span>
+                            <span data-i18n="weights.t1_pts" class="text-[#FF6B00] font-mono">40 分 + 紅線</span>
                         </div>
                         <div class="text-slate-300 space-y-1">
-                            <div>• 滿 20h 起算：<b class="text-emerald-400">≤ 500/hr</b>（0 分）／ <b class="text-slate-100">501–699/hr</b>（+10 分）／ <b class="text-amber-300">700–999/hr</b>（+30 分，嫌疑黃標）／ <b class="text-red-400">≥ 1,000/hr</b>（作弊紅線，總分保底 ≥ 85 分）。</div>
-                            <div>• 真實爆頭命中率（滿 10,000 命中）：≥ 25% +8 分 ／ ≥ 40% +15 分。</div>
-                            <div class="text-slate-400">※ 每小時武器總命中僅供純展示參考，不列入加分（避免氧化劑／電工流派誤判）。</div>
+                            <div data-i18n="weights.t1_b1">• 滿 20h 起算：≤ 500/hr（0 分）／ 501–699/hr（+10 分）／ 700–999/hr（+30 分，嫌疑黃標）／ ≥ 1,000/hr（作弊紅線，總分保底 ≥ 85 分）。</div>
+                            <div data-i18n="weights.t1_b2">• 真實爆頭命中率（滿 10,000 命中）：≥ 25% +8 分 ／ ≥ 40% +15 分。</div>
+                            <div data-i18n="weights.t1_note" class="text-slate-400">※ 每小時武器總命中僅供純展示參考，不列入加分（避免氧化劑／電工流派誤判）。</div>
                         </div>
                     </li>
                     <li class="hud-inset p-4 space-y-1.5">
                         <div class="flex items-center justify-between text-base font-bold text-white">
-                            <span>判斷依據 2：異常經驗值獲取速率</span>
-                            <span class="text-[#FF6B00] font-mono">20 分</span>
+                            <span data-i18n="weights.t2_title">判斷依據 2：異常經驗值獲取速率</span>
+                            <span data-i18n="weights.t2_pts" class="text-[#FF6B00] font-mono">20 分</span>
                         </div>
                         <div class="text-slate-300 space-y-1">
-                            <div>• 滿 20h 起算，以下兩項取較高分：</div>
-                            <div>• 開放世界 XP/hr：100萬–249萬 +8 ／ 250萬–499萬 +15 ／ ≥ 500萬 +20。</div>
-                            <div>• 戰隊 XP/hr：1,000萬–2,499萬 +10 ／ ≥ 2,500萬 +20。</div>
-                            <div class="text-slate-400">※ 全帳號時數均速，已考量多倍經驗活動波動；功勳僅顯示不計分。</div>
+                            <div data-i18n="weights.t2_b1">• 滿 20h 起算，以下兩項取較高分：</div>
+                            <div data-i18n="weights.t2_b2">• 開放世界 XP/hr：100萬–249萬 +8 ／ 250萬–499萬 +15 ／ ≥ 500萬 +20。</div>
+                            <div data-i18n="weights.t2_b3">• 戰隊 XP/hr：1,000萬–2,499萬 +10 ／ ≥ 2,500萬 +20。</div>
+                            <div data-i18n="weights.t2_note" class="text-slate-400">※ 全帳號時數均速，已考量多倍經驗活動波動；功勳僅顯示不計分。</div>
                         </div>
                     </li>
                     <li class="hud-inset p-4 space-y-1.5">
                         <div class="flex items-center justify-between text-base font-bold text-white">
-                            <span>判斷依據 3：擊殺與產出效率</span>
-                            <span class="text-[#FF6B00] font-mono">30 分</span>
+                            <span data-i18n="weights.t3_title">判斷依據 3：擊殺與產出效率</span>
+                            <span data-i18n="weights.t3_pts" class="text-[#FF6B00] font-mono">30 分</span>
                         </div>
                         <div class="text-slate-300 space-y-1">
-                            <div>• NPC 擊殺/hr：501–1,000 +10 ／ &gt; 1,000 +20。</div>
-                            <div>• 總 NPC 擊殺 ≥ 100,000 且拾取比 &lt; 5%：+5 分；懸賞/hr &gt; 10：+5 分。</div>
+                            <div data-i18n="weights.t3_b1">• NPC 擊殺/hr：501–1,000 +10 ／ &gt; 1,000 +20。</div>
+                            <div data-i18n="weights.t3_b2">• 總 NPC 擊殺 ≥ 100,000 且拾取比 &lt; 5%：+5 分；懸賞/hr &gt; 10：+5 分。</div>
                         </div>
                     </li>
                     <li class="hud-inset p-4 space-y-1.5">
                         <div class="flex items-center justify-between text-base font-bold text-white">
-                            <span>判斷依據 4：真實 PvP 異常</span>
-                            <span class="text-[#FF6B00] font-mono">10 分</span>
+                            <span data-i18n="weights.t4_title">判斷依據 4：真實 PvP 異常</span>
+                            <span data-i18n="weights.t4_pts" class="text-[#FF6B00] font-mono">10 分</span>
                         </div>
-                        <div class="text-slate-300">
+                        <div data-i18n="weights.t4_b1" class="text-slate-300">
                             排除毒性暗區後，具 PvP 紀錄者依「叛變擊殺 ÷ 暗區時數（Time played DZ）」計算：&gt; 15/h +4 ／ &gt; 30/h +7 ／ &gt; 50/h +10。
                         </div>
                     </li>
@@ -115,12 +115,12 @@
 
             <!-- 分級對照 -->
             <div class="hud-panel p-6 space-y-3">
-                <div class="text-lg font-bold text-white border-b border-white/10 pb-2">風險等級區間</div>
+                <div data-i18n="weights.tiers_title" class="text-lg font-bold text-white border-b border-white/10 pb-2">風險等級區間</div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-mono text-sm tabular-nums">
-                    <div class="hud-inset px-3.5 py-2.5 text-emerald-400">0 – 24：CLEAN（正常）</div>
-                    <div class="hud-inset px-3.5 py-2.5 text-amber-400">25 – 49：WATCHLIST（觀察）</div>
-                    <div class="hud-inset px-3.5 py-2.5 text-[#FF6B00]">50 – 74：SUSPICIOUS（可疑）</div>
-                    <div class="hud-inset px-3.5 py-2.5 text-red-400">75 – 100：HIGH_RISK（高危）</div>
+                    <div data-i18n="weights.tier_clean" class="hud-inset px-3.5 py-2.5 text-emerald-400">0 – 24：CLEAN（正常）</div>
+                    <div data-i18n="weights.tier_watch" class="hud-inset px-3.5 py-2.5 text-amber-400">25 – 49：WATCHLIST（觀察）</div>
+                    <div data-i18n="weights.tier_susp" class="hud-inset px-3.5 py-2.5 text-[#FF6B00]">50 – 74：SUSPICIOUS（可疑）</div>
+                    <div data-i18n="weights.tier_high" class="hud-inset px-3.5 py-2.5 text-red-400">75 – 100：HIGH_RISK（高危）</div>
                 </div>
             </div>
         </div>
@@ -133,7 +133,7 @@
                         <i class="fa-solid fa-file-code text-[#FF6B00]"></i>
                         <span>config/weights.yaml</span>
                     </span>
-                    <span class="text-slate-400 text-sm">{{ 'YAML 唯讀' if (is_cloud and not is_admin) else 'YAML 熱重載' }}</span>
+                    <span data-i18n="{{ 'weights.yaml_ro' if (is_cloud and not is_admin) else 'weights.yaml_rw' }}" class="text-slate-400 text-sm">{{ 'YAML 唯讀' if (is_cloud and not is_admin) else 'YAML 熱重載' }}</span>
                 </div>
                 <textarea id="yaml-editor" spellcheck="false" {% if is_cloud and not is_admin %}readonly{% endif %}
                     class="w-full flex-grow min-h-[600px] p-5 bg-[#090C10] text-emerald-300 font-mono text-sm leading-relaxed focus:outline-none resize-y">{{ yaml_content }}</textarea>
@@ -187,7 +187,13 @@
         }
     }
 
+    function syncWeightsLang() {
+        if (window.SHD_I18N) document.title = window.SHD_I18N.t('weights.title');
+    }
+    window.addEventListener('shd:langchange', syncWeightsLang);
+
     document.addEventListener('DOMContentLoaded', async () => {
+        syncWeightsLang();
         const editor = document.getElementById('yaml-editor');
         if (editor && !editor.value.trim()) {
             try {

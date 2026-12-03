@@ -16,12 +16,12 @@
                     逐格輸入特工 ID，或於任一欄位直接貼上多行名單（自動依行拆分填入），依序遵守 API 節流與快取機制。
                 </p>
                 <p class="text-xs sm:text-sm text-slate-500 mt-1 font-mono">
-                    ※ 選填前綴強制指定平台：輸入 <span class="text-slate-300">psn:玩家ID</span>、<span class="text-slate-300">xbl:玩家ID</span> 或 <span class="text-slate-300">pc:玩家ID</span>（不分大小寫）即可覆蓋預設平台。
+                    <span data-i18n="batch.prefix_hint_1">※ 選填前綴強制指定平台：輸入 </span><span class="text-slate-300">psn:ID</span>、<span class="text-slate-300">xbl:ID</span>、<span class="text-slate-300">pc:ID</span><span data-i18n="batch.prefix_hint_2">（不分大小寫）即可覆蓋預設平台。</span>
                 </p>
             </div>
             <div class="flex items-center space-x-2 flex-shrink-0">
                 <span class="px-3 py-1.5 rounded bg-[#FF6B00]/15 border border-[#FF6B00]/40 text-[#FF6B00] font-mono text-sm font-bold tabular-nums">
-                    目前已開 <span id="slot-counter">3</span> / <span id="slot-max">15</span> 格
+                    <span data-i18n="batch.slots_prefix">目前已開 </span><span id="slot-counter">3</span> / <span id="slot-max">15</span><span data-i18n="batch.slots_suffix"> 格</span>
                 </span>
             </div>
         </div>
@@ -72,9 +72,9 @@
             <div class="flex items-center justify-between text-sm font-mono tabular-nums">
                 <span id="progress-status" class="text-[#FF6B00] flex items-center space-x-2">
                     <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping"></span>
-                    <span>正在掃描特工名單...</span>
+                    <span data-i18n="batch.progress_init">正在掃描特工名單...</span>
                 </span>
-                <span id="progress-count" class="text-slate-300 font-bold">0 / 0 完成</span>
+                <span id="progress-count" class="text-slate-300 font-bold">0 / 0</span>
             </div>
             <div class="w-full bg-white/10 h-2.5 rounded-sm overflow-hidden">
                 <div id="progress-bar" class="bg-[#FF6B00] h-2.5 transition-all duration-300" style="width: 0%"></div>
@@ -88,10 +88,10 @@
             <label class="flex items-center space-x-2.5 text-slate-200 cursor-pointer select-none">
                 <input type="checkbox" id="filter-hsk-overflow" onchange="applyFilters()"
                     class="w-4 h-4 rounded bg-[#0C1016] border-white/20 text-[#FF6B00] focus:ring-0 cursor-pointer">
-                <span class="font-medium text-amber-300">只顯示 Headshot Kills &gt; Total Kills (爆頭倒掛)</span>
+                <span data-i18n="batch.filter_hsk" class="font-medium text-amber-300">只顯示 Headshot Kills &gt; Total Kills (爆頭倒掛)</span>
             </label>
             <span class="text-slate-600">|</span>
-            <span class="text-slate-400 font-mono tabular-nums">總筆數: <span id="table-total-count" class="text-white font-bold">0</span></span>
+            <span class="text-slate-400 font-mono tabular-nums"><span data-i18n="batch.total_count_label">總筆數:</span> <span id="table-total-count" class="text-white font-bold">0</span></span>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
@@ -108,7 +108,7 @@
             <button type="button" onclick="exportCSV()"
                 class="px-4 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 rounded text-sm font-bold transition flex items-center space-x-2 whitespace-nowrap">
                 <i class="fa-solid fa-file-csv text-base"></i>
-                <span>匯出 CSV</span>
+                <span data-i18n="batch.btn_export_csv">匯出 CSV</span>
             </button>
         </div>
     </div>
@@ -119,23 +119,23 @@
             <table id="batch-table" class="w-full text-sm sm:text-base text-left tabular-nums">
                 <thead class="bg-[#0C1016] text-slate-300 font-mono text-sm border-b border-white/10 select-none whitespace-nowrap">
                     <tr>
-                        <th class="px-3 py-3.5 text-center w-11" title="勾選 2 位特工進行 1v1 對照">對照</th>
-                        <th class="sticky left-0 z-10 bg-[#0C1016] px-4 py-3.5 cursor-pointer hover:text-white border-r border-white/10" onclick="sortTable(0)">Player <i class="fa-solid fa-sort ml-1"></i></th>
-                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(1)">Playtime <i class="fa-solid fa-sort ml-1"></i></th>
-                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(2)">NPC Kills <i class="fa-solid fa-sort ml-1"></i></th>
-                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(3)">PVP Kills <i class="fa-solid fa-sort ml-1"></i></th>
-                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(4)">HS/h <i class="fa-solid fa-sort ml-1"></i></th>
-                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(5)">Kills/h <i class="fa-solid fa-sort ml-1"></i></th>
-                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(6)">HSK / Total (%) <i class="fa-solid fa-sort ml-1"></i></th>
-                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(7)">HS Hit % <i class="fa-solid fa-sort ml-1"></i></th>
-                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(8)">DZ XP / PVP <i class="fa-solid fa-sort ml-1"></i></th>
-                        <th class="px-4 py-3.5">異常標籤</th>
-                        <th class="px-4 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(10)">Risk Score <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th data-i18n="batch.th_compare" data-i18n-title="batch.th_compare_title" class="px-3 py-3.5 text-center w-11" title="勾選 2 位特工進行 1v1 對照">對照</th>
+                        <th class="sticky left-0 z-10 bg-[#0C1016] px-4 py-3.5 cursor-pointer hover:text-white border-r border-white/10" onclick="sortTable(0)"><span data-i18n="batch.th_player">Player</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(1)"><span data-i18n="batch.th_playtime">Playtime</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(2)"><span data-i18n="batch.th_npc_kills">NPC Kills</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(3)"><span data-i18n="batch.th_pvp_kills">PVP Kills</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(4)"><span data-i18n="batch.th_hsh">HS/h</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(5)"><span data-i18n="batch.th_killsh">Kills/h</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(6)"><span data-i18n="batch.th_hsk_pct">HSK / Total (%)</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(7)"><span data-i18n="batch.th_hs_hit">HS Hit %</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(8)"><span data-i18n="batch.th_dz_ratio">DZ XP / PVP</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th data-i18n="batch.th_flags" class="px-4 py-3.5">異常標籤</th>
+                        <th class="px-4 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(10)"><span data-i18n="batch.th_score">Risk Score</span> <i class="fa-solid fa-sort ml-1"></i></th>
                     </tr>
                 </thead>
                 <tbody id="batch-tbody" class="divide-y divide-white/5 text-slate-200">
                     <tr id="empty-row">
-                        <td colspan="12" class="text-center py-12 text-slate-400 font-mono text-sm">
+                        <td colspan="12" data-i18n="batch.empty" class="text-center py-12 text-slate-400 font-mono text-sm">
                             尚無掃描數據，請在上方欄位輸入或貼上特工 ID 後點擊「開始批次掃描」
                         </td>
                     </tr>
@@ -152,8 +152,8 @@
             <div class="flex items-center space-x-2.5">
                 <img src="/static/shd-phoenix.png" alt="SHD" class="w-7 h-7 object-contain">
                 <div>
-                    <h3 class="text-xl font-black text-white tracking-wide">SHD-Audit｜1v1 特工戰績並排對照</h3>
-                    <p class="text-xs font-mono text-slate-400">{{ public_base_url or 'http://localhost:8000' }} · 專為 Discord 社群討論截圖優化</p>
+                    <h3 data-i18n="batch.cmp_title" class="text-xl font-black text-white tracking-wide">SHD-Audit｜1v1 特工戰績並排對照</h3>
+                    <p class="text-xs font-mono text-slate-400">{{ public_base_url or 'http://localhost:8000' }}<span data-i18n="batch.cmp_sub_suffix"> · 專為 Discord 社群討論截圖優化</span></p>
                 </div>
             </div>
             <button type="button" onclick="closeCompareModal()" class="w-9 h-9 rounded bg-[#0C1016] hover:bg-white/10 text-slate-300 hover:text-white border border-white/15 flex items-center justify-center">
@@ -186,7 +186,7 @@
         const label = document.getElementById('compare-1v1-label');
         if (!btn || !label) return;
         const n = selectedCompareKeys.size;
-        label.textContent = `⚖️ 1v1 並排對照 (${n}/2)`;
+        label.textContent = window.SHD_I18N ? window.SHD_I18N.t('batch.btn_compare', { n }) : `⚖️ 1v1 並排對照 (${n}/2)`;
         if (n === 2) {
             btn.disabled = false;
             btn.className = 'px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] rounded text-sm font-black transition flex items-center space-x-2 whitespace-nowrap cursor-pointer';
@@ -318,11 +318,13 @@
 
         const row = document.createElement('div');
         row.className = 'agent-slot-row flex items-center gap-1.5';
+        const phTxt = window.SHD_I18N ? window.SHD_I18N.t('batch.slot_placeholder') : '輸入 Ubisoft 特工 ID';
+        const rmTitle = window.SHD_I18N ? window.SHD_I18N.t('batch.slot_remove_title') : '移除此欄位';
         row.innerHTML = `
             <span class="slot-index w-7 text-center text-xs font-mono text-slate-400 tabular-nums flex-shrink-0">01</span>
-            <input type="text" placeholder="輸入 Ubisoft 特工 ID"
+            <input type="text" data-i18n-placeholder="batch.slot_placeholder" placeholder="${phTxt}"
                 class="agent-slot-input hud-input flex-grow h-[48px] px-3.5 text-base font-agent-id placeholder-slate-500 min-w-0">
-            <button type="button" title="移除此欄位"
+            <button type="button" data-i18n-title="batch.slot_remove_title" title="${rmTitle}"
                 class="slot-remove-btn w-10 h-[48px] flex-shrink-0 rounded border border-white/10 bg-[#0C1016] text-slate-400 hover:text-red-400 hover:border-red-500/50 transition flex items-center justify-center">
                 <i class="fa-solid fa-xmark text-sm"></i>
             </button>
@@ -456,7 +458,7 @@
         if (!btn || !label) return;
         const retryCount = batchResults.filter(r => !r.success && r.errorType === 'retryable').length;
         if (!isScanning && retryCount > 0) {
-            label.textContent = `重新掃描失敗目標（${retryCount} 筆）`;
+            label.textContent = window.SHD_I18N ? window.SHD_I18N.t('batch.btn_retry_failed', { n: retryCount }) : `重新掃描失敗目標（${retryCount} 筆）`;
             btn.classList.remove('hidden');
         } else {
             btn.classList.add('hidden');
@@ -465,13 +467,14 @@
 
     async function startBatchScan() {
         if (isScanning) return;
+        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
         const names = getSlotInputs().map(el => el.value.trim()).filter(Boolean);
         if (names.length === 0) {
-            showToast('請先輸入至少一個特工 ID', 'error');
+            showToast(isEn ? 'Please enter at least one Agent ID' : '請先輸入至少一個特工 ID', 'error');
             return;
         }
         if (names.length > MAX_SLOTS) {
-            showToast(`單次最多查詢 ${MAX_SLOTS} 個 ID（目前 ${names.length} 筆）`, 'error');
+            showToast(isEn ? `Max ${MAX_SLOTS} IDs per scan (entered ${names.length})` : `單次最多查詢 ${MAX_SLOTS} 個 ID（目前 ${names.length} 筆）`, 'error');
             return;
         }
 
@@ -484,7 +487,7 @@
 
         const startBtn = document.getElementById('btn-start-batch');
         startBtn.disabled = true;
-        startBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>掃描中...</span>';
+        startBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>${window.SHD_I18N ? window.SHD_I18N.t('batch.btn_scanning') : '掃描中...'}</span>`;
         document.getElementById('progress-container').classList.remove('hidden');
         document.getElementById('batch-tbody').innerHTML = '';
 
@@ -493,26 +496,26 @@
 
         for (let i = 0; i < total; i++) {
             const username = names[i];
-            document.getElementById('progress-status').innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping"></span><span>正在查詢 [${i + 1}/${total}]: <b class="font-agent-id">${escHtml(username)}</b>...</span>`;
+            document.getElementById('progress-status').innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping"></span><span>${isEn ? `Scanning [${i + 1}/${total}]:` : `正在查詢 [${i + 1}/${total}]:`} <b class="font-agent-id">${escHtml(username)}</b>...</span>`;
             const res = await querySingleAgent(username, lastPlatform);
             batchResults.push(res);
 
             completed++;
             const pct = Math.round((completed / total) * 100);
             document.getElementById('progress-bar').style.width = `${pct}%`;
-            document.getElementById('progress-count').textContent = `${completed} / ${total} 完成`;
+            document.getElementById('progress-count').textContent = window.SHD_I18N ? window.SHD_I18N.t('batch.progress_done_count', { done: completed, total }) : `${completed} / ${total} 完成`;
             renderTableRows();
         }
 
         isScanning = false;
         startBtn.disabled = false;
-        startBtn.innerHTML = '<i class="fa-solid fa-play text-sm"></i><span>開始批次掃描</span>';
+        startBtn.innerHTML = `<i class="fa-solid fa-play text-sm"></i><span data-i18n="batch.btn_start">${window.SHD_I18N ? window.SHD_I18N.t('batch.btn_start') : '開始批次掃描'}</span>`;
 
         const retryCount = batchResults.filter(r => !r.success && r.errorType === 'retryable').length;
         const okCount = batchResults.filter(r => r.success).length;
-        document.getElementById('progress-status').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">批次掃描完成（成功 ${okCount} 筆${retryCount > 0 ? `，可重試失敗 ${retryCount} 筆` : ''}）</span>`;
+        document.getElementById('progress-status').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">${isEn ? `Batch scan complete (${okCount} succeeded${retryCount > 0 ? `, ${retryCount} retryable` : ''})` : `批次掃描完成（成功 ${okCount} 筆${retryCount > 0 ? `，可重試失敗 ${retryCount} 筆` : ''}）`}</span>`;
         updateRetryButton();
-        showToast(`掃描完成：成功 ${okCount} / ${total} 筆`, retryCount > 0 ? 'info' : 'success');
+        showToast(isEn ? `Scan complete: ${okCount} / ${total} succeeded` : `掃描完成：成功 ${okCount} / ${total} 筆`, retryCount > 0 ? 'info' : 'success');
     }
 
     async function retryFailedTargets() {
@@ -561,6 +564,7 @@
     function renderTableRows() {
         const tbody = document.getElementById('batch-tbody');
         tbody.innerHTML = '';
+        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
 
         const onlyHskOverflow = document.getElementById('filter-hsk-overflow').checked;
         let displayedCount = 0;
@@ -569,9 +573,10 @@
             if (!item.success) {
                 if (onlyHskOverflow) return;
                 const isNotFound = item.errorType === 'not_found';
+                const errText = window.SHD_I18N ? window.SHD_I18N.localizeError(item.error) : item.error;
                 const badgeHtml = isNotFound
-                    ? '<span class="inline-block px-2.5 py-0.5 rounded text-xs font-bold bg-slate-800 text-slate-300 border border-slate-600 mr-2">查無此特工（不列入重掃）</span><span class="text-slate-400 text-sm">請檢查拼字與 I / l / 1、O / 0</span>'
-                    : `<span class="inline-block px-2.5 py-0.5 rounded text-xs font-bold bg-amber-950/70 text-amber-300 border border-amber-500/60 mr-2">掃描失敗（可重試）</span><span class="text-red-300/90 text-sm">${escHtml(item.error)}</span>`;
+                    ? `<span class="inline-block px-2.5 py-0.5 rounded text-xs font-bold bg-slate-800 text-slate-300 border border-slate-600 mr-2">${isEn ? 'Agent Not Found' : '查無此特工（不列入重掃）'}</span><span class="text-slate-400 text-sm">${isEn ? 'Check spelling (I / l / 1, O / 0)' : '請檢查拼字與 I / l / 1、O / 0'}</span>`
+                    : `<span class="inline-block px-2.5 py-0.5 rounded text-xs font-bold bg-amber-950/70 text-amber-300 border border-amber-500/60 mr-2">${isEn ? 'Scan Failed (Retryable)' : '掃描失敗（可重試）'}</span><span class="text-red-300/90 text-sm">${escHtml(errText)}</span>`;
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-white/[0.03] font-mono";
                 tr.innerHTML = `
@@ -612,13 +617,13 @@
                         ? 'bg-red-500/20 text-red-300 border border-red-500/50'
                         : (isBlue ? 'bg-blue-500/10 text-blue-300 border border-blue-500/30' : 'bg-amber-500/10 text-amber-300 border border-amber-500/30');
                     const label = isRed
-                        ? '高嫌疑警告'
-                        : (isBlue ? '毒性暗區' : (t.flag === 'HEADSHOT_RATE_SUSPECT' ? '爆頭嫌疑' : '數據倒掛'));
+                        ? (isEn ? 'High-Risk Redline' : '高嫌疑警告')
+                        : (isBlue ? (isEn ? 'Toxic DZ' : '毒性暗區') : (t.flag === 'HEADSHOT_RATE_SUSPECT' ? (isEn ? 'HS Suspect' : '爆頭嫌疑') : (isEn ? 'Counter Anomaly' : '數據倒掛')));
                     tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold mr-1 mb-0.5 ${cls}">${label}</span>`;
                 });
             }
             if (!tagsHtml) {
-                tagsHtml = '<span class="text-slate-500 text-xs font-mono">無異常</span>';
+                tagsHtml = `<span class="text-slate-500 text-xs font-mono">${isEn ? 'Clean' : '無異常'}</span>`;
             }
 
             let riskBadgeClass = 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30';
@@ -775,9 +780,18 @@
         showToast('CSV 檔案已成功下載！', 'success');
     }
 
+    function syncBatchLang() {
+        if (window.SHD_I18N) document.title = window.SHD_I18N.t('batch.title');
+        updateCompareButton();
+        updateRetryButton();
+        if (batchResults.length > 0) renderTableRows();
+    }
+    window.addEventListener('shd:langchange', syncBatchLang);
+
     // 頁面載入預設初始化 3 個獨立特工欄位
     document.addEventListener('DOMContentLoaded', () => {
         clearAllSlots();
+        syncBatchLang();
     });
 </script>
 {% endblock %}
