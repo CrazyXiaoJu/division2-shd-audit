@@ -743,6 +743,9 @@
 {% block scripts %}
 <script>
     const IS_CLOUD = {{ 'true' if is_cloud else 'false' }};
+    function _tr(key, vars) {
+        return window.SHD_I18N ? window.SHD_I18N.t(key, vars) : key;
+    }
     let currentReport = null;
     let progressTimer = null;
     let currentPct = 1;
