@@ -33,6 +33,7 @@ USER_AGENT = "SHD-Audit/1.0 (+https://shd-audit1.com)"
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DICT_PATH = BASE_DIR / "data" / "division2_zh_tw.json"
+META_PATH = BASE_DIR / "data" / "meta_loot.json"
 CACHE_FILE_PATH = BASE_DIR / "data" / "targeted_loot_cache.json"
 ICON_DIR = BASE_DIR / "web" / "static" / "icons" / "loot"
 
@@ -40,6 +41,7 @@ _fetch_lock = asyncio.Lock()
 _mem_cache: Optional[Dict[str, Any]] = None
 _mem_cache_ts: float = 0.0
 _dict_cache: Optional[Dict[str, Dict[str, str]]] = None
+_meta_cache: Optional[Dict[str, Dict[str, str]]] = None
 
 
 def _norm_key(text: str) -> str:
@@ -88,6 +90,63 @@ def translate_term(name_en: str, categories: List[str]) -> str:
         if nk_np in cat_map:
             return cat_map[nk_np]
     return clean
+
+
+def _load_meta_dict() -> Dict[str, Dict[str, str]]:
+    global _meta_cache
+    if _meta_cache is not None:
+        return _meta_cache
+    mapping: Dict[str, Dict[str, str]] = {}
+    try:
+        raw = json.loads(META_PATH.read_text(encoding="utf-8"))
+        for cat in ("gear_sets", "brand_sets"):
+            items = raw.get(cat)
+            if isinstance(items, dict):
+                for k, info in items.items():
+                    if not isinstance(info, dict):
+                        continue
+                    entry = {
+                        "tip_zh": str(info.get("tip_zh") or ""),
+                        "tip_en": str(info.get("tip_en") or ""),
+                    }
+                    nk = _norm_key(k)
+                    mapping[nk] = entry
+                    no_punct = re.sub(r"\s+", " ", re.sub(r"[:.,'\"()]+", "", nk)).strip()
+                    if no_punct:
+                        mapping.setdefault(no_punct, entry)
+    except Exception as exc:
+        logger.warning("Failed to load meta_loot.json: %s", exc)
+    _meta_cache = mapping
+    return mapping
+
+
+def lookup_meta_loot(name_en: str) -> Optional[Dict[str, str]]:
+    clean = str(name_en or "").strip()
+    if not clean:
+        return None
+    meta = _load_meta_dict()
+    nk = _norm_key(clean)
+    if nk in meta:
+        return meta[nk]
+    nk_np = re.sub(r"\s+", " ", re.sub(r"[:.,'\"()]+", "", nk)).strip()
+    return meta.get(nk_np)
+
+
+def _enrich_meta_flags(payload: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    if not isinstance(payload, dict):
+        return payload
+    for section in ("missions", "caches"):
+        for item in payload.get(section) or []:
+            info = lookup_meta_loot(item.get("loot_en", ""))
+            if info:
+                item["is_meta"] = True
+                item["meta_tip_zh"] = info["tip_zh"]
+                item["meta_tip_en"] = info["tip_en"]
+            else:
+                item["is_meta"] = False
+                item["meta_tip_zh"] = ""
+                item["meta_tip_en"] = ""
+    return payload
 
 
 def _slugify(text: str) -> str:
@@ -327,19 +386,19 @@ async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
 
     now = time.time()
     if not force and _mem_cache is not None and (now - _mem_cache_ts) < _effective_cache_ttl(now, _mem_cache):
-        return _mem_cache
+        return _enrich_meta_flags(_mem_cache)
 
     async with _fetch_lock:
         now = time.time()
         if not force and _mem_cache is not None and (now - _mem_cache_ts) < _effective_cache_ttl(now, _mem_cache):
-            return _mem_cache
+            return _enrich_meta_flags(_mem_cache)
 
         if not force and _mem_cache is None:
             disk = _load_disk_cache()
             if disk is not None:
                 fetched_ts = float(disk.get("fetched_epoch") or 0.0)
                 if fetched_ts and (now - fetched_ts) < _effective_cache_ttl(now, disk):
-                    _mem_cache = disk
+                    _mem_cache = _enrich_meta_flags(disk)
                     _mem_cache_ts = fetched_ts
                     return _mem_cache
 
@@ -384,15 +443,15 @@ async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
                     "missions": parsed["missions"],
                     "caches": parsed["caches"],
                 }
-                _mem_cache = payload
+                _mem_cache = _enrich_meta_flags(payload)
                 _mem_cache_ts = now
-                _save_disk_cache(payload)
-                return payload
+                _save_disk_cache(_mem_cache)
+                return _mem_cache
         except Exception as exc:
             logger.warning("ProtoTrack.gg fetch failed, falling back to cache: %s", exc)
             fallback = _mem_cache or _load_disk_cache()
             if fallback is not None:
-                fallback_copy = dict(fallback)
+                fallback_copy = _enrich_meta_flags(dict(fallback))
                 fallback_copy["stale"] = True
                 _mem_cache = fallback_copy
                 _mem_cache_ts = now - _effective_cache_ttl(now, fallback_copy) + 300  # 5 分鐘後再重試

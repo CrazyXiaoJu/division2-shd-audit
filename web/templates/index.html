@@ -125,6 +125,38 @@
     .metric-tip-wrap.is-open .metric-tip-pop {
         display: block;
     }
+
+    /* 熱門裝備／品牌（META）高亮樣式（SHD 亮橘金 / A.N.N.A. 高亮紅） */
+    .loot-meta-card {
+        border-color: rgba(255, 107, 0, 0.72) !important;
+        background: linear-gradient(135deg, rgba(255, 107, 0, 0.09), rgba(245, 158, 11, 0.04)) !important;
+        box-shadow: 0 0 14px rgba(255, 107, 0, 0.16);
+    }
+    .loot-meta-badge {
+        background: rgba(255, 107, 0, 0.22);
+        color: #FBBF24;
+        border: 1px solid rgba(251, 191, 36, 0.6);
+    }
+    .loot-meta-badge:hover {
+        background: rgba(255, 107, 0, 0.34);
+    }
+    html[data-network="anna"] .loot-meta-card {
+        border-color: rgba(239, 68, 68, 0.78) !important;
+        background: linear-gradient(135deg, rgba(217, 43, 43, 0.14), rgba(239, 68, 68, 0.05)) !important;
+        box-shadow: 0 0 14px rgba(217, 43, 43, 0.22);
+    }
+    html[data-network="anna"] .loot-meta-badge {
+        background: rgba(217, 43, 43, 0.25);
+        color: #FCA5A5;
+        border-color: rgba(239, 68, 68, 0.68);
+    }
+    html[data-network="anna"] .loot-meta-badge:hover {
+        background: rgba(217, 43, 43, 0.38);
+    }
+    html.light .loot-meta-badge {
+        color: #b45309;
+        border-color: rgba(217, 119, 6, 0.55);
+    }
     html.light .shd-ring-track {
         stroke: rgba(15, 23, 42, 0.12);
     }
@@ -2692,12 +2724,19 @@
             const ago = showLastSeen ? _formatLootDaysAgo(m.last_seen_days) : '';
             const facIcon = _renderLootIconHtml(m.faction_icon, fName, 'faction');
             const lootIcon = _renderLootIconHtml(m.loot_icon, lName, 'loot');
+            const metaTip = isEn ? (m.meta_tip_en || '') : (m.meta_tip_zh || '');
+            const metaBadge = m.is_meta
+                ? `<span class="metric-tip-wrap"><button type="button" onclick="toggleMetricTip(event, this)" class="loot-meta-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold cursor-pointer leading-none whitespace-nowrap">${_tr('loot.meta_badge')}</button>${metaTip ? `<span class="metric-tip-pop">${metaTip}</span>` : ''}</span>`
+                : '';
             return `
-                <div class="hud-inset px-3.5 py-2.5 flex items-center justify-between gap-2.5">
-                    <div class="min-w-0 space-y-1">
-                        <div class="flex items-center space-x-2 min-w-0">
-                            ${facIcon}
-                            <span class="text-sm min-[1440px]:text-[15px] font-bold text-slate-100 truncate leading-snug" title="${mName}">${mName}</span>
+                <div class="hud-inset ${m.is_meta ? 'loot-meta-card' : ''} px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                    <div class="min-w-0 space-y-1 flex-1">
+                        <div class="flex items-center justify-between gap-2 min-w-0">
+                            <div class="flex items-center space-x-2 min-w-0">
+                                ${facIcon}
+                                <span class="text-sm min-[1440px]:text-[15px] font-bold text-slate-100 truncate leading-snug" title="${mName}">${mName}</span>
+                            </div>
+                            ${metaBadge}
                         </div>
                         <div class="flex items-center space-x-2 min-w-0">
                             ${lootIcon}
@@ -2714,13 +2753,20 @@
             const lName = isEn ? c.loot_en : (c.loot_zh || c.loot_en);
             const lootIcon = _renderLootIconHtml(c.loot_icon, lName, 'loot');
             const ago = showLastSeen ? _formatLootDaysAgo(c.last_seen_days) : '';
+            const metaTip = isEn ? (c.meta_tip_en || '') : (c.meta_tip_zh || '');
+            const metaBadge = c.is_meta
+                ? `<span class="metric-tip-wrap"><button type="button" onclick="toggleMetricTip(event, this)" class="loot-meta-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold cursor-pointer leading-none whitespace-nowrap">${_tr('loot.meta_badge')}</button>${metaTip ? `<span class="metric-tip-pop">${metaTip}</span>` : ''}</span>`
+                : '';
             return `
-                <div class="hud-inset px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                <div class="hud-inset ${c.is_meta ? 'loot-meta-card' : ''} px-3.5 py-2.5 flex items-center justify-between gap-2.5">
                     <div class="flex items-center space-x-2.5 min-w-0">
                         ${lootIcon}
                         <div class="min-w-0 space-y-0.5">
                             ${kindLbl ? `<div class="text-xs font-mono text-slate-400 uppercase leading-tight">${kindLbl}</div>` : ''}
-                            <div class="text-sm min-[1440px]:text-[15px] font-bold text-slate-100 truncate leading-snug">${lName}</div>
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="text-sm min-[1440px]:text-[15px] font-bold text-slate-100 truncate leading-snug">${lName}</span>
+                                ${metaBadge}
+                            </div>
                         </div>
                     </div>
                     ${ago ? `<span class="text-xs font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${ago}</span>` : ''}
