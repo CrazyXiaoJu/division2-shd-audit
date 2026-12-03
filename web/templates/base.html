@@ -417,8 +417,42 @@
             animation: anna-bar-sweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
             box-shadow: 0 0 14px rgba(217, 43, 43, 0.65);
         }
+        /* 左側可展開更新日誌頁籤與抽屜面板 */
+        .changelog-tab {
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            background-color: rgba(13, 17, 23, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-left: none;
+            box-shadow: 4px 0 18px rgba(0, 0, 0, 0.45);
+        }
+        .changelog-tab:hover {
+            border-color: rgba(255, 107, 0, 0.65);
+        }
+        .changelog-drawer {
+            background-color: #0B0F15;
+            border-right: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 10px 0 36px rgba(0, 0, 0, 0.72);
+        }
+        html.light .changelog-tab {
+            background-color: rgba(255, 255, 255, 0.95);
+            border-color: rgba(15, 23, 42, 0.14);
+            color: #334155;
+        }
+        html.light .changelog-drawer {
+            background-color: #FFFFFF;
+            border-right-color: rgba(15, 23, 42, 0.12);
+            color: #0F172A;
+        }
+        html[data-network="anna"] .changelog-tab:hover {
+            border-color: rgba(217, 43, 43, 0.75);
+        }
+        html[data-network="anna"] .changelog-drawer {
+            background-color: #10131A;
+            border-right-color: rgba(217, 43, 43, 0.35);
+        }
     </style>
-    <script src="/static/i18n.js?v=20261203k"></script>
+    <script src="/static/i18n.js?v=20261203l"></script>
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased">
@@ -960,7 +994,84 @@
             updateNavAuthBadge();
             syncThemeToggleUI();
         });
+
+        function openChangelogDrawer() {
+            const drawer = document.getElementById('changelog-drawer');
+            const backdrop = document.getElementById('changelog-backdrop');
+            const btn = document.getElementById('changelog-tab-btn');
+            if (!drawer || !backdrop) return;
+            backdrop.classList.remove('opacity-0', 'pointer-events-none');
+            drawer.classList.remove('-translate-x-full');
+            drawer.setAttribute('aria-hidden', 'false');
+            if (btn) btn.setAttribute('aria-expanded', 'true');
+        }
+        function closeChangelogDrawer() {
+            const drawer = document.getElementById('changelog-drawer');
+            const backdrop = document.getElementById('changelog-backdrop');
+            const btn = document.getElementById('changelog-tab-btn');
+            if (!drawer || !backdrop) return;
+            backdrop.classList.add('opacity-0', 'pointer-events-none');
+            drawer.classList.add('-translate-x-full');
+            drawer.setAttribute('aria-hidden', 'true');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        }
+        document.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape') closeChangelogDrawer();
+        });
     </script>
+
+    <!-- 左側邊緣低調收合頁籤（不佔用主欄寬度、不遮擋主卡片） -->
+    <button type="button" id="changelog-tab-btn" onclick="openChangelogDrawer()" aria-expanded="false" aria-controls="changelog-drawer"
+        class="changelog-tab fixed left-0 top-1/2 -translate-y-1/2 z-40 py-3 px-1.5 rounded-r text-[11px] font-mono tracking-wider text-slate-300 hover:text-white transition flex items-center gap-1.5 cursor-pointer select-none">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#FF6B00] inline-block flex-shrink-0"></span>
+        <span data-i18n="changelog.tab">更新日誌</span>
+        <span class="text-[#FF6B00] font-bold">V1.0.0</span>
+    </button>
+
+    <!-- 更新日誌背景遮罩（點擊外部自動收合） -->
+    <div id="changelog-backdrop" onclick="closeChangelogDrawer()"
+        class="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px] opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+    <!-- 左側滑出式更新日誌抽屜面板 -->
+    <aside id="changelog-drawer" aria-hidden="true"
+        class="changelog-drawer fixed inset-y-0 left-0 z-50 w-80 max-w-[86vw] -translate-x-full transition-transform duration-200 ease-out flex flex-col">
+        <div class="flex items-center justify-between px-4 py-3.5 border-b border-white/10">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-[#FF6B00] inline-block"></span>
+                <h2 data-i18n="changelog.title" class="text-sm font-bold tracking-wide text-slate-100">系統更新日誌</h2>
+                <span class="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40">V1.0.0</span>
+            </div>
+            <button type="button" onclick="closeChangelogDrawer()" aria-label="Close"
+                class="w-7 h-7 rounded border border-white/10 hover:border-[#FF6B00]/50 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-4 text-xs leading-relaxed">
+            <!-- 臨時公告框 -->
+            <div class="rounded border border-[#FF6B00]/35 bg-[#FF6B00]/10 p-3 space-y-1">
+                <div class="flex items-center gap-1.5 font-mono font-bold text-[#FF6B00] text-[11px] uppercase tracking-wider">
+                    <i class="fa-solid fa-bullhorn text-[10px]"></i>
+                    <span data-i18n="changelog.notice_label">公告</span>
+                </div>
+                <p data-i18n="changelog.notice" class="text-slate-200">Bug 修復及更多優化將在 12/8 後推出，任何問題請循 Issue 回報或私訊開發者 Discord。</p>
+            </div>
+
+            <!-- V1.0.0 更新內容 -->
+            <div class="rounded border border-white/10 bg-white/[0.02] p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between border-b border-white/10 pb-2">
+                    <span class="font-mono font-bold text-sm text-[#FF6B00]">V1.0.0</span>
+                    <span class="font-mono text-[11px] text-slate-400">2026-12-03</span>
+                </div>
+                <ul class="space-y-1.5 text-slate-300 list-disc pl-4">
+                    <li data-i18n="changelog.v100_1">UI 優化及自定義稱號功能發布</li>
+                    <li data-i18n="changelog.v100_2">新增每日與每週掉落訊息</li>
+                    <li data-i18n="changelog.v100_3">增加英文介面支援</li>
+                    <li data-i18n="changelog.v100_4">分流通道擴充至 9 個</li>
+                </ul>
+            </div>
+        </div>
+    </aside>
     {% block scripts %}{% endblock %}
 </body>
 </html>
