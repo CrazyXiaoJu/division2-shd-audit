@@ -196,11 +196,15 @@
         }
     }
 
+    function _btr(key, vars) {
+        return window.SHD_I18N ? window.SHD_I18N.t(key, vars) : key;
+    }
+
     function toggleCompareSelect(key, checkboxEl) {
         if (checkboxEl.checked) {
             if (selectedCompareKeys.size >= 2) {
                 checkboxEl.checked = false;
-                showToast('1v1 並排對照最多只能勾選 2 位特工', 'info');
+                showToast(_btr('batch.toast_compare_max'), 'info');
                 return;
             }
             selectedCompareKeys.add(key);
@@ -217,7 +221,7 @@
     function openCompareModal() {
         const chosen = batchResults.filter(item => item.success && selectedCompareKeys.has(getCompareKey(item)));
         if (chosen.length !== 2) {
-            showToast('請先勾選剛好 2 位掃描成功的特工', 'info');
+            showToast(_btr('batch.toast_compare_need2'), 'info');
             return;
         }
         const [a, b] = chosen.map(x => x.data);
@@ -312,7 +316,7 @@
         const grid = document.getElementById('agent-slots-grid');
         const currentCount = grid.querySelectorAll('.agent-slot-row').length;
         if (currentCount >= MAX_SLOTS) {
-            showToast(`單次最多支援 ${MAX_SLOTS} 個特工欄位`, 'info');
+            showToast(_btr('batch.toast_max_slots', { max: MAX_SLOTS }), 'info');
             return null;
         }
 
@@ -364,9 +368,9 @@
             }
             refreshSlotNumbers();
             if (truncated) {
-                showToast(`已自動填入前 ${filled} 筆特工 ID（上限 ${MAX_SLOTS} 筆，其餘略過）`, 'info');
+                showToast(_btr('batch.toast_paste_truncated', { count: filled, max: MAX_SLOTS }), 'info');
             } else {
-                showToast(`已自動拆分填入 ${filled} 筆特工 ID`, 'success');
+                showToast(_btr('batch.toast_paste_ok', { count: filled }), 'success');
             }
         });
 
@@ -556,9 +560,12 @@
         isScanning = false;
         startBtn.disabled = false;
         const stillFailed = batchResults.filter(r => !r.success && r.errorType === 'retryable').length;
-        document.getElementById('progress-status').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">重試完成：已補回 ${recovered} / ${total} 筆${stillFailed > 0 ? `，仍有 ${stillFailed} 筆可重試` : ''}</span>`;
+        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+        document.getElementById('progress-status').innerHTML = isEn
+            ? `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">Retry complete: recovered ${recovered} / ${total}${stillFailed > 0 ? ` (${stillFailed} still retryable)` : ''}</span>`
+            : `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">重試完成：已補回 ${recovered} / ${total} 筆${stillFailed > 0 ? `，仍有 ${stillFailed} 筆可重試` : ''}</span>`;
         updateRetryButton();
-        showToast(`重試完成：成功補回 ${recovered} 筆`, stillFailed > 0 ? 'info' : 'success');
+        showToast(_btr('batch.toast_retry_done', { count: recovered }), stillFailed > 0 ? 'info' : 'success');
     }
 
     function renderTableRows() {
@@ -734,7 +741,7 @@
 
     function exportCSV() {
         if (batchResults.length === 0) {
-            showToast('目前尚無可匯出的數據', 'error');
+            showToast(_btr('batch.toast_csv_empty'), 'error');
             return;
         }
 
@@ -777,7 +784,7 @@
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        showToast('CSV 檔案已成功下載！', 'success');
+        showToast(_btr('batch.toast_csv_done'), 'success');
     }
 
     function syncBatchLang() {
