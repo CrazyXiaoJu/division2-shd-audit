@@ -2697,16 +2697,16 @@
 
     function _lootFallbackSvg(kind) {
         if (kind === 'faction') {
-            return '<svg class="w-6 h-6 text-slate-400 flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/></svg>';
+            return '<svg class="w-[26px] h-[26px] text-slate-400 flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/></svg>';
         }
-        return '<svg class="w-6 h-6 text-[#FF6B00] flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M9 6V4h6v2M12 10v4M10 12h4"/></svg>';
+        return '<svg class="w-[26px] h-[26px] text-[#FF6B00] flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M9 6V4h6v2M12 10v4M10 12h4"/></svg>';
     }
 
     function _renderLootIconHtml(src, alt, kind) {
         const fb = _lootFallbackSvg(kind);
         if (!src) return fb;
         const safeAlt = String(alt || '').replace(/"/g, '&quot;');
-        return `<span class="inline-flex items-center justify-center w-6 h-6 flex-shrink-0 align-middle"><img src="${src}" alt="${safeAlt}" width="24" height="24" class="w-6 h-6 object-contain block drop-shadow-[0_0_2px_rgba(255,255,255,0.28)]" loading="lazy" onerror="this.parentElement.innerHTML=this.dataset.fb" data-fb='${fb.replace(/'/g, "&#39;")}'></span>`;
+        return `<span class="inline-flex items-center justify-center w-[26px] h-[26px] flex-shrink-0 align-middle"><img src="${src}" alt="${safeAlt}" width="26" height="26" class="w-[26px] h-[26px] object-contain block drop-shadow-[0_0_2px_rgba(255,255,255,0.28)]" loading="lazy" onerror="this.parentElement.innerHTML=this.dataset.fb" data-fb='${fb.replace(/'/g, "&#39;")}'></span>`;
     }
 
     function _formatLootDaysAgo(days) {
@@ -2741,18 +2741,18 @@
                 ? `<span class="metric-tip-wrap"><button type="button" onclick="toggleMetricTip(event, this)" class="loot-meta-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold cursor-pointer leading-none whitespace-nowrap">${_tr('loot.meta_badge')}</button>${metaTip ? `<span class="metric-tip-pop">${metaTip}</span>` : ''}</span>`
                 : '';
             return `
-                <div class="hud-inset ${m.is_meta ? 'loot-meta-card' : ''} px-3.5 py-2.5 flex items-center justify-between gap-2.5">
-                    <div class="min-w-0 space-y-1 flex-1">
+                <div class="hud-inset ${m.is_meta ? 'loot-meta-card' : ''} px-4 py-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0 space-y-2.5 flex-1">
                         <div class="flex items-center justify-between gap-2 min-w-0">
-                            <div class="flex items-center space-x-2 min-w-0">
+                            <div class="flex items-center gap-3 min-w-0">
                                 ${facIcon}
-                                <span class="text-sm min-[1440px]:text-[15px] font-bold text-slate-100 truncate leading-snug" title="${mName}">${mName}</span>
+                                <span class="text-[15px] min-[1440px]:text-base font-bold text-slate-100 truncate leading-snug" title="${mName}">${mName}</span>
                             </div>
                             ${metaBadge}
                         </div>
-                        <div class="flex items-center space-x-2 min-w-0">
+                        <div class="flex items-center gap-3 min-w-0">
                             ${lootIcon}
-                            <span class="text-sm min-[1440px]:text-[15px] text-[#FF6B00] font-semibold truncate leading-snug" title="${lName}">${lName}</span>
+                            <span class="text-[15px] min-[1440px]:text-base text-[#FF6B00] font-semibold truncate leading-snug" title="${lName}">${lName}</span>
                         </div>
                     </div>
                     ${ago ? `<span class="text-xs font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${ago}</span>` : ''}
@@ -2770,13 +2770,13 @@
                 ? `<span class="metric-tip-wrap"><button type="button" onclick="toggleMetricTip(event, this)" class="loot-meta-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold cursor-pointer leading-none whitespace-nowrap">${_tr('loot.meta_badge')}</button>${metaTip ? `<span class="metric-tip-pop">${metaTip}</span>` : ''}</span>`
                 : '';
             return `
-                <div class="hud-inset ${c.is_meta ? 'loot-meta-card' : ''} px-3.5 py-2.5 flex items-center justify-between gap-2.5">
-                    <div class="flex items-center space-x-2.5 min-w-0">
+                <div class="hud-inset ${c.is_meta ? 'loot-meta-card' : ''} px-4 py-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
                         ${lootIcon}
-                        <div class="min-w-0 space-y-0.5">
+                        <div class="min-w-0 space-y-1">
                             ${kindLbl ? `<div class="text-xs font-mono text-slate-400 uppercase leading-tight">${kindLbl}</div>` : ''}
                             <div class="flex items-center gap-1.5 min-w-0">
-                                <span class="text-sm min-[1440px]:text-[15px] font-bold text-slate-100 truncate leading-snug">${lName}</span>
+                                <span class="text-[15px] min-[1440px]:text-base font-bold text-slate-100 truncate leading-snug">${lName}</span>
                                 ${metaBadge}
                             </div>
                         </div>
@@ -2814,15 +2814,15 @@
             ${headerHtml}
             ${mobileCountdownHtml}
             ${missions.length ? `
-                <div class="space-y-2">
+                <div class="space-y-2.5">
                     <div class="text-xs font-mono font-bold uppercase tracking-wider text-slate-400">${_tr('loot.weekly_missions')}</div>
-                    <div class="space-y-2">${missionRows}</div>
+                    <div class="space-y-2.5">${missionRows}</div>
                 </div>
             ` : ''}
             ${caches.length ? `
-                <div class="space-y-2">
+                <div class="space-y-2.5">
                     <div class="text-xs font-mono font-bold uppercase tracking-wider text-slate-400">${_tr('loot.caches')}</div>
-                    <div class="grid ${isCompactMobile ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} gap-2">${cacheRows}</div>
+                    <div class="grid ${isCompactMobile ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} gap-2.5">${cacheRows}</div>
                 </div>
             ` : ''}
             <div class="pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-xs font-mono text-slate-500">
