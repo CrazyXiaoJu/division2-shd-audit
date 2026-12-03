@@ -786,7 +786,7 @@
     async function forceRefreshAgent() {
         if (!currentReport || !currentReport.player) return;
         if (refreshCooldownRem > 0) {
-            showToast(`剛剛已更新，請於 ${refreshCooldownRem} 秒後再試`, 'info');
+            showToast(_tr('index.toast_cooldown', { sec: refreshCooldownRem }), 'info');
             return;
         }
         const p = currentReport.player;
@@ -795,7 +795,7 @@
         const label = document.getElementById('refresh-label');
         if (btn) btn.disabled = true;
         if (icon) icon.classList.add('fa-spin');
-        if (label) label.textContent = '更新中...';
+        if (label) label.textContent = _tr('index.btn_refreshing');
 
         try {
             const resp = await fetch('/api/audit', {
@@ -807,22 +807,24 @@
             if (resp.status === 429) {
                 const retry = parseInt(resp.headers.get('Retry-After') || '0', 10);
                 if (retry > 0) startRefreshCooldown(retry);
-                showToast(data.detail || '剛剛已更新，請稍後再試', 'info');
+                const msg = data.detail ? (window.SHD_I18N ? window.SHD_I18N.localizeError(data.detail) : data.detail) : _tr('index.toast_cooldown_short');
+                showToast(msg, 'info');
                 return;
             }
             if (!resp.ok) {
-                showToast(data.detail || '更新失敗，已保留目前顯示之戰績', 'error');
+                const msg = data.detail ? (window.SHD_I18N ? window.SHD_I18N.localizeError(data.detail) : data.detail) : _tr('index.toast_refresh_failed');
+                showToast(msg, 'error');
                 return;
             }
             currentReport = data;
             renderReport(data);
             if (data.is_stale_fallback) {
-                showToast('雲端憑證暫時維護中，已保留顯示歷史快取', 'info');
+                showToast(_tr('index.toast_stale'), 'info');
             } else {
-                showToast('已取得最新 Ubisoft 戰績數據！', 'success');
+                showToast(_tr('index.toast_refreshed'), 'success');
             }
         } catch (err) {
-            showToast('更新失敗: ' + err.message, 'error');
+            showToast(_tr('index.toast_refresh_error', { msg: err.message }), 'error');
         } finally {
             if (btn) btn.disabled = false;
             if (icon) icon.classList.remove('fa-spin');
@@ -1040,19 +1042,20 @@
             const resp = await fetch('/api/reset-circuit-breaker', { method: 'POST' });
             const data = await resp.json();
             if (resp.ok) {
-                showToast(data.message || '已解除熔斷', 'success');
+                const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+                showToast(isEn ? _tr('index.toast_cb_reset') : (data.message || _tr('index.toast_cb_reset')), 'success');
                 document.getElementById('error-alert').classList.add('hidden');
             }
         } catch (e) {
-            showToast('解除熔斷失敗: ' + e.message, 'error');
+            showToast(_tr('index.toast_cb_failed', { msg: e.message }), 'error');
         }
     }
 
     function copyRawJson() {
         if (!currentReport) return;
         navigator.clipboard.writeText(JSON.stringify(currentReport, null, 2))
-            .then(() => showToast('已複製完整 JSON', 'success'))
-            .catch(() => showToast('複製失敗', 'error'));
+            .then(() => showToast(_tr('index.toast_json_copied'), 'success'))
+            .catch(() => showToast(_tr('index.toast_copy_failed'), 'error'));
     }
 
     document.getElementById('audit-form').addEventListener('submit', async (e) => {
@@ -1835,14 +1838,14 @@
 
     async function generateReportImage() {
         if (!currentReport || !currentReport.player) {
-            showToast('請先查詢一位特工再生成戰報圖片', 'error');
+            showToast(_tr('index.toast_no_report_png'), 'error');
             return;
         }
         const btn = document.getElementById('btn-export-png');
         const origHtml = btn ? btn.innerHTML : '';
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[#FF6B00]"></i><span>生成中...</span>';
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-[#FF6B00]"></i><span>${_tr('index.btn_generating_png')}</span>`;
         }
         try {
             const p = currentReport.player;
@@ -2190,12 +2193,12 @@
             setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
 
             if (copied) {
-                showToast('已複製 2 倍高清戰報圖片至剪貼簿（可直接 Ctrl+V 貼上 Discord），並同步下載 PNG！', 'success');
+                showToast(_tr('index.toast_png_copied'), 'success');
             } else {
-                showToast('已自動下載 2 倍高清戰報 PNG 圖片（2560px，可直接上傳至 Discord）！', 'success');
+                showToast(_tr('index.toast_png_downloaded'), 'success');
             }
         } catch (err) {
-            showToast('生成戰報圖片失敗: ' + (err.message || err), 'error');
+            showToast(_tr('index.toast_png_failed', { msg: err.message || err }), 'error');
         } finally {
             if (btn) {
                 btn.disabled = false;
@@ -2274,18 +2277,26 @@
             md += `\n`;
         }
 
+        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
         const queryTs = currentReport.cache_updated_at || currentReport.query_time || new Date().toISOString();
         const dt = new Date(queryTs);
-        const tsStr = isNaN(dt.getTime()) ? new Date().toLocaleString('zh-TW', { hour12: false }) : dt.toLocaleString('zh-TW', { hour12: false });
+        const tsLocale = isEn ? 'en-US' : 'zh-TW';
+        const tsStr = isNaN(dt.getTime()) ? new Date().toLocaleString(tsLocale, { hour12: false }) : dt.toLocaleString(tsLocale, { hour12: false });
         const baseUrl = window.location.origin || {{ (public_base_url or 'http://localhost:8000') | tojson }};
-        const directUrl = `${baseUrl}/?username=${encodeURIComponent(p.username)}&platform=${encodeURIComponent(p.platform)}`;
-        md += `🕒 查詢時間：${tsStr}\n`;
-        md += `🔗 報告直達：${directUrl}\n`;
-        md += `※ 非官方第三方統計分析，與 Ubisoft / Massive 無關，數據僅供技術研究與社群參考。`;
+        const directUrl = `${baseUrl}/?username=${encodeURIComponent(p.username)}&platform=${encodeURIComponent(p.platform)}${isEn ? '&lang=en' : ''}`;
+        if (isEn) {
+            md += `🕒 Audited: ${tsStr}\n`;
+            md += `🔗 Direct Link: ${directUrl}\n`;
+            md += `※ Unofficial third-party stats audit; not affiliated with Ubisoft / Massive. For research & community reference only.`;
+        } else {
+            md += `🕒 查詢時間：${tsStr}\n`;
+            md += `🔗 報告直達：${directUrl}\n`;
+            md += `※ 非官方第三方統計分析，與 Ubisoft / Massive 無關，數據僅供技術研究與社群參考。`;
+        }
 
         navigator.clipboard.writeText(md)
-            .then(() => showToast('已成功複製繁體中文 Discord 報告！', 'success'))
-            .catch(() => showToast('複製至剪貼簿失敗，請手動複製', 'error'));
+            .then(() => showToast(_tr('index.toast_md_copied'), 'success'))
+            .catch(() => showToast(_tr('index.toast_copy_manual'), 'error'));
     }
 
     // 本機最近查詢紀錄（LocalStorage，最多 6 筆）
@@ -2321,7 +2332,7 @@
     function clearRecentSearches() {
         try { localStorage.removeItem(RECENT_SEARCHES_KEY); } catch (_) {}
         renderRecentSearches();
-        showToast('已清除本機最近查詢紀錄', 'info');
+        showToast(_tr('index.toast_recent_cleared'), 'info');
     }
 
     function renderRecentSearches() {

@@ -154,18 +154,22 @@
 
 {% block scripts %}
 <script>
+    function _wtr(key, vars) {
+        return window.SHD_I18N ? window.SHD_I18N.t(key, vars) : key;
+    }
+
     async function reloadWeights() {
         try {
             const resp = await fetch('/api/weights');
             const data = await resp.json();
             if (resp.ok) {
                 document.getElementById('yaml-editor').value = data.yaml;
-                showToast('已從檔案重新載入設定', 'info');
+                showToast(_wtr('weights.toast_reloaded'), 'info');
             } else {
-                showToast('重載失敗: ' + (data.detail || '未知錯誤'), 'error');
+                showToast(_wtr('weights.toast_reload_err', { msg: data.detail || _wtr('weights.unknown_error') }), 'error');
             }
         } catch (e) {
-            showToast('網路連線失敗: ' + e.message, 'error');
+            showToast(_wtr('weights.toast_net_err', { msg: e.message }), 'error');
         }
     }
 
@@ -174,7 +178,7 @@
         const btn = document.getElementById('btn-save');
         const originalText = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>套用中...</span>';
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>${_wtr('weights.btn_applying')}</span>`;
 
         try {
             const resp = await fetch('/api/weights', {
@@ -184,12 +188,13 @@
             });
             const data = await resp.json();
             if (resp.ok) {
-                showToast(data.message || '設定已儲存並熱重載！', 'success');
+                const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+                showToast(isEn ? _wtr('weights.toast_saved') : (data.message || _wtr('weights.toast_saved')), 'success');
             } else {
-                showToast('儲存失敗: ' + (data.detail || '語法錯誤'), 'error');
+                showToast(_wtr('weights.toast_save_err', { msg: data.detail || _wtr('weights.syntax_error') }), 'error');
             }
         } catch (e) {
-            showToast('儲存時發生錯誤: ' + e.message, 'error');
+            showToast(_wtr('weights.toast_save_exception', { msg: e.message }), 'error');
         } finally {
             btn.disabled = false;
             btn.innerHTML = originalText;

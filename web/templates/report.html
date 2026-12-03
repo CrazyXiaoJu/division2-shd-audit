@@ -133,11 +133,14 @@
     window.addEventListener('shd:langchange', syncReportLang);
     document.addEventListener('DOMContentLoaded', syncReportLang);
 
+    function _rtr(key, vars) {
+        return window.SHD_I18N ? window.SHD_I18N.t(key, vars) : key;
+    }
+
     function addEvidenceRow() {
-        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
         const container = document.getElementById('evidence-rows');
         if (container.querySelectorAll('.evidence-row').length >= 10) {
-            showToast(isEn ? 'Maximum 10 evidence URLs per report' : '單筆最多僅能附上 10 個佐證連結', 'error');
+            showToast(_rtr('report.toast_max_urls'), 'error');
             return;
         }
         const ph = window.SHD_I18N ? window.SHD_I18N.t('report.ph_url') : 'https://imgur.com/... 或 https://youtu.be/...';
@@ -164,14 +167,12 @@
             .filter(v => v.length > 0);
 
         if (urls.length === 0) {
-            showToast(isEn ? 'Please enter at least one valid external evidence URL' : '請至少填寫一個有效的外部佐證網址', 'error');
+            showToast(_rtr('report.toast_need_url'), 'error');
             return;
         }
 
         const hasDiscordImg = urls.some(u => u.includes('cdn.discordapp.com') || u.includes('media.discordapp.net'));
-        if (hasDiscordImg && !confirm(isEn
-            ? 'Discord CDN links expire within hours. We recommend Imgur / ImgBB. Submit anyway?'
-            : '偵測到 Discord 圖片連結（數小時後會自動失效），建議改傳 Imgur / ImgBB。確定仍要送出嗎？')) {
+        if (hasDiscordImg && !confirm(_rtr('report.confirm_discord_cdn'))) {
             return;
         }
 
@@ -201,7 +202,7 @@
                 : `案件編號 #${data.report_id}：${data.message}`;
             document.getElementById('report-form').reset();
             counterEl.textContent = '0 / 500';
-            showToast(isEn ? 'Report submitted to the admin review queue!' : '舉報已送出，已進入管理員待審佇列！', 'success');
+            showToast(_rtr('report.toast_submit_ok'), 'success');
         } catch (err) {
             const msg = window.SHD_I18N ? window.SHD_I18N.localizeError(err.message) : err.message;
             showToast(msg, 'error');
