@@ -476,7 +476,7 @@
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2.5">
-                        <span id="vr-title" class="text-lg font-black text-white tracking-wide">社群人工認證紀錄</span>
+                        <span id="vr-title" class="text-lg font-black text-white tracking-wide" data-i18n="index.vr_title">社群人工認證紀錄</span>
                         <span id="vr-type-badge" class="px-2.5 py-0.5 rounded text-sm font-bold bg-red-600 text-white"></span>
                     </div>
                 </div>
@@ -486,11 +486,11 @@
             <div id="vr-old-name-notice" class="hidden text-sm text-amber-300 font-agent-id"></div>
             <p id="vr-summary" class="text-base text-red-100 leading-relaxed"></p>
             <div class="flex flex-wrap items-center gap-2 text-sm">
-                <span id="vr-history-label" class="font-bold text-red-200/90">歷史名稱時間軸：</span>
+                <span id="vr-history-label" class="font-bold text-red-200/90" data-i18n="index.vr_history_label">歷史名稱時間軸：</span>
                 <div id="vr-history-timeline" class="flex flex-wrap gap-2 font-agent-id"></div>
             </div>
             <div id="vr-evidence-wrap" class="flex flex-wrap items-center gap-2 text-sm">
-                <span id="vr-evidence-label" class="font-bold text-red-200/90">外部佐證：</span>
+                <span id="vr-evidence-label" class="font-bold text-red-200/90" data-i18n="index.vr_evidence_label">外部佐證：</span>
                 <div id="vr-evidence-links" class="flex flex-wrap gap-2 font-mono"></div>
             </div>
         </div>
@@ -1425,7 +1425,7 @@
 
         if (hasValidDelta && deltaWrap) {
             const deltaHours = Number(delta.delta_playtime_hours || 0);
-            document.getElementById('delta-range-label').textContent = `紀錄區間：${delta.from_date} → ${delta.to_date}（共 ${delta.snapshot_count} 筆快照）`;
+            document.getElementById('delta-range-label').textContent = _tr('index.delta_range', { from: delta.from_date, to: delta.to_date, count: delta.snapshot_count });
             document.getElementById('delta-playtime-val').textContent = `+${deltaHours.toFixed(1)}h`;
             const dHsEl = document.getElementById('delta-hs-ph-val');
             const dHsVal = Number(delta.delta_headshots_per_hour || 0);
@@ -1444,19 +1444,19 @@
         // 5. 第三層：詳細戰績抽屜內容
         const hsPh = p.headshots_per_hour || 0;
         document.getElementById('rate-hs-ph').textContent = `${hsPh.toFixed(1)} /h`;
-        document.getElementById('rate-hsk-ph').textContent = `爆頭擊殺: ${(p.headshot_kills_per_hour || 0).toFixed(1)} /h`;
+        document.getElementById('rate-hsk-ph').textContent = _tr('index.rate_hsk_ph', { val: (p.headshot_kills_per_hour || 0).toFixed(1) });
         const hsBadge = document.getElementById('badge-hs-ph');
-        if (hsPh >= 1000) { hsBadge.textContent = '紅線'; hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-red-600 text-white font-bold'; }
-        else if (hsPh >= 700) { hsBadge.textContent = '嫌疑'; hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-amber-500/20 text-amber-300 border border-amber-500/40'; }
-        else if (hsPh > 500) { hsBadge.textContent = '偏高'; hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-white/10 text-slate-200'; }
-        else { hsBadge.textContent = '正常'; hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-emerald-500/15 text-emerald-300'; }
+        if (hsPh >= 1000) { hsBadge.textContent = _tr('index.hs_status_redline'); hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-red-600 text-white font-bold'; }
+        else if (hsPh >= 700) { hsBadge.textContent = _tr('index.hs_status_suspicious'); hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-amber-500/20 text-amber-300 border border-amber-500/40'; }
+        else if (hsPh > 500) { hsBadge.textContent = _tr('index.hs_status_high'); hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-white/10 text-slate-200'; }
+        else { hsBadge.textContent = _tr('index.hs_status_normal'); hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-emerald-500/15 text-emerald-300'; }
 
         document.getElementById('rate-kills-ph').textContent = `${(p.kills_per_hour || 0).toFixed(1)} /h`;
-        document.getElementById('rate-daily-kills').textContent = `今日擊殺: ${fmtNum(p.daily_kills)}`;
+        document.getElementById('rate-daily-kills').textContent = _tr('index.rate_daily_kills', { val: fmtNum(p.daily_kills) });
         document.getElementById('rate-hits-ph').textContent = `${(p.hits_per_hour || 0).toFixed(1)} /h`;
-        document.getElementById('rate-crit-rate').textContent = `暴擊率: ${(p.critical_hit_rate || 0).toFixed(1)}%`;
+        document.getElementById('rate-crit-rate').textContent = _tr('index.rate_crit_rate', { val: (p.critical_hit_rate || 0).toFixed(1) });
         document.getElementById('rate-xp-ph').textContent = `${fmtNum(Math.round(p.xp_per_hour || 0))} /h`;
-        document.getElementById('rate-loot-ph').textContent = `每小時拾取: ${(p.items_looted_per_hour || 0).toFixed(1)} /h`;
+        document.getElementById('rate-loot-ph').textContent = _tr('index.rate_loot_ph', { val: (p.items_looted_per_hour || 0).toFixed(1) });
 
         const cols = buildAgentDetailColumns(p);
         renderKvList('isac-col-account', cols.account);
@@ -1550,10 +1550,10 @@
         if (!vr) { card.classList.add('hidden'); return; }
         const isClean = vr.record_type === 'verified_clean';
         const typeLabels = {
-            confirmed_cheater: '確認作弊者',
-            cheater_companion: '確認外掛同夥',
-            watchlist: '社群觀察名單',
-            verified_clean: '人工確認清白'
+            confirmed_cheater: _tr('index.vr_type_cheater'),
+            cheater_companion: _tr('index.vr_type_companion'),
+            watchlist: _tr('index.vr_type_watchlist'),
+            verified_clean: _tr('index.vr_type_clean')
         };
 
         const avatarBox = document.getElementById('vr-avatar-box');
@@ -1568,14 +1568,15 @@
         const wlMeta = document.getElementById('vr-whitelist-meta');
 
         const dateSlash = formatVerifiedDateSlash(vr.verified_date) || (vr.updated_at ? formatVerifiedDateSlash(vr.updated_at.slice(0, 10)) : '');
-        const verifierLabel = vr.verifier_name || '管理員';
+        const verifierLabel = vr.verifier_name || _tr('index.vr_default_verifier');
+        const lang = (window.SHD_I18N && window.SHD_I18N.getLang() === 'en') ? 'en-US' : 'zh-TW';
 
         if (isClean) {
             card.className = 'p-6 rounded border border-emerald-500 bg-emerald-950/40 space-y-3';
             avatarBox.className = 'relative w-12 h-12 rounded overflow-hidden bg-emerald-950 border border-emerald-500/70 flex-shrink-0 flex items-center justify-center';
             avatarFb.className = 'flex items-center justify-center w-full h-full text-emerald-400';
             avatarIcon.className = 'fa-solid fa-circle-check text-xl';
-            titleEl.textContent = '[社群人工複核白名單]';
+            titleEl.textContent = _tr('index.vr_title_clean');
             badgeEl.className = 'px-2.5 py-0.5 rounded text-sm font-bold bg-emerald-600 text-white';
             updatedEl.className = 'text-sm font-mono text-emerald-200/80 tabular-nums';
             summaryEl.className = 'text-base text-emerald-100 leading-relaxed';
@@ -1589,13 +1590,13 @@
             const checkIcon = document.createElement('i');
             checkIcon.className = 'fa-solid fa-circle-check text-emerald-400';
             const txt = document.createElement('span');
-            txt.textContent = `審核簽署：${verifierLabel} · 已於 ${dateSlash} 完成驗證`;
+            txt.textContent = _tr('index.vr_signed_by', { verifier: verifierLabel, date: dateSlash });
             mainSpan.appendChild(checkIcon);
             mainSpan.appendChild(txt);
             wlMeta.appendChild(mainSpan);
             const noteSpan = document.createElement('span');
             noteSpan.className = 'text-xs sm:text-sm font-normal text-emerald-200/85';
-            noteSpan.textContent = '（此帳號已經人工複核確認清白，下方仍保留客觀原始數據供查閱）';
+            noteSpan.textContent = _tr('index.vr_clean_note');
             wlMeta.appendChild(noteSpan);
             wlMeta.classList.remove('hidden');
         } else {
@@ -1603,7 +1604,7 @@
             avatarBox.className = 'relative w-12 h-12 rounded overflow-hidden bg-red-950 border border-red-500/70 flex-shrink-0 flex items-center justify-center';
             avatarFb.className = 'flex items-center justify-center w-full h-full text-red-400';
             avatarIcon.className = 'fa-solid fa-shield-virus text-lg';
-            titleEl.textContent = '社群人工認證紀錄';
+            titleEl.textContent = _tr('index.vr_title');
             badgeEl.className = 'px-2.5 py-0.5 rounded text-sm font-bold bg-red-600 text-white';
             updatedEl.className = 'text-sm font-mono text-red-200/80 tabular-nums';
             summaryEl.className = 'text-base text-red-100 leading-relaxed';
@@ -1615,14 +1616,14 @@
             const sigIcon = document.createElement('i');
             sigIcon.className = 'fa-solid fa-signature text-red-400';
             const sigTxt = document.createElement('span');
-            sigTxt.textContent = `審核簽署：${verifierLabel} · 已於 ${dateSlash} 完成驗證`;
+            sigTxt.textContent = _tr('index.vr_signed_by', { verifier: verifierLabel, date: dateSlash });
             wlMeta.appendChild(sigIcon);
             wlMeta.appendChild(sigTxt);
             wlMeta.classList.remove('hidden');
         }
 
         badgeEl.textContent = typeLabels[vr.record_type] || vr.record_type;
-        updatedEl.textContent = vr.updated_at ? `更新: ${new Date(vr.updated_at).toLocaleString('zh-TW', {hour12:false})}` : '';
+        updatedEl.textContent = vr.updated_at ? _tr('index.vr_updated_at', { time: new Date(vr.updated_at).toLocaleString(lang, {hour12:false}) }) : '';
         if (vr.summary) {
             summaryEl.textContent = vr.summary;
             summaryEl.classList.remove('hidden');
@@ -1630,7 +1631,7 @@
             summaryEl.textContent = '';
             summaryEl.classList.add('hidden');
         } else {
-            summaryEl.textContent = '（無公開備註）';
+            summaryEl.textContent = _tr('index.vr_no_summary');
             summaryEl.classList.remove('hidden');
         }
 
@@ -1646,7 +1647,7 @@
 
         const oldNotice = document.getElementById('vr-old-name-notice');
         if (matchedViaOldName) {
-            oldNotice.textContent = `※ 您搜尋的舊名稱「${matchedViaOldName}」已透過歷史名稱追蹤比對至現用名稱「${vr.current_username}」。`;
+            oldNotice.textContent = _tr('index.vr_old_name_notice', { old: matchedViaOldName, current: vr.current_username });
             oldNotice.classList.remove('hidden');
         } else oldNotice.classList.add('hidden');
 
@@ -1660,7 +1661,7 @@
                 : 'px-2.5 py-1 rounded bg-[#0C1016] text-slate-200 border border-white/15';
             const first = (item.first_seen || '').slice(0, 10);
             const last = (item.last_seen || '').slice(0, 10);
-            span.textContent = `${item.username}${isCurrent ? ' (現用)' : ''} [${first}${last && last !== first ? ' ~ ' + last : ''}]`;
+            span.textContent = `${item.username}${isCurrent ? _tr('index.vr_current_tag') : ''} [${first}${last && last !== first ? ' ~ ' + last : ''}]`;
             timeline.appendChild(span);
         });
 
@@ -1673,7 +1674,7 @@
                 const a = document.createElement('a');
                 a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer';
                 a.className = 'px-3 py-1 rounded bg-[#0C1016] hover:bg-white/10 text-sky-300 border border-sky-500/40 transition';
-                a.textContent = `佐證 #${idx + 1}`;
+                a.textContent = _tr('index.vr_evidence_item', { n: idx + 1 });
                 evLinks.appendChild(a);
             });
         } else evWrap.classList.add('hidden');
