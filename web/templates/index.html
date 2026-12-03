@@ -157,6 +157,13 @@
         color: #b45309;
         border-color: rgba(217, 119, 6, 0.55);
     }
+
+    /* 手機／窄螢幕 (< 1440px)：進入查詢載入或已顯示結果時隱藏每日掉落摺疊條 */
+    @media (max-width: 1439px) {
+        #main-audit-column.has-audit-activity #targeted-loot-mobile {
+            display: none !important;
+        }
+    }
     html.light .shd-ring-track {
         stroke: rgba(15, 23, 42, 0.12);
     }
@@ -411,7 +418,7 @@
 
 {% block content %}
 <div class="min-[1440px]:flex min-[1440px]:items-start min-[1440px]:gap-6">
-<div class="flex-1 min-w-0 max-w-[1280px] mx-auto min-[1440px]:mx-0 space-y-6">
+<div id="main-audit-column" class="flex-1 min-w-0 max-w-[1280px] mx-auto min-[1440px]:mx-0 space-y-6">
     <!-- 搜尋列面板 -->
     <div class="hud-panel p-6 sm:p-7">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1212,6 +1219,9 @@
         const platform = document.getElementById('platform').value;
         if (!username) return;
 
+        const mainCol = document.getElementById('main-audit-column');
+        if (mainCol) mainCol.classList.add('has-audit-activity');
+
         document.getElementById('error-alert').classList.add('hidden');
         document.getElementById('report-container').classList.add('hidden');
         startLoadingProgress(username);
@@ -1323,6 +1333,8 @@
     }
 
     function renderReport(report) {
+        const mainCol = document.getElementById('main-audit-column');
+        if (mainCol) mainCol.classList.add('has-audit-activity');
         const p = report.player;
         const sc = report.scoring || { total_score: 0, risk_level: 'CLEAN', filter_tags: [], tracks: [], rate_alerts: [] };
 
