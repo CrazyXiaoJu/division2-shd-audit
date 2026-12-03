@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ og.title if og else 'SHD-Audit｜全境封鎖 2 戰績稽核系統' }}{% endblock %}
-{% block main_max_w %}max-w-[1280px] min-[1440px]:max-w-[1620px]{% endblock %}
+{% block main_max_w %}max-w-[1280px] min-[1440px]:max-w-[1680px]{% endblock %}
 
 {% block head %}
 <style>
@@ -827,7 +827,7 @@
 </div>
 
 <!-- 寬螢幕 (>= 1440px)：右側欄今日戰鬥升級目標掉落（位置固定、無資料自動隱藏） -->
-<aside id="targeted-loot-desktop" class="hidden w-[310px] flex-shrink-0 sticky top-[88px]"></aside>
+<aside id="targeted-loot-desktop" class="hidden w-[356px] flex-shrink-0 sticky top-[88px]"></aside>
 </div>
 
 <!-- 18 項特工流派稱號與觸發條件雙語彈窗（點擊任一稱號或「18 項稱號說明」開啟） -->
@@ -2653,16 +2653,16 @@
 
     function _lootFallbackSvg(kind) {
         if (kind === 'faction') {
-            return '<svg class="w-5 h-5 text-slate-400 flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/></svg>';
+            return '<svg class="w-6 h-6 text-slate-400 flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/></svg>';
         }
-        return '<svg class="w-5 h-5 text-[#FF6B00] flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M9 6V4h6v2M12 10v4M10 12h4"/></svg>';
+        return '<svg class="w-6 h-6 text-[#FF6B00] flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M9 6V4h6v2M12 10v4M10 12h4"/></svg>';
     }
 
     function _renderLootIconHtml(src, alt, kind) {
         const fb = _lootFallbackSvg(kind);
         if (!src) return fb;
         const safeAlt = String(alt || '').replace(/"/g, '&quot;');
-        return `<span class="inline-flex items-center justify-center w-5 h-5 flex-shrink-0 align-middle"><img src="${src}" alt="${safeAlt}" width="20" height="20" class="w-5 h-5 object-contain block drop-shadow-[0_0_2px_rgba(255,255,255,0.25)]" loading="lazy" onerror="this.parentElement.innerHTML=this.dataset.fb" data-fb='${fb.replace(/'/g, "&#39;")}'></span>`;
+        return `<span class="inline-flex items-center justify-center w-6 h-6 flex-shrink-0 align-middle"><img src="${src}" alt="${safeAlt}" width="24" height="24" class="w-6 h-6 object-contain block drop-shadow-[0_0_2px_rgba(255,255,255,0.28)]" loading="lazy" onerror="this.parentElement.innerHTML=this.dataset.fb" data-fb='${fb.replace(/'/g, "&#39;")}'></span>`;
     }
 
     function _formatLootDaysAgo(days) {
@@ -2677,28 +2677,38 @@
         const missions = Array.isArray(data.missions) ? data.missions : [];
         const caches = Array.isArray(data.caches) ? data.caches : [];
 
+        // 若來源頁目前所有項目皆回傳相同的「1 天前」（尚未累積個別歷史差異），隱藏右側天數避免誤導
+        const allDays = [...missions, ...caches]
+            .map(x => x.last_seen_days)
+            .filter(d => d !== null && d !== undefined && !Number.isNaN(Number(d)))
+            .map(Number);
+        const uniqueDays = new Set(allDays);
+        const showLastSeen = allDays.length > 0 && !(uniqueDays.size <= 1 && uniqueDays.has(1));
+
         const missionRows = missions.map(m => {
             const mName = isEn ? m.mission_en : (m.mission_zh || m.mission_en);
             const fName = isEn ? m.faction_en : (m.faction_zh || m.faction_en);
             const lName = isEn ? m.loot_en : (m.loot_zh || m.loot_en);
-            const ago = _formatLootDaysAgo(m.last_seen_days);
+            const ago = showLastSeen ? _formatLootDaysAgo(m.last_seen_days) : '';
             const facIcon = _renderLootIconHtml(m.faction_icon, fName, 'faction');
             const lootIcon = _renderLootIconHtml(m.loot_icon, lName, 'loot');
-            const priBadge = m.is_priority ? '<span class="px-1 py-0.2 rounded text-[10px] font-mono font-black bg-[#FF6B00]/20 text-[#FF6B00] border border-[#FF6B00]/50">!</span>' : '';
+            const priBadge = m.is_priority
+                ? `<span class="metric-tip-wrap"><button type="button" onclick="toggleMetricTip(event, this)" class="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[#FF6B00]/20 hover:bg-[#FF6B00]/30 text-[#FF6B00] border border-[#FF6B00]/55 cursor-pointer leading-none">${_tr('loot.priority_badge')}</button><span class="metric-tip-pop">${_tr('loot.priority_tip')}</span></span>`
+                : '';
             return `
-                <div class="hud-inset px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                    <div class="min-w-0 space-y-0.5">
-                        <div class="flex items-center space-x-1.5 min-w-0">
+                <div class="hud-inset px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                    <div class="min-w-0 space-y-1">
+                        <div class="flex items-center space-x-2 min-w-0">
                             ${facIcon}
-                            <span class="font-bold text-slate-200 truncate" title="${mName}">${mName}</span>
+                            <span class="text-sm min-[1440px]:text-[15px] font-bold text-slate-100 truncate leading-snug" title="${mName}">${mName}</span>
                         </div>
-                        <div class="flex items-center space-x-1.5 min-w-0 pl-0.5">
+                        <div class="flex items-center space-x-2 min-w-0">
                             ${lootIcon}
-                            <span class="text-[#FF6B00] font-semibold truncate" title="${lName}">${lName}</span>
+                            <span class="text-sm min-[1440px]:text-[15px] text-[#FF6B00] font-semibold truncate leading-snug" title="${lName}">${lName}</span>
                             ${priBadge}
                         </div>
                     </div>
-                    ${ago ? `<span class="text-[11px] font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${ago}</span>` : ''}
+                    ${ago ? `<span class="text-xs font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${ago}</span>` : ''}
                 </div>
             `;
         }).join('');
@@ -2707,17 +2717,17 @@
             const kindLbl = c.cache_kind === 'gear' ? _tr('loot.gear_cache') : (c.cache_kind === 'weapon' ? _tr('loot.weapon_cache') : '');
             const lName = isEn ? c.loot_en : (c.loot_zh || c.loot_en);
             const lootIcon = _renderLootIconHtml(c.loot_icon, lName, 'loot');
-            const ago = _formatLootDaysAgo(c.last_seen_days);
+            const ago = showLastSeen ? _formatLootDaysAgo(c.last_seen_days) : '';
             return `
-                <div class="hud-inset px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                    <div class="flex items-center space-x-2 min-w-0">
+                <div class="hud-inset px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                    <div class="flex items-center space-x-2.5 min-w-0">
                         ${lootIcon}
-                        <div class="min-w-0">
-                            ${kindLbl ? `<div class="text-[10px] font-mono text-slate-400 uppercase">${kindLbl}</div>` : ''}
-                            <div class="font-bold text-slate-100 truncate">${lName}</div>
+                        <div class="min-w-0 space-y-0.5">
+                            ${kindLbl ? `<div class="text-xs font-mono text-slate-400 uppercase leading-tight">${kindLbl}</div>` : ''}
+                            <div class="text-sm min-[1440px]:text-[15px] font-bold text-slate-100 truncate leading-snug">${lName}</div>
                         </div>
                     </div>
-                    ${ago ? `<span class="text-[11px] font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${ago}</span>` : ''}
+                    ${ago ? `<span class="text-xs font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${ago}</span>` : ''}
                 </div>
             `;
         }).join('');
@@ -2733,35 +2743,35 @@
         }
 
         const headerHtml = isCompactMobile ? '' : `
-            <div class="border-b border-white/10 pb-2.5 space-y-1">
+            <div class="border-b border-white/10 pb-3 space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center space-x-2 min-w-0">
-                        <i class="fa-solid fa-crosshairs text-[#FF6B00] text-sm flex-shrink-0"></i>
-                        <h2 class="text-sm font-black text-white tracking-wide truncate">${_tr('loot.title')}</h2>
+                        <i class="fa-solid fa-crosshairs text-[#FF6B00] text-base flex-shrink-0"></i>
+                        <h2 class="text-base min-[1440px]:text-[17px] font-black text-white tracking-wide truncate">${_tr('loot.title')}</h2>
                     </div>
-                    ${data.date ? `<span class="text-[11px] font-mono text-slate-400 tabular-nums flex-shrink-0">${data.date}</span>` : ''}
+                    ${data.date ? `<span class="text-xs min-[1440px]:text-[13px] font-mono text-slate-400 tabular-nums flex-shrink-0">${data.date}</span>` : ''}
                 </div>
-                <div class="loot-reset-countdown text-[11px] font-mono text-slate-400 tabular-nums"></div>
+                <div class="loot-reset-countdown text-xs min-[1440px]:text-[13px] font-mono text-slate-400 tabular-nums"></div>
             </div>
         `;
-        const mobileCountdownHtml = isCompactMobile ? '<div class="loot-reset-countdown text-xs font-mono text-slate-400 tabular-nums"></div>' : '';
+        const mobileCountdownHtml = isCompactMobile ? '<div class="loot-reset-countdown text-xs sm:text-[13px] font-mono text-slate-400 tabular-nums"></div>' : '';
 
         return `
             ${headerHtml}
             ${mobileCountdownHtml}
             ${missions.length ? `
-                <div class="space-y-1.5">
-                    <div class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">${_tr('loot.weekly_missions')}</div>
-                    <div class="space-y-1.5">${missionRows}</div>
+                <div class="space-y-2">
+                    <div class="text-xs font-mono font-bold uppercase tracking-wider text-slate-400">${_tr('loot.weekly_missions')}</div>
+                    <div class="space-y-2">${missionRows}</div>
                 </div>
             ` : ''}
             ${caches.length ? `
-                <div class="space-y-1.5">
-                    <div class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">${_tr('loot.caches')}</div>
-                    <div class="grid ${isCompactMobile ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} gap-1.5">${cacheRows}</div>
+                <div class="space-y-2">
+                    <div class="text-xs font-mono font-bold uppercase tracking-wider text-slate-400">${_tr('loot.caches')}</div>
+                    <div class="grid ${isCompactMobile ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} gap-2">${cacheRows}</div>
                 </div>
             ` : ''}
-            <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
+            <div class="pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-xs font-mono text-slate-500">
                 <span>${_tr('loot.source')}<a href="${data.source_url || 'https://prototrack.gg/target-loot/target-loot.php'}" target="_blank" rel="noopener noreferrer" class="text-slate-300 hover:text-[#FF6B00] underline">ProtoTrack.gg</a></span>
                 ${updatedDisplay ? `<span class="tabular-nums">${_tr('loot.updated')}${updatedDisplay}</span>` : ''}
             </div>
@@ -2796,12 +2806,12 @@
         const mobBody = document.getElementById('targeted-loot-mobile-body');
         const mobDate = document.getElementById('loot-mobile-date');
         if (!_targetedLootData || !_targetedLootData.available) {
-            if (desk) desk.className = 'hidden w-[310px] flex-shrink-0 sticky top-[88px]';
+            if (desk) desk.className = 'hidden w-[356px] flex-shrink-0 sticky top-[88px]';
             if (mob) mob.classList.add('hidden');
             return;
         }
         if (desk) {
-            desk.className = 'hidden min-[1440px]:block w-[310px] flex-shrink-0 sticky top-[88px] hud-panel p-4 space-y-3.5';
+            desk.className = 'hidden min-[1440px]:block w-[356px] flex-shrink-0 sticky top-[88px] hud-panel p-5 space-y-4';
             desk.innerHTML = _buildTargetedLootInnerHtml(_targetedLootData, false);
         }
         if (mob && mobBody) {
