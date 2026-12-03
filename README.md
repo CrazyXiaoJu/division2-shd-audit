@@ -9,8 +9,9 @@
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-shd--audit1.com-FF6B00)](https://shd-audit1.com/)
 [![English UI](https://img.shields.io/badge/UI-繁體中文%20%7C%20English-0EA5E9)](https://shd-audit1.com/?lang=en)
 
-> **English Quick Overview** — **SHD-Audit** is a lightweight, self-hostable FastAPI + SQLite (WAL) web app for querying public *The Division 2* stats across **PC (Ubisoft), PlayStation (PSN), and Xbox (XBL)** with auto-detection, transparent 4-track YAML scoring ([`config/weights.yaml`](config/weights.yaml)), anti-false-positive filters (Toxic DZ PvE & Skill/Oxidizer builds), 18 agent playstyle titles, population PR benchmarks, 2x HD PNG report card export, A.N.N.A. Rogue Terminal theme, and a dedicated Discord Bot API ([`docs/BOT_API.md`](docs/BOT_API.md)). Runs out-of-the-box with a single Ubisoft credential on any PC or 1GB RAM Linux VPS.
-> - **Live Demo (English)**: [https://shd-audit1.com/?lang=en](https://shd-audit1.com/?lang=en) · **Quick Start**: [Jump to Quick Start](#快速啟動quick-start) · **Bot API**: [`docs/BOT_API.md`](docs/BOT_API.md)
+> **English Overview** — **SHD-Audit** is a lightweight, self-hostable **Python + FastAPI + SQLite (WAL)** web app for querying public *The Division 2* agent stats across **PC (Ubisoft), PlayStation (PSN), and Xbox (XBL)** with platform auto-detection, transparent 4-track YAML scoring ([`config/weights.yaml`](config/weights.yaml)), anti-false-positive filters (Toxic DZ PvE & Skill/Oxidizer builds), 18 playstyle titles, population PR benchmarks, **bilingual `繁體中文 / English` UI (with `?lang=en` shareable links & bilingual 2x HD PNG report card export)**, A.N.N.A. Rogue Terminal theme, and a dedicated Discord Bot API ([`docs/BOT_API.md`](docs/BOT_API.md)).
+> - **Live Demo (English)**: [https://shd-audit1.com/?lang=en](https://shd-audit1.com/?lang=en) · **Bot API**: [`docs/BOT_API.md`](docs/BOT_API.md)
+> - **Self-Host Quick Start**: Requires **Python 3.11+** and a single Ubisoft credential (or `MOCK_MODE=true` for offline demo) — `pip install -r requirements.txt && cp .env.example .env && uvicorn web.app:app --host 127.0.0.1 --port 8000` (runs smoothly on any PC or 1GB RAM Linux VPS).
 
 ---
 
@@ -23,11 +24,17 @@
 
 ## 介面預覽
 
-### 單人查詢、四項判斷標準與母體 PR 排行（深色模式）
+### 單人查詢、四項判斷標準與母體 PR 排行（深色模式 / 繁體中文）
 ![SHD-Audit 首頁與戰績報告](docs/screenshots/home-dark.png)
 
-### 一鍵匯出 2 倍高清 PNG 戰報圖片（2560px）
+### English UI Mode — Single Audit & Population PR Benchmarks (`?lang=en`)
+![SHD-Audit English UI](docs/screenshots/home-en.png)
+
+### 一鍵匯出 2 倍高清 PNG 戰報圖片（2560px，支援繁中／English 雙語匯出）
 ![2 倍高清 PNG 戰報圖](docs/screenshots/report-card.png)
+
+### English 2x HD PNG Report Card Export
+![English 2x HD PNG Report Card](docs/screenshots/report-card-en.png)
 
 ### A.N.N.A. 叛變終端主題與匿名服務健康狀態面板
 ![A.N.N.A. 叛變終端主題](docs/screenshots/anna-mode.png)
@@ -44,7 +51,8 @@
 - **歷史快照區間趨勢**：每日節流紀錄特工快照（`player_snapshots`），累積多筆紀錄後自動呈現近期區間增量趨勢。
 
 ### 視覺呈現、戰報匯出與互動體驗
-- **2 倍高清 PNG 戰報圖片**：純前端 Canvas 一鍵生成 2x 高解析度戰報圖（含基礎戰績、四項依據與流派稱號），另提供 Discord Markdown 摘要複製與動態 Open Graph 社群預覽卡。
+- **繁體中文 / English 雙語切換**：導覽列提供 `繁中 | EN` 分段切換器，支援透過 `?lang=en` 網址直接分享英文版介面，全站四個公開分頁與互動抽屜／彈窗／Toast 提示皆完整雙語化。
+- **2 倍高清 PNG 戰報圖片（雙語同步）**：純前端 Canvas 一鍵生成 2x 高解析度戰報圖（含基礎戰績、四項依據與流派稱號），依當前介面語言自動產出繁體中文或英文戰報圖，另提供雙語 Discord Markdown 摘要複製與動態 Open Graph 社群預覽卡。
 - **雙款戰術讀取動畫與三種視覺主題**：支援深色／淺色模式切換、SHD 圓環／ISAC 長條雙款隨機戰術讀取動畫，以及 **A.N.N.A. 叛變終端主題**（冷炭黑＋戰術朱紅，正常評級維持翠綠防誤判，且 PNG 戰報可同步套用）與 **獵人 EMP 干擾彩蛋特效**。
 - **匿名化服務通道狀態指示器**：導覽列即時顯示服務可用狀態，滑鼠懸停或手機點擊可展開檢視各通道健康狀態；公開 `/health` 僅輸出匿名編號與健康布林值，不暴露任何 IP、地區或內部代號。
 
