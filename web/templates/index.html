@@ -2733,17 +2733,22 @@
         }
 
         const headerHtml = isCompactMobile ? '' : `
-            <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-                <div class="flex items-center space-x-2 min-w-0">
-                    <i class="fa-solid fa-crosshairs text-[#FF6B00] text-sm flex-shrink-0"></i>
-                    <h2 class="text-sm font-black text-white tracking-wide truncate">${_tr('loot.title')}</h2>
+            <div class="border-b border-white/10 pb-2.5 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center space-x-2 min-w-0">
+                        <i class="fa-solid fa-crosshairs text-[#FF6B00] text-sm flex-shrink-0"></i>
+                        <h2 class="text-sm font-black text-white tracking-wide truncate">${_tr('loot.title')}</h2>
+                    </div>
+                    ${data.date ? `<span class="text-[11px] font-mono text-slate-400 tabular-nums flex-shrink-0">${data.date}</span>` : ''}
                 </div>
-                ${data.date ? `<span class="text-[11px] font-mono text-slate-400 tabular-nums flex-shrink-0">${data.date}</span>` : ''}
+                <div class="loot-reset-countdown text-[11px] font-mono text-slate-400 tabular-nums"></div>
             </div>
         `;
+        const mobileCountdownHtml = isCompactMobile ? '<div class="loot-reset-countdown text-xs font-mono text-slate-400 tabular-nums"></div>' : '';
 
         return `
             ${headerHtml}
+            ${mobileCountdownHtml}
             ${missions.length ? `
                 <div class="space-y-1.5">
                     <div class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">${_tr('loot.weekly_missions')}</div>
@@ -2761,6 +2766,28 @@
                 ${updatedDisplay ? `<span class="tabular-nums">${_tr('loot.updated')}${updatedDisplay}</span>` : ''}
             </div>
         `;
+    }
+
+    let _lootCountdownTimer = null;
+
+    function _formatResetCountdown() {
+        const now = new Date();
+        const target = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 8, 0, 0));
+        if (now.getTime() >= target.getTime()) {
+            target.setUTCDate(target.getUTCDate() + 1);
+        }
+        const totalSec = Math.max(0, Math.floor((target.getTime() - now.getTime()) / 1000));
+        const hh = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+        const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+        const ss = String(totalSec % 60).padStart(2, '0');
+        return _tr('loot.reset_countdown', { hhmmss: `${hh}:${mm}:${ss}` });
+    }
+
+    function _updateLootResetCountdowns() {
+        const text = _formatResetCountdown();
+        document.querySelectorAll('.loot-reset-countdown').forEach(el => {
+            el.textContent = text;
+        });
     }
 
     function renderTargetedLootWidgets() {
@@ -2781,6 +2808,10 @@
             if (mobDate) mobDate.textContent = _targetedLootData.date || '';
             mobBody.innerHTML = _buildTargetedLootInnerHtml(_targetedLootData, true);
             mob.classList.remove('hidden');
+        }
+        _updateLootResetCountdowns();
+        if (!_lootCountdownTimer) {
+            _lootCountdownTimer = setInterval(_updateLootResetCountdowns, 1000);
         }
     }
 

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import html as html_lib
 import json
 import logging
@@ -14,7 +15,7 @@ import os
 import re
 import time
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urljoin
@@ -25,7 +26,9 @@ logger = logging.getLogger("shd_audit.targeted_loot")
 
 PROTOTRACK_URL = "https://prototrack.gg/target-loot/target-loot.php"
 PROTOTRACK_BASE = "https://prototrack.gg"
-CACHE_TTL_SECONDS = 2 * 3600  # 2 小時
+CACHE_TTL_SECONDS = 2 * 3600  # 平時快取 2 小時
+CACHE_WINDOW_TTL_SECONDS = 15 * 60  # 每日 16:00–17:30 (UTC+8) 未偵測到新掉落前縮短為 15 分鐘
+TW_TZ = timezone(timedelta(hours=8))
 USER_AGENT = "SHD-Audit/1.0 (+https://shd-audit1.com)"
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -288,27 +291,61 @@ def _save_disk_cache(payload: Dict[str, Any]) -> None:
         logger.warning("Failed to write targeted loot cache: %s", exc)
 
 
+def _compute_content_hash(parsed: Dict[str, Any]) -> str:
+    sig = {
+        "date": parsed.get("date") or "",
+        "missions": [(m.get("mission_en"), m.get("loot_en")) for m in (parsed.get("missions") or [])],
+        "caches": [(c.get("cache_kind"), c.get("loot_en")) for c in (parsed.get("caches") or [])],
+    }
+    return hashlib.sha256(json.dumps(sig, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+def _effective_cache_ttl(now_ts: float, cached_payload: Optional[Dict[str, Any]]) -> float:
+    """
+    對齊台灣時間 16:00（08:00 UTC）每日刷新窗口：
+    - 平時維持 2 小時快取
+    - 每日 16:00–17:30 (UTC+8) 期間若尚未偵測到當日新掉落，縮短檢查間隔為 15 分鐘；
+      一旦偵測到日期或內容已切換為當日新掉落，立即恢復 2 小時長快取。
+    """
+    tw_now = datetime.fromtimestamp(now_ts, tz=TW_TZ)
+    in_refresh_window = (tw_now.hour == 16) or (tw_now.hour == 17 and tw_now.minute <= 30)
+    if not in_refresh_window:
+        return float(CACHE_TTL_SECONDS)
+
+    if cached_payload:
+        changed_epoch = float(cached_payload.get("content_changed_epoch") or 0.0)
+        reset_dt_tw = tw_now.replace(hour=16, minute=0, second=0, microsecond=0)
+        if changed_epoch >= reset_dt_tw.timestamp():
+            return float(CACHE_TTL_SECONDS)
+
+    return float(CACHE_WINDOW_TTL_SECONDS)
+
+
 async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
-    """取得今日戰鬥升級目標掉落（2 小時快取 + 異常自動沿用舊快取）。"""
+    """取得今日戰鬥升級目標掉落（平時 2 小時快取，每日 16:00–17:30 UTC+8 縮短為 15 分鐘，異常沿用舊快取）。"""
     global _mem_cache, _mem_cache_ts
 
     now = time.time()
-    if not force and _mem_cache is not None and (now - _mem_cache_ts) < CACHE_TTL_SECONDS:
+    if not force and _mem_cache is not None and (now - _mem_cache_ts) < _effective_cache_ttl(now, _mem_cache):
         return _mem_cache
 
     async with _fetch_lock:
         now = time.time()
-        if not force and _mem_cache is not None and (now - _mem_cache_ts) < CACHE_TTL_SECONDS:
+        if not force and _mem_cache is not None and (now - _mem_cache_ts) < _effective_cache_ttl(now, _mem_cache):
             return _mem_cache
 
         if not force and _mem_cache is None:
             disk = _load_disk_cache()
             if disk is not None:
                 fetched_ts = float(disk.get("fetched_epoch") or 0.0)
-                if fetched_ts and (now - fetched_ts) < CACHE_TTL_SECONDS:
+                if fetched_ts and (now - fetched_ts) < _effective_cache_ttl(now, disk):
                     _mem_cache = disk
                     _mem_cache_ts = fetched_ts
                     return _mem_cache
+
+        prev_cache = _mem_cache or _load_disk_cache()
+        prev_hash = prev_cache.get("content_hash") if isinstance(prev_cache, dict) else None
+        prev_changed_epoch = float(prev_cache.get("content_changed_epoch") or 0.0) if isinstance(prev_cache, dict) else 0.0
 
         headers = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
         try:
@@ -319,6 +356,9 @@ async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
                 parsed = parse_prototrack_html(resp.text)
                 if not parsed:
                     raise RuntimeError("Parsed empty targeted loot")
+
+                new_hash = _compute_content_hash(parsed)
+                changed_epoch = now if (not prev_hash or new_hash != prev_hash or not prev_changed_epoch) else prev_changed_epoch
 
                 for m in parsed["missions"]:
                     m["faction_icon"] = await _ensure_local_icon(
@@ -338,6 +378,8 @@ async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
                     "date": parsed["date"],
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                     "fetched_epoch": now,
+                    "content_hash": new_hash,
+                    "content_changed_epoch": changed_epoch,
                     "stale": False,
                     "missions": parsed["missions"],
                     "caches": parsed["caches"],
@@ -353,6 +395,6 @@ async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
                 fallback_copy = dict(fallback)
                 fallback_copy["stale"] = True
                 _mem_cache = fallback_copy
-                _mem_cache_ts = now - CACHE_TTL_SECONDS + 300  # 5 分鐘後再重試
+                _mem_cache_ts = now - _effective_cache_ttl(now, fallback_copy) + 300  # 5 分鐘後再重試
                 return fallback_copy
             return None
