@@ -1077,7 +1077,7 @@
         const grid = document.getElementById('pr-metrics-grid');
         const badge = document.getElementById('pr-sample-badge');
         if (!grid || !badge) return;
-        const _tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
+
         const _isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
         if (!pop || !pop.metrics) {
             badge.textContent = _isEn ? 'No Clean Samples Yet' : '尚無正常特工樣本';
@@ -1442,7 +1442,7 @@
 
         // 快取狀態
         const cacheEl = document.getElementById('agent-cache');
-        const _tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
+
         const _isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
         if (report.is_cached) {
             const staleTag = (p.raw_data && p.raw_data._stale_fallback) ? ` · ${_tr('index.status_stale')}` : '';
