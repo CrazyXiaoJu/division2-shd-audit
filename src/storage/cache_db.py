@@ -674,6 +674,85 @@ class CacheDB:
             "spike_warning": spike_warning,
         }
 
+    async def compute_previous_delta(
+        self,
+        profile_id: str,
+        current_player: Optional[PlayerStats] = None,
+    ) -> Optional[dict]:
+        """
+        計算「與前一次有效歷史快照相比」的輕量增量（專供網頁版 /api/audit 顯示，不觸發額外 API 請求）。
+        """
+        if not profile_id:
+            return None
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT playtime_hours, total_playtime_hours, npc_kills,
+                       COALESCE(NULLIF(captured_at, ''), recorded_at) AS ts
+                FROM player_snapshots
+                WHERE profile_id = ?
+                ORDER BY ts DESC
+                LIMIT 10
+                """,
+                (profile_id.strip(),),
+            ) as cursor:
+                rows = await cursor.fetchall()
+
+        if not rows:
+            return None
+
+        parsed = []
+        for r in rows:
+            pt = float(r[0] or r[1] or 0.0)
+            kills = int(r[2] or 0)
+            try:
+                dt = datetime.fromisoformat(r[3])
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+            except Exception:
+                continue
+            parsed.append({"pt": pt, "kills": kills, "dt": dt})
+
+        if not parsed:
+            return None
+
+        if current_player is not None:
+            curr_pt = float(current_player.total_playtime_hours or 0.0)
+            curr_kills = int(current_player.npc_kills or 0)
+            curr_dt = datetime.now(timezone.utc)
+        else:
+            curr_pt = parsed[0]["pt"]
+            curr_kills = parsed[0]["kills"]
+            curr_dt = parsed[0]["dt"]
+
+        prev = None
+        for cand in parsed:
+            if cand["dt"] >= curr_dt:
+                continue
+            d_pt = round(curr_pt - cand["pt"], 1)
+            d_kills = curr_kills - cand["kills"]
+            if d_pt >= 0.0 and d_kills >= 0 and (d_pt >= 0.1 or d_kills > 0):
+                prev = cand
+                break
+
+        if prev is None:
+            return None
+
+        delta_pt = round(max(0.0, curr_pt - prev["pt"]), 1)
+        delta_kills = max(0, int(curr_kills - prev["kills"]))
+        if delta_pt < 0.1 and delta_kills <= 0:
+            return None
+
+        days_ago = max(0, int(round((curr_dt - prev["dt"]).total_seconds() / 86400.0)))
+        tw_tz = timezone(timedelta(hours=8))
+        return {
+            "days_ago": days_ago,
+            "delta_playtime_hours": delta_pt,
+            "delta_npc_kills": delta_kills,
+            "from_date": prev["dt"].astimezone(tw_tz).strftime("%Y/%m/%d"),
+        }
+
     # ==========================================
     # 3. 曾用名歷史追蹤
     # ==========================================

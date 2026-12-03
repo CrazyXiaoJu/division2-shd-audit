@@ -43,6 +43,87 @@
     .shd-ring-reticle {
         stroke: rgba(255, 107, 0, 0.45);
     }
+
+    /* 關鍵指標微型 ? 說明氣泡（桌面 hover + 手機點擊展開） */
+    .metric-tip-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        vertical-align: middle;
+    }
+    .metric-tip-btn {
+        width: 17px;
+        height: 17px;
+        border-radius: 9999px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(12, 16, 22, 0.85);
+        color: #94a3b8;
+        font-size: 10px;
+        font-weight: 800;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .metric-tip-btn:hover,
+    .metric-tip-wrap.is-open .metric-tip-btn {
+        color: #FF6B00;
+        border-color: #FF6B00;
+    }
+    html[data-network="anna"] .metric-tip-btn:hover,
+    html[data-network="anna"] .metric-tip-wrap.is-open .metric-tip-btn {
+        color: #EF4444;
+        border-color: #EF4444;
+    }
+    .metric-tip-pop {
+        display: none;
+        position: absolute;
+        bottom: calc(100% + 8px);
+        right: -8px;
+        width: 260px;
+        max-width: calc(100vw - 40px);
+        padding: 10px 12px;
+        border-radius: 6px;
+        background: #0D1117;
+        border: 1px solid rgba(255, 107, 0, 0.45);
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+        color: #e2e8f0;
+        font-family: 'Noto Sans TC', system-ui, sans-serif;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.55;
+        text-align: left;
+        white-space: normal;
+        z-index: 60;
+    }
+    .metric-tip-wrap.tip-left .metric-tip-pop {
+        right: auto;
+        left: -8px;
+    }
+    html[data-network="anna"] .metric-tip-pop {
+        border-color: rgba(217, 43, 43, 0.55);
+    }
+    html.light .metric-tip-btn {
+        background: #f1f5f9;
+        border-color: #cbd5e1;
+        color: #475569;
+    }
+    html.light .metric-tip-pop {
+        background: #ffffff;
+        color: #1e293b;
+        border-color: rgba(234, 88, 12, 0.45);
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+    }
+    @media (hover: hover) {
+        .metric-tip-wrap:hover .metric-tip-pop {
+            display: block;
+        }
+    }
+    .metric-tip-wrap.is-open .metric-tip-pop {
+        display: block;
+    }
     html.light .shd-ring-track {
         stroke: rgba(15, 23, 42, 0.12);
     }
@@ -545,6 +626,11 @@
                                 <i class="fa-solid fa-image text-[#FF6B00]"></i>
                                 <span data-i18n="index.btn_export_png">生成戰報圖片</span>
                             </button>
+                            <button type="button" id="btn-copy-link" onclick="copyResultLink()"
+                                class="px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 rounded text-sm font-bold transition flex items-center space-x-2">
+                                <i class="fa-solid fa-link text-[#FF6B00]"></i>
+                                <span data-i18n="index.btn_copy_link">複製結果連結</span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -560,8 +646,15 @@
                             <span id="risk-score-value" class="text-4xl font-black text-white font-mono">0.0</span>
                             <span class="text-base font-mono text-slate-500">/ 100</span>
                         </div>
-                        <span id="quick-playtime-shd" class="text-sm font-mono text-slate-300 tabular-nums"></span>
+                        <div class="flex items-center space-x-1.5">
+                            <span id="quick-playtime-shd" class="text-sm font-mono text-slate-300 tabular-nums"></span>
+                            <span class="metric-tip-wrap">
+                                <button type="button" class="metric-tip-btn" aria-label="Playtime info" onclick="toggleMetricTip(event, this)">?</button>
+                                <span class="metric-tip-pop" data-i18n="index.tip_playtime">直連 Ubisoft 官方遊戲內 API，僅計算特工實際在線遊玩時數，不含主選單、角色畫面或主機掛機時間；因此通常會低於 PS5／Xbox 系統或 Ubisoft Connect 顯示的總啟動時數。</span>
+                            </span>
+                        </div>
                     </div>
+                    <div id="quick-delta-line" class="hidden text-xs font-mono text-slate-400 text-right tabular-nums"></div>
                     <div class="w-full h-2.5 bg-white/10 rounded-sm overflow-hidden">
                         <div id="risk-progress-bar" class="h-full transition-all duration-300" style="width: 0%; background-color: #10b981;"></div>
                     </div>
@@ -1085,7 +1178,8 @@
             await finishLoadingTo100();
             currentReport = data;
             if (data && data.player && data.player.username) {
-                saveRecentSearch(data.player.username, data.player.platform || platform);
+                saveRecentSearch(data.player.username, data.player.platform || platform, data.scoring && data.scoring.risk_level);
+                updateResultUrl(data.player.username, data.player.platform || platform);
             }
             renderReport(data);
         } catch (err) {
@@ -1118,12 +1212,59 @@
         }
     });
 
+    function buildTipBadgeHtml(i18nKey, alignLeft) {
+        const cls = alignLeft ? 'metric-tip-wrap tip-left' : 'metric-tip-wrap';
+        return `<span class="${cls}"><button type="button" class="metric-tip-btn" aria-label="Info" onclick="toggleMetricTip(event, this)">?</button><span class="metric-tip-pop">${_tr(i18nKey)}</span></span>`;
+    }
+
+    function toggleMetricTip(e, btn) {
+        e.stopPropagation();
+        const wrap = btn.closest('.metric-tip-wrap');
+        if (!wrap) return;
+        const wasOpen = wrap.classList.contains('is-open');
+        document.querySelectorAll('.metric-tip-wrap.is-open').forEach(el => el.classList.remove('is-open'));
+        if (!wasOpen) wrap.classList.add('is-open');
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.metric-tip-wrap')) {
+            document.querySelectorAll('.metric-tip-wrap.is-open').forEach(el => el.classList.remove('is-open'));
+        }
+    });
+
+    function updateResultUrl(username, platform) {
+        try {
+            const url = new URL(window.location.origin + '/');
+            url.searchParams.set('u', username);
+            if (platform) url.searchParams.set('p', platform);
+            if (window.SHD_I18N && window.SHD_I18N.isEn()) url.searchParams.set('lang', 'en');
+            window.history.replaceState({}, '', url.toString());
+        } catch (_) {}
+    }
+
+    function copyResultLink() {
+        let targetUrl = window.location.href;
+        if (currentReport && currentReport.player && currentReport.player.username) {
+            const url = new URL(window.location.origin + '/');
+            url.searchParams.set('u', currentReport.player.username);
+            url.searchParams.set('p', currentReport.player.platform || 'uplay');
+            if (window.SHD_I18N && window.SHD_I18N.isEn()) url.searchParams.set('lang', 'en');
+            targetUrl = url.toString();
+        }
+        navigator.clipboard.writeText(targetUrl)
+            .then(() => showToast(_tr('index.toast_link_copied'), 'success'))
+            .catch(() => showToast(_tr('index.toast_copy_manual'), 'error'));
+    }
+
     function renderKvList(elId, rows) {
         const el = document.getElementById(elId);
         if (!el) return;
-        el.innerHTML = rows.map(([k, v]) => `
+        el.innerHTML = rows.map(([k, v, tipKey]) => `
             <div class="flex items-center justify-between gap-3 py-1.5 border-b border-white/5 last:border-0">
-                <dt class="text-slate-400 truncate">${k}</dt>
+                <dt class="text-slate-400 flex items-center gap-1.5 min-w-0">
+                    <span class="truncate">${k}</span>
+                    ${tipKey ? buildTipBadgeHtml(tipKey, true) : ''}
+                </dt>
                 <dd class="text-slate-100 font-semibold text-right whitespace-nowrap">${v}</dd>
             </div>
         `).join('');
@@ -1258,6 +1399,24 @@
         }
         document.getElementById('btn-report-agent').href = `/report?u=${encodeURIComponent(p.username)}&p=${encodeURIComponent(p.platform)}`;
         document.getElementById('quick-playtime-shd').textContent = `${p.total_playtime_hours.toFixed(1)}h · Lv.${fmtNum(p.shd_level)}`;
+        const quickDeltaEl = document.getElementById('quick-delta-line');
+        if (quickDeltaEl) {
+            const dObj = report.delta || null;
+            const dPt = dObj ? Number(dObj.delta_playtime_hours || 0) : 0;
+            const dKills = dObj ? Number(dObj.delta_npc_kills || 0) : 0;
+            if (dObj && (dPt >= 0.1 || dKills > 0)) {
+                const parts = [];
+                if (dPt >= 0.1) parts.push(`+${dPt.toFixed(1)}h`);
+                if (dKills > 0) parts.push(_tr('index.delta_kills_unit', { val: fmtNum(dKills) }));
+                const days = Number(dObj.days_ago || 0);
+                const key = days <= 0 ? 'index.delta_vs_prev' : (days === 1 ? 'index.delta_vs_day_one' : 'index.delta_vs_days');
+                quickDeltaEl.textContent = _tr(key, { days, parts: parts.join(' / ') });
+                quickDeltaEl.classList.remove('hidden');
+            } else {
+                quickDeltaEl.textContent = '';
+                quickDeltaEl.classList.add('hidden');
+            }
+        }
 
         const avatarImg = document.getElementById('agent-avatar');
         const avatarFb = document.getElementById('agent-avatar-fallback');
@@ -1394,11 +1553,12 @@
             const scoreColor = pct >= 75 ? 'text-red-400' : (pct >= 40 ? 'text-[#FF6B00]' : (pct > 0 ? 'text-amber-300' : 'text-emerald-400'));
             const card = document.createElement('div');
             card.className = 'hud-panel p-6 flex flex-col justify-between space-y-3.5';
+            const trackTipHtml = Number(trk.track_id) === 1 ? ` ${buildTipBadgeHtml('index.tip_hs', true)}` : '';
             card.innerHTML = `
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <div class="text-sm font-mono font-bold tracking-wider text-[#FF6B00]">${_isEn ? `TRACK ${trk.track_id}` : `判斷依據 ${trk.track_id}`}</div>
-                        <div class="text-lg sm:text-xl font-black text-white mt-0.5">${locTrk.name}</div>
+                        <div class="text-lg sm:text-xl font-black text-white mt-0.5 flex items-center gap-1.5 flex-wrap"><span>${locTrk.name}</span>${trackTipHtml}</div>
                     </div>
                     <div class="font-mono font-black text-2xl sm:text-3xl tabular-nums whitespace-nowrap ${scoreColor}">
                         ${trk.score.toFixed(0)}<span class="text-base text-slate-500 font-normal"> / ${trk.max_score.toFixed(0)}</span>
@@ -1704,7 +1864,7 @@
         if (isEn) {
             return {
                 account: [
-                    ['Total Playtime', `${(p.total_playtime_hours || 0).toFixed(1)}h`],
+                    ['Total Playtime', `${(p.total_playtime_hours || 0).toFixed(1)}h`, 'index.tip_playtime'],
                     ['PvE Playtime', `${calcPveHours.toFixed(1)}h`],
                     ['Dark Zone Playtime', `${(p.dz_playtime_hours || 0).toFixed(2)}h`],
                     ['Rogue Time', fmtDur(p.rogue_playtime_sec)],
@@ -1740,10 +1900,10 @@
                 analysis: [
                     ['Weapon Hits (SumHits)', fmtNum(p.weapon_hits)],
                     ['Headshot Hits', fmtNum(p.headshot_hits)],
-                    ['Real Headshot Rate', `${(p.real_hs_hit_rate || 0).toFixed(2)}%`],
-                    ['Crit Hits / Crit Rate', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`],
+                    ['Real Headshot Rate', `${(p.real_hs_hit_rate || 0).toFixed(2)}%`, 'index.tip_hs'],
+                    ['Crit Hits / Crit Rate', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`, 'index.tip_crit'],
                     ['Body / Headshot Ratio', (p.bs_to_hs_ratio || 0).toFixed(2)],
-                    ['HS Kills / Total Kills', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`],
+                    ['HS Kills / Total Kills', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`, 'index.tip_hsk'],
                     ['Headshot Hits / hr', `${hsPh.toFixed(1)} /h`],
                     ['Headshot Kills / hr', `${(p.headshot_kills_per_hour || 0).toFixed(1)} /h`],
                     ['NPC Kills / hr', `${(p.kills_per_hour || 0).toFixed(1)} /h`],
@@ -1758,7 +1918,7 @@
         }
         return {
             account: [
-                ['總遊玩時間', `${(p.total_playtime_hours || 0).toFixed(1)}h`],
+                ['總遊玩時間', `${(p.total_playtime_hours || 0).toFixed(1)}h`, 'index.tip_playtime'],
                 ['PvE 遊玩時間', `${calcPveHours.toFixed(1)}h`],
                 ['暗區遊玩時間 (DZ)', `${(p.dz_playtime_hours || 0).toFixed(2)}h`],
                 ['叛變時間 (Rogue)', fmtDur(p.rogue_playtime_sec)],
@@ -1794,10 +1954,10 @@
             analysis: [
                 ['武器總命中 (SumHits)', fmtNum(p.weapon_hits)],
                 ['爆頭命中 (SumHeadShots)', fmtNum(p.headshot_hits)],
-                ['真實爆頭命中率', `${(p.real_hs_hit_rate || 0).toFixed(2)}%`],
-                ['暴擊命中 / 暴擊率', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`],
+                ['真實爆頭命中率', `${(p.real_hs_hit_rate || 0).toFixed(2)}%`, 'index.tip_hs'],
+                ['暴擊命中 / 暴擊率', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`, 'index.tip_crit'],
                 ['打身 / 爆頭比', (p.bs_to_hs_ratio || 0).toFixed(2)],
-                ['爆頭擊殺 / 總擊殺比', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`],
+                ['爆頭擊殺 / 總擊殺比', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`, 'index.tip_hsk'],
                 ['每小時爆頭命中', `${hsPh.toFixed(1)} /h`],
                 ['每小時爆頭擊殺', `${(p.headshot_kills_per_hour || 0).toFixed(1)} /h`],
                 ['每小時 NPC 擊殺', `${(p.kills_per_hour || 0).toFixed(1)} /h`],
@@ -2302,9 +2462,9 @@
             .catch(() => showToast(_tr('index.toast_copy_manual'), 'error'));
     }
 
-    // 本機最近查詢紀錄（LocalStorage，最多 6 筆）
+    // 本機最近查詢紀錄（LocalStorage，最多 8 筆，含風險色點與單筆刪除）
     const RECENT_SEARCHES_KEY = 'shd_recent_searches_v1';
-    const RECENT_SEARCHES_MAX = 6;
+    const RECENT_SEARCHES_MAX = 8;
 
     function loadRecentSearches() {
         try {
@@ -2317,17 +2477,29 @@
         }
     }
 
-    function saveRecentSearch(username, platform) {
+    function saveRecentSearch(username, platform, riskLevel) {
         const cleanUser = String(username || '').trim();
         const rawPlat = String(platform || 'uplay').trim().toLowerCase();
         const cleanPlat = ['uplay', 'psn', 'xbl'].includes(rawPlat) ? rawPlat : 'uplay';
+        const cleanRisk = riskLevel ? String(riskLevel).toUpperCase() : '';
         if (!cleanUser) return;
         const list = loadRecentSearches().filter(
             item => !(item.username.toLowerCase() === cleanUser.toLowerCase() && (item.platform || 'uplay').toLowerCase() === cleanPlat)
         );
-        list.unshift({ username: cleanUser, platform: cleanPlat });
+        list.unshift({ username: cleanUser, platform: cleanPlat, risk_level: cleanRisk });
         try {
             localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(list.slice(0, RECENT_SEARCHES_MAX)));
+        } catch (_) {}
+        renderRecentSearches();
+    }
+
+    function removeRecentSearch(username, platform) {
+        const list = loadRecentSearches().filter(
+            item => !(item.username.toLowerCase() === String(username || '').toLowerCase() && (item.platform || 'uplay').toLowerCase() === String(platform || 'uplay').toLowerCase())
+        );
+        try {
+            if (list.length) localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(list));
+            else localStorage.removeItem(RECENT_SEARCHES_KEY);
         } catch (_) {}
         renderRecentSearches();
     }
@@ -2349,17 +2521,29 @@
             return;
         }
         const platLabels = { uplay: 'PC', psn: 'PSN', xbl: 'XBL' };
+        const dotColors = {
+            CLEAN: 'bg-emerald-400',
+            WATCHLIST: 'bg-amber-400',
+            SUSPICIOUS: 'bg-[#FF6B00]',
+            HIGH_RISK: 'bg-red-500',
+        };
         container.textContent = '';
         list.forEach(item => {
+            const pill = document.createElement('div');
+            pill.className = 'inline-flex items-center rounded-full bg-[#0C1016] hover:bg-[#FF6B00]/15 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 transition text-xs sm:text-sm overflow-hidden';
+
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'px-2.5 py-1 rounded-full bg-[#0C1016] hover:bg-[#FF6B00]/15 text-slate-200 hover:text-[#FF6B00] border border-white/15 hover:border-[#FF6B00]/60 transition flex items-center space-x-1.5 text-xs sm:text-sm cursor-pointer';
+            btn.className = 'pl-2.5 pr-1.5 py-1 flex items-center space-x-1.5 hover:text-[#FF6B00] cursor-pointer';
+            const dot = document.createElement('span');
+            dot.className = `w-2 h-2 rounded-full flex-shrink-0 ${dotColors[item.risk_level] || 'bg-slate-500'}`;
             const nameSpan = document.createElement('span');
             nameSpan.className = 'font-agent-id font-semibold';
             nameSpan.textContent = item.username;
             const platSpan = document.createElement('span');
             platSpan.className = 'text-[11px] font-mono text-slate-400';
             platSpan.textContent = platLabels[(item.platform || 'uplay').toLowerCase()] || 'PC';
+            btn.appendChild(dot);
             btn.appendChild(nameSpan);
             btn.appendChild(platSpan);
             btn.addEventListener('click', () => {
@@ -2367,7 +2551,20 @@
                 document.getElementById('platform').value = item.platform || 'uplay';
                 document.getElementById('audit-form').dispatchEvent(new Event('submit'));
             });
-            container.appendChild(btn);
+
+            const rmBtn = document.createElement('button');
+            rmBtn.type = 'button';
+            rmBtn.className = 'pr-2 pl-1 py-1 text-slate-500 hover:text-red-400 transition cursor-pointer leading-none';
+            rmBtn.setAttribute('aria-label', 'Remove');
+            rmBtn.textContent = '×';
+            rmBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                removeRecentSearch(item.username, item.platform);
+            });
+
+            pill.appendChild(btn);
+            pill.appendChild(rmBtn);
+            container.appendChild(pill);
         });
         wrap.classList.remove('hidden');
     }
