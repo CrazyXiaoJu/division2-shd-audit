@@ -71,6 +71,15 @@
             'footer.opensource': '本專案已於 GitHub 開放原始碼：',
             'footer.contact': '製作者聯絡方式：',
             'footer.issues': '問題回報／建議：',
+            'changelog.tab': '更新日誌',
+            'changelog.title': '系統更新日誌',
+            'changelog.notice_label': '公告',
+            'changelog.notice': 'Bug 修復及更多優化將在 12/8 後推出，任何問題請循 Issue 回報或私訊開發者 Discord。',
+            'changelog.v100_1': 'UI 優化及自定義稱號功能發布',
+            'changelog.v100_2': '新增每日與每週掉落訊息',
+            'changelog.v100_3': '增加英文介面支援',
+            'changelog.v100_4': '分流通道擴充至 9 個',
+            'changelog.close': '關閉',
 
             // Index Page
             'index.title': 'SHD-Audit｜全境封鎖 2 戰績稽核系統',
@@ -399,6 +408,15 @@
             'footer.opensource': 'Open-source on GitHub:',
             'footer.contact': 'Developer Contact:',
             'footer.issues': 'Bug Reports / Feedback:',
+            'changelog.tab': 'Changelog',
+            'changelog.title': 'System Changelog',
+            'changelog.notice_label': 'Notice',
+            'changelog.notice': 'Bug fixes and further optimizations will roll out after Dec 8. Please report any issues via GitHub Issues or DM the developer on Discord.',
+            'changelog.v100_1': 'UI enhancements and custom title system release',
+            'changelog.v100_2': 'Added daily & weekly targeted loot information',
+            'changelog.v100_3': 'Added English interface support',
+            'changelog.v100_4': 'Expanded proxy pool to 9 channels',
+            'changelog.close': 'Close',
 
             // Index Page
             'index.title': 'SHD-Audit | The Division 2 Agent Stats Audit',
