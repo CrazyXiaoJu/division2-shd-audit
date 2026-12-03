@@ -1,0 +1,358 @@
+"""
+今日戰鬥升級目標掉落（Escalation Targeted Loot）快取與解析服務：
+- 禮貌定時抓取 https://prototrack.gg/target-loot/target-loot.php（TTL 2 小時）
+- 本機快取圖標至 web/static/icons/loot/（禁止 Hotlinking）
+- 嚴格對齊 data/division2_zh_tw.json 繁體中文譯名（未收錄者原樣保留英文，絕不猜測翻譯）
+"""
+from __future__ import annotations
+
+import asyncio
+import html as html_lib
+import json
+import logging
+import os
+import re
+import time
+import unicodedata
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+from urllib.parse import urljoin
+
+import httpx
+
+logger = logging.getLogger("shd_audit.targeted_loot")
+
+PROTOTRACK_URL = "https://prototrack.gg/target-loot/target-loot.php"
+PROTOTRACK_BASE = "https://prototrack.gg"
+CACHE_TTL_SECONDS = 2 * 3600  # 2 小時
+USER_AGENT = "SHD-Audit/1.0 (+https://shd-audit1.com)"
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+DICT_PATH = BASE_DIR / "data" / "division2_zh_tw.json"
+CACHE_FILE_PATH = BASE_DIR / "data" / "targeted_loot_cache.json"
+ICON_DIR = BASE_DIR / "web" / "static" / "icons" / "loot"
+
+_fetch_lock = asyncio.Lock()
+_mem_cache: Optional[Dict[str, Any]] = None
+_mem_cache_ts: float = 0.0
+_dict_cache: Optional[Dict[str, Dict[str, str]]] = None
+
+
+def _norm_key(text: str) -> str:
+    s = unicodedata.normalize("NFKD", str(text or ""))
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = re.sub(r"\s+", " ", s).strip().lower()
+    return s
+
+
+def _load_zh_dict() -> Dict[str, Dict[str, str]]:
+    global _dict_cache
+    if _dict_cache is not None:
+        return _dict_cache
+    mapping: Dict[str, Dict[str, str]] = {}
+    try:
+        raw = json.loads(DICT_PATH.read_text(encoding="utf-8"))
+        for cat, items in raw.items():
+            if isinstance(items, dict):
+                cat_map: Dict[str, str] = {}
+                for k, v in items.items():
+                    cat_map[_norm_key(k)] = str(v)
+                    # 同時建立去標點別名（如 "Ortiz: Exuro" -> "ortiz exuro"）
+                    no_punct = re.sub(r"[:.,'\"()]+", "", _norm_key(k))
+                    no_punct = re.sub(r"\s+", " ", no_punct).strip()
+                    if no_punct:
+                        cat_map.setdefault(no_punct, str(v))
+                mapping[cat] = cat_map
+    except Exception as exc:
+        logger.warning("Failed to load division2_zh_tw.json: %s", exc)
+    _dict_cache = mapping
+    return mapping
+
+
+def translate_term(name_en: str, categories: List[str]) -> str:
+    """依序從指定分類精準對照繁體中文；未收錄者一律原樣回傳英文。"""
+    clean = str(name_en or "").strip()
+    if not clean:
+        return ""
+    dicts = _load_zh_dict()
+    nk = _norm_key(clean)
+    nk_np = re.sub(r"\s+", " ", re.sub(r"[:.,'\"()]+", "", nk)).strip()
+    for cat in categories:
+        cat_map = dicts.get(cat, {})
+        if nk in cat_map:
+            return cat_map[nk]
+        if nk_np in cat_map:
+            return cat_map[nk_np]
+    return clean
+
+
+def _slugify(text: str) -> str:
+    s = unicodedata.normalize("NFKD", str(text or ""))
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = re.sub(r"[^a-zA-Z0-9]+", "-", s).strip("-").lower()
+    return s or "item"
+
+
+def _parse_days_ago(raw: str) -> Optional[int]:
+    m = re.search(r"(\d+)\s*day", str(raw or ""), re.I)
+    if m:
+        return int(m.group(1))
+    if re.search(r"\btoday\b", str(raw or ""), re.I):
+        return 0
+    return None
+
+
+def parse_prototrack_html(html: str) -> Optional[Dict[str, Any]]:
+    """解析 ProtoTrack.gg 頁面中的日期、本週戰鬥升級任務與原型箱子。"""
+    if not html:
+        return None
+
+    date_str = ""
+    m_date = re.search(r"Escalation Target Loot\s*·\s*(\d{4}-\d{2}-\d{2})", html)
+    if not m_date:
+        m_date = re.search(r"Date:\s*(\d{4}-\d{2}-\d{2})", html)
+    if m_date:
+        date_str = m_date.group(1)
+
+    missions: List[Dict[str, Any]] = []
+    tbody_m = re.search(
+        r'<table[^>]*class="[^"]*tl-overview-table[^"]*"[^>]*>.*?<tbody>(.*?)</tbody>',
+        html,
+        re.S | re.I,
+    )
+    if tbody_m:
+        rows = re.findall(r"<tr([^>]*)>(.*?)</tr>", tbody_m.group(1), re.S | re.I)
+        for tr_attrs, tr_body in rows:
+            is_priority = "priority-row" in tr_attrs or "priority-mark" in tr_body
+
+            # Mission & Faction
+            fac_m = re.search(
+                r'<img[^>]*class="[^"]*tl-faction-icon[^"]*"[^>]*src="([^"]+)"[^>]*alt="([^"]*)"',
+                tr_body,
+                re.S | re.I,
+            )
+            if not fac_m:
+                fac_m = re.search(
+                    r'<img[^>]*alt="([^"]*faction[^"]*)"[^>]*src="([^"]+)"',
+                    tr_body,
+                    re.S | re.I,
+                )
+                faction_icon_src = html_lib.unescape(fac_m.group(2)) if fac_m else ""
+                faction_alt = html_lib.unescape(fac_m.group(1)) if fac_m else ""
+            else:
+                faction_icon_src = html_lib.unescape(fac_m.group(1))
+                faction_alt = html_lib.unescape(fac_m.group(2))
+            faction_en = re.sub(r"\s*faction\s*$", "", faction_alt, flags=re.I).strip()
+
+            mis_m = re.search(
+                r'data-label="Mission".*?<span>([^<]+)</span>',
+                tr_body,
+                re.S | re.I,
+            )
+            mission_en = html_lib.unescape(mis_m.group(1)).strip() if mis_m else ""
+
+            # Target Loot
+            loot_td_m = re.search(
+                r'data-label="Target Loot".*?<div class="tl-loot">(.*?)</div>',
+                tr_body,
+                re.S | re.I,
+            )
+            loot_en = ""
+            loot_icon_src = ""
+            if loot_td_m:
+                loot_block = loot_td_m.group(1)
+                img_m = re.search(r'<img[^>]*src="([^"]+)"', loot_block, re.I)
+                if img_m:
+                    loot_icon_src = html_lib.unescape(img_m.group(1)).strip()
+                span_m = re.search(r"<span>([^<]+)</span>", loot_block, re.I)
+                if span_m:
+                    loot_en = html_lib.unescape(span_m.group(1)).strip()
+
+            seen_m = re.search(r'<strong[^>]*class="[^"]*tl-last-seen[^"]*"[^>]*>([^<]+)</strong>', tr_body, re.I)
+            last_seen_days = _parse_days_ago(seen_m.group(1)) if seen_m else None
+
+            if mission_en and loot_en:
+                missions.append(
+                    {
+                        "mission_en": mission_en,
+                        "mission_zh": translate_term(mission_en, ["missions"]),
+                        "faction_en": faction_en,
+                        "faction_zh": translate_term(faction_en, ["factions"]),
+                        "faction_icon_src": faction_icon_src,
+                        "loot_en": loot_en,
+                        "loot_zh": translate_term(loot_en, ["brand_sets", "gear_sets", "weapons", "gear_slots"]),
+                        "loot_icon_src": loot_icon_src,
+                        "last_seen_days": last_seen_days,
+                        "is_priority": bool(is_priority),
+                    }
+                )
+
+    caches: List[Dict[str, Any]] = []
+    cards = re.findall(r'<article[^>]*class="[^"]*tl-vendor-card[^"]*"[^>]*>(.*?)</article>', html, re.S | re.I)
+    for card_body in cards:
+        type_m = re.search(r'<span[^>]*class="[^"]*tl-cache-type[^"]*"[^>]*>([^<]+)</span>', card_body, re.I)
+        cache_label = html_lib.unescape(type_m.group(1)).strip() if type_m else ""
+        cache_kind = "gear" if "gear" in cache_label.lower() else ("weapon" if "weapon" in cache_label.lower() else "other")
+
+        loot_m = re.search(r'<div class="tl-loot">(.*?)</div>', card_body, re.S | re.I)
+        loot_en = ""
+        loot_icon_src = ""
+        if loot_m:
+            img_m = re.search(r'<img[^>]*src="([^"]+)"', loot_m.group(1), re.I)
+            if img_m:
+                loot_icon_src = html_lib.unescape(img_m.group(1)).strip()
+            span_m = re.search(r"<span>([^<]+)</span>", loot_m.group(1), re.I)
+            if span_m:
+                loot_en = html_lib.unescape(span_m.group(1)).strip()
+
+        seen_m = re.search(r'<strong[^>]*class="[^"]*tl-last-seen[^"]*"[^>]*>([^<]+)</strong>', card_body, re.I)
+        last_seen_days = _parse_days_ago(seen_m.group(1)) if seen_m else None
+
+        if loot_en:
+            caches.append(
+                {
+                    "cache_kind": cache_kind,
+                    "loot_en": loot_en,
+                    "loot_zh": translate_term(loot_en, ["gear_slots", "weapons", "brand_sets", "gear_sets"]),
+                    "loot_icon_src": loot_icon_src,
+                    "last_seen_days": last_seen_days,
+                }
+            )
+
+    if not missions and not caches:
+        return None
+
+    return {
+        "date": date_str,
+        "missions": missions,
+        "caches": caches,
+    }
+
+
+async def _ensure_local_icon(
+    client: httpx.AsyncClient,
+    raw_src: str,
+    prefix: str,
+    slug_name: str,
+) -> Optional[str]:
+    """檢查並僅在尚未快取時下載一次圖標至 web/static/icons/loot/。"""
+    src = str(raw_src or "").strip()
+    if not src or src.startswith("data:"):
+        return None
+
+    url_path = src.split("?")[0].lower()
+    ext = ".png"
+    for cand in (".webp", ".svg", ".png", ".jpg", ".jpeg"):
+        if url_path.endswith(cand):
+            ext = cand
+            break
+
+    ICON_DIR.mkdir(parents=True, exist_ok=True)
+    filename = f"{prefix}-{_slugify(slug_name)}{ext}"
+    local_path = ICON_DIR / filename
+    public_url = f"/static/icons/loot/{filename}"
+
+    if local_path.exists() and local_path.stat().st_size > 0:
+        return public_url
+
+    full_url = urljoin(PROTOTRACK_BASE + "/", src.lstrip("/")) if not src.startswith("http") else src
+    try:
+        resp = await client.get(full_url, timeout=10.0, follow_redirects=True)
+        if resp.status_code == 200 and resp.content:
+            ctype = (resp.headers.get("content-type") or "").lower()
+            if "image/" in ctype or ext in (".png", ".webp", ".svg"):
+                local_path.write_bytes(resp.content)
+                return public_url
+    except Exception as exc:
+        logger.debug("Icon fetch failed for %s: %s", full_url, exc)
+    return None
+
+
+def _load_disk_cache() -> Optional[Dict[str, Any]]:
+    try:
+        if CACHE_FILE_PATH.exists():
+            data = json.loads(CACHE_FILE_PATH.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and (data.get("missions") or data.get("caches")):
+                return data
+    except Exception:
+        pass
+    return None
+
+
+def _save_disk_cache(payload: Dict[str, Any]) -> None:
+    try:
+        CACHE_FILE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        CACHE_FILE_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception as exc:
+        logger.warning("Failed to write targeted loot cache: %s", exc)
+
+
+async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
+    """取得今日戰鬥升級目標掉落（2 小時快取 + 異常自動沿用舊快取）。"""
+    global _mem_cache, _mem_cache_ts
+
+    now = time.time()
+    if not force and _mem_cache is not None and (now - _mem_cache_ts) < CACHE_TTL_SECONDS:
+        return _mem_cache
+
+    async with _fetch_lock:
+        now = time.time()
+        if not force and _mem_cache is not None and (now - _mem_cache_ts) < CACHE_TTL_SECONDS:
+            return _mem_cache
+
+        if not force and _mem_cache is None:
+            disk = _load_disk_cache()
+            if disk is not None:
+                fetched_ts = float(disk.get("fetched_epoch") or 0.0)
+                if fetched_ts and (now - fetched_ts) < CACHE_TTL_SECONDS:
+                    _mem_cache = disk
+                    _mem_cache_ts = fetched_ts
+                    return _mem_cache
+
+        headers = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
+        try:
+            async with httpx.AsyncClient(headers=headers, timeout=15.0) as client:
+                resp = await client.get(PROTOTRACK_URL, follow_redirects=True)
+                if resp.status_code != 200:
+                    raise RuntimeError(f"HTTP {resp.status_code}")
+                parsed = parse_prototrack_html(resp.text)
+                if not parsed:
+                    raise RuntimeError("Parsed empty targeted loot")
+
+                for m in parsed["missions"]:
+                    m["faction_icon"] = await _ensure_local_icon(
+                        client, m.pop("faction_icon_src", ""), "faction", m["faction_en"]
+                    )
+                    m["loot_icon"] = await _ensure_local_icon(
+                        client, m.pop("loot_icon_src", ""), "loot", m["loot_en"]
+                    )
+                for c in parsed["caches"]:
+                    c["loot_icon"] = await _ensure_local_icon(
+                        client, c.pop("loot_icon_src", ""), "loot", c["loot_en"]
+                    )
+
+                payload = {
+                    "source": "ProtoTrack.gg",
+                    "source_url": PROTOTRACK_URL,
+                    "date": parsed["date"],
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                    "fetched_epoch": now,
+                    "stale": False,
+                    "missions": parsed["missions"],
+                    "caches": parsed["caches"],
+                }
+                _mem_cache = payload
+                _mem_cache_ts = now
+                _save_disk_cache(payload)
+                return payload
+        except Exception as exc:
+            logger.warning("ProtoTrack.gg fetch failed, falling back to cache: %s", exc)
+            fallback = _mem_cache or _load_disk_cache()
+            if fallback is not None:
+                fallback_copy = dict(fallback)
+                fallback_copy["stale"] = True
+                _mem_cache = fallback_copy
+                _mem_cache_ts = now - CACHE_TTL_SECONDS + 300  # 5 分鐘後再重試
+                return fallback_copy
+            return None

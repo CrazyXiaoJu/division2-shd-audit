@@ -569,6 +569,24 @@ class VerifiedRecordUpsertRequest(BaseModel):
 
 
 # ==============================================================================
+# 今日戰鬥升級目標掉落 (Escalation Targeted Loot)
+# ==============================================================================
+
+@router.get("/api/targeted-loot")
+async def get_daily_targeted_loot():
+    """公開唯讀端點：回傳經後端 2 小時快取與繁中官方譯名對照的今日戰鬥升級目標掉落。"""
+    try:
+        from src.core.targeted_loot import get_targeted_loot
+
+        payload = await get_targeted_loot()
+        if not payload:
+            return {"available": False}
+        return {"available": True, **payload}
+    except Exception:
+        return {"available": False}
+
+
+# ==============================================================================
 # 健康檢查 (Health Check)
 # ==============================================================================
 

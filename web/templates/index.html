@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ og.title if og else 'SHD-Audit｜全境封鎖 2 戰績稽核系統' }}{% endblock %}
+{% block main_max_w %}max-w-[1280px] min-[1440px]:max-w-[1620px]{% endblock %}
 
 {% block head %}
 <style>
@@ -377,7 +378,8 @@
 {% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+<div class="min-[1440px]:flex min-[1440px]:items-start min-[1440px]:gap-6">
+<div class="flex-1 min-w-0 max-w-[1280px] mx-auto min-[1440px]:mx-0 space-y-6">
     <!-- 搜尋列面板 -->
     <div class="hud-panel p-6 sm:p-7">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -455,6 +457,20 @@
                 <span data-i18n="index.btn_titles_catalog">18 項稱號說明</span>
             </button>
         </div>
+    </div>
+
+    <!-- 中窄螢幕與手機版 (< 1440px)：今日戰鬥升級目標掉落（預設收合） -->
+    <div id="targeted-loot-mobile" class="hidden min-[1440px]:hidden hud-panel overflow-hidden">
+        <button type="button" id="btn-toggle-loot-mobile" onclick="toggleMobileLoot()"
+            class="w-full px-5 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-white/[0.03] transition cursor-pointer">
+            <div class="flex items-center space-x-2.5 min-w-0">
+                <i class="fa-solid fa-crosshairs text-[#FF6B00] text-base flex-shrink-0"></i>
+                <span data-i18n="loot.title" class="text-sm sm:text-base font-bold text-white truncate">今日戰鬥升級目標掉落</span>
+                <span id="loot-mobile-date" class="text-xs font-mono text-slate-400 tabular-nums flex-shrink-0"></span>
+            </div>
+            <i id="loot-mobile-chevron" class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform duration-200 flex-shrink-0"></i>
+        </button>
+        <div id="targeted-loot-mobile-body" class="hidden px-5 pb-4 pt-2 border-t border-white/10 space-y-3.5"></div>
     </div>
 
     <!-- 1%–100% 雙版本隨機 SHD / ISAC 戰術載入面板（50% 環形核心 ／ 50% ISAC 流光進度條） -->
@@ -808,6 +824,10 @@
             </div>
         </div>
     </div>
+</div>
+
+<!-- 寬螢幕 (>= 1440px)：右側欄今日戰鬥升級目標掉落（位置固定、無資料自動隱藏） -->
+<aside id="targeted-loot-desktop" class="hidden w-[310px] flex-shrink-0 sticky top-[88px]"></aside>
 </div>
 
 <!-- 18 項特工流派稱號與觸發條件雙語彈窗（點擊任一稱號或「18 項稱號說明」開啟） -->
@@ -2619,6 +2639,163 @@
         if (e.key === 'Escape') closeTitlesCatalogModal();
     });
 
+    // 今日戰鬥升級目標掉落（Escalation Targeted Loot）側邊欄與手機版收合卡片
+    let _targetedLootData = null;
+
+    function toggleMobileLoot() {
+        const body = document.getElementById('targeted-loot-mobile-body');
+        const chev = document.getElementById('loot-mobile-chevron');
+        if (!body) return;
+        const willOpen = body.classList.contains('hidden');
+        body.classList.toggle('hidden', !willOpen);
+        if (chev) chev.classList.toggle('rotate-180', willOpen);
+    }
+
+    function _lootFallbackSvg(kind) {
+        if (kind === 'faction') {
+            return '<svg class="w-5 h-5 text-slate-400 flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/></svg>';
+        }
+        return '<svg class="w-5 h-5 text-[#FF6B00] flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M9 6V4h6v2M12 10v4M10 12h4"/></svg>';
+    }
+
+    function _renderLootIconHtml(src, alt, kind) {
+        const fb = _lootFallbackSvg(kind);
+        if (!src) return fb;
+        const safeAlt = String(alt || '').replace(/"/g, '&quot;');
+        return `<span class="inline-flex items-center justify-center w-5 h-5 flex-shrink-0 align-middle"><img src="${src}" alt="${safeAlt}" width="20" height="20" class="w-5 h-5 object-contain block drop-shadow-[0_0_2px_rgba(255,255,255,0.25)]" loading="lazy" onerror="this.parentElement.innerHTML=this.dataset.fb" data-fb='${fb.replace(/'/g, "&#39;")}'></span>`;
+    }
+
+    function _formatLootDaysAgo(days) {
+        if (days === null || days === undefined || Number.isNaN(Number(days))) return '';
+        const n = Number(days);
+        if (n <= 0) return _tr('loot.today');
+        return _tr('loot.days_ago', { n });
+    }
+
+    function _buildTargetedLootInnerHtml(data, isCompactMobile) {
+        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+        const missions = Array.isArray(data.missions) ? data.missions : [];
+        const caches = Array.isArray(data.caches) ? data.caches : [];
+
+        const missionRows = missions.map(m => {
+            const mName = isEn ? m.mission_en : (m.mission_zh || m.mission_en);
+            const fName = isEn ? m.faction_en : (m.faction_zh || m.faction_en);
+            const lName = isEn ? m.loot_en : (m.loot_zh || m.loot_en);
+            const ago = _formatLootDaysAgo(m.last_seen_days);
+            const facIcon = _renderLootIconHtml(m.faction_icon, fName, 'faction');
+            const lootIcon = _renderLootIconHtml(m.loot_icon, lName, 'loot');
+            const priBadge = m.is_priority ? '<span class="px-1 py-0.2 rounded text-[10px] font-mono font-black bg-[#FF6B00]/20 text-[#FF6B00] border border-[#FF6B00]/50">!</span>' : '';
+            return `
+                <div class="hud-inset px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0 space-y-0.5">
+                        <div class="flex items-center space-x-1.5 min-w-0">
+                            ${facIcon}
+                            <span class="font-bold text-slate-200 truncate" title="${mName}">${mName}</span>
+                        </div>
+                        <div class="flex items-center space-x-1.5 min-w-0 pl-0.5">
+                            ${lootIcon}
+                            <span class="text-[#FF6B00] font-semibold truncate" title="${lName}">${lName}</span>
+                            ${priBadge}
+                        </div>
+                    </div>
+                    ${ago ? `<span class="text-[11px] font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${ago}</span>` : ''}
+                </div>
+            `;
+        }).join('');
+
+        const cacheRows = caches.map(c => {
+            const kindLbl = c.cache_kind === 'gear' ? _tr('loot.gear_cache') : (c.cache_kind === 'weapon' ? _tr('loot.weapon_cache') : '');
+            const lName = isEn ? c.loot_en : (c.loot_zh || c.loot_en);
+            const lootIcon = _renderLootIconHtml(c.loot_icon, lName, 'loot');
+            const ago = _formatLootDaysAgo(c.last_seen_days);
+            return `
+                <div class="hud-inset px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center space-x-2 min-w-0">
+                        ${lootIcon}
+                        <div class="min-w-0">
+                            ${kindLbl ? `<div class="text-[10px] font-mono text-slate-400 uppercase">${kindLbl}</div>` : ''}
+                            <div class="font-bold text-slate-100 truncate">${lName}</div>
+                        </div>
+                    </div>
+                    ${ago ? `<span class="text-[11px] font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${ago}</span>` : ''}
+                </div>
+            `;
+        }).join('');
+
+        let updatedDisplay = data.date || '';
+        if (data.updated_at) {
+            const dt = new Date(data.updated_at);
+            if (!isNaN(dt.getTime())) {
+                updatedDisplay = dt.toLocaleString(isEn ? 'en-US' : 'zh-TW', {
+                    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+                });
+            }
+        }
+
+        const headerHtml = isCompactMobile ? '' : `
+            <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                <div class="flex items-center space-x-2 min-w-0">
+                    <i class="fa-solid fa-crosshairs text-[#FF6B00] text-sm flex-shrink-0"></i>
+                    <h2 class="text-sm font-black text-white tracking-wide truncate">${_tr('loot.title')}</h2>
+                </div>
+                ${data.date ? `<span class="text-[11px] font-mono text-slate-400 tabular-nums flex-shrink-0">${data.date}</span>` : ''}
+            </div>
+        `;
+
+        return `
+            ${headerHtml}
+            ${missions.length ? `
+                <div class="space-y-1.5">
+                    <div class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">${_tr('loot.weekly_missions')}</div>
+                    <div class="space-y-1.5">${missionRows}</div>
+                </div>
+            ` : ''}
+            ${caches.length ? `
+                <div class="space-y-1.5">
+                    <div class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">${_tr('loot.caches')}</div>
+                    <div class="grid ${isCompactMobile ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} gap-1.5">${cacheRows}</div>
+                </div>
+            ` : ''}
+            <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
+                <span>${_tr('loot.source')}<a href="${data.source_url || 'https://prototrack.gg/target-loot/target-loot.php'}" target="_blank" rel="noopener noreferrer" class="text-slate-300 hover:text-[#FF6B00] underline">ProtoTrack.gg</a></span>
+                ${updatedDisplay ? `<span class="tabular-nums">${_tr('loot.updated')}${updatedDisplay}</span>` : ''}
+            </div>
+        `;
+    }
+
+    function renderTargetedLootWidgets() {
+        const desk = document.getElementById('targeted-loot-desktop');
+        const mob = document.getElementById('targeted-loot-mobile');
+        const mobBody = document.getElementById('targeted-loot-mobile-body');
+        const mobDate = document.getElementById('loot-mobile-date');
+        if (!_targetedLootData || !_targetedLootData.available) {
+            if (desk) desk.className = 'hidden w-[310px] flex-shrink-0 sticky top-[88px]';
+            if (mob) mob.classList.add('hidden');
+            return;
+        }
+        if (desk) {
+            desk.className = 'hidden min-[1440px]:block w-[310px] flex-shrink-0 sticky top-[88px] hud-panel p-4 space-y-3.5';
+            desk.innerHTML = _buildTargetedLootInnerHtml(_targetedLootData, false);
+        }
+        if (mob && mobBody) {
+            if (mobDate) mobDate.textContent = _targetedLootData.date || '';
+            mobBody.innerHTML = _buildTargetedLootInnerHtml(_targetedLootData, true);
+            mob.classList.remove('hidden');
+        }
+    }
+
+    async function loadTargetedLoot() {
+        try {
+            const resp = await fetch('/api/targeted-loot');
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (data && data.available) {
+                _targetedLootData = data;
+                renderTargetedLootWidgets();
+            }
+        } catch (_) {}
+    }
+
     function syncIndexPageLang() {
         if (!window.SHD_I18N) return;
         document.title = window.SHD_I18N.t('index.title');
@@ -2637,6 +2814,7 @@
         if (currentReport) {
             renderReport(currentReport);
         }
+        renderTargetedLootWidgets();
         const modal = document.getElementById('titles-catalog-modal');
         if (modal && !modal.classList.contains('hidden')) {
             openTitlesCatalogModal(_activeTitleHighlight);
@@ -2649,6 +2827,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         syncIndexPageLang();
         renderRecentSearches();
+        loadTargetedLoot();
         const params = new URLSearchParams(window.location.search);
         const initUser = ({{ (init_user or '') | tojson }}) || (params.get('username') || params.get('player') || params.get('u') || '').trim();
         const rawPlat = (({{ (init_platform or '') | tojson }}) || (params.get('platform') || params.get('p') || 'auto')).trim().toLowerCase();
