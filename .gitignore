@@ -38,6 +38,7 @@ logs/
 # Local Session & Browser Profile (嚴禁提交個人憑證與瀏覽器紀錄)
 data/*
 !data/division2_zh_tw.json
+!data/meta_loot.json
 data/local_session.json
 data/token_cache.json
 data/ubi_browser_profile/

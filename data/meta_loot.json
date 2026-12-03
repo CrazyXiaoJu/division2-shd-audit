@@ -1,0 +1,98 @@
+{
+  "gear_sets": {
+    "Striker's Battlegear": {
+      "tip_zh": "全場景 DPS 核心",
+      "tip_en": "All-around DPS core"
+    },
+    "Field General": {
+      "tip_zh": "Y8S4 主力團隊輔助",
+      "tip_en": "Y8S4 core team support"
+    },
+    "Heartbreaker": {
+      "tip_zh": "脈衝火體高容錯輸出",
+      "tip_en": "Pulse hybrid high-survivability DPS"
+    },
+    "Aces & Eights": {
+      "tip_zh": "狙擊／步槍高爆發",
+      "tip_en": "High-burst Marksman / Rifle set"
+    },
+    "Future Initiative": {
+      "tip_zh": "團隊治療與增傷核心",
+      "tip_en": "Team healer & damage buff core"
+    },
+    "Eclipse Protocol": {
+      "tip_zh": "異常狀態控場首選",
+      "tip_en": "Top status-effect crowd control"
+    },
+    "Tipping Scales": {
+      "tip_zh": "持續射擊疊暴傷主力",
+      "tip_en": "Sustained-fire crit damage stacker"
+    },
+    "Hunter's Fury": {
+      "tip_zh": "近戰／速刷核心",
+      "tip_en": "Close-quarters / speedrun core"
+    },
+    "Negotiator's Dilemma": {
+      "tip_zh": "多目標群傷清場",
+      "tip_en": "Multi-target AoE crit clear"
+    },
+    "Hotshot": {
+      "tip_zh": "一槍流獵頭狙擊",
+      "tip_en": "One-shot headshot sniper"
+    },
+    "Refactor": {
+      "tip_zh": "技能輸出兼全隊回甲",
+      "tip_en": "Skill DPS + team armor repair"
+    },
+    "Ember Engine": {
+      "tip_zh": "燃燒狀態控場與增傷",
+      "tip_en": "Burn status control & damage amp"
+    }
+  },
+  "brand_sets": {
+    "Česká Výroba s.r.o.": {
+      "tip_zh": "通用爆率散件",
+      "tip_en": "Universal CHC piece"
+    },
+    "Ceska Vyroba": {
+      "tip_zh": "通用爆率散件",
+      "tip_en": "Universal CHC piece"
+    },
+    "Grupo Sombra S.A.": {
+      "tip_zh": "通用爆傷散件",
+      "tip_en": "Universal CHD piece"
+    },
+    "Grupo Sombra": {
+      "tip_zh": "通用爆傷散件",
+      "tip_en": "Universal CHD piece"
+    },
+    "Unit Alloys": {
+      "tip_zh": "高射速火力品牌",
+      "tip_en": "High-ROF firepower brand"
+    },
+    "Overlord Armaments": {
+      "tip_zh": "散兵坑禱詞護膝",
+      "tip_en": "Fox's Prayer kneepads"
+    },
+    "Petrov Defense Group": {
+      "tip_zh": "承包商手套",
+      "tip_en": "Contractor's Gloves"
+    },
+    "Walker, Harris & Co.": {
+      "tip_zh": "通用武器傷害",
+      "tip_en": "Universal Weapon Damage"
+    },
+    "Habsburg Guard": {
+      "tip_zh": "獵頭狙擊核心",
+      "tip_en": "Headhunter sniper core"
+    },
+    "Palisade Steelworks": {
+      "tip_zh": "擊殺回甲單刷散件",
+      "tip_en": "Armor-on-kill solo sustain piece"
+    },
+    "Empress International": {
+      "tip_zh": "技能電工核心",
+      "tip_en": "Skill build core"
+    }
+  }
+}
