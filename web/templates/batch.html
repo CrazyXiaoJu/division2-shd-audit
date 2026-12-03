@@ -10,9 +10,9 @@
             <div>
                 <h1 class="text-2xl sm:text-3xl font-black text-white tracking-wide flex items-center space-x-2.5">
                     <i class="fa-solid fa-list-check text-[#FF6B00] text-2xl"></i>
-                    <span>批次特工名單掃描與指標比對</span>
+                    <span data-i18n="batch.heading">批次特工名單掃描與指標比對</span>
                 </h1>
-                <p class="text-sm sm:text-base text-slate-400 mt-1">
+                <p data-i18n="batch.subheading" class="text-sm sm:text-base text-slate-400 mt-1">
                     逐格輸入特工 ID，或於任一欄位直接貼上多行名單（自動依行拆分填入），依序遵守 API 節流與快取機制。
                 </p>
                 <p class="text-xs sm:text-sm text-slate-500 mt-1 font-mono">
@@ -37,9 +37,9 @@
                 <button type="button" id="btn-add-slot" onclick="addAgentSlot('', true)"
                     class="h-[48px] px-4 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 hover:border-[#FF6B00] rounded text-sm sm:text-base font-bold transition flex items-center space-x-2">
                     <i class="fa-solid fa-plus text-[#FF6B00]"></i>
-                    <span>新增特工欄位</span>
+                    <span data-i18n="batch.btn_add_row">新增特工欄位</span>
                 </button>
-                <button type="button" onclick="clearAllSlots()"
+                <button type="button" onclick="clearAllSlots()" data-i18n="batch.btn_clear"
                     class="h-[48px] px-4 bg-[#0C1016] hover:bg-white/10 text-slate-400 hover:text-slate-200 border border-white/10 rounded text-sm font-mono transition">
                     清空欄位
                 </button>
@@ -49,10 +49,10 @@
                 <div class="relative sm:w-64">
                     <select id="batch-platform"
                         class="hud-input w-full h-[52px] px-4 pr-9 text-base appearance-none cursor-pointer">
-                        <option value="uplay" selected>PC (Ubisoft)</option>
-                        <option value="psn">PlayStation (PSN)</option>
-                        <option value="xbl">Xbox Live (XBL)</option>
-                        <option value="auto">自動跨平台 (PC→PSN→Xbox)</option>
+                        <option value="auto" data-i18n="index.plat_auto" selected>自動偵測 (PC→PSN→Xbox)</option>
+                        <option value="uplay" data-i18n="index.plat_uplay">PC (Ubisoft)</option>
+                        <option value="psn" data-i18n="index.plat_psn">PlayStation (PSN)</option>
+                        <option value="xbl" data-i18n="index.plat_xbl">Xbox (XBL)</option>
                     </select>
                     <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
                         <i class="fa-solid fa-chevron-down text-xs"></i>
@@ -62,7 +62,7 @@
                 <button type="button" id="btn-start-batch" onclick="startBatchScan()"
                     class="h-[52px] px-7 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] font-black text-base rounded transition flex items-center justify-center space-x-2 whitespace-nowrap">
                     <i class="fa-solid fa-play text-sm"></i>
-                    <span>開始批次掃描</span>
+                    <span data-i18n="batch.btn_start">開始批次掃描</span>
                 </button>
             </div>
         </div>

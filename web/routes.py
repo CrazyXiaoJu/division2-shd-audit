@@ -153,10 +153,12 @@ class IPRateLimiter:
 
 
 _ip_rate_limiter = IPRateLimiter()
+_batch_ip_rate_limiter = IPRateLimiter(window_seconds=300, max_tracked_ips=2048)
 _bot_live_rate_limiter = IPRateLimiter(window_seconds=60)
 _bot_cache_rate_limiter = IPRateLimiter(window_seconds=60)
 _bot_report_rate_limiter = IPRateLimiter(window_seconds=60)
 
+BATCH_LIVE_LIMIT_PER_5MIN = 3
 BOT_LIVE_RATE_LIMIT_PER_MIN = 15
 BOT_CACHE_RATE_LIMIT_PER_MIN = 60
 BOT_REPORT_RATE_LIMIT_PER_MIN = 10
@@ -1088,6 +1090,40 @@ async def api_audit_batch(request: Request, req: BatchAuditRequest):
             status_code=400,
             detail=f"目前模式單次批次查詢上限為 {max_allowed} 個特工 ID（本次送出 {len(names)} 個），請分批查詢。",
         )
+
+    # 針對含未命中快取目標的批次查詢套用獨立 5 分鐘單 IP 冷卻（全數命中 4 小時快取者不扣額度，亦不影響 /api/bot/）
+    client = get_ubi_client()
+    env_mock_enabled = os.getenv("MOCK_MODE", "false").lower() in ("true", "1", "yes")
+    if not (client.use_mock or env_mock_enabled):
+        has_uncached = False
+        for raw_name in names:
+            eff_plat, clean_n = parse_platform_prefix(raw_name, req.platform)
+            if not clean_n:
+                continue
+            if eff_plat == "auto":
+                order = _get_auto_platform_order(clean_n)
+                if await _find_cached_active_platform(client, clean_n, order) is None:
+                    has_uncached = True
+                    break
+            else:
+                try:
+                    p_enum = Platform(eff_plat)
+                except ValueError:
+                    p_enum = Platform.UPLAY
+                if await client.cache_db.get_cached_player(clean_n, p_enum) is None:
+                    has_uncached = True
+                    break
+        if has_uncached:
+            client_ip = _extract_client_ip(request)
+            allowed, retry_after = _batch_ip_rate_limiter.check_and_consume(
+                client_ip, BATCH_LIVE_LIMIT_PER_5MIN
+            )
+            if not allowed:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"批次掃描過於頻繁（每 5 分鐘上限 {BATCH_LIVE_LIMIT_PER_5MIN} 次即時批次），請於 {retry_after} 秒後再試。",
+                    headers={"Retry-After": str(retry_after)},
+                )
 
     results = []
     for name in names:
