@@ -1,0 +1,661 @@
+/**
+ * SHD-Audit Pure-Frontend Bilingual i18n Module (zh-TW / en)
+ * - Zero backend changes, zero DB changes, 100% /api/bot/ backwards compatible
+ * - Priority: ?lang=en|zh-TW > localStorage('shd_lang') > browser language (non-zh -> en) > zh-TW
+ */
+(function () {
+    const STORAGE_KEY = 'shd_lang';
+
+    function normalizeLang(raw) {
+        if (!raw) return null;
+        const s = String(raw).trim().toLowerCase();
+        if (s === 'en' || s.startsWith('en-')) return 'en';
+        if (s === 'zh-tw' || s === 'zh' || s.startsWith('zh-')) return 'zh-TW';
+        return null;
+    }
+
+    function detectInitialLang() {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const urlLang = normalizeLang(params.get('lang'));
+            if (urlLang) return urlLang;
+        } catch (_) {}
+        try {
+            const saved = normalizeLang(localStorage.getItem(STORAGE_KEY));
+            if (saved) return saved;
+        } catch (_) {}
+        try {
+            const navLang = (navigator.language || navigator.userLanguage || '').toLowerCase();
+            if (navLang && !navLang.startsWith('zh')) return 'en';
+        } catch (_) {}
+        return 'zh-TW';
+    }
+
+    let currentLang = detectInitialLang();
+
+    const DICT = {
+        'zh-TW': {
+            // Global / Navbar
+            'site.subtitle': '全境封鎖 2 戰績稽核',
+            'nav.single': '單人稽核',
+            'nav.batch': '批次掃描',
+            'nav.report': '舉報作弊者',
+            'nav.auth': '本機驗證',
+            'nav.weights': '判斷標準',
+            'nav.admin_logged_in': '管理員後台',
+            'nav.admin_entry': '管理員入口',
+            'nav.admin_short': '後台',
+            'nav.detecting': '檢測中',
+            'nav.online': '運作中',
+            'nav.degraded': '部分降級',
+            'nav.offline': '異常',
+            'nav.verifying': '驗證中',
+            'nav.unverified': '未驗證',
+            'nav.channels_title': '服務通道狀態',
+            'nav.channels_online_suffix': '在線',
+            'nav.channels_empty': '尚無通道資訊',
+            'nav.channel_n': '通道 {n}',
+            'nav.channel_online': '線上',
+            'nav.channel_offline': '異常',
+            'nav.go_auth': '前往本機驗證設定 →',
+            'nav.theme_light': '切換為淺色模式',
+            'nav.theme_dark': '切換為深色模式',
+            'nav.mobile_theme_light': '切換淺色模式',
+            'nav.mobile_theme_dark': '切換深色模式',
+            'nav.lang_switch_title': '切換語言 (繁體中文 / English)',
+            'anna.bar_status': 'A.N.N.A. // 已連線至叛變特工網絡',
+            'anna.bar_exit': '切換回 [國土戰略局網絡]',
+            'anna.overlay_warn': '警告：偵測到叛變特工訊號',
+            'anna.overlay_sub': 'A.N.N.A. 正在接管 ISAC 終端連線...',
+            'banner.maintenance': '系統憑證維護中（目前僅提供歷史快取查詢，站長正在更新憑證，稍後即恢復即時查詢）',
+            'footer.disclaimer': '非官方第三方工具 · 公開統計僅供研究與社群參考，不作為單一封鎖依據',
+            'footer.docs': '規則說明',
+
+            // Index Page
+            'index.title': 'SHD-Audit｜全境封鎖 2 戰績稽核系統',
+            'index.heading': '特工戰績查詢與數據稽核',
+            'index.subheading': '直連 Ubisoft Connect 取得官方統計，依前置過濾器與四項主要判斷標準計算風險評分。',
+            'index.input_placeholder': '輸入 Ubisoft 特工 ID（支援 PC / PSN / Xbox）',
+            'index.plat_auto': '自動偵測 (PC→PSN→Xbox)',
+            'index.plat_uplay': 'PC (Ubisoft)',
+            'index.plat_psn': 'PlayStation (PSN)',
+            'index.plat_xbl': 'Xbox (XBL)',
+            'index.btn_submit': '立即稽核',
+            'index.recent_label': '最近查詢：',
+            'index.clear_recent': '清除紀錄',
+            'index.cleared_recent': '已清除本機最近查詢紀錄',
+            'index.cloud_hint': '公開免登入查詢已啟用 · 直連 Ubisoft 官方統計並快取 4 小時（可手動更新最新戰績）。',
+            'index.loading_ring_shd': 'SHD CORE // ISAC 戰術核心掃描',
+            'index.loading_ring_anna': 'ANNA CORE // 叛變網路戰術解析',
+            'index.loading_bar_shd': 'ISAC // SHD 戰術稽核分析流程',
+            'index.loading_bar_anna': 'ANNA // 叛變網路戰術解析',
+            'index.loading_target': '目標特工：',
+            'index.err_title': '查詢失敗',
+            'index.btn_refresh': '更新最新戰績',
+            'index.btn_refreshing': '更新中...',
+            'index.btn_report': '舉報此特工',
+            'index.btn_copy_md': '複製 Discord 報告',
+            'index.btn_export_png': '生成戰報圖片',
+            'index.btn_exporting_png': '生成中...',
+            'index.btn_titles_catalog': '18 項稱號說明',
+            'index.prev_names': '曾用名:',
+            'index.status_label': '狀態:',
+            'index.status_live': '即時查詢',
+            'index.status_cached': '快取命中',
+            'index.status_stale': '歷史備援',
+            'index.risk_total': '綜合風險評分',
+            'index.tracks_heading': '四項主要判斷標準',
+            'index.tracks_link': '檢視門檻標準 ➔',
+            'index.tab_pr': '玩家數據排行對比',
+            'index.tab_delta': '近期活躍紀錄',
+            'index.pr_sample': '對比 {n} 名正常特工',
+            'index.pr_note': '※ 僅與資料庫內正常玩家（總時數 ≥ 20h）比對；白線為中間水準、黃線為前 5% 高手門檻，此區僅供參考不計入風險評分。',
+            'index.pr_higher_than': '高於 {pr}% 玩家',
+            'index.pr_median_ratio': '中間水準 {ratio} 倍',
+            'index.pr_median': '中間水準：{val}',
+            'index.pr_top5': '前 5% 門檻：{val}',
+            'index.delta_empty': '尚無近期活躍區間資料。',
+            'index.delta_title': '近期活躍紀錄',
+            'index.delta_hours': '區間新增時數',
+            'index.delta_hs': '區間時均爆頭',
+            'index.delta_kills': '區間時均擊殺',
+            'index.details_toggle': '展開完整戰鬥統計與原始 API 數據（帳號資訊 · 戰鬥紀錄 · 戰鬥分析 · JSON）',
+            'index.details_account': '帳號資訊',
+            'index.details_combat': '戰鬥紀錄',
+            'index.details_analysis': '戰鬥分析',
+            'index.details_json': '原始 API JSON 數據',
+            'index.copy_json': '複製 JSON',
+            'index.collapse_tags': '收合',
+            'index.expand_tags_title': '展開顯示全部 {n} 個稱號',
+            'index.collapse_tags_title': '收合其餘稱號',
+            'index.key_metric': '關鍵數值',
+            'index.risk_clean_label': '正常 (CLEAN)',
+            'index.risk_clean_desc': '各項數據位於常規區間，未觸發異常門檻。',
+            'index.risk_watch_label': '觀察 (WATCHLIST)',
+            'index.risk_watch_desc': '部分指標偏高，建議人工複核。',
+            'index.risk_susp_label': '可疑 (SUSPICIOUS)',
+            'index.risk_susp_desc': '偵測到顯著數值偏離常理，具備高度異常特徵。',
+            'index.risk_high_label': '高危 (HIGH_RISK)',
+            'index.risk_high_desc': '觸發極端高危指標，數據嚴重超出常規極限。',
+            'index.toast_whitelist': '[ISAC] 檔案核驗通過：已登錄至國土戰略局白名單',
+            'index.toast_emp': '{prefix} 警告：偵測到高度異常特工訊號',
+            'index.toast_refreshed': '已取得最新 Ubisoft 戰績數據！',
+            'index.toast_cooldown': '剛剛已更新，請於 {sec} 秒後再試',
+            'index.toast_stale': '雲端憑證暫時維護中，已保留顯示歷史快取',
+            'index.toast_png_copied': '已複製 2 倍高清戰報圖片至剪貼簿（可直接 Ctrl+V 貼上 Discord），並同步下載 PNG！',
+            'index.toast_png_downloaded': '已自動下載 2 倍高清戰報 PNG 圖片（2560px，可直接上傳至 Discord）！',
+            'index.toast_md_copied': '已成功複製繁體中文 Discord 報告！',
+            'index.toast_json_copied': '已複製完整 JSON',
+            'index.platform_no_stats': '此平台尚無遊玩紀錄，請確認是否選錯平台（PC / PlayStation / Xbox）',
+            'index.platform_linked': '偵測到同帳號關聯平台：',
+            'index.platform_switch': '改查 {plat} ({user})',
+            'index.modal_titles_heading': '特工流派稱號與觸發條件總覽（共 18 項）',
+            'index.modal_titles_sub': '所有自動稱號僅限總遊玩時數 ≥ 20 小時觸發，純作趣味與流派識別，絕不影響風險評分；後台核發之永久專屬稱號一律置頂顯示。',
+            'index.modal_tag_detail': '稱號觸發說明',
+            'index.modal_view_all': '檢視全部 18 項稱號總覽',
+            'index.modal_close': '關閉',
+
+            // Batch Page
+            'batch.title': '批次掃描與 1v1 對照｜SHD-Audit',
+            'batch.heading': '批次名單掃描與 1v1 並排對照',
+            'batch.subheading': '一次貼上多個特工 ID 批次稽核，支援自動偵測跨平台、1v1 並排對比與 CSV 匯出。',
+            'batch.btn_start': '開始批次掃描',
+            'batch.btn_scanning': '掃描中...',
+            'batch.btn_add_row': '新增欄位',
+            'batch.btn_clear': '清空名單',
+            'batch.btn_export_csv': '匯出 CSV',
+            'batch.btn_compare': '1v1 並排對照',
+            'batch.btn_retry_failed': '重掃失敗目標',
+
+            // Report & Weights Pages
+            'report.heading': '社群作弊舉報提交',
+            'weights.heading': '四項判斷標準與公開權重設定',
+        },
+        'en': {
+            // Global / Navbar
+            'site.subtitle': 'DIVISION 2 STATS AUDIT',
+            'nav.single': 'Single Audit',
+            'nav.batch': 'Batch Scan',
+            'nav.report': 'Report Cheater',
+            'nav.auth': 'Local Auth',
+            'nav.weights': 'Scoring Rules',
+            'nav.admin_logged_in': 'Admin Panel',
+            'nav.admin_entry': 'Admin Login',
+            'nav.admin_short': 'Admin',
+            'nav.detecting': 'Checking',
+            'nav.online': 'Online',
+            'nav.degraded': 'Degraded',
+            'nav.offline': 'Offline',
+            'nav.verifying': 'Verifying',
+            'nav.unverified': 'Unverified',
+            'nav.channels_title': 'Service Channels',
+            'nav.channels_online_suffix': 'Online',
+            'nav.channels_empty': 'No channel data',
+            'nav.channel_n': 'Channel {n}',
+            'nav.channel_online': 'Online',
+            'nav.channel_offline': 'Degraded',
+            'nav.go_auth': 'Open Local Auth Setup →',
+            'nav.theme_light': 'Switch to Light Mode',
+            'nav.theme_dark': 'Switch to Dark Mode',
+            'nav.mobile_theme_light': 'Switch to Light Mode',
+            'nav.mobile_theme_dark': 'Switch to Dark Mode',
+            'nav.lang_switch_title': 'Switch Language (繁體中文 / English)',
+            'anna.bar_status': 'A.N.N.A. // Connected to Rogue Agent Network',
+            'anna.bar_exit': 'Return to [SHD Network]',
+            'anna.overlay_warn': 'WARNING: ROGUE AGENT SIGNAL DETECTED',
+            'anna.overlay_sub': 'A.N.N.A. is overriding ISAC terminal link...',
+            'banner.maintenance': 'Cloud credentials under maintenance (serving cached records only; live queries will resume shortly).',
+            'footer.disclaimer': 'Unofficial third-party tool · Public stats for research & community reference only; never use a single score as sole proof.',
+            'footer.docs': 'Scoring Rules',
+
+            // Index Page
+            'index.title': 'SHD-Audit | The Division 2 Agent Stats Audit',
+            'index.heading': 'Agent Stats Lookup & Anomaly Audit',
+            'index.subheading': 'Direct Ubisoft Connect stats with transparent 4-track scoring and anti-false-positive filters.',
+            'index.input_placeholder': 'Enter Ubisoft Agent ID (PC / PSN / Xbox)',
+            'index.plat_auto': 'Auto Detect (PC→PSN→Xbox)',
+            'index.plat_uplay': 'PC (Ubisoft)',
+            'index.plat_psn': 'PlayStation (PSN)',
+            'index.plat_xbl': 'Xbox (XBL)',
+            'index.btn_submit': 'Audit Now',
+            'index.recent_label': 'Recent:',
+            'index.clear_recent': 'Clear',
+            'index.cleared_recent': 'Cleared local search history',
+            'index.cloud_hint': 'Public no-login lookup enabled · Direct Ubisoft official stats cached for 4 hours (manual refresh available).',
+            'index.loading_ring_shd': 'SHD CORE // ISAC TACTICAL SCAN',
+            'index.loading_ring_anna': 'ANNA CORE // ROGUE NETWORK ANALYSIS',
+            'index.loading_bar_shd': 'ISAC // SHD TACTICAL AUDIT PIPELINE',
+            'index.loading_bar_anna': 'ANNA // ROGUE NETWORK ANALYSIS',
+            'index.loading_target': 'Target Agent:',
+            'index.err_title': 'Lookup Failed',
+            'index.btn_refresh': 'Refresh Stats',
+            'index.btn_refreshing': 'Refreshing...',
+            'index.btn_report': 'Report Agent',
+            'index.btn_copy_md': 'Copy Discord Report',
+            'index.btn_export_png': 'Export PNG Card',
+            'index.btn_exporting_png': 'Exporting...',
+            'index.btn_titles_catalog': '18 Agent Titles',
+            'index.prev_names': 'Former IDs:',
+            'index.status_label': 'Status:',
+            'index.status_live': 'Live Fetch',
+            'index.status_cached': 'Cached',
+            'index.status_stale': 'Stale Fallback',
+            'index.risk_total': 'Overall Risk Score',
+            'index.tracks_heading': '4-Track Audit Breakdown',
+            'index.tracks_link': 'View Thresholds ➔',
+            'index.tab_pr': 'Population Percentile (PR)',
+            'index.tab_delta': 'Recent Activity Delta',
+            'index.pr_sample': 'vs. {n} Clean Agents',
+            'index.pr_note': '※ Compared only against Clean agents (≥ 20h playtime). White line = Median, Gold line = Top 5%. Reference only; does not affect risk score.',
+            'index.pr_higher_than': 'Higher than {pr}%',
+            'index.pr_median_ratio': '{ratio}x Median',
+            'index.pr_median': 'Median: {val}',
+            'index.pr_top5': 'Top 5%: {val}',
+            'index.delta_empty': 'No recent activity interval recorded yet.',
+            'index.delta_title': 'Recent Activity Delta',
+            'index.delta_hours': 'Playtime Added',
+            'index.delta_hs': 'Interval Headshots/h',
+            'index.delta_kills': 'Interval NPC Kills/h',
+            'index.details_toggle': 'Expand Full Combat Stats & Raw API Data (Account · Combat · Analysis · JSON)',
+            'index.details_account': 'Account Info',
+            'index.details_combat': 'Combat Record',
+            'index.details_analysis': 'Combat Analysis',
+            'index.details_json': 'Raw API JSON',
+            'index.copy_json': 'Copy JSON',
+            'index.collapse_tags': 'Collapse',
+            'index.expand_tags_title': 'Show all {n} titles',
+            'index.collapse_tags_title': 'Collapse extra titles',
+            'index.key_metric': 'Key Metric',
+            'index.risk_clean_label': 'CLEAN',
+            'index.risk_clean_desc': 'All metrics within normal ranges; no anomaly thresholds triggered.',
+            'index.risk_watch_label': 'WATCHLIST',
+            'index.risk_watch_desc': 'Some metrics are elevated; manual review recommended.',
+            'index.risk_susp_label': 'SUSPICIOUS',
+            'index.risk_susp_desc': 'Significant deviation from normal gameplay patterns detected.',
+            'index.risk_high_label': 'HIGH RISK',
+            'index.risk_high_desc': 'Extreme anomaly thresholds triggered well beyond normal limits.',
+            'index.toast_whitelist': '[ISAC] Verification Passed: Registered on SHD Whitelist',
+            'index.toast_emp': '{prefix} WARNING: High-Anomaly Agent Signal Detected',
+            'index.toast_refreshed': 'Fetched latest Ubisoft stats!',
+            'index.toast_cooldown': 'Recently refreshed. Please retry in {sec}s.',
+            'index.toast_stale': 'Cloud credentials under maintenance; showing cached fallback.',
+            'index.toast_png_copied': '2x HD PNG card copied to clipboard (Ctrl+V in Discord) and downloaded!',
+            'index.toast_png_downloaded': '2x HD PNG report card (2560px) downloaded!',
+            'index.toast_md_copied': 'Discord Markdown report copied to clipboard!',
+            'index.toast_json_copied': 'Full JSON copied to clipboard',
+            'index.platform_no_stats': 'No Division 2 stats on this platform. Check if you selected the right platform (PC / PSN / Xbox).',
+            'index.platform_linked': 'Linked platform accounts detected:',
+            'index.platform_switch': 'Check {plat} ({user})',
+            'index.modal_titles_heading': '18 Agent Playstyle Titles & Unlock Criteria',
+            'index.modal_titles_sub': 'Auto titles require ≥ 20h total playtime and are purely descriptive (never affect risk score). Admin-granted permanent custom titles are always pinned first.',
+            'index.modal_tag_detail': 'Title Trigger Details',
+            'index.modal_view_all': 'View All 18 Titles',
+            'index.modal_close': 'Close',
+
+            // Batch Page
+            'batch.title': 'Batch Scan & 1v1 Compare | SHD-Audit',
+            'batch.heading': 'Batch Agent Scanner & 1v1 Side-by-Side Compare',
+            'batch.subheading': 'Paste multiple Agent IDs at once with auto cross-platform detection, 1v1 comparison, and CSV export.',
+            'batch.btn_start': 'Start Batch Scan',
+            'batch.btn_scanning': 'Scanning...',
+            'batch.btn_add_row': 'Add Row',
+            'batch.btn_clear': 'Clear List',
+            'batch.btn_export_csv': 'Export CSV',
+            'batch.btn_compare': '1v1 Compare',
+            'batch.btn_retry_failed': 'Retry Failed',
+
+            // Report & Weights Pages
+            'report.heading': 'Community Cheater Report',
+            'weights.heading': '4-Track Scoring Rules & Public Weights',
+        },
+    };
+
+    // 18 Official Division 2 Playstyle Titles (keyed by backend code)
+    const PLAYSTYLE_MAP = {
+        SKILL_BUILD_OXIDIZER: {
+            cat_zh: '核心戰鬥流派', cat_en: 'Core Combat Builds',
+            zh: '⚡ 技能電工', en: '⚡ Skill / Oxidizer Build',
+            rule_zh: '時均武器命中 ≥ 20,000 且真實爆頭率 < 5%，或技能擊殺佔 NPC 總擊殺 ≥ 15%（高頻命中／技能跳字屬正常流派，不列入作弊扣分）',
+            rule_en: 'Weapon Hits/h ≥ 20,000 with Real HS% < 5%, or Skill Kills ≥ 15% of NPC kills (high tick-rate skill/oxidizer hits are normal and never penalized).',
+            color: 'cyan',
+        },
+        STATUS_EFFECT_ECLIPSE: {
+            cat_zh: '核心戰鬥流派', cat_en: 'Core Combat Builds',
+            zh: '🔥 異常狀態師', en: '🔥 Status Effect Specialist',
+            rule_zh: '燃燒＋流血＋電擊擊殺佔總 NPC 擊殺 ≥ 6%',
+            rule_en: 'Burn + Bleed + Shock kills ≥ 6% of total NPC kills (Eclipse / Status Effect builds).',
+            color: 'sky',
+        },
+        HEADHUNTER_SNIPER: {
+            cat_zh: '核心戰鬥流派', cat_en: 'Core Combat Builds',
+            zh: '🎯 獵頭狙擊手', en: '🎯 Headhunter Sniper',
+            rule_zh: '正常 (CLEAN) 評級下，爆頭擊殺佔比 ≥ 18%，或真實爆頭率 ≥ 12% 且時均爆頭 ≤ 699/h',
+            rule_en: 'CLEAN rating with Headshot Kill ratio ≥ 18%, or Real HS% ≥ 12% and Headshots/h ≤ 699.',
+            color: 'indigo',
+        },
+        ALL_RED_STRIKER: {
+            cat_zh: '核心戰鬥流派', cat_en: 'Core Combat Builds',
+            zh: '💥 全火輸出手', en: '💥 All-Red DPS',
+            rule_zh: '正常 (CLEAN) 評級下，暴擊率 ≥ 30% 且時均 NPC 擊殺 ≥ 80/h',
+            rule_en: 'CLEAN rating with Critical Hit Rate ≥ 30% and NPC Kills/h ≥ 80.',
+            color: 'teal',
+        },
+        ROGUE_AGENT_REDACTED: {
+            cat_zh: '暗區與 PvP', cat_en: 'Dark Zone & PvP',
+            zh: '🛑 [已塗銷] 叛變特工', en: '🛑 [REDACTED] Rogue Agent',
+            rule_zh: '暗區叛變總時間 > 5 小時（純暗區 PvP 趣味稱號，非作弊警告；會自動觸發 A.N.N.A. 叛變終端）',
+            rule_en: 'Total Dark Zone Rogue time > 5 hours (PvP flavor title, NOT a cheat warning; triggers A.N.N.A. Rogue Terminal).',
+            color: 'rose',
+        },
+        DZ_VETERAN_HUNTER: {
+            cat_zh: '暗區與 PvP', cat_en: 'Dark Zone & PvP',
+            zh: '☠️ 暗區老獵人', en: '☠️ Dark Zone Veteran',
+            rule_zh: '暗區累積時數 ≥ 50h、叛變特工擊殺 ≥ 30 次且未觸發毒性暗區 PvE 誤記過濾',
+            rule_en: 'Dark Zone playtime ≥ 50h and Rogue Agent kills ≥ 30 (non-Toxic-DZ filtered).',
+            color: 'violet',
+        },
+        CONFLICT_VETERAN: {
+            cat_zh: '暗區與 PvP', cat_en: 'Dark Zone & PvP',
+            zh: '⚔️ 衝突戰老兵', en: '⚔️ Conflict Veteran',
+            rule_zh: '衝突戰等級 ≥ Lv.50',
+            rule_en: 'Conflict Rank ≥ Lv.50.',
+            color: 'violet',
+        },
+        FACTION_BLACK_TUSK: {
+            cat_zh: '四大派系成就', cat_en: 'Faction Milestones',
+            zh: '🦅 潮汐鎮壓者', en: '🦅 Tidal Basin Pacifier',
+            rule_zh: '黑色獠牙累積擊殺 ≥ 10,000 次',
+            rule_en: 'Black Tusk kills ≥ 10,000.',
+            color: 'slate',
+        },
+        FACTION_TRUE_SONS: {
+            cat_zh: '四大派系成就', cat_en: 'Faction Milestones',
+            zh: '🛡️ 國會光復者', en: '🛡️ Capitol Liberator',
+            rule_zh: '真實之子累積擊殺 ≥ 10,000 次',
+            rule_en: 'True Sons kills ≥ 10,000.',
+            color: 'slate',
+        },
+        FACTION_OUTCASTS: {
+            cat_zh: '四大派系成就', cat_en: 'Faction Milestones',
+            zh: '☣️ 隔離區封鎖者', en: '☣️ Quarantine Enforcer',
+            rule_zh: '流亡者累積擊殺 ≥ 10,000 次',
+            rule_en: 'Outcasts kills ≥ 10,000.',
+            color: 'slate',
+        },
+        FACTION_HYENAS: {
+            cat_zh: '四大派系成就', cat_en: 'Faction Milestones',
+            zh: '🐺 街頭清道夫', en: '🐺 Street Sweeper',
+            rule_zh: '鬣狗累積擊殺 ≥ 10,000 次',
+            rule_en: 'Hyenas kills ≥ 10,000.',
+            color: 'slate',
+        },
+        MILLION_NPC_SLAYER: {
+            cat_zh: '資歷與習慣彩蛋', cat_en: 'Veteran & Playstyle Milestones',
+            zh: '💀 百萬人斬', en: '💀 Million-Kill Slayer',
+            rule_zh: 'NPC 總擊殺數 ≥ 1,000,000 次',
+            rule_en: 'Total NPC kills ≥ 1,000,000.',
+            color: 'indigo',
+        },
+        WASHINGTON_FOSSIL: {
+            cat_zh: '資歷與習慣彩蛋', cat_en: 'Veteran & Playstyle Milestones',
+            zh: '🏛️ 華盛頓活化石', en: '🏛️ D.C. Living Fossil',
+            rule_zh: '全生涯累積遊玩時數 ≥ 1,500 小時',
+            rule_en: 'Total lifetime playtime ≥ 1,500 hours.',
+            color: 'cyan',
+        },
+        COMMENDATION_COLLECTOR: {
+            cat_zh: '資歷與習慣彩蛋', cat_en: 'Veteran & Playstyle Milestones',
+            zh: '🎖️ 功勳收藏家', en: '🎖️ Commendation Collector',
+            rule_zh: '功勳分數 ≥ 5,000 分（純展示不計入風險評分）',
+            rule_en: 'Commendation Score ≥ 5,000 (display only; does not affect risk score).',
+            color: 'teal',
+        },
+        BOUNTY_HUNTER: {
+            cat_zh: '資歷與習慣彩蛋', cat_en: 'Veteran & Playstyle Milestones',
+            zh: '📜 賞金獵人', en: '📜 Bounty Hunter',
+            rule_zh: '懸賞任務完成數 ≥ 500 次',
+            rule_en: 'Bounties completed ≥ 500.',
+            color: 'sky',
+        },
+        GRENADE_MANIAC: {
+            cat_zh: '資歷與習慣彩蛋', cat_en: 'Veteran & Playstyle Milestones',
+            zh: '💣 爆破狂熱者', en: '💣 Demolition Maniac',
+            rule_zh: '手榴彈擊殺數 ≥ 1,000 次',
+            rule_en: 'Grenade kills ≥ 1,000.',
+            color: 'sky',
+        },
+        EXOTIC_CRAFTER: {
+            cat_zh: '資歷與習慣彩蛋', cat_en: 'Veteran & Playstyle Milestones',
+            zh: '🛠️ 奇特鍛造師', en: '🛠️ Exotic Crafter',
+            rule_zh: '奇特裝備製作數 ≥ 300 次',
+            rule_en: 'Exotic items crafted ≥ 300.',
+            color: 'cyan',
+        },
+        LOOT_HOARDER: {
+            cat_zh: '資歷與習慣彩蛋', cat_en: 'Veteran & Playstyle Milestones',
+            zh: '📦 拾荒倉鼠', en: '📦 Loot Hoarder',
+            rule_zh: '總時數 ≥ 50h 且拾取物品數佔 NPC 擊殺比 ≥ 15%',
+            rule_en: 'Playtime ≥ 50h and Looted Items / NPC Kills ratio ≥ 15%.',
+            color: 'slate',
+        },
+    };
+
+    const TRACK_NAMES_EN = {
+        1: 'Headshots/hr & Real Headshot Rate',
+        2: 'Abnormal XP Gain Rate',
+        3: 'Kill & Output Efficiency',
+        4: 'True PvP Anomaly',
+    };
+
+    const PR_METRIC_EN = {
+        headshots_per_hour: 'Headshots / Hour',
+        kills_per_hour: 'NPC Kills / Hour',
+        real_hs_hit_rate: 'Real Headshot Rate',
+        xp_per_hour: 'Open World XP / Hour',
+    };
+
+    const FILTER_TAG_EN = {
+        TOXIC_DZ_PVE_FILTERED: {
+            badge: '[Toxic DZ Filter] PvE Dark Zone pattern detected; Track 4 excluded',
+            desc: 'Conflict Rank 0, PvP XP 0, and minimal Rogue kills indicate PvE Dark Zone NPC misattribution. Track 4 is forced to 0.',
+        },
+        DATA_INTEGRITY_ANOMALY: {
+            badge: '[Data Integrity Notice] Headshot kills exceed weapon headshot hits',
+            desc: 'Ubisoft API counter anomaly detected; treat raw headshot counters with caution.',
+        },
+        HEADSHOT_RATE_CHEATER: {
+            badge: '[Hard Redline] Extreme Headshots/hr Threshold Triggered',
+            desc: 'Sustained lifetime headshots per hour significantly exceed human gameplay ceilings.',
+        },
+    };
+
+    function t(key, vars) {
+        const table = DICT[currentLang] || DICT['zh-TW'];
+        let val = table[key] !== undefined ? table[key] : (DICT['zh-TW'][key] !== undefined ? DICT['zh-TW'][key] : key);
+        if (vars && typeof val === 'string') {
+            Object.keys(vars).forEach(k => {
+                val = val.replace(new RegExp(`\\{${k}\\}`, 'g'), String(vars[k]));
+            });
+        }
+        return val;
+    }
+
+    function localizePlaystyleTag(tag) {
+        if (!tag) return { label: '', description: '' };
+        // Admin-granted permanent custom titles stay verbatim
+        if (tag.is_custom) {
+            return { label: tag.label || '', description: tag.description || '' };
+        }
+        const meta = PLAYSTYLE_MAP[tag.code];
+        if (!meta) {
+            return { label: tag.label || '', description: tag.description || '' };
+        }
+        if (currentLang === 'en') {
+            return {
+                label: meta.en,
+                description: meta.rule_en,
+            };
+        }
+        return {
+            label: tag.label || meta.zh,
+            description: tag.description || meta.rule_zh,
+        };
+    }
+
+    function getPlaystyleCatalog() {
+        return Object.keys(PLAYSTYLE_MAP).map(code => {
+            const m = PLAYSTYLE_MAP[code];
+            return {
+                code,
+                category: currentLang === 'en' ? m.cat_en : m.cat_zh,
+                label: currentLang === 'en' ? m.en : m.zh,
+                rule: currentLang === 'en' ? m.rule_en : m.rule_zh,
+                color: m.color,
+            };
+        });
+    }
+
+    function localizeTrack(track) {
+        if (!track) return { name: '', indicator: '', formula: '' };
+        if (currentLang !== 'en') {
+            return {
+                name: track.name || '',
+                indicator: track.indicator_value || '',
+                formula: track.formula || '',
+            };
+        }
+        const name = TRACK_NAMES_EN[track.track_id] || track.name || '';
+        let indicator = String(track.indicator_value || '')
+            .replace(/爆頭\/h/g, 'HS/h')
+            .replace(/殺\/h/g, 'Kills/h')
+            .replace(/開放世界/g, 'Open World')
+            .replace(/戰隊/g, 'Clan')
+            .replace(/已過濾\s*\(0\s*分\)/g, 'Filtered (0 pts)')
+            .replace(/未達門檻/g, 'Normal');
+        let formula = String(track.formula || '')
+            .replace(/時均爆頭/g, 'HS/h')
+            .replace(/真實爆頭率/g, 'Real HS%')
+            .replace(/正常/g, 'Normal')
+            .replace(/判斷依據\s*(\d+)\s*得分/g, 'Track $1 Score')
+            .replace(/開放世界經驗/g, 'OW XP')
+            .replace(/戰隊經驗/g, 'Clan XP')
+            .replace(/取較高分/g, 'Higher Score')
+            .replace(/NPC 擊殺/g, 'NPC Kills')
+            .replace(/得分/g, 'Score')
+            .replace(/觸發毒性暗區 PvE 過濾器，強制歸零/g, 'Toxic DZ PvE filter active; forced to 0')
+            .replace(/暗區每小時 PvP 擊殺/g, 'DZ PvP Kills/h')
+            .replace(/叛變每小時擊殺/g, 'Rogue Kills/h')
+            .replace(/分/g, 'pts');
+        return { name, indicator, formula };
+    }
+
+    function localizeFilterTag(tag) {
+        if (!tag || currentLang !== 'en') {
+            return {
+                badge_text: (tag && tag.badge_text) || '',
+                description: (tag && tag.description) || '',
+            };
+        }
+        const mapped = FILTER_TAG_EN[tag.flag];
+        if (mapped) {
+            return { badge_text: mapped.badge, description: mapped.desc };
+        }
+        return {
+            badge_text: tag.badge_text || tag.title || '',
+            description: tag.description || '',
+        };
+    }
+
+    function localizePrMetric(key, fallbackZh) {
+        if (currentLang === 'en' && PR_METRIC_EN[key]) return PR_METRIC_EN[key];
+        return fallbackZh || key;
+    }
+
+    function localizeError(msg) {
+        const s = String(msg || '');
+        if (currentLang !== 'en') return s;
+        if (s.includes('批次查詢過於頻繁') || s.includes('批次掃描過於頻繁')) {
+            const m = s.match(/(\d+)\s*秒/);
+            return m ? `Batch scan rate limit reached. Please retry in ${m[1]}s.` : 'Batch scan rate limit reached. Please try again later.';
+        }
+        if (s.includes('查詢過於頻繁')) {
+            const m = s.match(/(\d+)\s*秒/);
+            return m ? `Too many live lookups from your IP. Please retry in ${m[1]}s (cached lookups are unlimited).` : 'Too many live lookups. Please try again shortly.';
+        }
+        if (s.includes('剛剛已更新')) {
+            const m = s.match(/(\d+)\s*秒/);
+            return m ? `Recently refreshed. Please retry in ${m[1]}s.` : 'Recently refreshed. Please wait before refreshing again.';
+        }
+        if (s.includes('皆找不到') || s.includes('查無') || s.includes('找不到')) {
+            return 'Agent not found across PC / PlayStation / Xbox. Please check spelling (watch I / l / 1 and O / 0).';
+        }
+        if (s.includes('系統憑證維護中')) {
+            return 'Cloud credentials are temporarily under maintenance. Cached records remain available.';
+        }
+        return s;
+    }
+
+    function applyDOM(root) {
+        const scope = root || document;
+        document.documentElement.setAttribute('lang', currentLang);
+        scope.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (key) el.textContent = t(key);
+        });
+        scope.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+            const key = el.getAttribute('data-i18n-placeholder');
+            if (key) el.setAttribute('placeholder', t(key));
+        });
+        scope.querySelectorAll('[data-i18n-title]').forEach(el => {
+            const key = el.getAttribute('data-i18n-title');
+            if (key) el.setAttribute('title', t(key));
+        });
+        const langBtnLabel = document.getElementById('lang-toggle-label');
+        if (langBtnLabel) langBtnLabel.textContent = currentLang === 'en' ? '繁中' : 'EN';
+        const mobileLangLabel = document.getElementById('mobile-lang-toggle-label');
+        if (mobileLangLabel) mobileLangLabel.textContent = currentLang === 'en' ? '切換為繁體中文 (zh-TW)' : 'Switch to English (EN)';
+    }
+
+    function setLang(lang, opts) {
+        const norm = normalizeLang(lang) || 'zh-TW';
+        currentLang = norm;
+        try { localStorage.setItem(STORAGE_KEY, norm); } catch (_) {}
+        if (!opts || opts.updateUrl !== false) {
+            try {
+                const url = new URL(window.location.href);
+                if (url.searchParams.has('lang') || norm === 'en') {
+                    url.searchParams.set('lang', norm);
+                    window.history.replaceState({}, '', url.toString());
+                }
+            } catch (_) {}
+        }
+        applyDOM(document);
+        window.dispatchEvent(new CustomEvent('shd:langchange', { detail: { lang: currentLang } }));
+    }
+
+    function toggleLang() {
+        setLang(currentLang === 'en' ? 'zh-TW' : 'en');
+    }
+
+    window.SHD_I18N = {
+        getLang: () => currentLang,
+        isEn: () => currentLang === 'en',
+        setLang,
+        toggleLang,
+        t,
+        applyDOM,
+        localizePlaystyleTag,
+        getPlaystyleCatalog,
+        localizeTrack,
+        localizeFilterTag,
+        localizePrMetric,
+        localizeError,
+        PLAYSTYLE_MAP,
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => applyDOM(document));
+    } else {
+        applyDOM(document);
+    }
+})();

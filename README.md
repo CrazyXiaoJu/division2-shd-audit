@@ -1,15 +1,22 @@
 # SHD-Audit
 
-> 《全境封鎖 2》（Tom Clancy's The Division 2）跨平台戰績查詢與透明化異常數據分析工具
+> 《全境封鎖 2》（Tom Clancy's The Division 2）跨平台戰績查詢與透明化異常數據分析工具  
+> Open-Source Cross-Platform (PC / PSN / Xbox) Agent Stats Audit & Anomaly Analysis Tool for *Tom Clancy's The Division 2*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-shd--audit1.com-FF6B00)](https://shd-audit1.com/)
+[![English UI](https://img.shields.io/badge/UI-繁體中文%20%7C%20English-0EA5E9)](https://shd-audit1.com/?lang=en)
+
+> **English Quick Overview** — **SHD-Audit** is a lightweight, self-hostable FastAPI + SQLite (WAL) web app for querying public *The Division 2* stats across **PC (Ubisoft), PlayStation (PSN), and Xbox (XBL)** with auto-detection, transparent 4-track YAML scoring ([`config/weights.yaml`](config/weights.yaml)), anti-false-positive filters (Toxic DZ PvE & Skill/Oxidizer builds), 18 agent playstyle titles, population PR benchmarks, 2x HD PNG report card export, A.N.N.A. Rogue Terminal theme, and a dedicated Discord Bot API ([`docs/BOT_API.md`](docs/BOT_API.md)). Runs out-of-the-box with a single Ubisoft credential on any PC or 1GB RAM Linux VPS.
+> - **Live Demo (English)**: [https://shd-audit1.com/?lang=en](https://shd-audit1.com/?lang=en) · **Quick Start**: [Jump to Quick Start](#快速啟動quick-start) · **Bot API**: [`docs/BOT_API.md`](docs/BOT_API.md)
+
+---
 
 **SHD-Audit** 是一套以 **Python + FastAPI + SQLite（WAL 模式）** 打造的開源玩家戰績分析與社群協作工具，**預設單機搭配單組 Ubisoft 憑證即可完整開箱運作**，可在一般個人電腦或任意入門級 1GB RAM Linux VPS 上長期穩定運行。所有風險評分門檻與防誤判規則皆集中於公開的 [`config/weights.yaml`](config/weights.yaml)，將官方公開統計整理為具可解釋性的指標報告，協助玩家與社群管理員客觀檢視異常線索。
 
-- **線上示範站點（Live Demo）**：[https://shd-audit1.com/](https://shd-audit1.com/)（免登入即可查詢）
+- **線上示範站點（Live Demo）**：[https://shd-audit1.com/](https://shd-audit1.com/)（支援 `繁體中文 / English` 雙語切換，免登入即可查詢）
 - **Discord Bot／自動化串接文件**：[`docs/BOT_API.md`](docs/BOT_API.md)
 
 ---

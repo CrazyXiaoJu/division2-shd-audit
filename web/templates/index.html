@@ -303,13 +303,13 @@
             <div>
                 <h1 class="text-2xl sm:text-3xl font-black text-white tracking-wide flex items-center space-x-2.5">
                     <i class="fa-solid fa-satellite-dish text-[#FF6B00] text-2xl"></i>
-                    <span>特工戰績查詢與數據稽核</span>
+                    <span data-i18n="index.heading">特工戰績查詢與數據稽核</span>
                 </h1>
-                <p class="text-sm sm:text-base text-slate-400 mt-1">直連 Ubisoft Connect 取得官方統計，依前置過濾器與四項主要判斷標準計算風險評分。</p>
+                <p data-i18n="index.subheading" class="text-sm sm:text-base text-slate-400 mt-1">直連 Ubisoft Connect 取得官方統計，依前置過濾器與四項主要判斷標準計算風險評分。</p>
             </div>
             {% if not is_cloud %}
             <a href="/auth" class="text-sm text-[#FF6B00] hover:underline font-mono font-bold whitespace-nowrap">
-                <i class="fa-solid fa-key mr-1.5"></i>本機驗證 (/auth) ➔
+                <i class="fa-solid fa-key mr-1.5"></i><span data-i18n="nav.auth">本機驗證</span> (/auth) ➔
             </a>
             {% endif %}
         </div>
@@ -319,17 +319,17 @@
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
                     <i class="fa-solid fa-user text-base"></i>
                 </div>
-                <input type="text" id="username" name="username" required placeholder="輸入 Ubisoft 特工 ID"
+                <input type="text" id="username" name="username" required data-i18n-placeholder="index.input_placeholder" placeholder="輸入 Ubisoft 特工 ID（支援 PC / PSN / Xbox）"
                     class="hud-input w-full h-[54px] pl-11 pr-4 text-base sm:text-lg font-agent-id placeholder-slate-500">
             </div>
 
             <div class="relative w-full sm:w-64">
                 <select id="platform" name="platform"
                     class="hud-input w-full h-[54px] pl-4 pr-9 text-base appearance-none cursor-pointer">
-                    <option value="auto" selected>自動偵測 (PC→PSN→Xbox)</option>
-                    <option value="uplay">PC (Ubisoft)</option>
-                    <option value="psn">PlayStation (PSN)</option>
-                    <option value="xbl">Xbox (XBL)</option>
+                    <option value="auto" data-i18n="index.plat_auto" selected>自動偵測 (PC→PSN→Xbox)</option>
+                    <option value="uplay" data-i18n="index.plat_uplay">PC (Ubisoft)</option>
+                    <option value="psn" data-i18n="index.plat_psn">PlayStation (PSN)</option>
+                    <option value="xbl" data-i18n="index.plat_xbl">Xbox (XBL)</option>
                 </select>
                 <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
                     <i class="fa-solid fa-chevron-down text-sm"></i>
@@ -339,7 +339,7 @@
             <button type="submit" id="btn-submit"
                 class="h-[54px] px-8 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] font-black text-base sm:text-lg rounded transition flex items-center justify-center space-x-2.5 whitespace-nowrap">
                 <i class="fa-solid fa-magnifying-glass text-base"></i>
-                <span>立即稽核</span>
+                <span data-i18n="index.btn_submit">立即稽核</span>
             </button>
         </form>
 
@@ -348,24 +348,31 @@
             <div class="flex flex-wrap items-center gap-2 min-w-0">
                 <span class="text-slate-400 font-mono text-xs sm:text-sm flex items-center space-x-1.5 flex-shrink-0">
                     <i class="fa-solid fa-clock-rotate-left text-[#FF6B00]/80"></i>
-                    <span>最近查詢：</span>
+                    <span data-i18n="index.recent_label">最近查詢：</span>
                 </span>
                 <div id="recent-searches-list" class="flex flex-wrap items-center gap-1.5"></div>
             </div>
             <button type="button" onclick="clearRecentSearches()"
                 class="text-xs sm:text-sm text-slate-400 hover:text-red-400 font-mono transition flex items-center space-x-1 flex-shrink-0">
                 <i class="fa-solid fa-trash-can text-xs"></i>
-                <span>清除紀錄</span>
+                <span data-i18n="index.clear_recent">清除紀錄</span>
             </button>
         </div>
 
-        <div class="mt-4 pt-3.5 border-t border-white/10 text-sm text-slate-400 flex items-center space-x-2">
-            <i class="fa-solid fa-circle-info text-[#FF6B00]/80"></i>
-            {% if is_cloud %}
-            <span>公開免登入查詢已啟用 · 直連 Ubisoft 官方統計並快取 <b class="text-slate-200 tabular-nums">4 小時</b>（可手動更新最新戰績）。</span>
-            {% else %}
-            <span>直連 Ubisoft 官方統計與 SQLite 快取；若尚未授權請先完成本機驗證。</span>
-            {% endif %}
+        <div class="mt-4 pt-3.5 border-t border-white/10 text-sm text-slate-400 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-circle-info text-[#FF6B00]/80"></i>
+                {% if is_cloud %}
+                <span data-i18n="index.cloud_hint">公開免登入查詢已啟用 · 直連 Ubisoft 官方統計並快取 4 小時（可手動更新最新戰績）。</span>
+                {% else %}
+                <span>直連 Ubisoft 官方統計與 SQLite 快取；若尚未授權請先完成本機驗證。</span>
+                {% endif %}
+            </div>
+            <button type="button" onclick="openTitlesCatalogModal()"
+                class="text-xs sm:text-sm font-mono font-bold text-[#FF6B00] hover:underline flex items-center space-x-1.5 cursor-pointer">
+                <i class="fa-solid fa-award"></i>
+                <span data-i18n="index.btn_titles_catalog">18 項稱號說明</span>
+            </button>
         </div>
     </div>
 
@@ -391,15 +398,15 @@
 
             <div class="flex-grow min-w-0 text-center sm:text-left space-y-2">
                 <div class="text-xs font-mono font-bold tracking-widest uppercase">
-                    <span class="anna-hide text-[#FF6B00]/90">SHD CORE // ISAC 戰術核心掃描</span>
-                    <span class="anna-only text-red-400">ANNA CORE // 叛變網路戰術解析</span>
+                    <span class="anna-hide text-[#FF6B00]/90" data-i18n="index.loading_ring_shd">SHD CORE // ISAC 戰術核心掃描</span>
+                    <span class="anna-only text-red-400" data-i18n="index.loading_ring_anna">ANNA CORE // 叛變網路戰術解析</span>
                 </div>
                 <div class="flex items-baseline justify-center sm:justify-start gap-3">
                     <span id="loading-ring-pct-text" class="text-3xl sm:text-4xl font-black font-mono text-[#FF6B00] tabular-nums">1%</span>
                     <span id="loading-ring-stage-text" class="text-base sm:text-lg font-bold text-white truncate">正在解析特工識別碼...</span>
                 </div>
                 <div class="text-sm font-mono text-slate-400 flex items-center justify-center sm:justify-start gap-2">
-                    <span>目標特工：</span>
+                    <span data-i18n="index.loading_target">目標特工：</span>
                     <span id="loading-ring-target-name" class="font-agent-id text-slate-200 font-semibold"></span>
                 </div>
             </div>
@@ -420,8 +427,8 @@
                 <div id="loading-progress-bar" class="h-full bg-[#FF6B00] transition-all duration-150 ease-out isac-bar-fill" style="width: 1%;"></div>
             </div>
             <div class="flex items-center justify-between text-sm font-mono text-slate-400">
-                <span class="anna-hide">ISAC // SHD 戰術稽核分析流程</span>
-                <span class="anna-only text-red-400/90">ANNA // 叛變網路戰術解析</span>
+                <span class="anna-hide" data-i18n="index.loading_bar_shd">ISAC // SHD 戰術稽核分析流程</span>
+                <span class="anna-only text-red-400/90" data-i18n="index.loading_bar_anna">ANNA // 叛變網路戰術解析</span>
                 <span id="loading-target-name" class="font-agent-id text-slate-300 font-semibold"></span>
             </div>
         </div>
@@ -432,7 +439,7 @@
         <div class="flex items-start space-x-3">
             <i class="fa-solid fa-triangle-exclamation text-red-400 text-xl mt-0.5 flex-shrink-0"></i>
             <div class="space-y-1">
-                <div class="font-bold text-base sm:text-lg text-red-100">查詢失敗</div>
+                <div data-i18n="index.err_title" class="font-bold text-base sm:text-lg text-red-100">查詢失敗</div>
                 <p id="error-message" class="text-sm sm:text-base text-red-200/90 leading-relaxed"></p>
             </div>
         </div>
@@ -526,17 +533,17 @@
                             <a id="btn-report-agent" href="/report"
                                 class="px-4 py-2 bg-red-950/60 hover:bg-red-900/80 text-red-200 border border-red-500/50 rounded text-sm font-bold transition flex items-center space-x-2">
                                 <i class="fa-solid fa-flag text-red-400"></i>
-                                <span>舉報此特工</span>
+                                <span data-i18n="index.btn_report">舉報此特工</span>
                             </a>
                             <button type="button" onclick="copyDiscordReport()"
                                 class="px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 rounded text-sm font-bold transition flex items-center space-x-2">
                                 <i class="fa-brands fa-discord text-indigo-400"></i>
-                                <span>複製 Discord 報告</span>
+                                <span data-i18n="index.btn_copy_md">複製 Discord 報告</span>
                             </button>
                             <button type="button" id="btn-export-png" onclick="generateReportImage()"
                                 class="px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 rounded text-sm font-bold transition flex items-center space-x-2">
                                 <i class="fa-solid fa-image text-[#FF6B00]"></i>
-                                <span>生成戰報圖片</span>
+                                <span data-i18n="index.btn_export_png">生成戰報圖片</span>
                             </button>
                         </div>
                     </div>
@@ -545,7 +552,7 @@
                 <!-- 右側：緊湊型橫向風險進度條 + 放大分數徽章 -->
                 <div class="lg:w-96 flex-shrink-0 hud-inset p-5 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-sm font-mono text-slate-400 tracking-wider">綜合風險評分</span>
+                        <span data-i18n="index.risk_total" class="text-sm font-mono text-slate-400 tracking-wider">綜合風險評分</span>
                         <span id="badge-risk" class="px-2.5 py-0.5 text-sm font-bold rounded font-mono"></span>
                     </div>
                     <div class="flex items-baseline justify-between gap-2">
@@ -568,9 +575,9 @@
             <div class="flex items-center justify-between px-1">
                 <h3 class="text-base font-mono font-bold tracking-wider text-slate-300 flex items-center space-x-2">
                     <span class="w-2 h-2 bg-[#FF6B00] inline-block"></span>
-                    <span>四項主要判斷標準</span>
+                    <span data-i18n="index.tracks_heading">四項主要判斷標準</span>
                 </h3>
-                <a href="/weights" class="text-sm font-mono text-slate-400 hover:text-[#FF6B00] transition">檢視門檻標準 ➔</a>
+                <a href="/weights" data-i18n="index.tracks_link" class="text-sm font-mono text-slate-400 hover:text-[#FF6B00] transition">檢視門檻標準 ➔</a>
             </div>
             <div id="tracks-cards" class="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <!-- 動態注入 4 張判斷依據卡片 -->
@@ -584,12 +591,12 @@
                     <button type="button" id="atab-btn-pr" onclick="switchAnalyticsTab('pr')"
                         class="px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]">
                         <i class="fa-solid fa-chart-simple"></i>
-                        <span>玩家數據排行對比</span>
+                        <span data-i18n="index.tab_pr">玩家數據排行對比</span>
                     </button>
                     <button type="button" id="atab-btn-delta" onclick="switchAnalyticsTab('delta')"
                         class="hidden px-3.5 py-2 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
                         <i class="fa-solid fa-clock-rotate-left"></i>
-                        <span>近期活躍紀錄</span>
+                        <span data-i18n="index.tab_delta">近期活躍紀錄</span>
                     </button>
                 </div>
                 <span id="pr-sample-badge" class="px-3 py-1 rounded text-xs sm:text-sm font-mono font-bold bg-[#0C1016] text-slate-300 border border-white/15 tabular-nums"></span>
@@ -598,34 +605,33 @@
             <!-- Tab 1：玩家數據排行對比 -->
             <div id="atab-panel-pr" class="space-y-4">
                 <div id="pr-metrics-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono tabular-nums"></div>
-                <p class="text-xs sm:text-sm text-slate-400">※ 僅與資料庫內正常玩家（總時數 ≥ 20h）比對；白線為中間水準、黃線為前 5% 高手門檻，此區僅供參考不計入風險評分。</p>
+                <p data-i18n="index.pr_note" class="text-xs sm:text-sm text-slate-400">※ 僅與資料庫內正常玩家（總時數 ≥ 20h）比對；白線為中間水準、黃線為前 5% 高手門檻，此區僅供參考不計入風險評分。</p>
             </div>
 
             <!-- Tab 2：近期活躍紀錄（純中性歷史效率紀錄，無警示、不計分） -->
             <div id="atab-panel-delta" class="hidden space-y-4">
-                <div id="delta-empty-state" class="hidden hud-inset p-4 text-sm text-slate-400 font-mono">
+                <div id="delta-empty-state" data-i18n="index.delta_empty" class="hidden hud-inset p-4 text-sm text-slate-400 font-mono">
                     尚無近期活躍區間資料。
                 </div>
                 <div id="delta-content-wrap" class="hidden space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-mono text-slate-300 tabular-nums">
-                        <span class="font-bold text-slate-200">近期活躍紀錄</span>
+                        <span data-i18n="index.delta_title" class="font-bold text-slate-200">近期活躍紀錄</span>
                         <span id="delta-range-label" class="text-slate-400"></span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono tabular-nums">
                         <div class="hud-inset p-4 space-y-1">
-                            <div class="text-sm text-slate-400">區間新增時數</div>
+                            <div data-i18n="index.delta_hours" class="text-sm text-slate-400">區間新增時數</div>
                             <div id="delta-playtime-val" class="text-2xl font-black text-white">+0.0h</div>
                         </div>
                         <div class="hud-inset p-4 space-y-1">
-                            <div class="text-sm text-slate-400">區間時均爆頭</div>
+                            <div data-i18n="index.delta_hs" class="text-sm text-slate-400">區間時均爆頭</div>
                             <div id="delta-hs-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
                         </div>
                         <div class="hud-inset p-4 space-y-1">
-                            <div class="text-sm text-slate-400">區間時均 NPC 擊殺</div>
+                            <div data-i18n="index.delta_kills" class="text-sm text-slate-400">區間時均 NPC 擊殺</div>
                             <div id="delta-kills-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
                         </div>
                     </div>
-                    <p class="text-xs sm:text-sm text-slate-400">※ 純屬近期遊玩效率紀錄，不計入風險評分。</p>
                 </div>
             </div>
         </div>
@@ -636,8 +642,7 @@
                 class="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-white/[0.03] transition">
                 <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <i class="fa-solid fa-table-list text-[#FF6B00] text-lg"></i>
-                    <span class="text-lg font-bold text-white">展開完整戰績明細</span>
-                    <span class="text-sm font-mono text-slate-400">（時均速率／帳號資訊／戰鬥紀錄／戰鬥分析／原始 JSON）</span>
+                    <span data-i18n="index.details_toggle" class="text-base sm:text-lg font-bold text-white">展開完整戰績明細（帳號資訊 · 戰鬥紀錄 · 戰鬥分析 · JSON）</span>
                 </div>
                 <i id="details-chevron" class="fa-solid fa-chevron-down text-slate-400 text-base transition-transform duration-200 flex-shrink-0 ml-2"></i>
             </button>
@@ -647,27 +652,27 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 font-mono tabular-nums">
                     <div class="hud-inset p-4 space-y-1.5">
                         <div class="text-sm text-slate-400 flex items-center justify-between">
-                            <span>每小時爆頭</span>
+                            <span id="lbl-rate-hs">每小時爆頭</span>
                             <span id="badge-hs-ph" class="px-2 py-0.5 text-xs rounded bg-white/5 text-slate-300">正常</span>
                         </div>
                         <div id="rate-hs-ph" class="text-2xl font-black text-white">0.0 /h</div>
                         <div id="rate-hsk-ph" class="text-sm text-slate-400">爆頭擊殺: 0.0 /h</div>
                     </div>
                     <div class="hud-inset p-4 space-y-1.5">
-                        <div class="text-sm text-slate-400">每小時 NPC 擊殺</div>
+                        <div id="lbl-rate-kills" class="text-sm text-slate-400">每小時 NPC 擊殺</div>
                         <div id="rate-kills-ph" class="text-2xl font-black text-white">0.0 /h</div>
                         <div id="rate-daily-kills" class="text-sm text-slate-400">今日擊殺: 0</div>
                     </div>
                     <div class="hud-inset p-4 space-y-1.5">
                         <div class="text-sm text-slate-400 flex items-center justify-between">
-                            <span>每小時武器命中</span>
-                            <span class="text-xs text-slate-400">僅供參考</span>
+                            <span id="lbl-rate-hits">每小時武器命中</span>
+                            <span id="lbl-rate-hits-ref" class="text-xs text-slate-400">僅供參考</span>
                         </div>
                         <div id="rate-hits-ph" class="text-2xl font-black text-white">0.0 /h</div>
                         <div id="rate-crit-rate" class="text-sm text-slate-400">暴擊率: 0.0%</div>
                     </div>
                     <div class="hud-inset p-4 space-y-1.5">
-                        <div class="text-sm text-slate-400">每小時開放世界經驗</div>
+                        <div id="lbl-rate-xp" class="text-sm text-slate-400">每小時開放世界經驗</div>
                         <div id="rate-xp-ph" class="text-2xl font-black text-white">0 /h</div>
                         <div id="rate-loot-ph" class="text-sm text-slate-400">每小時拾取: 0.0 /h</div>
                     </div>
@@ -676,21 +681,21 @@
                 <!-- 完整 3 欄戰績明細 -->
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 text-sm sm:text-base font-mono tabular-nums">
                     <div class="hud-inset p-5 space-y-3">
-                        <div class="text-sm font-bold tracking-wider text-[#FF6B00] border-b border-white/10 pb-2">
+                        <div data-i18n="index.details_account" class="text-sm font-bold tracking-wider text-[#FF6B00] border-b border-white/10 pb-2">
                             帳號資訊
                         </div>
                         <dl id="isac-col-account" class="space-y-2"></dl>
                     </div>
 
                     <div class="hud-inset p-5 space-y-3">
-                        <div class="text-sm font-bold tracking-wider text-[#FF6B00] border-b border-white/10 pb-2">
+                        <div data-i18n="index.details_combat" class="text-sm font-bold tracking-wider text-[#FF6B00] border-b border-white/10 pb-2">
                             戰鬥紀錄
                         </div>
                         <dl id="isac-col-combat" class="space-y-2"></dl>
                     </div>
 
                     <div class="hud-inset p-5 space-y-3">
-                        <div class="text-sm font-bold tracking-wider text-[#FF6B00] border-b border-white/10 pb-2">
+                        <div data-i18n="index.details_analysis" class="text-sm font-bold tracking-wider text-[#FF6B00] border-b border-white/10 pb-2">
                             戰鬥分析
                         </div>
                         <dl id="isac-col-analysis" class="space-y-2"></dl>
@@ -700,15 +705,37 @@
                 <!-- 原始 JSON 檢視 -->
                 <div class="hud-inset overflow-hidden">
                     <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between text-sm font-mono">
-                        <span class="text-slate-300"><i class="fa-solid fa-code text-[#FF6B00] mr-2"></i>原始回傳數據 (Raw JSON)</span>
+                        <span class="text-slate-300"><i class="fa-solid fa-code text-[#FF6B00] mr-2"></i><span data-i18n="index.details_json">原始 API JSON 數據</span></span>
                         <button type="button" onclick="copyRawJson()" class="text-slate-200 hover:text-[#FF6B00] transition">
-                            <i class="fa-solid fa-copy mr-1"></i>複製 JSON
+                            <i class="fa-solid fa-copy mr-1"></i><span data-i18n="index.copy_json">複製 JSON</span>
                         </button>
                     </div>
                     <pre id="raw-json-output" class="p-4 text-sm font-mono text-slate-300 overflow-x-auto max-h-80 bg-[#090C10]"></pre>
                 </div>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- 18 項特工流派稱號與觸發條件雙語彈窗（點擊任一稱號或「18 項稱號說明」開啟） -->
+<div id="titles-catalog-modal" onclick="if (event.target === this) closeTitlesCatalogModal()"
+    class="hidden fixed inset-0 z-[90] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="hud-panel w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+        <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+            <div>
+                <h3 id="titles-modal-heading" data-i18n="index.modal_titles_heading" class="text-lg sm:text-xl font-black text-white">特工流派稱號與觸發條件總覽（共 18 項）</h3>
+                <p id="titles-modal-sub" data-i18n="index.modal_titles_sub" class="text-xs sm:text-sm text-slate-400 mt-0.5"></p>
+            </div>
+            <button type="button" onclick="closeTitlesCatalogModal()" class="w-9 h-9 rounded border border-white/15 bg-[#0C1016] hover:border-[#FF6B00] text-slate-300 hover:text-white flex items-center justify-center flex-shrink-0 cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div id="titles-modal-highlight" class="hidden px-6 py-3.5 bg-[#FF6B00]/10 border-b border-[#FF6B00]/30 space-y-1">
+            <div class="text-xs font-mono uppercase tracking-wider text-[#FF6B00] font-bold" data-i18n="index.modal_tag_detail">稱號觸發說明</div>
+            <div id="titles-modal-highlight-label" class="text-base font-black text-white"></div>
+            <div id="titles-modal-highlight-desc" class="text-sm text-slate-200 leading-relaxed"></div>
+        </div>
+        <div id="titles-modal-body" class="p-6 overflow-y-auto space-y-5 text-sm"></div>
     </div>
 </div>
 {% endblock %}
@@ -950,46 +977,49 @@
         const grid = document.getElementById('pr-metrics-grid');
         const badge = document.getElementById('pr-sample-badge');
         if (!grid || !badge) return;
+        const _tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
+        const _isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
         if (!pop || !pop.metrics) {
-            badge.textContent = '尚無正常特工樣本';
-            grid.innerHTML = '<div class="md:col-span-2 hud-inset p-4 text-sm text-slate-400">目前資料庫尚未累積正常玩家樣本。</div>';
+            badge.textContent = _isEn ? 'No Clean Samples Yet' : '尚無正常特工樣本';
+            grid.innerHTML = `<div class="md:col-span-2 hud-inset p-4 text-sm text-slate-400">${_isEn ? 'Not enough clean agent samples cached yet.' : '目前資料庫尚未累積正常玩家樣本。'}</div>`;
             return;
         }
         const sampleN = Number(pop.sample_size || 0);
         const isSmall = Boolean(pop.is_small_sample) || sampleN < 100;
         badge.textContent = isSmall
-            ? `樣本累積中（對比 ${sampleN} 名正常特工）`
-            : `對比 ${sampleN} 名正常特工`;
+            ? (_isEn ? `Building Baseline (${_tr('index.pr_sample', { n: sampleN })})` : `樣本累積中（對比 ${sampleN} 名正常特工）`)
+            : _tr('index.pr_sample', { n: sampleN });
         badge.className = isSmall
             ? 'px-3 py-1 rounded text-xs sm:text-sm font-mono font-bold bg-amber-950/50 text-amber-300 border border-amber-500/50 tabular-nums'
             : 'px-3 py-1 rounded text-xs sm:text-sm font-mono font-bold bg-emerald-950/50 text-emerald-300 border border-emerald-500/50 tabular-nums';
 
         grid.innerHTML = pop.metrics.map(m => {
             const pr = Math.max(0, Math.min(99, Number(m.pr || 0)));
-            // PR < 95% 維持中性藍／綠色，僅 >= 95%（超過前 5% 高手門檻）亮金橘色
             const barColor = pr >= 95 ? '#f59e0b' : (pr >= 50 ? '#38bdf8' : '#10b981');
             const prCls = pr >= 95 ? 'text-amber-300' : (pr >= 50 ? 'text-sky-300' : 'text-emerald-400');
-            const ratioTxt = (m.ratio_to_median !== null && m.ratio_to_median !== undefined)
-                ? `中間水準 ${Number(m.ratio_to_median).toFixed(2).replace(/\.00$/, '')} 倍`
-                : '—';
+            const ratioVal = (m.ratio_to_median !== null && m.ratio_to_median !== undefined)
+                ? Number(m.ratio_to_median).toFixed(2).replace(/\.00$/, '')
+                : null;
+            const ratioTxt = ratioVal !== null ? _tr('index.pr_median_ratio', { ratio: ratioVal }) : '—';
+            const metricLabel = window.SHD_I18N ? window.SHD_I18N.localizePrMetric(m.key, m.label) : m.label;
             return `
                 <div class="hud-inset p-4 space-y-2.5">
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
-                        <span class="text-sm font-sans font-bold text-white">${m.label}</span>
+                        <span class="text-sm font-sans font-bold text-white">${metricLabel}</span>
                         <div class="flex items-baseline space-x-2">
-                            <span class="text-base font-black ${prCls}">高於 ${pr}% 玩家</span>
+                            <span class="text-base font-black ${prCls}">${_tr('index.pr_higher_than', { pr })}</span>
                             <span class="text-xs text-slate-400">${ratioTxt}</span>
                         </div>
                     </div>
                     <div class="text-lg font-bold text-slate-100">${fmtPrMetricVal(m.value, m.unit)}</div>
                     <div class="relative w-full h-2.5 bg-white/10 rounded-sm overflow-visible">
                         <div class="h-full rounded-sm transition-all duration-300" style="width: ${Math.max(2, pr)}%; background-color: ${barColor};"></div>
-                        <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-slate-300/80" style="left: 50%;" title="中間水準"></div>
-                        <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-amber-400/90" style="left: 95%;" title="前 5% 門檻"></div>
+                        <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-slate-300/80" style="left: 50%;" title="Median"></div>
+                        <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-amber-400/90" style="left: 95%;" title="Top 5%"></div>
                     </div>
                     <div class="flex items-center justify-between text-xs text-slate-400">
-                        <span>中間水準：${fmtPrMetricVal(m.p50, m.unit)}</span>
-                        <span>前 5% 門檻：${fmtPrMetricVal(m.p95, m.unit)}</span>
+                        <span>${_tr('index.pr_median', { val: fmtPrMetricVal(m.p50, m.unit) })}</span>
+                        <span>${_tr('index.pr_top5', { val: fmtPrMetricVal(m.p95, m.unit) })}</span>
                     </div>
                 </div>
             `;
@@ -1055,8 +1085,12 @@
             document.getElementById('loading-state').classList.add('hidden');
 
             const isNotFound = (respStatus === 404) || (err.message && (err.message.includes('查無') || err.message.includes('找不到')));
-            const hint = isNotFound ? '（請檢查 ID 中的大寫 I、小寫 l、數字 1 或英文 O 與數字 0 是否誤打）' : '';
-            document.getElementById('error-message').textContent = (err.message || '查詢過程發生錯誤') + hint;
+            const rawErr = err.message || '查詢過程發生錯誤';
+            const locErr = window.SHD_I18N ? window.SHD_I18N.localizeError(rawErr) : rawErr;
+            const hint = (isNotFound && !(window.SHD_I18N && window.SHD_I18N.isEn()))
+                ? '（請檢查 ID 中的大寫 I、小寫 l、數字 1 或英文 O 與數字 0 是否誤打）'
+                : '';
+            document.getElementById('error-message').textContent = locErr + hint;
             document.getElementById('error-alert').classList.remove('hidden');
 
             const btnContainer = document.getElementById('btn-reset-cb-container');
@@ -1187,19 +1221,23 @@
                 const needsCollapse = styleTags.length > 4;
                 const visibleList = (needsCollapse && !tagsExpanded) ? styleTags.slice(0, 3) : styleTags;
                 visibleList.forEach(tag => {
-                    const pill = document.createElement('span');
+                    const loc = window.SHD_I18N ? window.SHD_I18N.localizePlaystyleTag(tag) : { label: tag.label || '', description: tag.description || '' };
+                    const pill = document.createElement('button');
+                    pill.type = 'button';
                     const colorCls = tagColorMap[tag.color] || tagColorMap.cyan;
-                    pill.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold border cursor-help ${colorCls}`;
-                    pill.title = tag.description || '';
-                    pill.textContent = tag.label || '';
+                    pill.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold border cursor-pointer hover:brightness-110 transition ${colorCls}`;
+                    pill.title = loc.description || '';
+                    pill.textContent = loc.label || '';
+                    pill.addEventListener('click', () => openTitlesCatalogModal({ label: loc.label, description: loc.description }));
                     styleTagsBox.appendChild(pill);
                 });
                 if (needsCollapse) {
                     const toggleBtn = document.createElement('button');
                     toggleBtn.type = 'button';
                     toggleBtn.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold font-mono bg-white/10 hover:bg-[#FF6B00]/20 text-slate-200 hover:text-[#FF6B00] border border-white/20 hover:border-[#FF6B00]/60 transition cursor-pointer';
-                    toggleBtn.textContent = tagsExpanded ? '收合' : `+${styleTags.length - 3}`;
-                    toggleBtn.title = tagsExpanded ? '收合其餘稱號' : `展開顯示全部 ${styleTags.length} 個稱號`;
+                    const tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
+                    toggleBtn.textContent = tagsExpanded ? tr('index.collapse_tags') : `+${styleTags.length - 3}`;
+                    toggleBtn.title = tagsExpanded ? tr('index.collapse_tags_title') : tr('index.expand_tags_title', { n: styleTags.length });
                     toggleBtn.addEventListener('click', () => {
                         tagsExpanded = !tagsExpanded;
                         renderStylePills();
@@ -1237,12 +1275,14 @@
 
         // 快取狀態
         const cacheEl = document.getElementById('agent-cache');
+        const _tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
+        const _isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
         if (report.is_cached) {
-            const staleTag = (p.raw_data && p.raw_data._stale_fallback) ? ' · 歷史備援' : '';
-            const ts = report.cache_updated_at ? new Date(report.cache_updated_at).toLocaleString('zh-TW', { hour12: false }) : '';
-            cacheEl.textContent = ts ? `快取 (${ts})${staleTag}` : `快取命中${staleTag}`;
+            const staleTag = (p.raw_data && p.raw_data._stale_fallback) ? ` · ${_tr('index.status_stale')}` : '';
+            const ts = report.cache_updated_at ? new Date(report.cache_updated_at).toLocaleString(_isEn ? 'en-US' : 'zh-TW', { hour12: false }) : '';
+            cacheEl.textContent = ts ? `${_tr('index.status_cached')} (${ts})${staleTag}` : `${_tr('index.status_cached')}${staleTag}`;
         } else {
-            cacheEl.textContent = '即時查詢';
+            cacheEl.textContent = _tr('index.status_live');
         }
 
         // 人工認證黑名單卡片
@@ -1250,10 +1290,10 @@
 
         // 風險總評橫幅
         const RISK_MAP = {
-            CLEAN: { label: '正常 (CLEAN)', color: '#10b981', badge: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40', desc: '各項數據位於常規區間，未觸發異常門檻。' },
-            WATCHLIST: { label: '觀察 (WATCHLIST)', color: '#f59e0b', badge: 'bg-amber-500/15 text-amber-300 border border-amber-500/40', desc: '部分指標偏高，建議人工複核。' },
-            SUSPICIOUS: { label: '可疑 (SUSPICIOUS)', color: '#FF6B00', badge: 'bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50', desc: '偵測到顯著數值偏離常理，具備高度異常特徵。' },
-            HIGH_RISK: { label: '高危 (HIGH_RISK)', color: '#ef4444', badge: 'bg-red-500/15 text-red-300 border border-red-500/50', desc: '觸發極端高危指標，數據嚴重超出常規極限。' }
+            CLEAN: { label: _tr('index.risk_clean_label'), color: '#10b981', badge: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40', desc: _tr('index.risk_clean_desc') },
+            WATCHLIST: { label: _tr('index.risk_watch_label'), color: '#f59e0b', badge: 'bg-amber-500/15 text-amber-300 border border-amber-500/40', desc: _tr('index.risk_watch_desc') },
+            SUSPICIOUS: { label: _tr('index.risk_susp_label'), color: '#FF6B00', badge: 'bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50', desc: _tr('index.risk_susp_desc') },
+            HIGH_RISK: { label: _tr('index.risk_high_label'), color: '#ef4444', badge: 'bg-red-500/15 text-red-300 border border-red-500/50', desc: _tr('index.risk_high_desc') }
         };
         const rk = RISK_MAP[sc.risk_level] || RISK_MAP.CLEAN;
         const badgeRisk = document.getElementById('badge-risk');
@@ -1339,6 +1379,7 @@
         const tracksCards = document.getElementById('tracks-cards');
         tracksCards.innerHTML = '';
         (sc.tracks || []).forEach(trk => {
+            const locTrk = window.SHD_I18N ? window.SHD_I18N.localizeTrack(trk) : { name: trk.name, indicator: trk.indicator_value, formula: trk.formula };
             const pct = trk.max_score > 0 ? Math.min(100, (trk.score / trk.max_score) * 100) : 0;
             const barColor = pct >= 75 ? '#ef4444' : (pct >= 40 ? '#FF6B00' : (pct > 0 ? '#f59e0b' : '#10b981'));
             const scoreColor = pct >= 75 ? 'text-red-400' : (pct >= 40 ? 'text-[#FF6B00]' : (pct > 0 ? 'text-amber-300' : 'text-emerald-400'));
@@ -1347,8 +1388,8 @@
             card.innerHTML = `
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <div class="text-sm font-mono font-bold tracking-wider text-[#FF6B00]">判斷依據 ${trk.track_id}</div>
-                        <div class="text-lg sm:text-xl font-black text-white mt-0.5">${trk.name}</div>
+                        <div class="text-sm font-mono font-bold tracking-wider text-[#FF6B00]">${_isEn ? `TRACK ${trk.track_id}` : `判斷依據 ${trk.track_id}`}</div>
+                        <div class="text-lg sm:text-xl font-black text-white mt-0.5">${locTrk.name}</div>
                     </div>
                     <div class="font-mono font-black text-2xl sm:text-3xl tabular-nums whitespace-nowrap ${scoreColor}">
                         ${trk.score.toFixed(0)}<span class="text-base text-slate-500 font-normal"> / ${trk.max_score.toFixed(0)}</span>
@@ -1358,10 +1399,10 @@
                     <div class="h-full transition-all duration-300" style="width: ${pct}%; background-color: ${barColor};"></div>
                 </div>
                 <div class="flex items-baseline justify-between gap-3 font-mono tabular-nums">
-                    <span class="text-sm text-slate-400">關鍵數值</span>
-                    <span class="text-xl sm:text-2xl text-slate-100 font-bold text-right">${trk.indicator_value}</span>
+                    <span class="text-sm text-slate-400">${_tr('index.key_metric')}</span>
+                    <span class="text-xl sm:text-2xl text-slate-100 font-bold text-right">${locTrk.indicator}</span>
                 </div>
-                <div class="text-sm font-mono text-slate-400 leading-relaxed pt-2 border-t border-white/10">${trk.formula}</div>
+                <div class="text-sm font-mono text-slate-400 leading-relaxed pt-2 border-t border-white/10">${locTrk.formula}</div>
             `;
             tracksCards.appendChild(card);
         });
@@ -1456,7 +1497,7 @@
 
         // 白名單嚴格豁免：絕不觸發 EMP 干擾，僅顯示正向核驗 Toast
         if (isWhitelisted) {
-            showToast('[ISAC] 檔案核驗通過：已登錄至國土戰略局白名單', 'success');
+            showToast(window.SHD_I18N ? window.SHD_I18N.t('index.toast_whitelist') : '[ISAC] 檔案核驗通過：已登錄至國土戰略局白名單', 'success');
             return;
         }
 
@@ -1469,7 +1510,7 @@
             ? window.isAnnaActive()
             : document.documentElement.getAttribute('data-network') === 'anna';
         const prefix = isAnna ? '[ANNA]' : '[ISAC]';
-        showToast(`${prefix} 警告：偵測到高度異常特工訊號`, 'error');
+        showToast(window.SHD_I18N ? window.SHD_I18N.t('index.toast_emp', { prefix }) : `${prefix} 警告：偵測到高度異常特工訊號`, 'error');
 
         const prefersReducedMotion = Boolean(
             window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1649,6 +1690,62 @@
     function buildAgentDetailColumns(p) {
         const hsPh = p.headshots_per_hour || 0;
         const calcPveHours = Math.max(0, (p.total_playtime_hours || 0) - (p.dz_playtime_hours || 0));
+        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+        if (isEn) {
+            return {
+                account: [
+                    ['Total Playtime', `${(p.total_playtime_hours || 0).toFixed(1)}h`],
+                    ['PvE Playtime', `${calcPveHours.toFixed(1)}h`],
+                    ['Dark Zone Playtime', `${(p.dz_playtime_hours || 0).toFixed(2)}h`],
+                    ['Rogue Time', fmtDur(p.rogue_playtime_sec)],
+                    ['Longest Rogue', fmtDur(p.longest_rogue_sec)],
+                    ['Agent Level', fmtNum(p.shd_level)],
+                    ['Commendation (Ref)', fmtNum(p.commendation_score)],
+                    ['Conflict Rank / XP', `${p.conflict_rank || 0} / ${fmtNum(p.conflict_xp)}`],
+                    ['DZ Rank / XP', `${p.dz_level || 0} / ${fmtNum(p.dz_xp)}`],
+                    ['Open World XP', fmtNum(p.xp_ow)],
+                    ['Clan XP', fmtNum(p.clan_xp)],
+                    ['Items Looted', fmtNum(p.items_looted)],
+                    ['Bounties Completed', fmtNum(p.bounties_completed)],
+                    ['Gear Score / Exotics', `${fmtNum(p.latest_gearscore)} / ${fmtNum(p.crafted_exotics)}`],
+                    ['E-Credits', fmtNum(p.e_credits)],
+                ],
+                combat: [
+                    ['Total NPC Kills', fmtNum(p.npc_kills)],
+                    ['PvP Kills', fmtNum(p.pvp_kills)],
+                    ['Rogue Agent Kills', fmtNum(p.rogue_kills)],
+                    ['Headshot Kills', fmtNum(p.headshot_kills)],
+                    ['Skill Kills', fmtNum(p.skill_kills)],
+                    ['Burn / Bleed Kills', `${fmtNum(p.burn_kills)} / ${fmtNum(p.bleed_kills)}`],
+                    ['Shock / Ensnare Kills', `${fmtNum(p.shock_kills)} / ${fmtNum(p.ensnare_kills)}`],
+                    ['Grenade Kills', fmtNum(p.grenade_kills)],
+                    ['Black Tusk Kills', fmtNum(p.black_tusk_kills)],
+                    ['True Sons Kills', fmtNum(p.true_sons_kills)],
+                    ['Outcasts Kills', fmtNum(p.outcasts_kills)],
+                    ['Hyenas Kills', fmtNum(p.hyenas_kills)],
+                    ['Demo / Gunner Kills', `${fmtNum(p.demolitionist_kills)} / ${fmtNum(p.gunner_kills)}`],
+                    ['Tech / Firewall Kills', `${fmtNum(p.technician_kills)} / ${fmtNum(p.firewall_kills)}`],
+                    ['Sharp / Surv. Kills', `${fmtNum(p.sharpshooter_kills)} / ${fmtNum(p.survivalist_kills)}`],
+                ],
+                analysis: [
+                    ['Weapon Hits (SumHits)', fmtNum(p.weapon_hits)],
+                    ['Headshot Hits', fmtNum(p.headshot_hits)],
+                    ['Real Headshot Rate', `${(p.real_hs_hit_rate || 0).toFixed(2)}%`],
+                    ['Crit Hits / Crit Rate', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`],
+                    ['Body / Headshot Ratio', (p.bs_to_hs_ratio || 0).toFixed(2)],
+                    ['HS Kills / Total Kills', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`],
+                    ['Headshot Hits / hr', `${hsPh.toFixed(1)} /h`],
+                    ['Headshot Kills / hr', `${(p.headshot_kills_per_hour || 0).toFixed(1)} /h`],
+                    ['NPC Kills / hr', `${(p.kills_per_hour || 0).toFixed(1)} /h`],
+                    ['Skill Kills / hr', `${(p.skill_kills_per_hour || 0).toFixed(1)} /h`],
+                    ['Weapon Hits / hr (Ref)', `${(p.hits_per_hour || 0).toFixed(1)} /h`],
+                    ['Open World XP / hr', `${fmtNum(Math.round(p.xp_per_hour || 0))} /h`],
+                    ['Clan XP / hr', `${fmtNum(Math.round(p.clan_xp_per_hour || 0))} /h`],
+                    ['Bounties / hr', `${(p.bounties_per_hour || 0).toFixed(2)} /h`],
+                    ['Loot / NPC Kill Ratio', p.npc_kills > 0 ? `${((p.items_looted / p.npc_kills) * 100).toFixed(2)}%` : 'N/A'],
+                ],
+            };
+        }
         return {
             account: [
                 ['總遊玩時間', `${(p.total_playtime_hours || 0).toFixed(1)}h`],
@@ -1758,14 +1855,20 @@
             const SANS = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
             const MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
 
-            // 預先計算所有稱號的自動換行行數（1280px 邏輯寬度充裕，一律完整列出所有符合稱號）
+            const _isEnPng = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+            const _locStyleTags = styleTags.map(tag => {
+                const loc = window.SHD_I18N ? window.SHD_I18N.localizePlaystyleTag(tag) : { label: tag.label || '' };
+                return { label: loc.label || '', color: tag.color || 'cyan' };
+            });
+
+            // 預先計算所有稱號的自動換行行數（依目前語系實際寬度動態折行，不截斷不重疊）
             const _tmpCanvas = document.createElement('canvas');
             const _tmpCtx = _tmpCanvas.getContext('2d');
             _tmpCtx.font = `700 13px ${SANS}`;
             const maxPillRowW = INNER_W - 380;
-            let _pillRows = styleTags.length > 0 ? 1 : 0;
+            let _pillRows = _locStyleTags.length > 0 ? 1 : 0;
             let _rowUsedW = 0;
-            styleTags.forEach(tag => {
+            _locStyleTags.forEach(tag => {
                 const tw = _tmpCtx.measureText(String(tag.label || '')).width + 22;
                 if (_rowUsedW > 0 && _rowUsedW + tw > maxPillRowW) {
                     _pillRows++;
@@ -1858,7 +1961,7 @@
                 slate:   { bg: 'rgba(100,116,139,0.2)', border: 'rgba(148,163,184,0.5)', fg: '#E2E8F0' },
             };
             ctx.font = `700 13px ${SANS}`;
-            styleTags.forEach(tag => {
+            _locStyleTags.forEach(tag => {
                 const lbl = String(tag.label || '');
                 const pal = pillPalette[tag.color] || pillPalette.cyan;
                 const tw = ctx.measureText(lbl).width + 22;
@@ -1882,13 +1985,14 @@
             ctx.fillStyle = '#CBD5E1';
             const vr = currentReport.verified_record || null;
             const vrTag = vr
-                ? (vr.record_type === 'verified_clean' ? '  ｜  ✅ 人工認證白名單' : '  ｜  🚨 社群人工認證紀錄')
+                ? (vr.record_type === 'verified_clean'
+                    ? (_isEnPng ? '  |  ✅ Verified Clean' : '  ｜  ✅ 人工認證白名單')
+                    : (_isEnPng ? '  |  🚨 Community Verified Record' : '  ｜  🚨 社群人工認證紀錄'))
                 : '';
-            ctx.fillText(
-                `總遊玩時間: ${(p.total_playtime_hours || 0).toFixed(1)}h  ｜  角色等級: Lv.${fmtNum(p.shd_level)}  ｜  功勳: ${fmtNum(p.commendation_score)}${vrTag}`,
-                PAD + 26,
-                curY + 162 + extraPillH
-            );
+            const summaryLine = _isEnPng
+                ? `Playtime: ${(p.total_playtime_hours || 0).toFixed(1)}h  |  Level: Lv.${fmtNum(p.shd_level)}  |  Commendation: ${fmtNum(p.commendation_score)}${vrTag}`
+                : `總遊玩時間: ${(p.total_playtime_hours || 0).toFixed(1)}h  ｜  角色等級: Lv.${fmtNum(p.shd_level)}  ｜  功勳: ${fmtNum(p.commendation_score)}${vrTag}`;
+            ctx.fillText(summaryLine, PAD + 26, curY + 162 + extraPillH);
 
             // 右側綜合風險評分盒（CLEAN 鮮明翠綠維持不變，防止誤判）
             const scoreBoxW = 310;
@@ -1897,7 +2001,12 @@
             const scoreBoxH = HEADER_H - 44;
             _drawHudCard(ctx, scoreBoxX, scoreBoxY, scoreBoxW, scoreBoxH, BG_INSET, BORDER_CARD, false);
 
-            const rkMap = {
+            const rkMap = _isEnPng ? {
+                CLEAN:      { text: 'CLEAN',      color: '#10B981', bg: 'rgba(16,185,129,0.18)' },
+                WATCHLIST:  { text: 'WATCHLIST',  color: '#F59E0B', bg: 'rgba(245,158,11,0.18)' },
+                SUSPICIOUS: { text: 'SUSPICIOUS', color: '#FF6B00', bg: 'rgba(255,107,0,0.20)' },
+                HIGH_RISK:  { text: 'HIGH RISK',  color: '#EF4444', bg: 'rgba(239,68,68,0.22)' },
+            } : {
                 CLEAN:      { text: '正常 CLEAN',      color: '#10B981', bg: 'rgba(16,185,129,0.18)' },
                 WATCHLIST:  { text: '觀察名單',        color: '#F59E0B', bg: 'rgba(245,158,11,0.18)' },
                 SUSPICIOUS: { text: '高度可疑',        color: '#FF6B00', bg: 'rgba(255,107,0,0.20)' },
@@ -1907,7 +2016,7 @@
 
             ctx.font = `700 13px ${SANS}`;
             ctx.fillStyle = '#94A3B8';
-            ctx.fillText('綜合風險評分', scoreBoxX + 18, scoreBoxY + 30);
+            ctx.fillText(_isEnPng ? 'OVERALL RISK SCORE' : '綜合風險評分', scoreBoxX + 18, scoreBoxY + 30);
 
             ctx.font = `700 12px ${SANS}`;
             const rkW = ctx.measureText(rk.text).width + 18;
@@ -1941,13 +2050,14 @@
             ctx.fillRect(PAD, curY + 2, 8, 16);
             ctx.font = `700 16px ${SANS}`;
             ctx.fillStyle = '#E2E8F0';
-            ctx.fillText('四項主要判斷標準', PAD + 16, curY + 16);
+            ctx.fillText(_isEnPng ? '4-TRACK AUDIT BREAKDOWN' : '四項主要判斷標準', PAD + 16, curY + 16);
 
             const gridY = curY + 30;
             const cardGap = 16;
             const cardW = (INNER_W - cardGap) / 2;
             const cardH = 108;
             tracks.forEach((trk, idx) => {
+                const locTrk = window.SHD_I18N ? window.SHD_I18N.localizeTrack(trk) : { name: trk.name, indicator: trk.indicator_value };
                 const col = idx % 2;
                 const row = Math.floor(idx / 2);
                 const cx = PAD + col * (cardW + cardGap);
@@ -1959,11 +2069,11 @@
 
                 ctx.font = `700 12px ${MONO}`;
                 ctx.fillStyle = ACCENT_TEXT;
-                ctx.fillText(`判斷依據 ${trk.track_id}`, cx + 18, cy + 26);
+                ctx.fillText(_isEnPng ? `TRACK ${trk.track_id}` : `判斷依據 ${trk.track_id}`, cx + 18, cy + 26);
 
                 ctx.font = `800 17px ${SANS}`;
                 ctx.fillStyle = '#FFFFFF';
-                ctx.fillText(String(trk.name || ''), cx + 18, cy + 50);
+                ctx.fillText(String(locTrk.name || ''), cx + 18, cy + 50);
 
                 const scStr = `${Number(trk.score || 0).toFixed(0)} / ${Number(trk.max_score || 0).toFixed(0)}`;
                 ctx.font = `900 22px ${MONO}`;
@@ -1978,9 +2088,9 @@
 
                 ctx.font = `600 13px ${SANS}`;
                 ctx.fillStyle = '#94A3B8';
-                ctx.fillText('關鍵數值', cx + 18, cy + 92);
+                ctx.fillText(_isEnPng ? 'Key Metric' : '關鍵數值', cx + 18, cy + 92);
 
-                const indStr = String(trk.indicator_value || '-');
+                const indStr = String(locTrk.indicator || '-');
                 ctx.font = `700 15px ${MONO}`;
                 ctx.fillStyle = '#F1F5F9';
                 const indW = ctx.measureText(indStr).width;
@@ -1992,9 +2102,9 @@
             const colGap = 16;
             const colW = (INNER_W - colGap * 2) / 3;
             const colDefs = [
-                { title: '帳號資訊', rows: cols.account },
-                { title: '戰鬥紀錄', rows: cols.combat },
-                { title: '戰鬥分析', rows: cols.analysis },
+                { title: _isEnPng ? 'Account Info' : '帳號資訊', rows: cols.account },
+                { title: _isEnPng ? 'Combat Record' : '戰鬥紀錄', rows: cols.combat },
+                { title: _isEnPng ? 'Combat Analysis' : '戰鬥分析', rows: cols.analysis },
             ];
             colDefs.forEach((cDef, cIdx) => {
                 const cx = PAD + cIdx * (colW + colGap);
@@ -2036,15 +2146,18 @@
             const footY = H - 24;
             const queryTs = currentReport.cache_updated_at || currentReport.query_time || new Date().toISOString();
             const dt = new Date(queryTs);
+            const tsLocale = _isEnPng ? 'en-US' : 'zh-TW';
             const tsStr = isNaN(dt.getTime())
-                ? new Date().toLocaleString('zh-TW', { hour12: false })
-                : dt.toLocaleString('zh-TW', { hour12: false });
+                ? new Date().toLocaleString(tsLocale, { hour12: false })
+                : dt.toLocaleString(tsLocale, { hour12: false });
 
             ctx.font = `600 13px ${MONO}`;
             ctx.fillStyle = '#64748B';
-            ctx.fillText(`查詢時間：${tsStr} (UTC+8)`, PAD, footY);
+            ctx.fillText(_isEnPng ? `Audited: ${tsStr}` : `查詢時間：${tsStr} (UTC+8)`, PAD, footY);
 
-            const srcText = 'shd-audit1.com  ｜  非官方第三方戰績統計分析，僅供技術研究與社群參考';
+            const srcText = _isEnPng
+                ? 'shd-audit1.com  |  Unofficial third-party stats analysis · For reference only'
+                : 'shd-audit1.com  ｜  非官方第三方戰績統計分析，僅供技術研究與社群參考';
             const srcW = ctx.measureText(srcText).width;
             ctx.fillText(srcText, W - PAD - srcW, footY);
 
@@ -2241,8 +2354,85 @@
         wrap.classList.remove('hidden');
     }
 
+    // 18 項特工流派稱號與觸發條件雙語彈窗
+    let _activeTitleHighlight = null;
+    function openTitlesCatalogModal(highlightTag) {
+        _activeTitleHighlight = highlightTag || null;
+        const modal = document.getElementById('titles-catalog-modal');
+        const hiBox = document.getElementById('titles-modal-highlight');
+        const hiLbl = document.getElementById('titles-modal-highlight-label');
+        const hiDesc = document.getElementById('titles-modal-highlight-desc');
+        const body = document.getElementById('titles-modal-body');
+        if (!modal || !body || !window.SHD_I18N) return;
+
+        if (_activeTitleHighlight && _activeTitleHighlight.label) {
+            hiLbl.textContent = _activeTitleHighlight.label;
+            hiDesc.textContent = _activeTitleHighlight.description || '';
+            hiBox.classList.remove('hidden');
+        } else {
+            hiBox.classList.add('hidden');
+        }
+
+        const catalog = window.SHD_I18N.getPlaystyleCatalog();
+        const groups = new Map();
+        catalog.forEach(item => {
+            if (!groups.has(item.category)) groups.set(item.category, []);
+            groups.get(item.category).push(item);
+        });
+        body.innerHTML = Array.from(groups.entries()).map(([cat, items]) => `
+            <div class="space-y-2">
+                <div class="text-xs font-mono font-bold tracking-wider uppercase text-[#FF6B00] border-b border-white/10 pb-1">${cat}</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    ${items.map(it => `
+                        <div class="hud-inset p-3 space-y-1">
+                            <div class="font-bold text-white">${it.label}</div>
+                            <div class="text-xs text-slate-400 leading-relaxed">${it.rule}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `).join('');
+        modal.classList.remove('hidden');
+    }
+
+    function closeTitlesCatalogModal() {
+        const modal = document.getElementById('titles-catalog-modal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeTitlesCatalogModal();
+    });
+
+    function syncIndexPageLang() {
+        if (!window.SHD_I18N) return;
+        document.title = window.SHD_I18N.t('index.title');
+        const isEn = window.SHD_I18N.isEn();
+        const lbls = {
+            'lbl-rate-hs': isEn ? 'Headshots / hr' : '每小時爆頭',
+            'lbl-rate-kills': isEn ? 'NPC Kills / hr' : '每小時 NPC 擊殺',
+            'lbl-rate-hits': isEn ? 'Weapon Hits / hr' : '每小時武器命中',
+            'lbl-rate-hits-ref': isEn ? 'Ref Only' : '僅供參考',
+            'lbl-rate-xp': isEn ? 'Open World XP / hr' : '每小時開放世界經驗',
+        };
+        Object.keys(lbls).forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = lbls[id];
+        });
+        if (currentReport) {
+            renderReport(currentReport);
+        }
+        const modal = document.getElementById('titles-catalog-modal');
+        if (modal && !modal.classList.contains('hidden')) {
+            openTitlesCatalogModal(_activeTitleHighlight);
+        }
+    }
+
+    window.addEventListener('shd:langchange', syncIndexPageLang);
+
     // 支援 URL 參數 /?username=...&platform=... 與 /?u=...&p=... 自動填入並查詢
     document.addEventListener('DOMContentLoaded', () => {
+        syncIndexPageLang();
         renderRecentSearches();
         const params = new URLSearchParams(window.location.search);
         const initUser = ({{ (init_user or '') | tojson }}) || (params.get('username') || params.get('player') || params.get('u') || '').trim();
