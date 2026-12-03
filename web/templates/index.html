@@ -521,8 +521,8 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-400 font-mono">
                             <span class="truncate">ID: <span id="agent-profile-id" class="text-slate-300 font-agent-id"></span></span>
-                            <span id="agent-history-box" class="hidden">曾用名: <span id="agent-history" class="text-amber-400 font-agent-id"></span></span>
-                            <span>狀態: <span id="agent-cache" class="text-slate-300"></span></span>
+                            <span id="agent-history-box" class="hidden"><span data-i18n="index.prev_names">曾用名:</span> <span id="agent-history" class="text-amber-400 font-agent-id"></span></span>
+                            <span><span data-i18n="index.status_label">狀態:</span> <span id="agent-cache" class="text-slate-300"></span></span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2.5 pt-1.5">
                             <button type="button" id="btn-force-refresh" onclick="forceRefreshAgent()"
@@ -755,10 +755,12 @@
         if (!btn || !label) return;
         if (refreshCooldownRem > 0) {
             btn.className = 'px-4 py-2 bg-[#0C1016] text-slate-400 border border-white/10 rounded text-sm font-bold transition flex items-center space-x-2 cursor-not-allowed tabular-nums';
-            label.textContent = `剛剛已更新 (${refreshCooldownRem}s)`;
+            label.textContent = (window.SHD_I18N && window.SHD_I18N.isEn())
+                ? `Refreshed (${refreshCooldownRem}s)`
+                : `剛剛已更新 (${refreshCooldownRem}s)`;
         } else {
             btn.className = 'px-4 py-2 bg-[#FF6B00]/15 hover:bg-[#FF6B00]/25 text-[#FF6B00] border border-[#FF6B00]/50 rounded text-sm font-bold transition flex items-center space-x-2 cursor-pointer';
-            label.textContent = '更新最新戰績';
+            label.textContent = window.SHD_I18N ? window.SHD_I18N.t('index.btn_refresh') : '更新最新戰績';
         }
     }
 
@@ -1313,6 +1315,7 @@
         if (sc.filter_tags && sc.filter_tags.length > 0) {
             tagsContainer.classList.remove('hidden');
             sc.filter_tags.forEach(tag => {
+                const locTag = window.SHD_I18N ? window.SHD_I18N.localizeFilterTag(tag) : { badge_text: tag.badge_text, description: tag.description };
                 const isRed = tag.color === 'red';
                 const isBlue = tag.color === 'blue';
                 const isCheaterTag = tag.flag === 'HEADSHOT_RATE_CHEATER';
@@ -1322,12 +1325,12 @@
                 const icon = isRed ? 'fa-skull-crossbones text-red-400' : (isBlue ? 'fa-shield-halved text-sky-400' : 'fa-triangle-exclamation text-amber-400');
                 const el = document.createElement('div');
                 if (isCheaterTag) {
-                    const hsVal = `${(p.headshots_per_hour || 0).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} 次/小時`;
+                    const hsVal = `${(p.headshots_per_hour || 0).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${_isEn ? 'HS/hr' : '次/小時'}`;
                     el.className = `px-5 py-4 rounded border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm sm:text-base ${cls}`;
                     el.innerHTML = `
                         <div class="flex items-start space-x-3.5 min-w-0">
                             <i class="fa-solid ${icon} text-lg mt-0.5 flex-shrink-0"></i>
-                            <div class="font-bold leading-relaxed">${tag.badge_text}</div>
+                            <div class="font-bold leading-relaxed">${locTag.badge_text}</div>
                         </div>
                         <span class="font-mono text-lg sm:text-xl font-black text-red-300 tabular-nums whitespace-nowrap flex-shrink-0">${hsVal}</span>
                     `;
@@ -1336,8 +1339,8 @@
                     el.innerHTML = `
                         <i class="fa-solid ${icon} text-lg mt-0.5 flex-shrink-0"></i>
                         <div>
-                            <div class="font-bold">${tag.badge_text}</div>
-                            <div class="text-sm opacity-90 mt-1 leading-relaxed">${tag.description}</div>
+                            <div class="font-bold">${locTag.badge_text}</div>
+                            <div class="text-sm opacity-90 mt-1 leading-relaxed">${locTag.description}</div>
                         </div>
                     `;
                 }
