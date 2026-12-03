@@ -421,13 +421,15 @@
         .changelog-tab {
             writing-mode: vertical-rl;
             text-orientation: mixed;
-            background-color: rgba(13, 17, 23, 0.92);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background-color: rgba(13, 17, 23, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.24);
             border-left: none;
-            box-shadow: 4px 0 18px rgba(0, 0, 0, 0.45);
+            box-shadow: 4px 0 20px rgba(0, 0, 0, 0.5);
         }
         .changelog-tab:hover {
-            border-color: rgba(255, 107, 0, 0.65);
+            border-color: rgba(255, 107, 0, 0.9);
+            background-color: rgba(20, 27, 38, 0.98);
+            box-shadow: 4px 0 22px rgba(255, 107, 0, 0.22);
         }
         .changelog-drawer {
             background-color: #0B0F15;
@@ -1022,8 +1024,8 @@
 
     <!-- 左側邊緣低調收合頁籤（不佔用主欄寬度、不遮擋主卡片） -->
     <button type="button" id="changelog-tab-btn" onclick="openChangelogDrawer()" aria-expanded="false" aria-controls="changelog-drawer"
-        class="changelog-tab fixed left-0 top-1/2 -translate-y-1/2 z-40 py-3 px-1.5 rounded-r text-[11px] font-mono tracking-wider text-slate-300 hover:text-white transition flex items-center gap-1.5 cursor-pointer select-none">
-        <span class="w-1.5 h-1.5 rounded-full bg-[#FF6B00] inline-block flex-shrink-0"></span>
+        class="changelog-tab fixed left-0 top-1/2 -translate-y-1/2 z-40 py-4 px-2.5 rounded-r text-sm md:text-[15px] font-mono tracking-wider text-slate-200 hover:text-white transition flex items-center gap-2 cursor-pointer select-none">
+        <span class="w-2 h-2 rounded-full bg-[#FF6B00] inline-block flex-shrink-0"></span>
         <span data-i18n="changelog.tab">更新日誌</span>
         <span class="text-[#FF6B00] font-bold">V1.0.0</span>
     </button>
@@ -1034,36 +1036,36 @@
 
     <!-- 左側滑出式更新日誌抽屜面板 -->
     <aside id="changelog-drawer" aria-hidden="true"
-        class="changelog-drawer fixed inset-y-0 left-0 z-50 w-80 max-w-[86vw] -translate-x-full transition-transform duration-200 ease-out flex flex-col">
-        <div class="flex items-center justify-between px-4 py-3.5 border-b border-white/10">
-            <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-[#FF6B00] inline-block"></span>
-                <h2 data-i18n="changelog.title" class="text-sm font-bold tracking-wide text-slate-100">系統更新日誌</h2>
-                <span class="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40">V1.0.0</span>
+        class="changelog-drawer fixed inset-y-0 left-0 z-50 w-[90vw] sm:w-[360px] max-w-[360px] -translate-x-full transition-transform duration-200 ease-out flex flex-col">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#FF6B00] inline-block"></span>
+                <h2 data-i18n="changelog.title" class="text-base font-bold tracking-wide text-slate-100">系統更新日誌</h2>
+                <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40">V1.0.0</span>
             </div>
             <button type="button" onclick="closeChangelogDrawer()" aria-label="Close"
-                class="w-7 h-7 rounded border border-white/10 hover:border-[#FF6B00]/50 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer">
-                <i class="fa-solid fa-xmark text-xs"></i>
+                class="w-8 h-8 rounded border border-white/15 hover:border-[#FF6B00]/60 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-xmark text-sm"></i>
             </button>
         </div>
 
-        <div class="flex-1 overflow-y-auto p-4 space-y-4 text-xs leading-relaxed">
+        <div class="flex-1 overflow-y-auto p-5 space-y-5 text-[15px] leading-[1.7]">
             <!-- 臨時公告框 -->
-            <div class="rounded border border-[#FF6B00]/35 bg-[#FF6B00]/10 p-3 space-y-1">
-                <div class="flex items-center gap-1.5 font-mono font-bold text-[#FF6B00] text-[11px] uppercase tracking-wider">
-                    <i class="fa-solid fa-bullhorn text-[10px]"></i>
+            <div class="rounded border border-[#FF6B00]/40 bg-[#FF6B00]/10 p-4 space-y-1.5">
+                <div class="flex items-center gap-2 font-mono font-bold text-[#FF6B00] text-sm uppercase tracking-wider">
+                    <i class="fa-solid fa-bullhorn text-xs"></i>
                     <span data-i18n="changelog.notice_label">公告</span>
                 </div>
-                <p data-i18n="changelog.notice" class="text-slate-200">Bug 修復及更多優化將在 12/8 後推出，任何問題請循 Issue 回報或私訊開發者 Discord。</p>
+                <p data-i18n="changelog.notice" class="text-[15px] leading-[1.7] text-slate-100">Bug 修復及更多優化將在 12/8 後推出，任何問題請循 Issue 回報或私訊開發者 Discord。</p>
             </div>
 
             <!-- V1.0.0 更新內容 -->
-            <div class="rounded border border-white/10 bg-white/[0.02] p-3.5 space-y-2.5">
-                <div class="flex items-center justify-between border-b border-white/10 pb-2">
-                    <span class="font-mono font-bold text-sm text-[#FF6B00]">V1.0.0</span>
-                    <span class="font-mono text-[11px] text-slate-400">2026-12-03</span>
+            <div class="rounded border border-white/10 bg-white/[0.02] p-4 space-y-3">
+                <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+                    <span class="font-mono font-bold text-base text-[#FF6B00]">V1.0.0</span>
+                    <span class="font-mono text-xs text-slate-400">2026-12-03</span>
                 </div>
-                <ul class="space-y-1.5 text-slate-300 list-disc pl-4">
+                <ul class="space-y-2.5 text-[14px] sm:text-[15px] leading-relaxed text-slate-200 list-disc pl-5">
                     <li data-i18n="changelog.v100_1">UI 優化及自定義稱號功能發布</li>
                     <li data-i18n="changelog.v100_2">新增每日與每週掉落訊息</li>
                     <li data-i18n="changelog.v100_3">增加英文介面支援</li>
