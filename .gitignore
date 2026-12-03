@@ -36,10 +36,12 @@ logs/
 *.csv
 
 # Local Session & Browser Profile (嚴禁提交個人憑證與瀏覽器紀錄)
-data/
+data/*
+!data/division2_zh_tw.json
 data/local_session.json
 data/token_cache.json
 data/ubi_browser_profile/
+web/static/icons/loot/
 
 # Testing, IDE & OS Caches
 .pytest_cache/
