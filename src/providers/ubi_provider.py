@@ -138,6 +138,7 @@ class UbiServicesProvider(StatsProvider):
         connect_timeout: float = 10.0,
         read_timeout: float = 15.0,
         env_remember_me_var: str = "UBI_REMEMBER_ME_TICKET",
+        env_prefix: str = "",
     ):
         self.app_id = app_id
         self.space_id = space_id
@@ -151,6 +152,12 @@ class UbiServicesProvider(StatsProvider):
         self.connect_timeout = float(connect_timeout)
         self.read_timeout = float(read_timeout)
         self.env_remember_me_var = (env_remember_me_var or "UBI_REMEMBER_ME_TICKET").strip()
+        if env_prefix:
+            self.env_prefix = env_prefix.strip()
+        elif self.env_remember_me_var.endswith("_REMEMBER_ME_TICKET") and self.env_remember_me_var != "UBI_REMEMBER_ME_TICKET":
+            self.env_prefix = self.env_remember_me_var[: -len("_REMEMBER_ME_TICKET")]
+        else:
+            self.env_prefix = "UBI_SERVICE"
         self._cb_auth_key = "auth" if self.channel_name == "acc_1_jp" else f"auth:{self.channel_name}"
         self._cb_query_key = "query" if self.channel_name == "acc_1_jp" else f"query:{self.channel_name}"
         self._dedicated_auth_mgr = None
@@ -215,6 +222,8 @@ class UbiServicesProvider(StatsProvider):
     def _get_effective_service_credentials(self) -> Tuple[str, str, str]:
         """取得服務小號憑證設定：(email, password, remember_me_ticket)"""
         if self.channel_name != "acc_1_jp":
+            email = self._explicit_email or os.getenv(f"{self.env_prefix}_EMAIL", "").strip()
+            password = self._explicit_password or os.getenv(f"{self.env_prefix}_PASSWORD", "")
             rm_ticket = ""
             try:
                 rm_ticket = self._get_auth_manager().get_remember_me_ticket()
@@ -222,7 +231,7 @@ class UbiServicesProvider(StatsProvider):
                 pass
             if not rm_ticket:
                 rm_ticket = os.getenv(self.env_remember_me_var, "").strip()
-            return "", "", rm_ticket
+            return email, password, rm_ticket
         cfg = get_service_account_config()
         email = self._explicit_email or cfg.get("email", "")
         password = self._explicit_password or cfg.get("password", "")
@@ -233,6 +242,12 @@ class UbiServicesProvider(StatsProvider):
             except Exception:
                 pass
         return email, password, rm_ticket
+
+    def _get_channel_totp_secret(self) -> str:
+        """取得此通道於 .env 設定之 TOTP 密鑰（未設定時回傳空字串）"""
+        if self.channel_name == "acc_1_jp":
+            return os.getenv("UBI_SERVICE_TOTP_SECRET", "").strip()
+        return os.getenv(f"{self.env_prefix}_TOTP_SECRET", "").strip()
 
     async def _persist_authenticated_session(
         self,
@@ -262,6 +277,14 @@ class UbiServicesProvider(StatsProvider):
             )
             self.app_id = final_app_id
             try:
+                if hasattr(self.cache_db, "set_kv"):
+                    await self.cache_db.set_kv(
+                        f"channel_last_renew:{self.channel_name}",
+                        datetime.now(timezone.utc).isoformat(),
+                    )
+            except Exception:
+                pass
+            try:
                 from src.core.alerts import get_owner_alert_notifier
                 notifier = get_owner_alert_notifier()
                 notifier.reset_channel_degraded_state(self.channel_name)
@@ -280,6 +303,7 @@ class UbiServicesProvider(StatsProvider):
         auth_header: str,
         is_remember_me: bool = False,
         ubi_app_id: Optional[str] = None,
+        totp_secret: str = "",
     ) -> Optional[Tuple[str, str, str]]:
         """
         向 POST /v3/profiles/sessions 請求新 Session（共用核心：內建每通道獨立 auth 熔斷保護與 2FA/風控偵測）
@@ -306,11 +330,39 @@ class UbiServicesProvider(StatsProvider):
         if resp.status_code == 200:
             data = resp.json()
             if data.get("twoFactorAuthenticationTicket") and not data.get("ticket"):
-                reason = "空殼小號已開啟兩步驟驗證 (2FA)"
-                await self.cache_db.trip_circuit_breaker(self._cb_auth_key, AUTH_CIRCUIT_TIMEOUT_MINUTES, reason)
-                raise UbisoftAuthError(
-                    "空殼小號已開啟兩步驟驗證 (2FA)，無法無人值守登入！請先關閉該小號的 2FA，或改用【本機驗證 (/auth)】貼入長期 Token。"
-                )
+                clean_secret = (totp_secret or self._get_channel_totp_secret()).replace(" ", "").strip()
+                if not clean_secret:
+                    reason = "空殼小號已開啟兩步驟驗證 (2FA)"
+                    await self.cache_db.trip_circuit_breaker(self._cb_auth_key, AUTH_CIRCUIT_TIMEOUT_MINUTES, reason)
+                    raise UbisoftAuthError(
+                        "空殼小號已開啟兩步驟驗證 (2FA)，無法無人值守登入！請先關閉該小號的 2FA，或改用【本機驗證 (/auth)】貼入長期 Token。"
+                    )
+
+                import pyotp
+                two_fa_ticket = str(data.get("twoFactorAuthenticationTicket")).strip()
+                totp_code = pyotp.TOTP(clean_secret).now()
+                await self._throttle()
+                two_fa_headers = {
+                    "Content-Type": "application/json",
+                    "Ubi-AppId": effective_app_id,
+                    "Authorization": f"ubi_2fa_v1 t={two_fa_ticket}",
+                    "Ubi-2faCode": totp_code,
+                    "User-Agent": SDK_USER_AGENT,
+                }
+                try:
+                    resp2 = await self.client.post(UBI_AUTH_URL, headers=two_fa_headers, json={"rememberMe": True})
+                except httpx.RequestError as exc:
+                    raise UbisoftAuthError(f"[{self.channel_name}] 2FA 驗證連線失敗: {exc}") from exc
+
+                if resp2.status_code == 429:
+                    reason = f"[{self.channel_name}] HTTP 429 - 2FA 認證端點請求頻率過高"
+                    await self.cache_db.trip_circuit_breaker(self._cb_auth_key, AUTH_CIRCUIT_TIMEOUT_MINUTES, reason)
+                    raise CircuitBreakerError(self._cb_auth_key, AUTH_CIRCUIT_TIMEOUT_MINUTES * 60, reason)
+                if resp2.status_code != 200:
+                    reason = f"[{self.channel_name}] 2FA TOTP 驗證遭拒 (HTTP {resp2.status_code})"
+                    await self.cache_db.trip_circuit_breaker(self._cb_auth_key, AUTH_CIRCUIT_TIMEOUT_MINUTES, reason)
+                    raise UbisoftAuthError(f"[{self.channel_name}] 2FA TOTP 驗證失敗 (HTTP {resp2.status_code})")
+                data = resp2.json()
 
             ticket = (data.get("ticket") or "").strip()
             if not ticket:
@@ -442,7 +494,7 @@ class UbiServicesProvider(StatsProvider):
         except Exception:
             pass
 
-    async def renew_via_remember_me(self) -> Optional[Tuple[str, str, str]]:
+    async def renew_via_remember_me(self, force: bool = False) -> Optional[Tuple[str, str, str]]:
         """
         使用長效 rememberMeTicket (Authorization: rm_v1 t=...) 自主換發新 Ticket 與滾動 rememberMeTicket。
         - 單次呼叫最多向 Ubisoft 請求 1 次，絕不無限重試，避免觸發帳號風控鎖定。
@@ -452,17 +504,18 @@ class UbiServicesProvider(StatsProvider):
             from src.core.browser_auth import parse_ticket_claims
             auth_mgr = self._get_auth_manager()
 
-            # 雙重檢查：若其他併發協程剛完成續期（剩餘 >= 20 分鐘），直接沿用新票
-            status = auth_mgr.get_status()
-            if status.get("is_authenticated") and int(status.get("remaining_seconds", 0)) >= 1200:
-                ticket_tuple = await auth_mgr.get_valid_ticket()
-                if ticket_tuple:
-                    ticket, sid, _, aid = ticket_tuple
-                    claims = parse_ticket_claims(ticket)
-                    final_app_id = aid or claims.get("aid") or self.app_id
-                    final_sid = sid or claims.get("sid") or ""
-                    self.app_id = final_app_id
-                    return ticket, final_sid, final_app_id
+            # 雙重檢查：若其他併發協程剛完成續期（剩餘 >= 20 分鐘），非強制每日滑動續期時直接沿用新票
+            if not force:
+                status = auth_mgr.get_status()
+                if status.get("is_authenticated") and int(status.get("remaining_seconds", 0)) >= 1200:
+                    ticket_tuple = await auth_mgr.get_valid_ticket()
+                    if ticket_tuple:
+                        ticket, sid, _, aid = ticket_tuple
+                        claims = parse_ticket_claims(ticket)
+                        final_app_id = aid or claims.get("aid") or self.app_id
+                        final_sid = sid or claims.get("sid") or ""
+                        self.app_id = final_app_id
+                        return ticket, final_sid, final_app_id
 
             rm_ticket = auth_mgr.get_remember_me_ticket()
             if not rm_ticket:
@@ -483,6 +536,30 @@ class UbiServicesProvider(StatsProvider):
                 )
             except (CircuitBreakerError, UbisoftAuthError, httpx.RequestError) as exc:
                 logger.warning("[%s] RememberMe 滾動續票失敗，立即停止重試: %s", self.channel_name, exc)
+                return None
+
+    async def relogin_with_credentials_and_2fa(self) -> Optional[Tuple[str, str, str]]:
+        """
+        第 2 層備援：當第 1 層 rm_v1 續期失敗時，若 .env 有設定此通道之 EMAIL / PASSWORD / TOTP_SECRET，
+        透過專屬出口代理以純 HTTP (Basic Auth + pyotp 2FA) 完成補登並取回最新 rememberMeTicket。
+        未設定帳密之通道會立即回傳 None 維持安全降級。
+        """
+        email, password, _ = self._get_effective_service_credentials()
+        if not (email and password):
+            return None
+
+        totp_secret = self._get_channel_totp_secret()
+        async with self._get_auth_lock():
+            basic_token = base64.b64encode(f"{email}:{password}".encode("utf-8")).decode("utf-8")
+            try:
+                return await self._request_session_endpoint(
+                    f"Basic {basic_token}",
+                    is_remember_me=False,
+                    ubi_app_id=UBI_AUTH_APP_ID,
+                    totp_secret=totp_secret,
+                )
+            except (CircuitBreakerError, UbisoftAuthError, httpx.RequestError) as exc:
+                logger.warning("[%s] 第 2 層帳密/2FA 純 HTTP 補登失敗: %s", self.channel_name, exc)
                 return None
 
     async def get_valid_session(self) -> Tuple[str, str, str]:

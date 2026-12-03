@@ -72,6 +72,7 @@ async def test_dual_channel_round_robin_and_seamless_failover(monkeypatch, tmp_p
 
     # 3. acc_2_tw 遇 429 -> 立即無縫切換回 acc_1_jp 重試成功
     call_log.clear()
+    client._query_cooldown_until.clear()
     fail_acc2["mode"] = "429"
     client._rr_index = 1
     s4 = await client.get_player_stats("AgentFour", Platform.UPLAY, mode="live", force_refresh=True)

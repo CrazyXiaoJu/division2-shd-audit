@@ -4,6 +4,7 @@ pydantic>=2.10.0
 aiosqlite>=0.21.0
 discord.py>=2.4.0
 python-dotenv>=1.0.0
+pyotp>=2.9.0
 
 # Web Application
 fastapi>=0.110.0

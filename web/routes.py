@@ -1802,18 +1802,42 @@ async def build_weekly_health_summary(client) -> dict:
     from src.core.alerts import get_host_resource_snapshot
 
     db_stats = await client.cache_db.get_weekly_report_db_stats(days=7)
-    internal_channels = client.get_channels_health()
-    public_channels = []
-    for idx, ch_info in enumerate(internal_channels.values(), start=1):
-        is_on = bool(ch_info.get("ready"))
-        public_channels.append(
-            {
-                "id": idx,
-                "label": f"通道 {idx}",
-                "status": "online" if is_on else "degraded",
-                "online": is_on,
-            }
-        )
+    ch_stats_map = db_stats.get("channel_stats_7d") or {}
+    if hasattr(client, "get_all_channels_overview"):
+        overview = await client.get_all_channels_overview()
+        public_channels = []
+        for ch in overview:
+            st_7d = ch_stats_map.get(ch["channel_name"], {})
+            public_channels.append(
+                {
+                    "id": ch["id"],
+                    "label": ch["label"],
+                    "state": ch["state"],
+                    "status": ch["state"].lower(),
+                    "online": ch["online"],
+                    "last_renewed_at": ch.get("last_renewed_at", ""),
+                    "queries_7d": int(st_7d.get("queries", 0)),
+                    "rate_limit_429_7d": int(st_7d.get("rate_limit_429", 0)),
+                }
+            )
+    else:
+        internal_channels = client.get_channels_health()
+        public_channels = []
+        for idx, (ch_name, ch_info) in enumerate(internal_channels.items(), start=1):
+            is_on = bool(ch_info.get("ready"))
+            st_7d = ch_stats_map.get(ch_name, {})
+            public_channels.append(
+                {
+                    "id": idx,
+                    "label": f"通道 {idx}",
+                    "state": "Active" if is_on else "Paused",
+                    "status": "online" if is_on else "degraded",
+                    "online": is_on,
+                    "last_renewed_at": "",
+                    "queries_7d": int(st_7d.get("queries", 0)),
+                    "rate_limit_429_7d": int(st_7d.get("rate_limit_429", 0)),
+                }
+            )
     pop_n = 0
     try:
         snap = await get_population_benchmark_cache().get_snapshot(client.cache_db)

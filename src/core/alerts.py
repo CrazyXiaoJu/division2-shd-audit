@@ -121,6 +121,34 @@ def build_channel_degraded_embed(
     }
 
 
+def build_channel_paused_embed(
+    channel_name: str,
+    consecutive_failures: int,
+    reason: str,
+    occurred_at: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """組裝通道防鎖帳熔斷 (PAUSED) 之 Discord 即時警報 Embed（絕不含 IP 或機密）"""
+    clean_reason = (reason or "連續登入或續期失敗").strip()[:600]
+    admin_url = f"{get_public_base_url()}/admin/reports"
+    return {
+        "title": f"🛑 SHD-Audit 通道熔斷暫停警報 ({channel_name} · PAUSED)",
+        "description": (
+            f"通道 `{channel_name}` 已連續登入／續期失敗 **{consecutive_failures}** 次，"
+            "系統已立即標記為 **PAUSED** 並停止重試，防止觸發 Ubisoft 鎖帳風控。請人工檢查憑證！"
+        ),
+        "color": COLOR_OUTAGE,
+        "fields": [
+            {"name": "暫停通道", "value": f"`{channel_name}`", "inline": True},
+            {"name": "狀態", "value": "PAUSED（已停止重試）", "inline": True},
+            {"name": "發生時間", "value": _format_tw_time(occurred_at), "inline": True},
+            {"name": "原因摘要", "value": f"```{clean_reason}```", "inline": False},
+            {"name": "管理後台", "value": f"[前往檢查狀態]({admin_url})", "inline": False},
+        ],
+        "footer": {"text": "SHD-Audit Anti-Lockout Circuit Breaker"},
+        "timestamp": (occurred_at or datetime.now(timezone.utc)).isoformat(),
+    }
+
+
 class OwnerAlertNotifier:
     """站長私人 Discord Webhook 非同步通知器"""
 
@@ -160,6 +188,25 @@ class OwnerAlertNotifier:
         if sent:
             self._channel_alert_last_sent[channel_name] = now_mono
             logger.info("已發送通道 [%s] 連續異常 Discord 告警通知。", channel_name)
+        return sent
+
+    async def notify_channel_paused(
+        self,
+        channel_name: str,
+        consecutive_failures: int,
+        reason: str,
+    ) -> bool:
+        """通道觸發防鎖帳熔斷進入 PAUSED 時，立即發送 Discord Webhook 通知人工處理"""
+        if not self.is_configured:
+            return False
+        embed = build_channel_paused_embed(
+            channel_name=channel_name,
+            consecutive_failures=consecutive_failures,
+            reason=reason,
+        )
+        sent = await self._post_embed(embed)
+        if sent:
+            logger.warning("已發送通道 [%s] PAUSED 熔斷即時 Discord 警報。", channel_name)
         return sent
 
     @property
@@ -336,16 +383,34 @@ def build_weekly_health_report_embed(
 
     ch_lines = []
     online_cnt = 0
+    tw_tz = timezone(timedelta(hours=8))
     for idx, ch in enumerate(channels, start=1):
-        is_on = bool(ch.get("online"))
-        if is_on:
+        state = str(ch.get("state") or ("Active" if ch.get("online") else "Paused"))
+        if state == "Active":
             online_cnt += 1
+            icon = "🟢"
+        elif state == "Standby":
+            icon = "🟡"
+        else:
+            icon = "🔴"
         label = str(ch.get("label") or f"通道 {idx}")
-        ch_lines.append(f"{'🟢' if is_on else '🔴'} {label}：{'線上' if is_on else '異常'}")
-    ch_text = " ｜ ".join(ch_lines) if ch_lines else "（無通道資訊）"
+        renew_raw = str(ch.get("last_renewed_at") or "").strip()
+        renew_str = "—"
+        if renew_raw:
+            try:
+                dt_r = datetime.fromisoformat(renew_raw.replace("Z", "+00:00"))
+                if dt_r.tzinfo is None:
+                    dt_r = dt_r.replace(tzinfo=timezone.utc)
+                renew_str = dt_r.astimezone(tw_tz).strftime("%m-%d %H:%M")
+            except Exception:
+                renew_str = renew_raw[:16]
+        q7d = int(ch.get("queries_7d", 0))
+        r429 = int(ch.get("rate_limit_429_7d", 0))
+        ch_lines.append(f"{icon} **{label}** `{state}` ｜續期 `{renew_str}` ｜7d 查詢 {q7d} / 429 {r429}")
+    ch_text = "\n".join(ch_lines) if ch_lines else "（無通道資訊）"
 
     bot_field = (
-        f"• 憑證通道狀態 (**{online_cnt}/{len(channels)}**)：\n  {ch_text}\n"
+        f"• 憑證通道線上數：**{online_cnt}/{len(channels)}**\n"
         f"• 近 7 天 `/api/bot/` 呼叫：**{int(db_stats.get('bot_calls_7d', 0)):,}** 次\n"
         f"• 近 7 天通道異常：**{int(db_stats.get('channel_errors_7d', 0)):,}** 次 ｜ 429 限流：**{int(db_stats.get('rate_limit_429_7d', 0)):,}** 次"
     )
@@ -373,6 +438,7 @@ def build_weekly_health_report_embed(
         "fields": [
             {"name": "👥 玩家與資料庫統計", "value": player_field, "inline": False},
             {"name": "🤖 Bot API 與通道健康", "value": bot_field, "inline": False},
+            {"name": "📡 9 通道詳細總覽 (UTC+8)", "value": ch_text[:1020], "inline": False},
             {"name": "🖥️ 主機資源快照", "value": host_field, "inline": False},
         ],
         "footer": {"text": f"SHD-Audit Weekly Health Brief · {_format_tw_time(now_utc)}"},
