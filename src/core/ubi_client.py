@@ -8,7 +8,8 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+import time
+from typing import Any, Dict, List, Optional, Set
 
 import httpx
 
@@ -92,6 +93,10 @@ class UbisoftClient:
                 self._providers.append(prov)
         self._rr_index: int = 0
         self._consecutive_failures: Dict[str, int] = {p.channel_name: 0 for p in self._providers}
+        self._auth_consecutive_failures: Dict[str, int] = {p.channel_name: 0 for p in self._providers}
+        self._paused_channels: Set[str] = set()
+        self._query_cooldown_until: Dict[str, float] = {}
+        self._query_backoff_level: Dict[str, int] = {}
 
     def _init_extra_provider(
         self,
@@ -164,18 +169,139 @@ class UbisoftClient:
         return any(bool(v.get("ready")) for v in health.values())
 
     def _sync_token_file(self, ticket: str, session_id: str, expiration: str) -> None:
-        """同步儲存主通道 token 至 data/token_cache.json"""
+        """同步儲存主通道 token 至 data/token_cache.json（原子寫入）"""
         try:
-            self.token_cache_path.parent.mkdir(parents=True, exist_ok=True)
+            from src.core.browser_auth import atomic_write_json
             payload = {
                 "ticket": ticket,
                 "session_id": session_id,
                 "expiration": expiration,
             }
-            with open(self.token_cache_path, "w", encoding="utf-8") as f:
-                json.dump(payload, f, indent=2)
+            atomic_write_json(self.token_cache_path, payload)
         except Exception as e:
             logger.warning("寫入 token_cache.json 失敗: %s", e)
+
+    def is_channel_paused(self, channel_name: str) -> bool:
+        """檢查通道是否因連續登入／續期失敗達 2 次而進入 PAUSED 熔斷狀態"""
+        return channel_name in self._paused_channels
+
+    def is_channel_in_cooldown(self, channel_name: str) -> bool:
+        """檢查通道是否處於 429／超時指數退避冷卻期內（期滿自動復原）"""
+        until = self._query_cooldown_until.get(channel_name, 0.0)
+        if until <= 0.0:
+            return False
+        if time.monotonic() >= until:
+            self._query_cooldown_until.pop(channel_name, None)
+            logger.info("通道 [%s] 429/超時冷卻期滿，自動重新納入輪詢探測復原。", channel_name)
+            return False
+        return True
+
+    def record_channel_auth_success(self, channel_name: str) -> None:
+        """認證／續期成功時重置失敗計數並解除 PAUSED 狀態"""
+        self._auth_consecutive_failures[channel_name] = 0
+        self._paused_channels.discard(channel_name)
+
+    async def record_channel_auth_failure(self, channel_name: str, reason: str) -> bool:
+        """
+        記錄認證／續期失敗次數；連續失敗達 2 次立即標記為 PAUSED 停止重試，
+        並發送 Discord Webhook 即時警報通知站長人工處理。
+        """
+        cnt = self._auth_consecutive_failures.get(channel_name, 0) + 1
+        self._auth_consecutive_failures[channel_name] = cnt
+        if cnt >= 2:
+            newly_paused = channel_name not in self._paused_channels
+            self._paused_channels.add(channel_name)
+            logger.error(
+                "通道 [%s] 連續登入/續期失敗 %d 次，已觸發防鎖帳熔斷標記為 PAUSED 並停止重試！(%s)",
+                channel_name,
+                cnt,
+                reason,
+            )
+            if newly_paused:
+                try:
+                    from src.core.alerts import get_owner_alert_notifier
+                    await get_owner_alert_notifier().notify_channel_paused(
+                        channel_name=channel_name,
+                        consecutive_failures=cnt,
+                        reason=reason,
+                    )
+                except Exception:
+                    pass
+            return True
+        return False
+
+    async def renew_channel_two_layer(self, prov: UbiServicesProvider, force: bool = False) -> bool:
+        """
+        兩層全自動續期流程：
+        1. 第 1 層：rm_v1 rememberMeTicket 滾動續票（適用全部已啟用通道）
+        2. 第 2 層：若第 1 層失敗且 .env 備有帳密 (+TOTP_SECRET)，以純 HTTP Basic + pyotp 2FA 補登
+        連續失敗 2 次立即標記為 PAUSED 並發送 Discord 警報。
+        """
+        ch_name = prov.channel_name
+        if self.is_channel_paused(ch_name):
+            return False
+
+        res = await prov.renew_via_remember_me(force=force)
+        if res:
+            self.record_channel_auth_success(ch_name)
+            return True
+
+        res2 = await prov.relogin_with_credentials_and_2fa()
+        if res2:
+            self.record_channel_auth_success(ch_name)
+            return True
+
+        await self.record_channel_auth_failure(
+            ch_name,
+            "第 1 層 rm_v1 續期失敗，且第 2 層 2FA 補登失敗或未設定帳密",
+        )
+        return False
+
+    async def get_all_channels_overview(self) -> List[Dict[str, Any]]:
+        """彙整全部 9 通道（Active / Standby / Paused）狀態與最後續期時間，供 Discord 健康週報使用"""
+        all_specs: List[tuple[int, str, str]] = [(1, "acc_1_jp", "通道 1")]
+        for idx, (ch_name, _, _, _) in enumerate(EXTRA_CHANNEL_SPECS, start=2):
+            all_specs.append((idx, ch_name, f"通道 {idx}"))
+
+        prov_map = {p.channel_name: p for p in self._providers}
+        overview: List[Dict[str, Any]] = []
+        for idx, ch_name, label in all_specs:
+            prov = prov_map.get(ch_name)
+            last_renew = ""
+            try:
+                if hasattr(self.cache_db, "get_kv"):
+                    last_renew = (await self.cache_db.get_kv(f"channel_last_renew:{ch_name}")) or ""
+            except Exception:
+                last_renew = ""
+
+            if prov is None:
+                state = "Standby"
+            else:
+                st = prov.get_channel_status()
+                if not last_renew:
+                    try:
+                        sdata = prov._get_auth_manager().get_session_data() or {}
+                        last_renew = str(sdata.get("updated_at") or "")
+                    except Exception:
+                        last_renew = ""
+                if self.is_channel_paused(ch_name) or not bool(st.get("ready")):
+                    state = "Paused"
+                elif self.is_channel_in_cooldown(ch_name):
+                    state = "Standby"
+                else:
+                    state = "Active"
+
+            overview.append(
+                {
+                    "id": idx,
+                    "channel_name": ch_name,
+                    "label": label,
+                    "state": state,
+                    "online": state == "Active",
+                    "last_renewed_at": last_renew,
+                }
+            )
+        return overview
 
     async def get_player_stats(
         self,
@@ -207,13 +333,25 @@ class UbisoftClient:
                 logger.info("命中特工 [%s (%s)] 本地快取 (更新於: %s)", username, platform.value, updated_at.isoformat())
                 return player_stats
 
-        # 3. 雙通道輪詢分流 + 異常立即無縫 Failover
-        providers = self.get_channel_providers()
-        start_idx = self._rr_index % len(providers)
-        self._rr_index = (self._rr_index + 1) % len(providers)
-        ordered_providers = providers[start_idx:] + providers[:start_idx]
+        # 3. 多通道輪詢分流 + 429/超時自動隔離退避 + 異常立即無縫 Failover
+        all_providers = self.get_channel_providers()
+        providers = [
+            p for p in all_providers
+            if not self.is_channel_paused(p.channel_name) and not self.is_channel_in_cooldown(p.channel_name)
+        ]
+        if not providers:
+            last_error = CircuitBreakerError(
+                "query_pool",
+                900,
+                "所有已啟用通道目前皆處於冷卻或 PAUSED 狀態。",
+            )
+            ordered_providers = []
+        else:
+            start_idx = self._rr_index % len(providers)
+            self._rr_index = (self._rr_index + 1) % len(providers)
+            ordered_providers = providers[start_idx:] + providers[:start_idx]
+            last_error = None
 
-        last_error: Optional[Exception] = None
         for idx, provider in enumerate(ordered_providers):
             ch_name = provider.channel_name
             try:
@@ -224,6 +362,12 @@ class UbisoftClient:
                     force_refresh=True,
                 )
                 self._consecutive_failures[ch_name] = 0
+                self._query_backoff_level[ch_name] = 0
+                self._query_cooldown_until.pop(ch_name, None)
+                try:
+                    await self.cache_db.record_telemetry_event("channel_query", ch_name)
+                except Exception:
+                    pass
                 try:
                     from src.core.alerts import get_owner_alert_notifier
                     get_owner_alert_notifier().reset_channel_degraded_state(ch_name)
@@ -254,8 +398,23 @@ class UbisoftClient:
                 last_error = err
                 fail_cnt = self._consecutive_failures.get(ch_name, 0) + 1
                 self._consecutive_failures[ch_name] = fail_cnt
+                err_str = str(err)
+                is_429_or_timeout = (
+                    "429" in err_str
+                    or isinstance(err, (httpx.RequestError, CircuitBreakerError))
+                )
+                if is_429_or_timeout:
+                    lvl = self._query_backoff_level.get(ch_name, 0) + 1
+                    self._query_backoff_level[ch_name] = lvl
+                    cooldown_minutes = min(60, 15 * (2 ** (lvl - 1)))
+                    self._query_cooldown_until[ch_name] = time.monotonic() + (cooldown_minutes * 60)
+                    logger.warning(
+                        "通道 [%s] 遭遇 429 或連線超時，已暫時移出輪詢並進入 %d 分鐘指數退避冷卻（第 %d 階）。",
+                        ch_name,
+                        cooldown_minutes,
+                        lvl,
+                    )
                 try:
-                    err_str = str(err)
                     ev_type = "rate_limit_429" if "429" in err_str else "channel_error"
                     await self.cache_db.record_telemetry_event(ev_type, ch_name)
                 except Exception:
@@ -321,12 +480,16 @@ class UbisoftClient:
         return await self._ubi_provider.renew_via_remember_me()
 
     async def reset_circuit_breaker(self) -> None:
-        """手動解除所有通道熔斷冷卻鎖定"""
+        """手動解除所有通道熔斷冷卻與 PAUSED 鎖定"""
+        self._paused_channels.clear()
+        self._auth_consecutive_failures.clear()
+        self._query_cooldown_until.clear()
+        self._query_backoff_level.clear()
         for prov in self._providers:
             await self.cache_db.clear_circuit_breaker(prov._cb_auth_key)
             await self.cache_db.clear_circuit_breaker(prov._cb_query_key)
             self._consecutive_failures[prov.channel_name] = 0
-        logger.info("已手動重設所有通道 auth 與 query 熔斷器。")
+        logger.info("已手動重設所有通道 auth、query 熔斷器與 PAUSED 狀態。")
 
     async def close(self) -> None:
         """釋放所有通道連線資源"""

@@ -6,6 +6,7 @@ FastAPI 應用程式主入口 (web/app.py)
 import asyncio
 import logging
 import os
+import random
 import sys
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -34,43 +35,79 @@ logger = logging.getLogger("shd_audit.web")
 
 async def _background_session_renewer(client) -> None:
     """
-    極輕量背景主動續票排程（預設每 25 分鐘檢查一次）：
-    針對所有已啟用通道（acc_1_jp / acc_2_tw）各自獨立檢查：
-    只要存有 rememberMeTicket 且距離到期不到 35 分鐘（或已過期），
-    即透過該通道專屬代理與狀態檔執行單次 rm_v1 滾動換票；單次失敗即停手，絕不無限重試。
+    兩層全自動背景續期排程：
+    1. 每日錯開滑動續期（全部已啟用通道）：每條通道間隔 12 分鐘 + 隨機抖動，強制透過專屬出口執行 rm_v1 滾動續期；
+       若失敗且 .env 備有帳密／TOTP_SECRET，自動切入第 2 層純 HTTP Basic + pyotp 2FA 補登。
+    2. 例行主動續票（預設每 25 分鐘檢查一次）：若距離到期不足 35 分鐘亦會執行兩層續期。
+    3. 任一通道連續失敗 2 次即標記為 PAUSED 停止重試，並發送 Discord Webhook 即時警報。
     """
     interval_sec = max(60, int(os.getenv("SESSION_RENEW_CHECK_INTERVAL_SECONDS", "1500")))
     proactive_window_sec = int(os.getenv("SESSION_RENEW_PROACTIVE_SECONDS", "2100"))
+    stagger_step_sec = int(os.getenv("SESSION_DAILY_STAGGER_SECONDS", "720"))
+    tw_tz = timezone(timedelta(hours=8))
+    daily_next_run_mono: dict[str, float] = {}
+
     try:
         await asyncio.sleep(5)
         while True:
             try:
+                now_tw = datetime.now(tw_tz)
+                today_str = now_tw.strftime("%Y-%m-%d")
+                now_mono = asyncio.get_running_loop().time()
                 providers = client.get_channel_providers()
-                for prov in providers:
+
+                for idx, prov in enumerate(providers):
                     ch_name = prov.channel_name
+                    if client.is_channel_paused(ch_name):
+                        continue
                     try:
+                        # 每日錯開排程：首次看見今日尚未執行每日滑動續期時，排定 idx * 12min + 隨機抖動
+                        last_slide_date = ""
+                        try:
+                            last_slide_date = (await client.cache_db.get_kv(f"channel_daily_slide_date:{ch_name}")) or ""
+                        except Exception:
+                            last_slide_date = ""
+
+                        due_daily = False
+                        if last_slide_date != today_str:
+                            if ch_name not in daily_next_run_mono:
+                                jitter = random.uniform(0.0, 120.0)
+                                daily_next_run_mono[ch_name] = now_mono + (idx * stagger_step_sec) + jitter
+                            if now_mono >= daily_next_run_mono[ch_name]:
+                                due_daily = True
+
                         st = prov.get_channel_status()
                         has_rm = bool(st.get("has_remember_me"))
                         is_valid = bool(st.get("ready"))
                         rem_sec = int(st.get("remaining_seconds", 0))
-                        if has_rm and (not is_valid or rem_sec < proactive_window_sec):
+                        due_proactive = has_rm and (not is_valid or rem_sec < proactive_window_sec)
+
+                        if due_daily or due_proactive:
                             logger.info(
-                                "背景排程偵測通道 [%s] 憑證剩餘 %s 秒 (< %s 秒) 且具備 rememberMeTicket，執行單次 rm_v1 主動滾動續票...",
+                                "背景排程執行通道 [%s] 兩層續期（原因=%s, 剩餘=%ss）...",
                                 ch_name,
+                                "每日錯開滑動續期" if due_daily else "臨期主動續票",
                                 rem_sec,
-                                proactive_window_sec,
                             )
-                            res = await prov.renew_via_remember_me()
-                            if res:
-                                logger.info("背景排程通道 [%s] 主動續票成功。", ch_name)
+                            ok = await client.renew_channel_two_layer(prov, force=due_daily)
+                            if ok:
+                                logger.info("背景排程通道 [%s] 續期成功。", ch_name)
                                 get_owner_alert_notifier().reset_channel_degraded_state(ch_name)
+                                if due_daily:
+                                    daily_next_run_mono.pop(ch_name, None)
+                                    try:
+                                        await client.cache_db.set_kv(f"channel_daily_slide_date:{ch_name}", today_str)
+                                    except Exception:
+                                        pass
                             else:
-                                logger.warning("背景排程通道 [%s] 主動續票失敗，已停止重試。", ch_name)
-                                if len(providers) > 1:
+                                logger.warning("背景排程通道 [%s] 兩層續期失敗。", ch_name)
+                                if due_daily:
+                                    daily_next_run_mono[ch_name] = now_mono + 3600
+                                if len(providers) > 1 and not client.is_channel_paused(ch_name):
                                     await get_owner_alert_notifier().notify_channel_degraded(
                                         channel_name=ch_name,
                                         consecutive_failures=1,
-                                        reason="背景 25 分鐘排程 rm_v1 主動續票失敗",
+                                        reason="背景排程兩層續期失敗（第 1 次）",
                                     )
                     except asyncio.CancelledError:
                         raise

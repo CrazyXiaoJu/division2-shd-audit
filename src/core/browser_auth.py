@@ -12,11 +12,35 @@ import logging
 import os
 from pathlib import Path
 import shutil
+import tempfile
 import threading
 import time
 from typing import Dict, Any, Optional, Tuple
 
 logger = logging.getLogger("shd_audit.core.browser_auth")
+
+def atomic_write_json(target_path: Path, payload: Any) -> None:
+    """以暫存檔 + fsync + os.replace 原子寫入 JSON，避免重啟或併發寫壞憑證檔"""
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(target_path.parent),
+        prefix=f".{target_path.name}.",
+        suffix=".tmp",
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, target_path)
+    except Exception:
+        try:
+            if os.path.exists(tmp_name):
+                os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
 
 def _resolve_session_file() -> Path:
     candidates = [
@@ -570,17 +594,13 @@ class BrowserAuthManager:
             "updated_at": now_utc.isoformat(),
         }
 
-        self.session_file.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.session_file, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
+        atomic_write_json(self.session_file, data)
 
         if self.sync_global_mirrors:
             # 同步鏡像至 token_cache.json 以確保全相容（僅主通道寫入，避免多通道互相覆蓋）
             mirror_file = Path("data/token_cache.json")
             try:
-                mirror_file.parent.mkdir(parents=True, exist_ok=True)
-                with open(mirror_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, indent=2)
+                atomic_write_json(mirror_file, data)
             except Exception:
                 pass
 

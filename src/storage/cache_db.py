@@ -1719,6 +1719,22 @@ class CacheDB:
                 (cutoff_iso,),
             ) as c:
                 rate_limit_429_7d = int((await c.fetchone())[0])
+            channel_stats_7d: Dict[str, Dict[str, int]] = {}
+            async with db.execute(
+                """
+                SELECT detail, event_type, COUNT(*)
+                FROM system_telemetry
+                WHERE event_type IN ('channel_query', 'rate_limit_429') AND created_at >= ? AND detail != ''
+                GROUP BY detail, event_type
+                """,
+                (cutoff_iso,),
+            ) as c:
+                async for detail, ev_type, cnt in c:
+                    entry = channel_stats_7d.setdefault(str(detail), {"queries": 0, "rate_limit_429": 0})
+                    if ev_type == "channel_query":
+                        entry["queries"] += int(cnt)
+                    elif ev_type == "rate_limit_429":
+                        entry["rate_limit_429"] += int(cnt)
         return {
             "total_players": total_players,
             "new_players_7d": new_players_7d,
@@ -1728,6 +1744,7 @@ class CacheDB:
             "bot_calls_7d": bot_calls_7d,
             "channel_errors_7d": channel_errors_7d,
             "rate_limit_429_7d": rate_limit_429_7d,
+            "channel_stats_7d": channel_stats_7d,
         }
 
 
