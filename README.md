@@ -1,206 +1,206 @@
-🌐 **English** | [繁體中文](README.zh-TW.md)
+🌐 **繁體中文** | [English](README.en.md)
 
 # SHD-Audit
 
-> Open-Source Cross-Platform (PC / PSN / Xbox) Agent Stats Audit & Anomaly Analysis Tool for *Tom Clancy's The Division 2*
+> 《全境封鎖 2》（Tom Clancy's The Division 2）跨平台戰績查詢與透明化異常數據分析工具
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-shd--audit1.com-FF6B00)](https://shd-audit1.com/?lang=en)
-[![Bilingual UI](https://img.shields.io/badge/UI-English%20%7C%20%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-0EA5E9)](https://shd-audit1.com/?lang=en)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-shd--audit1.com-FF6B00)](https://shd-audit1.com/)
+[![Language](https://img.shields.io/badge/UI-繁體中文%20%7C%20English-0EA5E9)](https://shd-audit1.com/?lang=en)
 
-**SHD-Audit** is a lightweight, self-hostable **Python + FastAPI + SQLite (WAL mode)** web application for querying public *The Division 2* player statistics and surfacing transparent anomaly indicators. **Out of the box, it runs on a single machine with a single Ubisoft credential** and operates reliably on any personal PC or entry-level **1GB RAM Linux VPS**. All risk thresholds and anti-false-positive rules are defined openly in [`config/weights.yaml`](config/weights.yaml) so players and community moderators can review objective evidence instead of relying on opaque scores.
+**SHD-Audit** 是一套以 **Python + FastAPI + SQLite（WAL 模式）** 打造的開源玩家戰績分析與社群協作工具，**預設單機搭配單組 Ubisoft 憑證即可完整開箱運作**，可在一般個人電腦或任意入門級 1GB RAM Linux VPS 上長期穩定運行。所有風險評分門檻與防誤判規則皆集中於公開的 [`config/weights.yaml`](config/weights.yaml)，將官方公開統計整理為具可解釋性的指標報告，協助玩家與社群管理員客觀檢視異常線索。
 
-- **Live Demo (English)**: [https://shd-audit1.com/?lang=en](https://shd-audit1.com/?lang=en) (no login required; switchable between English and Traditional Chinese anytime)
-- **Discord Bot & Automation API Docs**: [`docs/BOT_API.md`](docs/BOT_API.md)
-
----
-
-## UI Preview
-
-### Single Agent Audit, 4-Track Scoring & Population PR Benchmarks (Dark Mode)
-![SHD-Audit English UI](docs/screenshots/home-en.png)
-
-### One-Click 2x HD PNG Report Card Export (2560px)
-![English 2x HD PNG Report Card](docs/screenshots/report-card-en.png)
-
-### A.N.N.A. Rogue Terminal Theme & Anonymized Channel Health Popover
-![A.N.N.A. Rogue Terminal Theme (English)](docs/screenshots/anna-mode-en.png)
-<sub>Note: Demo screenshots are captured from the public demo instance (scaled with optional multi-channel pooling for public traffic); standard self-hosted setups run out of the box with a single credential.</sub>
+- **線上示範站點（Live Demo）**：[https://shd-audit1.com/](https://shd-audit1.com/)（支援 `繁體中文 / English` 雙語切換，免登入即可查詢）
+- **Discord Bot／自動化串接文件**：[`docs/BOT_API.md`](docs/BOT_API.md)
 
 ---
 
-## Key Features
+## 介面預覽
 
-### Stats Lookup & Transparent Analysis
-- **Cross-Platform Auto-Detection (PC / PSN / Xbox)**: Both Single Audit (`/`) and Batch Scan (`/batch`) support **automatic platform detection** (checks the 4-hour SQLite cache first; Xbox Gamertags containing spaces route directly to Xbox; all other IDs probe PC → PSN → Xbox in order and display the matched platform badge). Batch Scan also supports multi-line paste splitting, retry for failed lookups, CSV export, and a **1v1 Side-by-Side Compare Modal**.
-- **4-Track Public Scoring Rules & Anti-False-Positive Filters**: Computes risk scores from [`config/weights.yaml`](config/weights.yaml) (Headshots/hr & Real Headshot Rate: 40 pts, Open World / Clan XP Rate: 20 pts, Kill & Output Efficiency: 30 pts, True PvP Anomaly: 10 pts), with built-in **Toxic DZ PvE Filter** and **Headshot Kill Integrity Flag**. Commendation Score and Weapon Hits/hr are display-only and never penalized.
-- **Population PR Benchmarks & 18 Playstyle Titles**: Computes percentile ranks (PR) against the local cached agent population and automatically awards 18 playstyle, faction, and veteran titles (such as *Skill / Oxidizer Build*, *Headhunter Sniper*, *All-Red DPS*, *Dark Zone Veteran*, etc.). Clicking any title opens the full trigger rule catalog.
-- **Admin-Granted Permanent Custom Titles**: Supports awarding permanent, `profile_id`-bound custom titles from the admin panel (with 4 badge styles: Gold, Cyan, Purple, Crimson and custom descriptions), persisted independently of the 4-hour stats cache and pinned first on the player card.
-- **Historical Snapshot Trends**: Throttles daily snapshots (`player_snapshots`) and displays recent playtime/rate deltas once multiple snapshots accumulate.
+### 單人查詢、四項判斷標準與母體 PR 排行（深色模式）
+![SHD-Audit 首頁與戰績報告](docs/screenshots/home-dark.png)
 
-### Visuals, Report Export & Interactive UX
-- **Full English / Traditional Chinese Bilingual UI**: Segmented language switcher in the navigation bar with shareable `?lang=en` URLs, covering all 4 public pages, drawers, modals, and Toast notifications.
-- **Bilingual 2x HD PNG Report Card Export**: Pure client-side Canvas renders a 2560px 2x HD report card (core stats, 4 scoring tracks, and playstyle titles) matching the active UI language, alongside bilingual Discord Markdown summary copy and dynamic Open Graph social preview cards.
-- **Dual Tactical Loading Animations & 3 Visual Themes**: Dark / Light mode toggle, randomized SHD Ring / ISAC Bar loading animations, **A.N.N.A. Rogue Terminal** theme (charcoal black + tactical crimson, keeping `CLEAN` ratings emerald green to avoid misreading, and supported in PNG exports), plus **Hunter EMP Glitch** feedback on high-risk or confirmed-cheater profiles (strictly exempted for `verified_clean` whitelist entries).
-- **Anonymized Service Channel Indicator**: Shows live channel availability in the navbar; hovering or tapping reveals per-channel health booleans. The public `/health` endpoint exposes only anonymous channel numbers and online status—never IPs, regions, or internal identifiers.
+### 一鍵匯出 2 倍高清 PNG 戰報圖片（2560px）
+![2 倍高清 PNG 戰報圖](docs/screenshots/report-card.png)
 
-### Reliability, Optional Scaling & Security
-- **4-Hour Cache & Anti-Abuse Throttling**: Default **4-hour (240-minute)** cache shared between the web UI and `/api/bot/`, with a manual Force Refresh button protected by a 3-minute cooldown. Outbound Ubisoft requests enforce a global 3-second interval, per-IP rate limiting, and bidirectional 429/403 circuit breakers.
-- **Out-of-the-Box Single Channel + Optional Multi-Channel Pool**: **A single Ubisoft credential is all you need for self-hosting.** For high-traffic public deployments, optional extra accounts and SOCKS5 proxies can be configured in `.env` for round-robin load balancing, instant failover, and independent 25-minute `rm_v1` background ticket rotation, plus optional Discord Webhook owner alerts.
-- **External Bot & Automation API**: Exposes `GET /api/bot/player/{username}` and `POST /api/bot/reports` for external Discord bots or automation workflows (e.g., webhooks / n8n), secured with independent constant-time `X-Bot-Api-Key` auth and tiered rate limits completely isolated from admin privileges (see [`docs/BOT_API.md`](docs/BOT_API.md)).
-- **Community Reports, RBAC Admin Panel & Cloud Hardening**: Supports public evidence submissions (`/report`) with automatic same-target grouping. `/admin/reports` enforces 4-tier RBAC (`owner`, `senior_admin`, `reviewer`, `triage_viewer`), verified-clean whitelists, `profile_id`-based username history tracking, and immutable audit logs. In `DEPLOY_MODE=cloud`, `/auth` is hidden from visitors and restricted to the `owner` key.
+### A.N.N.A. 叛變終端主題與匿名服務健康狀態面板
+![A.N.N.A. 叛變終端主題](docs/screenshots/anna-mode.png)
+<sub>註：示範截圖取自公開示範站（依公開流量另行擴充為多通道）；一般單機自架預設即為單組憑證開箱運作。</sub>
 
 ---
 
-## Quick Start
+## 核心功能
 
-Requirements: **Python 3.11+**
+### 戰績查詢與透明化分析
+- **跨平台自動偵測查詢（PC / PSN / Xbox）**：單人查詢與批次掃描皆支援**自動偵測跨平台**（優先命中 SQLite 4 小時快取；含空白字元之 Xbox Gamertag 自動直查 Xbox，其餘依序探測 PC → PSN → Xbox，並於結果卡片標示實際命中平台徽章）；批次掃描（`/batch`）另支援多行一次貼上拆分、失敗目標分類重試、CSV 匯出與 **1v1 並排對照視窗**。
+- **四項公開判斷標準與防誤判保護**：依 [`config/weights.yaml`](config/weights.yaml) 計算風險分（每小時爆頭數與真實爆頭率 40 分、開放世界／戰隊 XP 速率 20 分、擊殺與產出效率 30 分、真實 PvP 異常 10 分），內建「毒性暗區 PvE 誤記過濾器」與「爆頭擊殺倒掛標記」；功勳分數與每小時總命中僅供展示不計分。
+- **母體百分位排行與 18 項特工流派稱號**：以本站快取母體計算各項核心指標的 PR 百分位對比，並自動歸納 18 項流派／派系／資歷稱號（如技能電工、獵頭狙擊手、全火輸出手、暗區老獵人等），點擊任一稱號即可檢視完整觸發條件與門檻說明。
+- **管理員手動頒發「永久專屬稱號」**：支援由管理員於後台為特定玩家（綁定 `profile_id`）核發永久保留的專屬稱號（金／青／紫／緋紅四款徽章樣式與頒發說明），獨立於 4 小時戰績快取之外永久保存並置頂顯示。
+- **歷史快照區間趨勢**：每日節流紀錄特工快照（`player_snapshots`），累積多筆紀錄後自動呈現近期區間增量趨勢。
+
+### 視覺呈現、戰報匯出與互動體驗
+- **繁體中文 / English 雙語切換**：導覽列提供 `繁中 | EN` 分段切換器，支援透過 `?lang=en` 網址直接分享英文版介面，全站四個公開分頁與互動抽屜／彈窗／Toast 提示皆完整雙語化。
+- **2 倍高清 PNG 戰報圖片（雙語同步）**：純前端 Canvas 一鍵生成 2x 高解析度戰報圖（含基礎戰績、四項依據與流派稱號），依當前介面語言自動產出繁體中文或英文戰報圖，另提供雙語 Discord Markdown 摘要複製與動態 Open Graph 社群預覽卡。
+- **雙款戰術讀取動畫與三種視覺主題**：支援深色／淺色模式切換、SHD 圓環／ISAC 長條雙款隨機戰術讀取動畫，以及 **A.N.N.A. 叛變終端主題**（冷炭黑＋戰術朱紅，正常評級維持翠綠防誤判，且 PNG 戰報可同步套用）與 **獵人 EMP 干擾彩蛋特效**。
+- **匿名化服務通道狀態指示器**：導覽列即時顯示服務可用狀態，滑鼠懸停或手機點擊可展開檢視各通道健康狀態；公開 `/health` 僅輸出匿名編號與健康布林值，不暴露任何 IP、地區或內部代號。
+
+### 穩定性、選配擴充與安全權限
+- **4 小時快取與防風控節流**：預設快取 **4 小時（240 分鐘）**（網頁查詢與 `/api/bot/` 共用），保留手動強制更新按鈕與 3 分鐘防刷冷卻；對外請求具備全域 3 秒佇列、單 IP 限流與 429/403 雙向熔斷保護。
+- **開箱即用單通道＋選配多通道憑證池**：**預設單機單組 Ubisoft 憑證即可完整開箱運作**；若公開站點有較高並發需求，亦可選配額外帳號與獨立代理組成多通道憑證池（輪詢分流、異常自動 Failover 與背景每 25 分鐘獨立 `rm_v1` 滾動續票，非自架必備），並可選配 Discord Webhook 異常告警。
+- **外部 Bot 與自動化串接 API**：提供 `GET /api/bot/player/{username}` 與 `POST /api/bot/reports`，可供外部 Discord Bot 或自動化工作流（如 Webhook／n8n 等）對接，採獨立 `X-Bot-Api-Key` 常數時間驗證與分層限流，嚴格隔離於管理後台權限之外（詳見 [`docs/BOT_API.md`](docs/BOT_API.md)）。
+- **社群舉報、多層權限後台與雲端收斂**：支援外部影片／截圖舉報（`/report`）與同目標自動歸併；後台（`/admin/reports`）實作 `owner`、`senior_admin`、`reviewer`、`triage_viewer` 四層 RBAC 權限、人工複核白名單、改名歷史追蹤（依 `profile_id`）與不可竄改操作稽核日誌；公開雲端模式（`DEPLOY_MODE=cloud`）自動對訪客隱藏本機驗證入口並鎖定 `/auth` 僅限站長存取。
+
+---
+
+## 快速啟動（Quick Start）
+
+需求：**Python 3.11+**
 
 ```bash
-# 1. Clone the repository and create a virtual environment
+# 1. 取得專案並建立虛擬環境
 git clone https://github.com/CrazyXiaoJu/division2-shd-audit.git
 cd division2-shd-audit
 python -m venv .venv
 
-# 2. Activate the virtual environment
+# 2. 啟用虛擬環境
 # Windows PowerShell:
 .venv\Scripts\Activate.ps1
 # macOS / Linux:
 # source .venv/bin/activate
 
-# 3. Install dependencies (use requirements-cloud.txt for headless cloud VPS)
+# 3. 安裝相依套件（雲端無瀏覽器部署可改用 requirements-cloud.txt）
 pip install -r requirements.txt
 
-# 4. Create config file (set MOCK_MODE=true to try the UI offline with mock data)
+# 4. 建立設定檔（可將 MOCK_MODE=true 先以離線模擬資料試跑）
 cp .env.example .env
 
-# 5. Start the web server (listens on http://127.0.0.1:8000 by default)
+# 5. 啟動 Web 服務（預設監聽 http://127.0.0.1:8000）
 uvicorn web.app:app --host 127.0.0.1 --port 8000
 
-# 6. Run unit tests
+# 6. 執行單元測試
 python -m pytest tests/ -q
 ```
 
-### Directory Structure
+### 目錄結構
 
 ```text
 division2-shd-audit/
 ├── config/
-│   └── weights.yaml              # 4-track scoring rules & filter thresholds (hot-reloadable)
+│   └── weights.yaml              # 四項判斷標準與過濾器權重設定（支援熱重載）
 ├── deploy/
-│   ├── Caddyfile.example         # Caddy reverse proxy & automatic HTTPS template
-│   ├── backup_db.sh              # SQLite WAL hot-backup & PRAGMA optimize script
-│   ├── enable_caddy_https.sh     # Caddy installation helper script
-│   ├── oracle_setup.sh           # Ubuntu VPS bootstrap deployment script
-│   └── shd-audit.service         # systemd unit file (binds 127.0.0.1:8000 only)
+│   ├── Caddyfile.example         # Caddy 反向代理與自動 HTTPS 範本
+│   ├── backup_db.sh              # SQLite WAL 熱備份與 PRAGMA optimize 腳本
+│   ├── enable_caddy_https.sh     # Caddy 安裝輔助腳本
+│   ├── oracle_setup.sh           # Ubuntu VPS 初始化部署腳本
+│   └── shd-audit.service         # systemd 服務設定（僅綁定 127.0.0.1:8000）
 ├── docs/
-│   ├── screenshots/              # README UI preview screenshots (EN & zh-TW)
-│   └── BOT_API.md                # External Discord Bot REST API specification
+│   ├── screenshots/              # README 介面預覽截圖（繁中／英文）
+│   └── BOT_API.md                # 外部 Discord Bot 串接 API 規格文件
 ├── scripts/
-│   └── auto_sync_cloud.py        # Optional: push local session credentials to cloud
+│   └── auto_sync_cloud.py        # 選用：手動推送本機憑證至雲端工具
 ├── src/
-│   ├── analyzer/                 # Rule evaluation & composite risk analysis engine
-│   ├── bot/                      # Optional: built-in Discord Bot example module
-│   ├── core/                     # Scorer, population PR, 18 titles, multi-channel client, alerts
-│   ├── providers/                # Ubisoft API provider & offline mock provider
-│   ├── storage/                  # SQLite WAL cache, snapshots, reports, custom titles, RBAC & logs
-│   ├── cli.py                    # CLI lookup utility
-│   ├── config.py                 # Environment variable loader
-│   └── models.py                 # Pydantic data models
+│   ├── analyzer/                 # 規則評估與綜合風險分析引擎
+│   ├── bot/                      # 選用：內建 Discord Bot 範例模組
+│   ├── core/                     # 評分器、母體 PR 與 18 項稱號、多通道 Client、告警
+│   ├── providers/                # Ubisoft API Provider 與離線 Mock Provider
+│   ├── storage/                  # SQLite WAL 快取、快照、舉報、專屬稱號、RBAC 與稽核日誌
+│   ├── cli.py                    # 命令列查詢工具
+│   ├── config.py                 # 環境變數讀取
+│   └── models.py                 # Pydantic 資料模型
 ├── web/
-│   ├── app.py                    # FastAPI entrypoint, security headers & 25-min ticket rotation
-│   ├── routes.py                 # Web routes, REST API, Bot API & anonymous /health
-│   ├── static/                   # i18n.js dictionary, SHD / A.N.N.A. icons & favicon
-│   └── templates/                # Jinja2 tactical HUD frontend templates
-├── tests/                        # pytest unit test suite
-├── .env.example                  # Environment variable template (contains zero real secrets)
-├── Dockerfile                    # Container build definition
-├── requirements.txt              # Full local dependencies
-└── requirements-cloud.txt        # Lightweight cloud dependencies (excludes Playwright)
+│   ├── app.py                    # FastAPI 主入口、安全標頭與 25 分鐘背景續票排程
+│   ├── routes.py                 # 網頁路由、REST API、Bot API 與匿名 /health
+│   ├── static/                   # i18n.js 雙語字典、SHD／A.N.N.A. 圖示與 Favicon
+│   └── templates/                # Jinja2 戰術 HUD 前端模板
+├── tests/                        # pytest 單元測試套件
+├── .env.example                  # 環境變數範本（不含任何真實金鑰）
+├── Dockerfile                    # 容器化建置檔
+├── requirements.txt              # 本機完整相依套件
+└── requirements-cloud.txt        # 雲端輕量相依套件（不含 Playwright）
 ```
 
-### Core Environment Variables
+### 核心環境變數一覽
 
-| Variable | Default | Description |
+| 變數名稱 | 預設值 | 說明 |
 | :--- | :--- | :--- |
-| `DEPLOY_MODE` | `local` | Runtime mode: `local` (self-hosted with `/auth`) or `cloud` (public VPS mode) |
-| `MOCK_MODE` | `false` | Set to `true` to preview the UI offline with mock data without Ubisoft login |
-| `PUBLIC_BASE_URL` | `http://localhost:8000` | Public base URL used for Open Graph cards, Discord links, and alerts |
-| `ADMIN_SYNC_KEY` | *(empty)* | `owner` master key protecting admin panel, key management, weights reload, and `/auth` |
-| `BOT_API_KEYS` | *(empty)* | Optional: external Discord Bot keys (`name:secret_key`, comma-separated) |
-| `OWNER_ALERT_WEBHOOK_URL` | *(empty)* | Optional: private Discord Webhook URL for owner alerts (silently skipped if unset) |
-| `CACHE_TTL_HOURS` | `4` | Automatic stats cache TTL in hours (default: 4h = 240 minutes) |
-| `FORCE_REFRESH_COOLDOWN_SECONDS` | `180` | Per-agent manual Force Refresh cooldown in seconds (default: 3 minutes) |
-| `UBI_OUTBOUND_MIN_INTERVAL_SECONDS` | `3.0` | Global minimum interval between outbound Ubisoft API requests (seconds) |
-| `IP_RATE_LIMIT_PER_MINUTE` | `10` | Per-IP live lookup limit per minute (cache hits are unlimited) |
-| `UBI_ACC2_*` / `UBI_ACC3_*` | `false` | Optional scaling: enable multi-account / multi-proxy pool (not required for single-node) |
+| `DEPLOY_MODE` | `local` | 運行模式：`local`（本機驗證自用）或 `cloud`（VPS 免登入公開服務） |
+| `MOCK_MODE` | `false` | 設為 `true` 可不登入 Ubisoft 帳號直接以模擬資料體驗介面 |
+| `PUBLIC_BASE_URL` | `http://localhost:8000` | 對外公開網址（供 OG 預覽卡、Discord 連結與告警使用） |
+| `ADMIN_SYNC_KEY` | （空） | 站長（`owner`）主金鑰，保護後台、金鑰管理、權重重載與 `/auth` |
+| `BOT_API_KEYS` | （空） | 選填；外部 Discord Bot 專用金鑰（格式 `名稱:隨機金鑰`，逗號分隔） |
+| `OWNER_ALERT_WEBHOOK_URL` | （空） | 選填；站長私人 Discord Webhook 告警網址（未設定時靜默跳過） |
+| `CACHE_TTL_HOURS` | `4` | 戰績自動快取有效時間（小時，預設 4 小時 = 240 分鐘） |
+| `FORCE_REFRESH_COOLDOWN_SECONDS` | `180` | 單一特工手動強制更新冷卻秒數（預設 3 分鐘） |
+| `UBI_OUTBOUND_MIN_INTERVAL_SECONDS` | `3.0` | 對 Ubisoft API 出站全域最小間隔秒數 |
+| `IP_RATE_LIMIT_PER_MINUTE` | `10` | 單一 IP 每分鐘未命中快取之即時查詢上限 |
+| `UBI_ACC2_*` / `UBI_ACC3_*` | `false` | 選配進階擴充；啟用多帳號／多代理憑證池（預設單機單憑證即可運作，非必備） |
 
 ---
 
-## Advanced Guides & Deployment (Expand to View)
+## 進階指南與部署方式（展開檢視）
 
 <details>
-<summary><strong>🤖 For Non-Developers: Setup with an AI Coding Assistant</strong></summary>
+<summary><strong>🤖 給零程式／無編譯經驗者：搭配 AI 寫程式助手上手指南</strong></summary>
 
-If you are unfamiliar with terminal commands, Python virtual environments, or server configuration, you can download or clone this repository and let an AI coding assistant (**Antigravity, Cursor, Claude Code, Gemini CLI**, etc.) guide you step by step based on your OS.
+如果你不熟悉終端機指令、Python 虛擬環境或伺服器設定，不需要硬啃指令手打。建議將本專案下載（或 Clone）到本機後，交給 AI 寫程式助手（如 **Antigravity、Cursor、Claude Code、Gemini CLI** 等）讀取專案檔案，讓 AI 依你的作業系統一步步協助安裝、建立 `.env`、啟動與排錯。
 
-Copy and paste this prompt into your AI assistant:
+可直接複製以下萬用啟動提示詞貼給 AI 助手：
 
 ```text
-I want to run or deploy this SHD-Audit project in my environment, and I don't have much coding or CLI experience.
-Please read README.md and .env.example first, then ask me the following questions in order and walk me through each step:
-1. My OS (Windows / macOS / Linux) and whether I want "local personal lookup only" or "24/7 VPS deployment for my clan/community".
-2. Check if Python 3.11+ is installed, create a virtual environment, and install the dependencies.
-3. Create .env from .env.example and guide me through the required values (such as ADMIN_SYNC_KEY, PUBLIC_BASE_URL, or MOCK_MODE=true for offline testing).
-4. Start the server, verify the homepage and /health in a browser, and help me fix any errors that appear.
+我想在自己的環境啟動／部署這個 SHD-Audit 專案，我沒有太多程式或終端機經驗。
+請先閱讀專案裡的 README.md 與 .env.example，然後依序問我以下問題再帶我一步步操作：
+1. 我目前的作業系統（Windows / macOS / Linux），以及目標是「僅本機自己查戰績」還是「部署到 VPS 給社群 24/7 使用」？
+2. 幫我檢查電腦是否已安裝 Python 3.11+，並建立虛擬環境與安裝相依套件。
+3. 幫我從 .env.example 建立 .env，逐步引導我填入必要設定（例如 ADMIN_SYNC_KEY、PUBLIC_BASE_URL，或先開 MOCK_MODE=true 體驗）。
+4. 啟動服務並在瀏覽器確認首頁與 /health 正常運作；過程中若出現任何錯誤訊息，請直接幫我解讀並修復。
 ```
 
 </details>
 
 <details>
-<summary><strong>🚀 Deployment Options (Local Trial / Single-Node VPS / Optional Multi-Channel & Bot API)</strong></summary>
+<summary><strong>🚀 依自身環境選擇部署與二創方式（本機試跑／單機 VPS／選配多通道與 Bot API 串接）</strong></summary>
 
-### 1. Local Trial & Weight Tuning (Windows / macOS / Linux)
-- No VPS or domain needed—only Python 3.11+ and a virtual environment to run the full web UI at `http://127.0.0.1:8000`.
-- Under `DEPLOY_MODE=local`, use `/auth` (or `python login_browser.py`) once to log into Ubisoft Connect; credentials are saved locally in `data/local_session.json`.
-- To explore the UI or tune `config/weights.yaml` offline, set `MOCK_MODE=true` in `.env`.
+### 1. 本機試跑與權重研究（Windows / macOS / Linux）
+- 不需要租 VPS 或網域，僅需 Python 3.11+ 與虛擬環境即可於 `http://127.0.0.1:8000` 啟動完整介面。
+- `DEPLOY_MODE=local` 下可透過內建 `/auth`（或 `login_browser.py`）在本機完成一次 Ubisoft Connect 登入取票，憑證僅存於本機 `data/local_session.json`。
+- 若只想先體驗介面與自訂 `config/weights.yaml` 門檻，將 `.env` 設為 `MOCK_MODE=true` 即可免帳號離線試跑。
 
-### 2. Entry-Level Single-Node VPS 24/7 Deployment (Clan / Community Self-Hosting)
-- Optimized for low-memory environments: **a single credential runs reliably on any 1GB RAM Linux VPS** (Ubuntu, Debian, etc.).
-- **Recommended Stack**: `systemd` running `uvicorn` (`--host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 30`) + SQLite WAL + reverse proxy (e.g., **Caddy** for automatic HTTPS; templates provided in `deploy/`). When placed behind Cloudflare, the rate limiter automatically reads `CF-Connecting-IP`.
-- **Scheduled Backups**: Pair `cron` with `deploy/backup_db.sh` for daily SQLite WAL online hot-backups and `PRAGMA optimize;`.
-- **Ubisoft `rm_v1` Operational Notes**:
-  1. **Geo-Lock Consistency**: `rememberMeTicket` (`rm_v1`) is bound to the country/region where it was issued. Ensure your initial browser login egress matches your VPS region; afterward, the 25-minute background scheduler handles rolling renewal automatically.
-  2. **Single-Instance Rotation Rule**: `rm_v1` is single-use rolling (issuing a new ticket immediately invalidates the previous one). **Never share the same Ubisoft account ticket across multiple running instances**, or they will invalidate each other.
+### 2. 入門單機 VPS 24/7 部署（戰隊／社群自架）
+- 專案針對低記憶體環境最佳化，**預設單機單組憑證**即可在任意入門級 **1GB RAM Linux VPS**（Ubuntu / Debian 等）穩定運行。
+- **建議架構**：`systemd` 託管 `uvicorn`（`--host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 30`）＋ SQLite WAL ＋ 反向代理（如 **Caddy** 自動 HTTPS，範本見 `deploy/`），若前方掛載 CDN／Proxy（如 Cloudflare）限流器會自動讀取 `CF-Connecting-IP`。
+- **定期備份**：可搭配 `cron` 每日執行 `deploy/backup_db.sh`，進行 SQLite WAL 線上熱備份與 `PRAGMA optimize;`。
+- **Ubisoft `rm_v1` 實務注意事項**：
+  1. **地區一致性（Geo-lock）**：`rememberMeTicket`（`rm_v1`）綁定核發時的國家／地區，首次取票請確保登入出口與伺服器位於相同地區，之後即由背景排程每 25 分鐘自動滾動續票。
+  2. **單一實例滾動原則**：`rm_v1` 為單次消耗滾動機制（換發新票後舊票立即作廢），**切勿讓多個環境或主機同時共用同一組帳號票券**，以免互相覆蓋失效。
 
-### 3. Optional Scaling: Multi-Account Proxy Pool & External Bot / Automation Integration
-- **Multi-Channel Pool (Optional)**: Standard clan or personal deployments only need one credential. For high-concurrency public sites, optional `UBI_ACC2_*` / `UBI_ACC3_*` settings in `.env` let you attach extra accounts with dedicated SOCKS5 proxies and state files for round-robin balancing and instant failover while keeping `/health` anonymous.
-- **External Discord Bot / Automation Workflows**: Beyond the included `src/bot/discord_bot.py` example, you can integrate external Discord bots or automation tools (webhooks, n8n, etc.) via `GET /api/bot/player/{username}` and `POST /api/bot/reports` with isolated `X-Bot-Api-Key` permissions. See [`docs/BOT_API.md`](docs/BOT_API.md) for full specs.
+### 3. 進階選配：多帳號／多代理憑證池與外部 Bot／自動化串接
+- **多通道憑證池（選配，非自架必備）**：一般個人或戰隊自架使用預設單組憑證即可；若公開站點有較高並發需求（例如線上示範站依公開流量另行擴充），可於 `.env` 選配 `UBI_ACC2_*`、`UBI_ACC3_*`，為額外帳號設定獨立的 SOCKS5 代理與獨立狀態檔。系統會自動輪詢分流、異常瞬間 Failover，並在 `/health` 僅回報匿名狀態。
+- **外部 Discord Bot／自動化工作流串接**：除內建範例 `src/bot/discord_bot.py` 外，推薦透過專屬 REST API（`GET /api/bot/player/{username}`、`POST /api/bot/reports`）整合至外部 Discord Bot 或自動化工作流（如 Webhook／n8n 等），支援查詢、舉報提交與獨立金鑰權限隔離。完整規格請參閱 [`docs/BOT_API.md`](docs/BOT_API.md)。
 
 </details>
 
 <details>
-<summary><strong>🔑 How to Obtain a Ubisoft <code>rememberMeTicket</code> (Alt Account Tip + F12 Script)</strong></summary>
+<summary><strong>🔑 取得 Ubisoft <code>rememberMeTicket</code> 完整步驟（空頭帳號建議＋F12 腳本）</strong></summary>
 
-### Important Prerequisites
-1. **Use a Free Dedicated Alt Account**: Querying public player stats **does NOT require owning *The Division 2***. Register a free dedicated Ubisoft account instead of using your main gaming account.
-2. **Geo-Lock Consistency**: Ubisoft binds `rememberMeTicket` (`rm_v1`) to the login IP's country/region. If deploying to a remote VPS in another region, tunnel your browser once through that VPS (e.g., via temporary SSH SOCKS5 tunnel) when obtaining the ticket.
-3. **Close the Tab Directly—NEVER Click Sign Out**: Clicking "Sign Out" on Ubisoft's website immediately revokes the newly issued ticket.
+### 事前注意事項（重要）
+1. **建議使用免費註冊的空頭小號**：查詢玩家公開統計**不需要購買《全境封鎖 2》本體**，直接免費註冊一組專用 Ubisoft 帳號即可，避免與個人主帳號混用。
+2. **地區一致性（Geo-lock）**：Ubisoft 核發的 `rememberMeTicket`（`rm_v1`）綁定登入時的國家／地區。若你要部署到海外 VPS，登入取票時請確保瀏覽器出口與 VPS 位於相同地區（例如透過 VPS 建立臨時 SSH SOCKS5 隧道讓瀏覽器走一次登入）。
+3. **抓完票後「直接關閉分頁／視窗」，絕對不要點擊登出**：點擊 Ubisoft 網站的「登出」按鈕會立即作廢剛剛核發的票券。
 
-### Method 1: Local One-Click Browser Login (Easiest for `DEPLOY_MODE=local`)
-1. Install full dependencies and Chromium:
+### 方法一：本機一鍵自動取票（最簡單，適合 `DEPLOY_MODE=local`）
+1. 確認已安裝完整依賴並初始化 Playwright 瀏覽器：
    ```bash
    pip install -r requirements.txt
    playwright install chromium
    ```
-2. Run `python login_browser.py` (or open `http://127.0.0.1:8000/auth`), check **"Remember me"**, and sign in.
-3. The script intercepts and saves the session to `data/local_session.json`. **Once saved, simply close the window.**
+2. 執行 `python login_browser.py`（或啟動服務後前往 `http://127.0.0.1:8000/auth`），在彈出的視窗中勾選 **「記住我（Remember me）」** 完成登入。
+3. 程式會自動攔截並將憑證保存至 `data/local_session.json`；**存檔成功後直接關閉視窗即可**。
 
-### Method 2: Pure Browser F12 Capture (No Playwright Needed; Ideal for VPS `.env`)
-1. Open an Incognito/Private window to `https://connect.ubisoft.com/`—**do not click Sign In yet**.
-2. Press **`F12`** → **Console** tab, and paste the following helper snippet (intercepts `rememberMeTicket` locally in memory without sending anything externally):
+### 方法二：純瀏覽器 F12 手動抓取（免裝 Playwright，適合直接填入 VPS 的 `.env`）
+1. 開啟無痕視窗前往 Ubisoft Connect 登入頁（`https://connect.ubisoft.com/`），**先不要按登入**。
+2. 按 **`F12`** 開啟開發者工具，切到 **Console（主控台）** 分頁，貼上並執行以下輔助腳本（僅在記憶體中攔截並印出本次登入回應的 `rememberMeTicket`，不會外傳任何資料）：
    ```javascript
    (() => {
      const origFetch = window.fetch;
@@ -212,60 +212,60 @@ Please read README.md and .env.example first, then ask me the following question
            const clone = res.clone();
            const data = await clone.json();
            if (data && data.rememberMeTicket) {
-             console.log('%c[SHD-Audit] Captured rememberMeTicket (copy the full string below):', 'color:#FF6B00;font-weight:bold');
+             console.log('%c[SHD-Audit] 已擷取 rememberMeTicket（請直接複製下方完整字串）：', 'color:#FF6B00;font-weight:bold');
              console.log(data.rememberMeTicket);
            }
          }
        } catch (_) {}
        return res;
      };
-     console.log('[SHD-Audit] Interceptor ready. Check "Remember me" and sign in.');
+     console.log('[SHD-Audit] 攔截器已就緒，請勾選「記住我」後登入。');
    })();
    ```
-3. Return to the login form, check **"Remember me"**, and sign in. The Console will print a 3-segment JWE string starting with `ewogIC...` (or check the **Network** tab → `POST /v3/profiles/sessions` response JSON → `rememberMeTicket`).
-4. Paste the exact string into `.env` under `UBI_REMEMBER_ME_TICKET=` (no extra spaces or newlines), **then close the Incognito window directly without signing out**.
+3. 回到頁面勾選 **「記住我」** 並完成登入，Console 即會印出一串以 `ewogIC...` 開頭、由兩個 `.` 分隔三段的 JWE 字串（若未觸發 `fetch`，也可切到 **Network** 分頁篩選 `sessions`，點開 `POST /v3/profiles/sessions` 的 Response JSON 複製 `rememberMeTicket` 欄位）。
+4. 複製完整字串填入 `.env` 的 `UBI_REMEMBER_ME_TICKET=`（留意前後不可多出空白或換行），**然後直接關閉該無痕視窗（切勿點登出）**。
 
 </details>
 
 <details>
-<summary><strong>🛡️ Admin Panel <code>/admin/reports</code> Keys & Multi-Tier RBAC Login</strong></summary>
+<summary><strong>🛡️ 管理員後台 <code>/admin/reports</code> 金鑰格式與多層權限登入方式</strong></summary>
 
-### 1. Set the Owner Master Key (`owner`)
-Generate a high-entropy random string for `ADMIN_SYNC_KEY` in `.env`:
+### 1. 設定站長主金鑰（`owner`）
+在 `.env` 中設定高強度隨機字串作為 `ADMIN_SYNC_KEY`（可用下列指令快速產生）：
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
-- `ADMIN_SYNC_KEY` grants **`owner`** privileges, protecting `/admin/reports`, team API key issuance, custom title management, `/weights` hot-reload, and `/auth` in `DEPLOY_MODE=cloud`.
-- Use `OWNER_DISPLAY_NAME` to customize the owner's public verification signature.
+- `ADMIN_SYNC_KEY` 代表最高權限 **`owner`（站長）**，同時保護 `/admin/reports` 後台、團隊金鑰核發、專屬稱號管理、`/weights` 權重熱重載，以及 `DEPLOY_MODE=cloud` 下的 `/auth` 路由。
+- 可透過 `OWNER_DISPLAY_NAME` 自訂站長對外顯示的審核簽名（預設為 `站長`）。
 
-### 2. Log In & Issue Team Review Keys (RBAC)
-1. Open `http://127.0.0.1:8000/admin/reports` (or your domain's `/admin/reports`).
-2. Paste `ADMIN_SYNC_KEY` to sign in as `owner`.
-3. In the **Key Management** tab, issue individual revocable keys bound to each moderator's signature:
-   - **`senior_admin`**: Review reports, inspect audit logs, manage verified-clean whitelists, and revoke records.
-   - **`reviewer`**: Approve/reject community reports and add manual entries (cannot manage whitelists or revoke records).
-   - **`triage_viewer`**: Read-only access to pending reports with ability to add triage notes.
-4. For local testing, you can optionally set `TEST_REVIEW_KEY` and `TEST_REVIEW_KEY_ROLE=senior_admin` (or `reviewer` / `triage_viewer`) in `.env`.
+### 2. 登入後台與核發團隊審核金鑰（RBAC）
+1. 啟動服務後開啟 `http://127.0.0.1:8000/admin/reports`（或你的網域 `/admin/reports`）。
+2. 在登入框貼上 `ADMIN_SYNC_KEY` 即可取得 `owner` 身分進入後台。
+3. 切至 **「金鑰管理」** 分頁，可為社群管理團隊核發獨立金鑰並綁定專屬簽名（不可冒名、可隨時撤銷）：
+   - **`senior_admin`（高階管理員）**：審核舉報、檢視操作稽核日誌、管理人工複核白名單與撤銷紀錄。
+   - **`reviewer`（一般審核員）**：核准／駁回社群舉報與手動建檔（不可操作白名單或撤銷）。
+   - **`triage_viewer`（初審觀察員）**：唯讀檢視待審舉報與新增初審備註。
+4. 若本機測試需要一組固定非站長金鑰，也可於 `.env` 選填 `TEST_REVIEW_KEY` 與 `TEST_REVIEW_KEY_ROLE=senior_admin`（或 `reviewer` / `triage_viewer`）。
 
 </details>
 
 <details>
-<summary><strong>🩺 First-Time Startup Troubleshooting (FAQ)</strong></summary>
+<summary><strong>🩺 常見首次啟動錯誤排解（FAQ）</strong></summary>
 
-| Symptom / Error Message | Cause | Resolution |
+| 常見現象／錯誤訊息 | 原因說明 | 排解方式 |
 | :--- | :--- | :--- |
-| **`HTTP 401: ClientIp country doesn't match`** | `rememberMeTicket` is geo-locked and the server IP country differs from where the ticket was issued | Re-issue the ticket from the same region as the host server, update `.env`, and delete stale `data/local_session.json` |
-| **`HTTP 401: Nonce was not found` or `Ticket is invalid`** | (1) Multiple instances sharing one account ticket; (2) clicked "Sign Out" after capturing; (3) trailing whitespace in `.env` | Keep one account per instance, close the browser tab without signing out, and check `UBI_REMEMBER_ME_TICKET` formatting |
-| **`ModuleNotFoundError` or `ImportError: socksio`** | Virtual environment not activated, or SOCKS proxy dependency missing | Activate `.venv` and run `pip install -r requirements.txt` (or `pip install "httpx[socks]"`) |
-| **`Address already in use` (port 8000 conflict)** | Another process is already listening on port 8000 | Use another port, e.g., `uvicorn web.app:app --host 127.0.0.1 --port 8080` |
-| **Local `/auth` fails to launch browser (Playwright error)** | Playwright Chromium binary is not installed | Run `playwright install chromium`, or use Method 2 (pure browser F12 capture) above |
-| **`/auth` returns `403` or is hidden in Cloud Mode** | Expected hardening: `DEPLOY_MODE=cloud` hides and locks `/auth` from public visitors | Sign in at `/admin/reports` with your `owner` key first to access `/auth` |
+| **`HTTP 401: ClientIp country doesn't match`** | `rememberMeTicket` 有地區鎖（Geo-lock），取票時的國家／地區與目前伺服器 IP 不一致 | 確認取票瀏覽器與執行服務的主機位於同地區，重新取一次票並覆寫 `.env` 與刪除舊的 `data/local_session.json` |
+| **`HTTP 401: Nonce was not found` 或 `Ticket is invalid`** | 常見三種原因：(1) 多台主機同時共用同一組小號票券互搶滾動；(2) 抓完票後誤按了網站「登出」；(3) 貼進 `.env` 時多複製了空白或字元 | 確保同一組小號只給單一實例使用、抓完票直接關分頁不按登出，並檢查 `.env` 中 `UBI_REMEMBER_ME_TICKET` 無多餘字元 |
+| **`ModuleNotFoundError` 或 `ImportError: socksio`** | 尚未啟用 `.venv` 虛擬環境，或安裝依賴時漏裝 SOCKS 代理套件 | 先啟用 `.venv`，再執行 `pip install -r requirements.txt`（或 `pip install "httpx[socks]"`） |
+| **`Address already in use`（埠號 8000 衝突）** | 本機 8000 埠已被其他程式佔用 | 改用其他埠啟動，例如 `uvicorn web.app:app --host 127.0.0.1 --port 8080` |
+| **本機 `/auth` 無法啟動瀏覽器（Playwright 報錯）** | 尚未下載 Playwright 內建 Chromium 瀏覽器 | 執行 `playwright install chromium` 後再試，或改用上方「方法二：純瀏覽器 F12 手動抓取」 |
+| **雲端模式開啟 `/auth` 回傳 `403` 或找不到入口** | 此為預期安全設計：`DEPLOY_MODE=cloud` 會自動對公開訪客隱藏並鎖定 `/auth` | 先至 `/admin/reports` 以 `owner` 主金鑰登入，即可存取 `/auth` |
 
 </details>
 
 ---
 
-## Disclaimer & License
+## 免責聲明與授權
 
-- **Unofficial Project**: SHD-Audit is an unofficial open-source project and is not affiliated with, endorsed by, or connected to Ubisoft Entertainment or Massive Entertainment. All game titles, trademarks, and raw statistics belong to their respective owners.
-- **Reference Only**: All risk scores, population PR benchmarks, and playstyle titles are derived from public statistics and transparent thresholds. Results may be affected by game updates, high-difficulty modes, or official API counter quirks. **For research and community discussion only—never use a single automated score as sole proof for bans or accusations.**
+- **非官方聲明**：本專案為非官方開源專案，與 Ubisoft Entertainment 及 Massive Entertainment 無任何合作或從屬關係。所有遊戲名稱、商標與原始統計資料權利均歸原廠所有。
+- **數據僅供參考**：所有風險評分、母體 PR 排行與流派稱號皆基於公開統計資料與透明門檻推算，可能受遊戲改版、高難度模式或官方 API 統計延遲／誤差影響，**僅供個人研究與社群討論參考，請勿將單一數值作為封鎖、公審或處分依據**。

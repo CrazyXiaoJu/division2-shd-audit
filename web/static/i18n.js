@@ -1,7 +1,7 @@
 /**
  * SHD-Audit Pure-Frontend Bilingual i18n Module (zh-TW / en)
  * - Zero backend changes, zero DB changes, 100% /api/bot/ backwards compatible
- * - Priority: ?lang=en|zh-TW > localStorage('shd_lang') > browser language (non-zh -> en) > zh-TW
+ * - Priority: ?lang=en|zh-TW > localStorage('shd_lang') > zh-TW (default)
  */
 (function () {
     const STORAGE_KEY = 'shd_lang';
@@ -23,10 +23,6 @@
         try {
             const saved = normalizeLang(localStorage.getItem(STORAGE_KEY));
             if (saved) return saved;
-        } catch (_) {}
-        try {
-            const navLang = (navigator.language || navigator.userLanguage || '').toLowerCase();
-            if (navLang && !navLang.startsWith('zh')) return 'en';
         } catch (_) {}
         return 'zh-TW';
     }
