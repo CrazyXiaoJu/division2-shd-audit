@@ -2695,18 +2695,20 @@
         if (chev) chev.classList.toggle('rotate-180', willOpen);
     }
 
-    function _lootFallbackSvg(kind) {
+    function _lootFallbackSvg(kind, sizePx = 32) {
+        const cls = sizePx >= 38 ? 'w-[38px] h-[38px]' : 'w-8 h-8';
         if (kind === 'faction') {
-            return '<svg class="w-[26px] h-[26px] text-slate-400 flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/></svg>';
+            return `<svg class="${cls} text-slate-400 flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/></svg>`;
         }
-        return '<svg class="w-[26px] h-[26px] text-[#FF6B00] flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M9 6V4h6v2M12 10v4M10 12h4"/></svg>';
+        return `<svg class="${cls} text-[#FF6B00] flex-shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M9 6V4h6v2M12 10v4M10 12h4"/></svg>`;
     }
 
-    function _renderLootIconHtml(src, alt, kind) {
-        const fb = _lootFallbackSvg(kind);
+    function _renderLootIconHtml(src, alt, kind, sizePx = 32) {
+        const fb = _lootFallbackSvg(kind, sizePx);
         if (!src) return fb;
         const safeAlt = String(alt || '').replace(/"/g, '&quot;');
-        return `<span class="inline-flex items-center justify-center w-[26px] h-[26px] flex-shrink-0 align-middle"><img src="${src}" alt="${safeAlt}" width="26" height="26" class="w-[26px] h-[26px] object-contain block drop-shadow-[0_0_2px_rgba(255,255,255,0.28)]" loading="lazy" onerror="this.parentElement.innerHTML=this.dataset.fb" data-fb='${fb.replace(/'/g, "&#39;")}'></span>`;
+        const cls = sizePx >= 38 ? 'w-[38px] h-[38px]' : 'w-8 h-8';
+        return `<span class="inline-flex items-center justify-center ${cls} flex-shrink-0 align-middle"><img src="${src}" alt="${safeAlt}" width="${sizePx}" height="${sizePx}" class="${cls} object-contain block drop-shadow-[0_0_2px_rgba(255,255,255,0.28)]" loading="lazy" onerror="this.parentElement.innerHTML=this.dataset.fb" data-fb='${fb.replace(/'/g, "&#39;")}'></span>`;
     }
 
     function _formatLootDaysAgo(days) {
@@ -2734,15 +2736,15 @@
             const fName = isEn ? m.faction_en : (m.faction_zh || m.faction_en);
             const lName = isEn ? m.loot_en : (m.loot_zh || m.loot_en);
             const ago = showLastSeen ? _formatLootDaysAgo(m.last_seen_days) : '';
-            const facIcon = _renderLootIconHtml(m.faction_icon, fName, 'faction');
-            const lootIcon = _renderLootIconHtml(m.loot_icon, lName, 'loot');
+            const facIcon = _renderLootIconHtml(m.faction_icon, fName, 'faction', 32);
+            const lootIcon = _renderLootIconHtml(m.loot_icon, lName, 'loot', 32);
             const metaTip = isEn ? (m.meta_tip_en || '') : (m.meta_tip_zh || '');
             const metaBadge = m.is_meta
                 ? `<span class="metric-tip-wrap"><button type="button" onclick="toggleMetricTip(event, this)" class="loot-meta-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold cursor-pointer leading-none whitespace-nowrap">${_tr('loot.meta_badge')}</button>${metaTip ? `<span class="metric-tip-pop">${metaTip}</span>` : ''}</span>`
                 : '';
             return `
                 <div class="hud-inset ${m.is_meta ? 'loot-meta-card' : ''} px-4 py-3.5 flex items-center justify-between gap-3">
-                    <div class="min-w-0 space-y-2.5 flex-1">
+                    <div class="min-w-0 space-y-3 flex-1">
                         <div class="flex items-center justify-between gap-2 min-w-0">
                             <div class="flex items-center gap-3 min-w-0">
                                 ${facIcon}
@@ -2763,7 +2765,7 @@
         const cacheRows = caches.map(c => {
             const kindLbl = c.cache_kind === 'gear' ? _tr('loot.gear_cache') : (c.cache_kind === 'weapon' ? _tr('loot.weapon_cache') : '');
             const lName = isEn ? c.loot_en : (c.loot_zh || c.loot_en);
-            const lootIcon = _renderLootIconHtml(c.loot_icon, lName, 'loot');
+            const lootIcon = _renderLootIconHtml(c.loot_icon, lName, 'loot', 38);
             const ago = showLastSeen ? _formatLootDaysAgo(c.last_seen_days) : '';
             const metaTip = isEn ? (c.meta_tip_en || '') : (c.meta_tip_zh || '');
             const metaBadge = c.is_meta
