@@ -2692,9 +2692,6 @@
             const ago = showLastSeen ? _formatLootDaysAgo(m.last_seen_days) : '';
             const facIcon = _renderLootIconHtml(m.faction_icon, fName, 'faction');
             const lootIcon = _renderLootIconHtml(m.loot_icon, lName, 'loot');
-            const priBadge = m.is_priority
-                ? `<span class="metric-tip-wrap"><button type="button" onclick="toggleMetricTip(event, this)" class="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[#FF6B00]/20 hover:bg-[#FF6B00]/30 text-[#FF6B00] border border-[#FF6B00]/55 cursor-pointer leading-none">${_tr('loot.priority_badge')}</button><span class="metric-tip-pop">${_tr('loot.priority_tip')}</span></span>`
-                : '';
             return `
                 <div class="hud-inset px-3.5 py-2.5 flex items-center justify-between gap-2.5">
                     <div class="min-w-0 space-y-1">
@@ -2705,7 +2702,6 @@
                         <div class="flex items-center space-x-2 min-w-0">
                             ${lootIcon}
                             <span class="text-sm min-[1440px]:text-[15px] text-[#FF6B00] font-semibold truncate leading-snug" title="${lName}">${lName}</span>
-                            ${priBadge}
                         </div>
                     </div>
                     ${ago ? `<span class="text-xs font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${ago}</span>` : ''}
