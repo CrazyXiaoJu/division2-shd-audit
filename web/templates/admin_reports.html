@@ -9,14 +9,14 @@
         <div class="space-y-1.5">
             <h1 class="text-2xl font-black text-white flex items-center space-x-2.5">
                 <i class="fa-solid fa-user-shield text-[#FF6B00]"></i>
-                <span>管理員登入</span>
+                <span data-i18n="admin_login.title">管理員登入</span>
             </h1>
-            <p class="text-sm text-slate-400">請輸入站長主金鑰或管理員專屬特定金鑰以登入審核後台（連續輸入錯誤 5 次將鎖定 15 分鐘）。</p>
+            <p data-i18n="admin_login.desc" class="text-sm text-slate-400">請輸入站長主金鑰或管理員專屬特定金鑰以登入審核後台（連續輸入錯誤 5 次將鎖定 15 分鐘）。</p>
         </div>
         <form id="admin-login-form" class="space-y-3.5">
-            <input type="password" id="admin-key-input" required placeholder="輸入管理員特定金鑰"
+            <input type="password" id="admin-key-input" required placeholder="輸入管理員特定金鑰" data-i18n-placeholder="admin_login.placeholder"
                 class="hud-input w-full h-[52px] px-4 font-mono text-base">
-            <button type="submit"
+            <button type="submit" data-i18n="admin_login.submit"
                 class="w-full h-[52px] bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] font-black text-base rounded transition">
                 登入管理後台
             </button>
@@ -669,7 +669,17 @@
                 body: JSON.stringify({ admin_key: key })
             });
             const data = await resp.json();
-            if (!resp.ok) throw new Error(data.detail || '登入失敗');
+            const tr = (k) => (window.SHD_I18N ? window.SHD_I18N.t(k) : '');
+            const isEn = window.SHD_I18N && window.SHD_I18N.getLang() === 'en';
+            if (!resp.ok) {
+                let errMsg = data.detail || tr('admin_login.err_failed') || '登入失敗';
+                if (isEn) {
+                    if (resp.status === 429) errMsg = tr('admin_login.err_locked');
+                    else if (resp.status === 401 || resp.status === 403) errMsg = tr('admin_login.err_invalid');
+                    else errMsg = tr('admin_login.err_failed');
+                }
+                throw new Error(errMsg);
+            }
             currentAuthRole = data.role || '';
             currentAuthSignature = data.signature_name || '';
             document.getElementById('auth-identity-badge').textContent = `${ROLE_LABELS[currentAuthRole] || currentAuthRole} · ${currentAuthSignature || data.actor || ''}`;
@@ -680,7 +690,7 @@
             if (currentAuthRole === 'owner') {
                 loadAdminKeys();
             }
-            showToast(data.message || '登入成功！', 'success');
+            showToast(isEn ? tr('admin_login.success') : (data.message || '登入成功！'), 'success');
             loadAdminData();
         } catch (err) {
             showToast(err.message, 'error');
