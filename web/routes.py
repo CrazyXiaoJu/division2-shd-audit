@@ -681,9 +681,10 @@ async def page_index(
         "site_name": "SHD-Audit",
         "title": "SHD-Audit｜全境封鎖 2 戰績稽核系統",
         "description": "《全境封鎖 2》非官方第三方數據稽核與異常評估工具，支援四項主要判斷標準、批次名單掃描與社群人工複核認證。",
-        "image": f"{public_base}/static/shd-phoenix.png",
+        "image": f"{public_base}/static/og-banner.png",
         "url": f"{public_base}/",
         "theme_color": "#FF6B00",
+        "twitter_card": "summary_large_image",
     }
 
     if init_user:
@@ -708,7 +709,7 @@ async def page_index(
                 avatar = cached_stats.avatar_url or (
                     f"https://ubisoft-avatars.akamaized.net/{cached_stats.profile_id}/default_256_256.png"
                     if cached_stats.profile_id
-                    else f"{public_base}/static/shd-phoenix.png"
+                    else f"{public_base}/static/og-banner.png"
                 )
                 og = {
                     "site_name": "SHD-Audit",
