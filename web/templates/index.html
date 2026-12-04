@@ -2456,72 +2456,111 @@
         const p = currentReport.player;
         const sc = currentReport.scoring || {};
         const vr = currentReport.verified_record || null;
-        const riskMap = {
-            CLEAN: '🟢 正常 (CLEAN)',
-            WATCHLIST: '🟡 觀察名單 (WATCHLIST)',
-            SUSPICIOUS: '🟠 高度可疑 (SUSPICIOUS)',
-            HIGH_RISK: '🔴 極高風險 (HIGH_RISK)'
-        };
+        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+        const riskMap = isEn
+            ? {
+                CLEAN: '🟢 CLEAN',
+                WATCHLIST: '🟡 WATCHLIST',
+                SUSPICIOUS: '🟠 SUSPICIOUS',
+                HIGH_RISK: '🔴 HIGH_RISK'
+            }
+            : {
+                CLEAN: '🟢 正常 (CLEAN)',
+                WATCHLIST: '🟡 觀察名單 (WATCHLIST)',
+                SUSPICIOUS: '🟠 高度可疑 (SUSPICIOUS)',
+                HIGH_RISK: '🔴 極高風險 (HIGH_RISK)'
+            };
         const platMap = { uplay: 'PC', psn: 'PSN', xbl: 'Xbox' };
-        const riskText = riskMap[sc.risk_level] || '🟢 正常';
+        const riskText = riskMap[sc.risk_level] || (isEn ? '🟢 CLEAN' : '🟢 正常');
         const platLabel = platMap[(p.platform || 'uplay').toLowerCase()] || String(p.platform || 'PC').toUpperCase();
         const shortPid = p.profile_id ? String(p.profile_id).slice(0, 8) : 'N/A';
 
-        let md = `**【《全境封鎖 2》SHD-Audit 數據稽核報告】**\n`;
-        md += `> **特工**：\`${p.username}\`（#${shortPid} · ${platLabel}）\n`;
-        md += `> **綜合風險評分**：\`${(sc.total_score || 0).toFixed(1)} / 100 分\`（${riskText}）\n\n`;
+        let md = isEn
+            ? `**[The Division 2 · SHD-Audit Report]**\n`
+            : `**【《全境封鎖 2》SHD-Audit 數據稽核報告】**\n`;
+        md += isEn
+            ? `> **Agent**: \`${p.username}\` (#${shortPid} · ${platLabel})\n`
+            : `> **特工**：\`${p.username}\`（#${shortPid} · ${platLabel}）\n`;
+        md += isEn
+            ? `> **Composite Risk Score**: \`${(sc.total_score || 0).toFixed(1)} / 100\` (${riskText})\n\n`
+            : `> **綜合風險評分**：\`${(sc.total_score || 0).toFixed(1)} / 100 分\`（${riskText}）\n\n`;
 
         if (vr) {
             const histNames = (vr.username_history || []).map(h => `\`${h.username}\``).join(' → ');
             const dateSlash = formatVerifiedDateSlash(vr.verified_date) || (vr.updated_at ? formatVerifiedDateSlash(vr.updated_at.slice(0, 10)) : '');
-            const verifierLabel = vr.verifier_name || '管理員';
+            const verifierLabel = vr.verifier_name || (isEn ? 'Admin' : '管理員');
             if (vr.record_type === 'verified_clean') {
-                md += `**✅ 白名單（審核簽署：${verifierLabel} · 已於 ${dateSlash} 完成驗證）**\n`;
-                if (vr.summary) md += `• 管理員備註：${vr.summary}\n`;
-                if (histNames) md += `• 歷史名稱：${histNames}\n`;
-                if (vr.evidence_urls && vr.evidence_urls.length > 0) md += `• 佐證連結：${vr.evidence_urls.join(' ｜ ')}\n`;
+                md += isEn
+                    ? `**✅ Verified Clean (Signed by ${verifierLabel} · Verified ${dateSlash})**\n`
+                    : `**✅ 白名單（審核簽署：${verifierLabel} · 已於 ${dateSlash} 完成驗證）**\n`;
+                if (vr.summary) md += `• ${isEn ? 'Note' : '管理員備註'}：${vr.summary}\n`;
+                if (histNames) md += `• ${isEn ? 'Previous IDs' : '歷史名稱'}：${histNames}\n`;
+                if (vr.evidence_urls && vr.evidence_urls.length > 0) md += `• ${isEn ? 'Evidence' : '佐證連結'}：${vr.evidence_urls.join(' ｜ ')}\n`;
                 md += `\n`;
             } else {
-                const vrTypeMap = { confirmed_cheater: '🔴 確認作弊者', cheater_companion: '🟠 確認外掛同夥', watchlist: '🟡 社群觀察名單' };
-                md += `**🚨 社群人工認證紀錄**：**${vrTypeMap[vr.record_type] || vr.record_type}**\n`;
-                md += `• 審核簽署：${verifierLabel} · 已於 ${dateSlash} 完成驗證\n`;
-                if (histNames) md += `• 歷史名稱：${histNames}\n`;
-                if (vr.summary) md += `• 管理員備註：${vr.summary}\n`;
-                if (vr.evidence_urls && vr.evidence_urls.length > 0) md += `• 佐證連結：${vr.evidence_urls.join(' ｜ ')}\n`;
+                const vrTypeMap = isEn
+                    ? { confirmed_cheater: '🔴 Confirmed Cheater', cheater_companion: '🟠 Cheater Companion', watchlist: '🟡 Community Watchlist' }
+                    : { confirmed_cheater: '🔴 確認作弊者', cheater_companion: '🟠 確認外掛同夥', watchlist: '🟡 社群觀察名單' };
+                md += isEn
+                    ? `**🚨 Community Verified Record**: **${vrTypeMap[vr.record_type] || vr.record_type}**\n`
+                    : `**🚨 社群人工認證紀錄**：**${vrTypeMap[vr.record_type] || vr.record_type}**\n`;
+                md += isEn
+                    ? `• Signed by: ${verifierLabel} · Verified ${dateSlash}\n`
+                    : `• 審核簽署：${verifierLabel} · 已於 ${dateSlash} 完成驗證\n`;
+                if (histNames) md += `• ${isEn ? 'Previous IDs' : '歷史名稱'}：${histNames}\n`;
+                if (vr.summary) md += `• ${isEn ? 'Note' : '管理員備註'}：${vr.summary}\n`;
+                if (vr.evidence_urls && vr.evidence_urls.length > 0) md += `• ${isEn ? 'Evidence' : '佐證連結'}：${vr.evidence_urls.join(' ｜ ')}\n`;
                 md += `\n`;
             }
         }
 
         if (sc.filter_tags && sc.filter_tags.length > 0) {
-            md += `**重點標籤**：\n`;
+            md += isEn ? `**Key Flags**:\n` : `**重點標籤**：\n`;
             sc.filter_tags.forEach(t => {
-                if (t.flag === 'HEADSHOT_RATE_SUSPECT' && t.description) {
-                    md += `• ${t.badge_text}\n  ${t.description}\n`;
+                const locTag = window.SHD_I18N ? window.SHD_I18N.localizeFilterTag(t) : t;
+                const bTxt = (locTag && locTag.badge_text) || t.badge_text || '';
+                const dTxt = (locTag && locTag.description) || t.description || '';
+                if (t.flag === 'HEADSHOT_RATE_SUSPECT' && dTxt) {
+                    md += `• ${bTxt}\n  ${dTxt}\n`;
                 } else {
-                    md += `• ${t.badge_text}\n`;
+                    md += `• ${bTxt}\n`;
                 }
             });
             md += `\n`;
         }
 
         const dcPveHours = Math.max(0, (p.total_playtime_hours || 0) - (p.dz_playtime_hours || 0));
-        md += `**核心戰績摘要**：\n`;
-        md += `• 角色等級：\`Lv.${p.shd_level.toLocaleString()}\` ｜ 功勳：\`${p.commendation_score.toLocaleString()}\`（不計分） ｜ 懸賞：\`${(p.bounties_completed || 0).toLocaleString()}\`\n`;
-        md += `• 遊玩時數：\`${p.total_playtime_hours.toFixed(1)}h\`（PvE \`${dcPveHours.toFixed(1)}h\` ｜ 暗區 \`${(p.dz_playtime_hours || 0).toFixed(1)}h\`）\n`;
-        md += `• 擊殺統計：NPC \`${p.npc_kills.toLocaleString()}\` ｜ PvP \`${p.pvp_kills.toLocaleString()}\`（叛變 \`${p.rogue_kills.toLocaleString()}\`）\n`;
-        md += `• 真實爆頭率：\`${p.real_hs_hit_rate.toFixed(2)}%\`（命中 \`${p.weapon_hits.toLocaleString()}\` ｜ 爆頭 \`${p.headshot_hits.toLocaleString()}\`）\n`;
-        md += `• 時均速率：爆頭 \`${(p.headshots_per_hour || 0).toFixed(1)}/h\` ｜ 擊殺 \`${(p.kills_per_hour || 0).toFixed(1)}/h\` ｜ 命中 \`${(p.hits_per_hour || 0).toFixed(1)}/h\`（僅供參考）\n\n`;
+        if (isEn) {
+            md += `**Core Stats Summary**:\n`;
+            md += `• Level: \`Lv.${p.shd_level.toLocaleString()}\` | Commendation: \`${p.commendation_score.toLocaleString()}\` (unscored) | Bounties: \`${(p.bounties_completed || 0).toLocaleString()}\`\n`;
+            md += `• Playtime: \`${p.total_playtime_hours.toFixed(1)}h\` (PvE \`${dcPveHours.toFixed(1)}h\` | DZ \`${(p.dz_playtime_hours || 0).toFixed(1)}h\`)\n`;
+            md += `• Kills: NPC \`${p.npc_kills.toLocaleString()}\` | PvP \`${p.pvp_kills.toLocaleString()}\` (Rogue \`${p.rogue_kills.toLocaleString()}\`)\n`;
+            md += `• Real HS Rate: \`${p.real_hs_hit_rate.toFixed(2)}%\` (Hits \`${p.weapon_hits.toLocaleString()}\` | Headshots \`${p.headshot_hits.toLocaleString()}\`)\n`;
+            md += `• Hourly Rates: HS \`${(p.headshots_per_hour || 0).toFixed(1)}/h\` | Kills \`${(p.kills_per_hour || 0).toFixed(1)}/h\` | Hits \`${(p.hits_per_hour || 0).toFixed(1)}/h\` (ref only)\n\n`;
+        } else {
+            md += `**核心戰績摘要**：\n`;
+            md += `• 角色等級：\`Lv.${p.shd_level.toLocaleString()}\` ｜ 功勳：\`${p.commendation_score.toLocaleString()}\`（不計分） ｜ 懸賞：\`${(p.bounties_completed || 0).toLocaleString()}\`\n`;
+            md += `• 遊玩時數：\`${p.total_playtime_hours.toFixed(1)}h\`（PvE \`${dcPveHours.toFixed(1)}h\` ｜ 暗區 \`${(p.dz_playtime_hours || 0).toFixed(1)}h\`）\n`;
+            md += `• 擊殺統計：NPC \`${p.npc_kills.toLocaleString()}\` ｜ PvP \`${p.pvp_kills.toLocaleString()}\`（叛變 \`${p.rogue_kills.toLocaleString()}\`）\n`;
+            md += `• 真實爆頭率：\`${p.real_hs_hit_rate.toFixed(2)}%\`（命中 \`${p.weapon_hits.toLocaleString()}\` ｜ 爆頭 \`${p.headshot_hits.toLocaleString()}\`）\n`;
+            md += `• 時均速率：爆頭 \`${(p.headshots_per_hour || 0).toFixed(1)}/h\` ｜ 擊殺 \`${(p.kills_per_hour || 0).toFixed(1)}/h\` ｜ 命中 \`${(p.hits_per_hour || 0).toFixed(1)}/h\`（僅供參考）\n\n`;
+        }
 
         if (sc.tracks) {
-            md += `**四項主要判斷標準**：\n`;
+            md += isEn ? `**4 Scoring Criteria**:\n` : `**四項主要判斷標準**：\n`;
             sc.tracks.forEach(trk => {
-                const cleanFormula = cleanTrackFormulaForDiscord(trk.formula);
-                md += `• **依據 ${trk.track_id}｜${trk.name}**：\`${trk.score.toFixed(0)}/${trk.max_score.toFixed(0)} 分\`${cleanFormula ? ' · ' + cleanFormula : ''}\n`;
+                const trkName = (window.SHD_I18N && window.SHD_I18N.localizeTrackName) ? window.SHD_I18N.localizeTrackName(trk) : trk.name;
+                const cleanFormula = cleanTrackFormulaForDiscord(
+                    (window.SHD_I18N && window.SHD_I18N.localizeTrackFormula) ? window.SHD_I18N.localizeTrackFormula(trk.formula) : trk.formula
+                );
+                if (isEn) {
+                    md += `• **Track ${trk.track_id} | ${trkName}**: \`${trk.score.toFixed(0)}/${trk.max_score.toFixed(0)}\`${cleanFormula ? ' · ' + cleanFormula : ''}\n`;
+                } else {
+                    md += `• **依據 ${trk.track_id}｜${trkName}**：\`${trk.score.toFixed(0)}/${trk.max_score.toFixed(0)} 分\`${cleanFormula ? ' · ' + cleanFormula : ''}\n`;
+                }
             });
             md += `\n`;
         }
-
-        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
         const queryTs = currentReport.cache_updated_at || currentReport.query_time || new Date().toISOString();
         const dt = new Date(queryTs);
         const tsLocale = isEn ? 'en-US' : 'zh-TW';

@@ -1747,4 +1747,21 @@ class CacheDB:
             "channel_stats_7d": channel_stats_7d,
         }
 
+    async def prune_stale_player_cache(self, max_age_days: int = 30) -> int:
+        """
+        定期清理超過 N 天未更新的純玩家戰績快取列並執行 PRAGMA optimize（可重建資料）。
+        嚴格不觸及 community_reports、verified_records、admin_audit_logs、custom_titles、nickname_history。
+        """
+        await self.init_db()
+        cutoff_iso = (datetime.now(timezone.utc) - timedelta(days=max(1, int(max_age_days)))).isoformat()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            cur = await db.execute(
+                "DELETE FROM player_cache WHERE updated_at < ?",
+                (cutoff_iso,),
+            )
+            deleted = int(cur.rowcount or 0)
+            await db.execute("PRAGMA optimize;")
+            await db.commit()
+        return deleted
+
 

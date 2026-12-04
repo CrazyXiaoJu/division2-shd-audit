@@ -457,7 +457,7 @@
             border-right-color: rgba(217, 43, 43, 0.35);
         }
     </style>
-    <script src="/static/i18n.js?v=20261204-3"></script>
+    <script src="/static/i18n.js?v=20261204-4"></script>
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased overflow-x-hidden">
@@ -1021,7 +1021,23 @@
             if (btn) btn.setAttribute('aria-expanded', 'false');
         }
         document.addEventListener('keydown', (ev) => {
-            if (ev.key === 'Escape') closeChangelogDrawer();
+            if (ev.key === 'Escape') {
+                closeChangelogDrawer();
+                document.querySelectorAll('.metric-tip-wrap.is-open').forEach(el => el.classList.remove('is-open'));
+                return;
+            }
+            if (ev.key === '/' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+                const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ev.target && ev.target.isContentEditable)) {
+                    return;
+                }
+                const searchEl = document.getElementById('username');
+                if (searchEl) {
+                    ev.preventDefault();
+                    searchEl.focus();
+                    if (typeof searchEl.select === 'function') searchEl.select();
+                }
+            }
         });
     </script>
 
