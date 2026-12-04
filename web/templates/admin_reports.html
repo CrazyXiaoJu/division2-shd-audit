@@ -30,28 +30,28 @@
                 <div class="flex flex-wrap items-center gap-2.5">
                     <h1 class="text-2xl sm:text-3xl font-black text-white flex items-center space-x-2.5">
                         <i class="fa-solid fa-gavel text-[#FF6B00]"></i>
-                        <span>社群舉報審核與認證名單管理後台</span>
+                        <span data-i18n="admin.title">社群舉報審核與認證名單管理後台</span>
                     </h1>
                     <span id="auth-identity-badge" class="px-2.5 py-1 rounded text-sm font-mono font-bold bg-[#0C1016] text-sky-300 border border-sky-500/40">
                         {{ auth_actor or '' }}
                     </span>
                 </div>
                 <p class="text-sm sm:text-base text-slate-400 mt-1.5 tabular-nums">
-                    待審案件：<span id="stat-pending" class="text-amber-400 font-mono font-bold">0</span> 筆 ｜
-                    已認證名單：<span id="stat-verified" class="text-red-400 font-mono font-bold">0</span> 筆
+                    <span data-i18n="admin.stat_pending">待審案件：</span><span id="stat-pending" class="text-amber-400 font-mono font-bold">0</span> <span data-i18n="admin.stat_unit">筆</span> ｜
+                    <span data-i18n="admin.stat_verified">已認證名單：</span><span id="stat-verified" class="text-red-400 font-mono font-bold">0</span> <span data-i18n="admin.stat_unit">筆</span>
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
                 <button type="button" id="btn-refresh-names" onclick="refreshAllNames()"
                     class="px-4 py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold rounded transition flex items-center space-x-2">
                     <i class="fa-solid fa-arrows-rotate"></i>
-                    <span>一鍵檢查改名狀態</span>
+                    <span data-i18n="admin.btn_check_names">一鍵檢查改名狀態</span>
                 </button>
-                <button type="button" onclick="loadAdminData()"
+                <button type="button" onclick="loadAdminData()" data-i18n="admin.btn_refresh"
                     class="px-4 py-2.5 bg-[#0C1016] hover:bg-white/10 text-slate-200 text-sm font-mono rounded border border-white/15 transition">
                     重新整理
                 </button>
-                <button type="button" onclick="adminLogout()"
+                <button type="button" onclick="adminLogout()" data-i18n="admin.btn_logout"
                     class="px-4 py-2.5 bg-red-950/60 hover:bg-red-900/80 text-red-200 text-sm font-bold rounded border border-red-500/50 transition">
                     登出
                 </button>
@@ -62,19 +62,19 @@
         <div class="hud-panel p-2 flex flex-wrap items-center gap-2 text-sm sm:text-base font-bold">
             <button type="button" id="tab-btn-reviews" onclick="switchAdminTab('reviews')"
                 class="px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]">
-                <span>⚖️ 舉報審核與名單管理</span>
+                <span data-i18n="admin.tab_reviews">⚖️ 舉報審核與名單管理</span>
             </button>
             <button type="button" id="tab-btn-custom-titles" onclick="switchAdminTab('custom-titles')"
                 class="{% if auth_role not in ['owner', 'senior_admin'] %}hidden {% endif %}px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
-                <span>🏅 專屬稱號</span>
+                <span data-i18n="admin.tab_titles">🏅 專屬稱號</span>
             </button>
             <button type="button" id="tab-btn-audit-logs" onclick="switchAdminTab('audit-logs')"
                 class="{% if auth_role not in ['owner', 'senior_admin'] %}hidden {% endif %}px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
-                <span>📋 團隊操作稽核日誌</span>
+                <span data-i18n="admin.tab_logs">📋 團隊操作稽核日誌</span>
             </button>
             <button type="button" id="tab-btn-owner-keys" onclick="switchAdminTab('owner-keys')"
                 class="{% if auth_role != 'owner' %}hidden {% endif %}px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
-                <span>🔑 金鑰管理與流量監控</span>
+                <span data-i18n="admin.tab_keys">🔑 金鑰管理與流量監控</span>
             </button>
         </div>
 
@@ -84,7 +84,7 @@
         <div class="hud-panel p-6 sm:p-7 space-y-4">
             <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                 <i class="fa-solid fa-inbox text-amber-400"></i>
-                <span>訪客舉報審核佇列</span>
+                <span data-i18n="admin.queue_title">訪客舉報審核佇列</span>
             </h2>
             <div id="reports-list" class="space-y-4 text-base"></div>
         </div>
@@ -93,16 +93,16 @@
         <div id="manual-verified-section" class="{% if auth_role == 'triage_viewer' %}hidden {% endif %}hud-panel p-6 sm:p-7 space-y-5">
             <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                 <i class="fa-solid fa-user-plus text-red-400"></i>
-                <span>手動建檔／編輯已認證紀錄（黑名單／白名單）</span>
+                <span data-i18n="admin.manual_title">手動建檔／編輯已認證紀錄（黑名單／白名單）</span>
             </h2>
             <form id="manual-verified-form" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-base">
                 <div>
-                    <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">Ubisoft 特工 ID *</label>
-                    <input type="text" id="mv-username" required placeholder="輸入特工名稱"
+                    <label data-i18n="admin.lbl_agent" class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">Ubisoft 特工 ID *</label>
+                    <input type="text" id="mv-username" required placeholder="輸入特工名稱" data-i18n-placeholder="admin.ph_agent"
                         class="hud-input w-full h-[48px] px-4 text-base font-agent-id">
                 </div>
                 <div>
-                    <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">平台</label>
+                    <label data-i18n="admin.lbl_plat" class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">平台</label>
                     <select id="mv-platform" class="hud-input w-full h-[48px] px-4 text-base cursor-pointer">
                         <option value="uplay">PC (Ubisoft)</option>
                         <option value="psn">PlayStation (PSN)</option>
@@ -110,46 +110,46 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">認證分類 *</label>
+                    <label data-i18n="admin.lbl_type" class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">認證分類 *</label>
                     <select id="mv-type" onchange="toggleWhitelistFields()" class="hud-input w-full h-[48px] px-4 text-base cursor-pointer">
-                        <option value="confirmed_cheater">確認作弊者 (confirmed_cheater)</option>
-                        <option value="cheater_companion">確認外掛同夥 (cheater_companion)</option>
-                        <option value="watchlist">社群觀察名單 (watchlist)</option>
-                        <option value="verified_clean" id="mv-opt-verified-clean">人工複核白名單 (verified_clean)</option>
+                        <option value="confirmed_cheater" data-i18n="admin.opt_cheater">確認作弊者 (confirmed_cheater)</option>
+                        <option value="cheater_companion" data-i18n="admin.opt_companion">確認外掛同夥 (cheater_companion)</option>
+                        <option value="watchlist" data-i18n="admin.opt_watchlist">社群觀察名單 (watchlist)</option>
+                        <option value="verified_clean" id="mv-opt-verified-clean" data-i18n="admin.opt_clean">人工複核白名單 (verified_clean)</option>
                     </select>
                 </div>
                 <!-- 審核簽署（自動帶入當前金鑰專屬簽名，唯讀防冒名）與驗證日期 -->
                 <div id="mv-signature-fields" class="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded bg-[#0C1016] border border-white/15">
                     <div>
-                        <label class="block text-sm sm:text-base text-slate-300 font-mono font-bold mb-1.5">
+                        <label data-i18n="admin.lbl_sig" class="block text-sm sm:text-base text-slate-300 font-mono font-bold mb-1.5">
                             審核簽署（自動帶入，唯讀）
                         </label>
                         <input type="text" id="mv-verifier-name" readonly value="{{ auth_signature_name or '' }}"
                             class="hud-input w-full h-[48px] px-4 text-base font-bold text-sky-300 opacity-90 cursor-not-allowed">
                     </div>
                     <div>
-                        <label class="block text-sm sm:text-base text-slate-300 font-mono font-bold mb-1.5">驗證日期 *</label>
+                        <label data-i18n="admin.lbl_date" class="block text-sm sm:text-base text-slate-300 font-mono font-bold mb-1.5">驗證日期 *</label>
                         <input type="date" id="mv-verified-date" required
                             class="hud-input w-full h-[48px] px-4 text-base font-mono">
                     </div>
                 </div>
                 <div>
-                    <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">Profile ID（選填，留白自動查詢）</label>
-                    <input type="text" id="mv-profile-id" placeholder="UUID（有連線時可留白）"
+                    <label data-i18n="admin.lbl_pid" class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">Profile ID（選填，留白自動查詢）</label>
+                    <input type="text" id="mv-profile-id" placeholder="UUID（有連線時可留白）" data-i18n-placeholder="admin.ph_pid"
                         class="hud-input w-full h-[48px] px-4 text-base font-mono">
                 </div>
                 <div class="md:col-span-2">
-                    <label id="mv-urls-label" class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">公開佐證連結（每行一個 http/https 網址）</label>
+                    <label id="mv-urls-label" data-i18n="admin.lbl_urls" class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">公開佐證連結（每行一個 http/https 網址）</label>
                     <textarea id="mv-urls" rows="2" placeholder="https://imgur.com/...&#10;https://youtu.be/..."
                         class="hud-input w-full px-4 py-2.5 text-base font-mono leading-relaxed"></textarea>
                 </div>
                 <div class="md:col-span-3">
-                    <label class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">管理員公開備註（將顯示於查詢頁認證卡片）</label>
-                    <input type="text" id="mv-summary" placeholder="例如：2026/11 實戰錄影確認自瞄鎖頭與穿牆，或已通過人工檢視確認清白"
+                    <label data-i18n="admin.lbl_summary" class="block text-sm sm:text-base text-slate-300 font-mono mb-1.5">管理員公開備註（將顯示於查詢頁認證卡片）</label>
+                    <input type="text" id="mv-summary" placeholder="例如：2026/11 實戰錄影確認自瞄鎖頭與穿牆，或已通過人工檢視確認清白" data-i18n-placeholder="admin.ph_summary"
                         class="hud-input w-full h-[48px] px-4 text-base">
                 </div>
                 <div class="md:col-span-3 flex justify-end pt-1">
-                    <button type="submit" id="mv-submit-btn" class="h-[48px] px-7 bg-red-600 hover:bg-red-500 text-white text-base font-bold rounded transition">
+                    <button type="submit" id="mv-submit-btn" data-i18n="admin.btn_save_record" class="h-[48px] px-7 bg-red-600 hover:bg-red-500 text-white text-base font-bold rounded transition">
                         儲存認證建檔
                     </button>
                 </div>
@@ -160,7 +160,7 @@
         <div class="hud-panel p-6 sm:p-7 space-y-4">
             <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                 <i class="fa-solid fa-address-book text-emerald-400"></i>
-                <span>已認證名單（黑名單／白名單）與歷史名稱追蹤</span>
+                <span data-i18n="admin.verified_title">已認證名單（黑名單／白名單）與歷史名稱追蹤</span>
             </h2>
             <div id="verified-list" class="space-y-4 text-base"></div>
         </div>
@@ -173,21 +173,21 @@
                     <div>
                         <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                             <i class="fa-solid fa-clipboard-list text-sky-400"></i>
-                            <span>團隊操作稽核日誌（不可竄改）</span>
+                            <span data-i18n="admin.logs_title">團隊操作稽核日誌（不可竄改）</span>
                         </h2>
-                        <p class="text-sm sm:text-base text-slate-400 mt-1">只增不改（Append-only），完整記錄每位管理員與審核員的核准、駁回、建檔、撤銷、初審備註、金鑰與權重變更。</p>
+                        <p data-i18n="admin.logs_desc" class="text-sm sm:text-base text-slate-400 mt-1">只增不改（Append-only），完整記錄每位管理員與審核員的核准、駁回、建檔、撤銷、初審備註、金鑰與權重變更。</p>
                     </div>
                     <button type="button" onclick="loadAuditLogs()"
                         class="h-[44px] px-4 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 rounded text-sm font-mono">
-                        <i class="fa-solid fa-arrows-rotate mr-1.5 text-[#FF6B00]"></i>重新載入
+                        <i class="fa-solid fa-arrows-rotate mr-1.5 text-[#FF6B00]"></i><span data-i18n="admin.btn_reload">重新載入</span>
                     </button>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-base">
-                    <input type="text" id="audit-filter-actor" placeholder="依操作者簽名篩選（如：TiM、站長）"
+                    <input type="text" id="audit-filter-actor" placeholder="依操作者簽名篩選（如：TiM、站長）" data-i18n-placeholder="admin.ph_actor"
                         class="hud-input sm:col-span-5 h-[46px] px-4 text-sm sm:text-base">
                     <select id="audit-filter-action" class="hud-input sm:col-span-5 h-[46px] px-3.5 text-sm sm:text-base cursor-pointer">
-                        <option value="">全部動作類型</option>
+                        <option value="" data-i18n="admin.opt_all_actions">全部動作類型</option>
                         <option value="approve_report">核准舉報 (approve_report)</option>
                         <option value="reject_report">駁回舉報 (reject_report)</option>
                         <option value="upsert_record">手動建檔／編輯 (upsert_record)</option>
@@ -197,7 +197,7 @@
                         <option value="revoke_key">撤銷專屬金鑰 (revoke_key)</option>
                         <option value="update_weights">修改權重設定 (update_weights)</option>
                     </select>
-                    <button type="button" onclick="loadAuditLogs()"
+                    <button type="button" onclick="loadAuditLogs()" data-i18n="admin.btn_filter"
                         class="sm:col-span-2 h-[46px] px-4 bg-sky-600 hover:bg-sky-500 text-white text-sm sm:text-base font-bold rounded">
                         套用篩選
                     </button>
@@ -213,51 +213,51 @@
                 <div>
                     <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                         <i class="fa-solid fa-award text-amber-400"></i>
-                        <span>頒發永久專屬稱號</span>
+                        <span data-i18n="admin.ct_title">頒發永久專屬稱號</span>
                     </h2>
-                    <p class="text-sm sm:text-base text-slate-400 mt-1">
+                    <p data-i18n="admin.ct_desc" class="text-sm sm:text-base text-slate-400 mt-1">
                         綁定 Ubisoft 永久 <code class="font-mono text-slate-200">profile_id</code>，獨立於 4 小時快取（即使改名或強制重整皆永久保留），查詢結果與 2x PNG 戰報會自動置頂顯示。
                     </p>
                 </div>
                 <form id="custom-title-form" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 text-base">
                     <div class="md:col-span-4">
-                        <label class="block text-sm text-slate-300 font-mono mb-1.5">玩家 ID 或 Ubisoft UUID *</label>
-                        <input type="text" id="ct-target" required maxlength="64" placeholder="輸入玩家 ID（或直接貼 UUID）"
+                        <label data-i18n="admin.ct_target" class="block text-sm text-slate-300 font-mono mb-1.5">玩家 ID 或 Ubisoft UUID *</label>
+                        <input type="text" id="ct-target" required maxlength="64" placeholder="輸入玩家 ID（或直接貼 UUID）" data-i18n-placeholder="admin.ct_ph_target"
                             class="hud-input w-full h-[46px] px-3.5 text-base font-agent-id">
                     </div>
                     <div class="md:col-span-2">
-                        <label class="block text-sm text-slate-300 font-mono mb-1.5">平台</label>
+                        <label data-i18n="admin.lbl_plat" class="block text-sm text-slate-300 font-mono mb-1.5">平台</label>
                         <select id="ct-platform" class="hud-input w-full h-[46px] px-3 text-base cursor-pointer">
-                            <option value="auto" selected>自動偵測</option>
+                            <option value="auto" selected>Auto</option>
                             <option value="uplay">PC (UPLAY)</option>
                             <option value="psn">PSN</option>
                             <option value="xbl">Xbox (XBL)</option>
                         </select>
                     </div>
                     <div class="md:col-span-3">
-                        <label class="block text-sm text-slate-300 font-mono mb-1.5">稱號文字 *</label>
-                        <input type="text" id="ct-title-text" required maxlength="48" placeholder="例：🛠️ 先鋒測試員"
+                        <label data-i18n="admin.ct_text" class="block text-sm text-slate-300 font-mono mb-1.5">稱號文字 *</label>
+                        <input type="text" id="ct-title-text" required maxlength="48" placeholder="例：🛠️ 先鋒測試員" data-i18n-placeholder="admin.ct_ph_text"
                             class="hud-input w-full h-[46px] px-3.5 text-base">
                     </div>
                     <div class="md:col-span-3">
-                        <label class="block text-sm text-slate-300 font-mono mb-1.5">徽章配色</label>
+                        <label data-i18n="admin.ct_style" class="block text-sm text-slate-300 font-mono mb-1.5">徽章配色</label>
                         <select id="ct-badge-style" class="hud-input w-full h-[46px] px-3 text-base cursor-pointer">
-                            <option value="gold" selected>金色 (Gold)</option>
-                            <option value="cyan">青藍 (Cyan)</option>
-                            <option value="purple">紫色 (Purple)</option>
-                            <option value="crimson">緋紅 (Crimson)</option>
+                            <option value="gold" selected>Gold</option>
+                            <option value="cyan">Cyan</option>
+                            <option value="purple">Purple</option>
+                            <option value="crimson">Crimson</option>
                         </select>
                     </div>
                     <div class="md:col-span-9">
-                        <label class="block text-sm text-slate-300 font-mono mb-1.5">頒發說明（點擊／懸停稱號氣泡顯示）</label>
-                        <input type="text" id="ct-description" maxlength="240" placeholder="例：感謝協助測試三通道與戰績系統回報"
+                        <label data-i18n="admin.ct_note" class="block text-sm text-slate-300 font-mono mb-1.5">頒發說明（點擊／懸停稱號氣泡顯示）</label>
+                        <input type="text" id="ct-description" maxlength="240" placeholder="例：感謝協助測試三通道與戰績系統回報" data-i18n-placeholder="admin.ct_ph_note"
                             class="hud-input w-full h-[46px] px-3.5 text-base">
                     </div>
                     <div class="md:col-span-3 flex items-end">
                         <button type="submit" id="btn-grant-title"
                             class="w-full h-[46px] px-5 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] text-base font-black rounded transition flex items-center justify-center space-x-2">
                             <i class="fa-solid fa-award"></i>
-                            <span>頒發稱號</span>
+                            <span data-i18n="admin.ct_submit">頒發稱號</span>
                         </button>
                     </div>
                 </form>
@@ -265,8 +265,8 @@
 
             <div class="hud-panel p-6 sm:p-7 space-y-4">
                 <div class="flex items-center justify-between">
-                    <h3 class="text-lg font-black text-white">已頒發永久專屬稱號清單</h3>
-                    <button type="button" onclick="loadCustomTitles()" class="px-3.5 py-1.5 bg-[#0C1016] hover:bg-white/10 text-slate-300 border border-white/15 rounded text-xs font-mono">重新整理</button>
+                    <h3 data-i18n="admin.ct_list_title" class="text-lg font-black text-white">已頒發永久專屬稱號清單</h3>
+                    <button type="button" onclick="loadCustomTitles()" data-i18n="admin.btn_refresh" class="px-3.5 py-1.5 bg-[#0C1016] hover:bg-white/10 text-slate-300 border border-white/15 rounded text-xs font-mono">重新整理</button>
                 </div>
                 <div id="custom-titles-list" class="space-y-3 text-sm sm:text-base"></div>
             </div>
@@ -279,22 +279,22 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                     <i class="fa-solid fa-heart-pulse text-emerald-400"></i>
-                    <span>站長專屬：系統運行與快取狀態監控</span>
+                    <span data-i18n="admin.mon_title">站長專屬：系統運行與快取狀態監控</span>
                 </h2>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="btn-weekly-report-test" onclick="sendWeeklyTestReport()"
                         class="px-3.5 py-1.5 bg-[#FF6B00]/15 hover:bg-[#FF6B00]/25 text-[#FF6B00] border border-[#FF6B00]/60 rounded text-xs font-bold transition flex items-center space-x-1.5">
                         <i class="fa-brands fa-discord"></i>
-                        <span>立即發送測試週報</span>
+                        <span data-i18n="admin.mon_weekly_test">立即發送測試週報</span>
                     </button>
-                    <button type="button" onclick="loadOwnerMonitor()" class="px-3.5 py-1.5 bg-[#0C1016] hover:bg-white/10 text-slate-300 border border-white/15 rounded text-xs font-mono">刷新狀態</button>
+                    <button type="button" onclick="loadOwnerMonitor()" data-i18n="admin.mon_refresh" class="px-3.5 py-1.5 bg-[#0C1016] hover:bg-white/10 text-slate-300 border border-white/15 rounded text-xs font-mono">刷新狀態</button>
                 </div>
             </div>
             <div id="owner-monitor-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono tabular-nums text-sm">
-                <div class="hud-inset p-3.5"><div class="text-slate-400 text-xs">系統狀態</div><div id="mon-status" class="text-lg font-black text-emerald-400 mt-1">-</div></div>
-                <div class="hud-inset p-3.5"><div class="text-slate-400 text-xs">快取特工總數</div><div id="mon-cached" class="text-lg font-black text-white mt-1">-</div></div>
-                <div class="hud-inset p-3.5"><div class="text-slate-400 text-xs">記憶體佔用 (RSS)</div><div id="mon-mem" class="text-lg font-black text-sky-300 mt-1">-</div></div>
-                <div class="hud-inset p-3.5"><div class="text-slate-400 text-xs">憑證剩餘時間</div><div id="mon-cred" class="text-lg font-black text-amber-300 mt-1">-</div></div>
+                <div class="hud-inset p-3.5"><div data-i18n="admin.mon_status" class="text-slate-400 text-xs">系統狀態</div><div id="mon-status" class="text-lg font-black text-emerald-400 mt-1">-</div></div>
+                <div class="hud-inset p-3.5"><div data-i18n="admin.mon_cached" class="text-slate-400 text-xs">快取特工總數</div><div id="mon-cached" class="text-lg font-black text-white mt-1">-</div></div>
+                <div class="hud-inset p-3.5"><div data-i18n="admin.mon_mem" class="text-slate-400 text-xs">記憶體佔用 (RSS)</div><div id="mon-mem" class="text-lg font-black text-sky-300 mt-1">-</div></div>
+                <div class="hud-inset p-3.5"><div data-i18n="admin.mon_cred" class="text-slate-400 text-xs">憑證剩餘時間</div><div id="mon-cred" class="text-lg font-black text-amber-300 mt-1">-</div></div>
             </div>
         </div>
 
@@ -304,42 +304,42 @@
                 <div>
                     <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
                         <i class="fa-solid fa-key text-[#FF6B00]"></i>
-                        <span>站長專屬：特定審核金鑰發放／撤銷</span>
+                        <span data-i18n="admin.keys_title">站長專屬：特定審核金鑰發放／撤銷</span>
                     </h2>
                     <p class="text-sm sm:text-base text-slate-400 mt-1">支援三級權限指派：<code class="font-mono text-amber-300">senior_admin</code>（高階管理員，含白名單與撤銷）／ <code class="font-mono text-sky-300">reviewer</code>（一般審核員，禁白名單與撤銷）／ <code class="font-mono text-slate-300">triage_viewer</code>（初審觀察員，唯讀＋初審備註），資料庫僅存 SHA-256 雜湊。</p>
                 </div>
                 <button type="button" id="btn-test-alerts" onclick="sendTestAlerts()"
                     class="h-[44px] px-4 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded transition flex items-center space-x-2 whitespace-nowrap">
                     <i class="fa-brands fa-discord"></i>
-                    <span>測試告警通知</span>
+                    <span data-i18n="admin.keys_test_alert">測試告警通知</span>
                 </button>
             </div>
 
             <form id="create-key-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-base">
-                <input type="text" id="new-key-label" required maxlength="40" placeholder="內部備註（例如：TiM 試用金鑰）"
+                <input type="text" id="new-key-label" required maxlength="40" placeholder="內部備註（例如：TiM 試用金鑰）" data-i18n-placeholder="admin.keys_ph_label"
                     class="hud-input sm:col-span-4 h-[48px] px-4 text-base">
-                <input type="text" id="new-key-signature" maxlength="40" placeholder="專屬簽名（留白沿用備註，如：TiM）"
+                <input type="text" id="new-key-signature" maxlength="40" placeholder="專屬簽名（留白沿用備註，如：TiM）" data-i18n-placeholder="admin.keys_ph_sig"
                     class="hud-input sm:col-span-3 h-[48px] px-4 text-base">
                 <select id="new-key-role" class="hud-input sm:col-span-3 h-[48px] px-3.5 text-base cursor-pointer">
-                    <option value="senior_admin">高階管理員 (senior_admin)</option>
-                    <option value="reviewer" selected>一般審核員 (reviewer)</option>
-                    <option value="triage_viewer">初審觀察員 (triage_viewer)</option>
+                    <option value="senior_admin">senior_admin</option>
+                    <option value="reviewer" selected>reviewer</option>
+                    <option value="triage_viewer">triage_viewer</option>
                 </select>
                 <button type="submit"
                     class="sm:col-span-2 h-[48px] px-5 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] text-base font-black rounded transition whitespace-nowrap">
-                    <i class="fa-solid fa-plus mr-1.5"></i>產生金鑰
+                    <i class="fa-solid fa-plus mr-1.5"></i><span data-i18n="admin.keys_submit">產生金鑰</span>
                 </button>
             </form>
 
             <!-- 單次明文顯示盒 -->
             <div id="new-key-reveal" class="hidden p-5 rounded bg-amber-950/40 border border-amber-500/70 space-y-3 text-sm sm:text-base">
                 <div class="font-bold text-amber-300 flex items-center justify-between gap-2">
-                    <span>⚠️ 此特定金鑰明文僅顯示一次，關閉後無法再查詢，請立即複製交給對方：</span>
+                    <span data-i18n="admin.keys_reveal_warn">⚠️ 此特定金鑰明文僅顯示一次，關閉後無法再查詢，請立即複製交給對方：</span>
                     <button type="button" onclick="document.getElementById('new-key-reveal').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg">✕</button>
                 </div>
                 <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                     <code id="new-key-plaintext" class="flex-grow px-4 py-3 hud-inset text-emerald-300 font-mono text-base break-all select-all"></code>
-                    <button type="button" onclick="copyNewKey()" class="h-[48px] px-5 bg-amber-600 hover:bg-amber-500 text-white text-base font-bold rounded whitespace-nowrap">複製金鑰</button>
+                    <button type="button" onclick="copyNewKey()" data-i18n="admin.keys_copy" class="h-[48px] px-5 bg-amber-600 hover:bg-amber-500 text-white text-base font-bold rounded whitespace-nowrap">複製金鑰</button>
                 </div>
             </div>
 
@@ -783,16 +783,17 @@
         }
     });
 
+    const _tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
     function copyNewKey() {
         const keyText = document.getElementById('new-key-plaintext').textContent.trim();
         if (!keyText) return;
         navigator.clipboard.writeText(keyText)
-            .then(() => showToast('已複製特定金鑰至剪貼簿！', 'success'))
-            .catch(() => showToast('複製失敗，請手動選取複製', 'error'));
+            .then(() => showToast(_tr('admin.copied_key'), 'success'))
+            .catch(() => showToast(_tr('admin.copied_key'), 'error'));
     }
 
     async function revokeAdminKey(keyId) {
-        if (!confirm('確定要立即停用並撤銷這組特定金鑰嗎？對方將立即失去後台權限。')) return;
+        if (!confirm(_tr('admin.confirm_revoke_key'))) return;
         try {
             const resp = await fetch(`/api/admin/keys/${keyId}/revoke`, { method: 'POST' });
             const data = await resp.json();
@@ -833,7 +834,7 @@
     function renderReports(reports) {
         const box = document.getElementById('reports-list');
         if (!reports.length) {
-            box.innerHTML = '<div class="text-gray-500 font-mono">目前尚無訪客舉報案件。</div>';
+            box.innerHTML = `<div class="text-gray-500 font-mono">${_tr('admin.empty_reports')}</div>`;
             return;
         }
         const isTriageViewer = currentAuthRole === 'triage_viewer';
@@ -961,7 +962,7 @@
     function renderVerified(records) {
         const box = document.getElementById('verified-list');
         if (!records.length) {
-            box.innerHTML = '<div class="text-gray-500 font-mono">目前尚無已認證紀錄。</div>';
+            box.innerHTML = `<div class="text-gray-500 font-mono">${_tr('admin.empty_verified')}</div>`;
             return;
         }
         box.innerHTML = records.map(rec => {
@@ -1101,7 +1102,7 @@
     });
 
     async function deleteVerified(profileId) {
-        if (!confirm('確定要撤銷並移除此筆社群認證紀錄嗎？')) return;
+        if (!confirm(_tr('admin.confirm_revoke_rec'))) return;
         try {
             const resp = await fetch(`/api/admin/verified/${encodeURIComponent(profileId)}`, { method: 'DELETE' });
             const data = await resp.json();
