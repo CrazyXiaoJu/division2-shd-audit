@@ -890,6 +890,39 @@
         <div id="titles-modal-body" class="p-6 overflow-y-auto space-y-5 text-sm"></div>
     </div>
 </div>
+
+<!-- 2x 戰報圖卡預覽彈窗（深色戰術風；支援複製圖片／下載圖片／外部與 Esc 關閉） -->
+<div id="report-png-modal" onclick="if (event.target === this) closeReportPngModal()"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+    <div class="hud-panel w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden border border-[#FF6B00]/50 shadow-2xl">
+        <div class="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-white/10">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-image text-[#FF6B00]"></i>
+                <h3 data-i18n="index.png_modal_title" class="text-base sm:text-lg font-black text-white">戰報圖卡預覽</h3>
+            </div>
+            <button type="button" onclick="closeReportPngModal()" aria-label="Close"
+                class="w-8 h-8 rounded border border-white/15 hover:border-[#FF6B00]/60 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+        <div class="p-3 sm:p-5 overflow-auto flex-1 flex items-center justify-center bg-[#090C10]">
+            <img id="report-png-preview-img" alt="SHD-Audit Report"
+                class="w-full h-auto max-h-[65vh] object-contain rounded border border-white/10">
+        </div>
+        <div class="px-4 sm:px-5 py-3.5 border-t border-white/10 flex flex-wrap items-center justify-end gap-2.5 bg-[#0C1016]">
+            <button type="button" id="btn-png-copy" onclick="copyPreviewReportImage()"
+                class="min-h-[42px] px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] text-sm font-black rounded transition flex items-center space-x-2 cursor-pointer">
+                <i class="fa-regular fa-copy"></i>
+                <span data-i18n="index.png_btn_copy">複製圖片</span>
+            </button>
+            <button type="button" id="btn-png-download" onclick="downloadPreviewReportImage()"
+                class="min-h-[42px] px-4 py-2 bg-[#11161D] hover:bg-white/10 text-slate-100 border border-white/20 hover:border-[#FF6B00]/60 text-sm font-bold rounded transition flex items-center space-x-2 cursor-pointer">
+                <i class="fa-solid fa-download text-[#FF6B00]"></i>
+                <span data-i18n="index.png_btn_download">下載圖片</span>
+            </button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -2412,35 +2445,11 @@
             const srcW = ctx.measureText(srcText).width;
             ctx.fillText(srcText, W - PAD - srcW, footY);
 
-            // 匯出 PNG：優先寫入剪貼簿（方便進 Discord 直接 Ctrl+V），同時下載 PNG 檔案
+            // 匯出 PNG：產生 Blob 後開啟深色戰術風預覽彈窗
             const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
             if (!blob) throw new Error('無法產出 PNG 圖片');
-
-            let copied = false;
-            if (navigator.clipboard && window.ClipboardItem) {
-                try {
-                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-                    copied = true;
-                } catch (_) {
-                    copied = false;
-                }
-            }
-
             const safeName = String(p.username || 'agent').replace(/[^a-zA-Z0-9._-]/g, '_');
-            const dlUrl = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = dlUrl;
-            a.download = `SHD-Audit_${safeName}_${platLabel}.png`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
-
-            if (copied) {
-                showToast(_tr('index.toast_png_copied'), 'success');
-            } else {
-                showToast(_tr('index.toast_png_downloaded'), 'success');
-            }
+            openReportPngModal(blob, `SHD-Audit_${safeName}_${platLabel}.png`);
         } catch (err) {
             showToast(_tr('index.toast_png_failed', { msg: err.message || err }), 'error');
         } finally {
@@ -2450,6 +2459,68 @@
             }
         }
     }
+
+    let _previewPngBlob = null;
+    let _previewPngUrl = null;
+    let _previewPngFilename = 'SHD-Audit.png';
+
+    function openReportPngModal(blob, filename) {
+        if (_previewPngUrl) {
+            try { URL.revokeObjectURL(_previewPngUrl); } catch (_) {}
+        }
+        _previewPngBlob = blob;
+        _previewPngFilename = filename || 'SHD-Audit.png';
+        _previewPngUrl = URL.createObjectURL(blob);
+
+        const modal = document.getElementById('report-png-modal');
+        const img = document.getElementById('report-png-preview-img');
+        if (!modal || !img) return;
+        img.src = _previewPngUrl;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    function closeReportPngModal() {
+        const modal = document.getElementById('report-png-modal');
+        const img = document.getElementById('report-png-preview-img');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        if (img) img.removeAttribute('src');
+        if (_previewPngUrl) {
+            try { URL.revokeObjectURL(_previewPngUrl); } catch (_) {}
+            _previewPngUrl = null;
+        }
+        _previewPngBlob = null;
+    }
+
+    async function copyPreviewReportImage() {
+        if (!_previewPngBlob) return;
+        if (navigator.clipboard && window.ClipboardItem) {
+            try {
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': _previewPngBlob })]);
+                showToast(_tr('index.toast_png_copied_only'), 'success');
+                return;
+            } catch (_) {}
+        }
+        showToast(_tr('index.toast_png_copy_unsupported'), 'info');
+    }
+
+    function downloadPreviewReportImage() {
+        if (!_previewPngUrl) return;
+        const a = document.createElement('a');
+        a.href = _previewPngUrl;
+        a.download = _previewPngFilename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast(_tr('index.toast_png_downloaded'), 'success');
+    }
+
+    document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') closeReportPngModal();
+    });
 
     function copyDiscordReport() {
         if (!currentReport) return;
