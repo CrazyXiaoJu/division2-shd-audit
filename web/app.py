@@ -143,6 +143,15 @@ async def _background_weekly_health_reporter(client) -> None:
         while True:
             try:
                 now_tw = datetime.now(tw_tz)
+                # 每日執行一次 30 天陳年純玩家快取清理 + PRAGMA optimize（不動業務資料）
+                today_str = now_tw.strftime("%Y-%m-%d")
+                last_prune = await client.cache_db.get_kv("player_cache_last_prune_date")
+                if last_prune != today_str:
+                    pruned = await client.cache_db.prune_stale_player_cache(max_age_days=30)
+                    await client.cache_db.set_kv("player_cache_last_prune_date", today_str)
+                    if pruned > 0:
+                        logger.info("已清理 %d 筆超過 30 天未更新之純玩家快取列並完成 PRAGMA optimize。", pruned)
+
                 # 週一 (weekday == 0) 且 09:00–09:15 視窗內檢查是否尚未發送本週週報
                 if now_tw.weekday() == 0 and now_tw.hour == 9 and now_tw.minute < 15:
                     iso_year, iso_week, _ = now_tw.isocalendar()
