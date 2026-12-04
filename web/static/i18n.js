@@ -80,6 +80,14 @@
             'changelog.v100_3': '增加英文介面支援',
             'changelog.v100_4': '分流通道擴充至 9 個',
             'changelog.close': '關閉',
+            'admin_login.title': '管理員登入',
+            'admin_login.desc': '請輸入站長主金鑰或管理員專屬特定金鑰以登入審核後台（連續輸入錯誤 5 次將鎖定 15 分鐘）。',
+            'admin_login.placeholder': '輸入管理員特定金鑰',
+            'admin_login.submit': '登入管理後台',
+            'admin_login.err_failed': '登入失敗',
+            'admin_login.err_invalid': '管理員金鑰錯誤或無效，請重新檢查。',
+            'admin_login.err_locked': '連續輸入錯誤次數過多，已鎖定 15 分鐘後再試。',
+            'admin_login.success': '登入成功！',
 
             // Index Page
             'index.title': 'SHD-Audit｜全境封鎖 2 戰績稽核系統',
@@ -417,6 +425,14 @@
             'changelog.v100_3': 'Added English interface support',
             'changelog.v100_4': 'Expanded proxy pool to 9 channels',
             'changelog.close': 'Close',
+            'admin_login.title': 'Admin Login',
+            'admin_login.desc': 'Enter the Master Key or your assigned Admin Key to access the moderation panel (locked for 15 minutes after 5 consecutive failed attempts).',
+            'admin_login.placeholder': 'Enter Admin Key',
+            'admin_login.submit': 'Log In to Admin Panel',
+            'admin_login.err_failed': 'Login failed',
+            'admin_login.err_invalid': 'Invalid Admin Key. Please check and try again.',
+            'admin_login.err_locked': 'Too many consecutive failed attempts. Locked for 15 minutes.',
+            'admin_login.success': 'Logged in successfully!',
 
             // Index Page
             'index.title': 'SHD-Audit | The Division 2 Agent Stats Audit',
