@@ -660,29 +660,29 @@
                             <span id="agent-history-box" class="hidden"><span data-i18n="index.prev_names">曾用名:</span> <span id="agent-history" class="text-amber-400 font-agent-id"></span></span>
                             <span><span data-i18n="index.status_label">狀態:</span> <span id="agent-cache" class="text-slate-300"></span></span>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2.5 pt-1.5">
+                        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-1.5">
                             <button type="button" id="btn-force-refresh" onclick="forceRefreshAgent()"
-                                class="px-4 py-2 bg-[#FF6B00]/15 hover:bg-[#FF6B00]/25 text-[#FF6B00] border border-[#FF6B00]/50 rounded text-sm font-bold transition flex items-center space-x-2">
+                                class="min-h-[42px] px-3.5 sm:px-4 py-2 bg-[#FF6B00]/15 hover:bg-[#FF6B00]/25 text-[#FF6B00] border border-[#FF6B00]/50 rounded text-sm font-bold transition flex items-center space-x-2">
                                 <i id="refresh-icon" class="fa-solid fa-arrows-rotate"></i>
                                 <span id="refresh-label">更新最新戰績</span>
                             </button>
                             <a id="btn-report-agent" href="/report"
-                                class="px-4 py-2 bg-red-950/60 hover:bg-red-900/80 text-red-200 border border-red-500/50 rounded text-sm font-bold transition flex items-center space-x-2">
+                                class="min-h-[42px] px-3.5 sm:px-4 py-2 bg-red-950/60 hover:bg-red-900/80 text-red-200 border border-red-500/50 rounded text-sm font-bold transition flex items-center space-x-2">
                                 <i class="fa-solid fa-flag text-red-400"></i>
                                 <span data-i18n="index.btn_report">舉報此特工</span>
                             </a>
                             <button type="button" onclick="copyDiscordReport()"
-                                class="px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 rounded text-sm font-bold transition flex items-center space-x-2">
+                                class="min-h-[42px] px-3.5 sm:px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 rounded text-sm font-bold transition flex items-center space-x-2">
                                 <i class="fa-brands fa-discord text-indigo-400"></i>
                                 <span data-i18n="index.btn_copy_md">複製 Discord 報告</span>
                             </button>
                             <button type="button" id="btn-export-png" onclick="generateReportImage()"
-                                class="px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 rounded text-sm font-bold transition flex items-center space-x-2">
+                                class="min-h-[42px] px-3.5 sm:px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 rounded text-sm font-bold transition flex items-center space-x-2">
                                 <i class="fa-solid fa-image text-[#FF6B00]"></i>
                                 <span data-i18n="index.btn_export_png">生成戰報圖片</span>
                             </button>
                             <button type="button" id="btn-copy-link" onclick="copyResultLink()"
-                                class="px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 rounded text-sm font-bold transition flex items-center space-x-2">
+                                class="min-h-[42px] px-3.5 sm:px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 rounded text-sm font-bold transition flex items-center space-x-2">
                                 <i class="fa-solid fa-link text-[#FF6B00]"></i>
                                 <span data-i18n="index.btn_copy_link">複製結果連結</span>
                             </button>
@@ -1213,11 +1213,22 @@
             .catch(() => showToast(_tr('index.toast_copy_failed'), 'error'));
     }
 
+    let isAuditSubmitting = false;
     document.getElementById('audit-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const username = document.getElementById('username').value.trim();
+        if (isAuditSubmitting) return;
+        const usernameInput = document.getElementById('username');
+        const username = usernameInput.value.trim();
+        usernameInput.value = username;
         const platform = document.getElementById('platform').value;
         if (!username) return;
+
+        isAuditSubmitting = true;
+        const submitBtn = document.getElementById('btn-submit');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-60', 'cursor-wait');
+        }
 
         const mainCol = document.getElementById('main-audit-column');
         if (mainCol) mainCol.classList.add('has-audit-activity');
@@ -1271,6 +1282,12 @@
             }
             {% endif %}
             btnContainer.innerHTML = buttonsHtml;
+        } finally {
+            isAuditSubmitting = false;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-60', 'cursor-wait');
+            }
         }
     });
 

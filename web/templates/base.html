@@ -457,10 +457,10 @@
             border-right-color: rgba(217, 43, 43, 0.35);
         }
     </style>
-    <script src="/static/i18n.js?v=20261204-2"></script>
+    <script src="/static/i18n.js?v=20261204-3"></script>
     {% block head %}{% endblock %}
 </head>
-<body class="min-h-screen flex flex-col justify-between antialiased">
+<body class="min-h-screen flex flex-col justify-between antialiased overflow-x-hidden">
     <!-- 頂部 SHD 戰術導覽列（桌面等比例放大單列 / 手機漢堡精簡折疊） -->
     <nav class="border-b border-white/10 bg-[#090C10]/95 backdrop-blur sticky top-0 z-50">
         <div class="max-w-[1400px] mx-auto px-2.5 sm:px-6 lg:px-8">
@@ -1025,9 +1025,9 @@
         });
     </script>
 
-    <!-- 左側邊緣低調收合頁籤（不佔用主欄寬度、不遮擋主卡片） -->
+    <!-- 左側邊緣低調收合頁籤（手機置於左下避免遮擋輸入框與按鈕；桌機置中側邊） -->
     <button type="button" id="changelog-tab-btn" onclick="openChangelogDrawer()" aria-expanded="false" aria-controls="changelog-drawer"
-        class="changelog-tab fixed left-0 top-1/2 -translate-y-1/2 z-40 py-4 px-2.5 rounded-r text-sm md:text-[15px] font-mono tracking-wider text-slate-200 hover:text-white transition flex items-center gap-2 cursor-pointer select-none">
+        class="changelog-tab fixed left-0 bottom-6 top-auto sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 z-40 py-2.5 px-1.5 text-xs sm:py-4 sm:px-2.5 sm:text-sm md:text-[15px] rounded-r font-mono tracking-wider text-slate-200 hover:text-white transition flex items-center gap-1.5 sm:gap-2 cursor-pointer select-none">
         <span class="w-2 h-2 rounded-full bg-[#FF6B00] inline-block flex-shrink-0"></span>
         <span data-i18n="changelog.tab">更新日誌</span>
         <span class="text-[#FF6B00] font-bold">V1.0.0</span>
