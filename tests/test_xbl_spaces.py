@@ -73,7 +73,13 @@ async def test_prune_stale_player_cache_preserves_business_data(tmp_path):
     await db.init_db()
     await db.set_cached_player(PlayerStats(username="FreshAgent", platform=Platform.UPLAY, profile_id="pid-fresh"))
     await db.set_cached_player(PlayerStats(username="OldAgent", platform=Platform.UPLAY, profile_id="pid-old"))
-    await db.grant_custom_title(profile_id="pid-old", title_text="測試稱號", granted_by="owner")
+    await db.add_custom_title(
+        profile_id="pid-old",
+        display_name="OldAgent",
+        platform="uplay",
+        title_text="測試稱號",
+        granted_by="owner",
+    )
 
     old_iso = (datetime.now(timezone.utc) - timedelta(days=35)).isoformat()
     async with aiosqlite.connect(db.db_path) as conn:
