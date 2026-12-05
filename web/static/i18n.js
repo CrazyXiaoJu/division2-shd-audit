@@ -177,6 +177,11 @@
             'index.loading_bar_shd': 'ISAC // SHD 戰術稽核分析流程',
             'index.loading_bar_anna': 'ANNA // 叛變網路戰術解析',
             'index.loading_target': '目標特工：',
+            'index.loading_stage_1': '正在解析特工識別碼...',
+            'index.loading_stage_2': '正在連線取得官方戰績數據...',
+            'index.loading_stage_3': '正在執行四項判斷標準與過濾運算...',
+            'index.loading_stage_4': '正在比對社群紀錄並彙整報告...',
+            'index.loading_stage_done': '稽核完成',
             'index.err_title': '查詢失敗',
             'index.btn_refresh': '更新最新戰績',
             'index.btn_refreshing': '更新中...',
@@ -327,6 +332,13 @@
             'batch.btn_retry_failed': '重新掃描失敗目標（{n} 筆）',
             'batch.progress_init': '正在掃描特工名單...',
             'batch.progress_done_count': '{done} / {total} 完成',
+            'batch.progress_scanning_item': '正在查詢 [{idx}/{total}]:',
+            'batch.progress_scan_complete': '批次掃描完成（成功 {ok} 筆{retrySuffix}）',
+            'batch.progress_scan_retry_suffix': '，可重試失敗 {retry} 筆',
+            'batch.progress_retrying_item': '正在重試 [{idx}/{total}]:',
+            'batch.progress_retry_count': '重試 {done} / {total}',
+            'batch.progress_retry_complete': '重試完成：已補回 {recovered} / {total} 筆{stillSuffix}',
+            'batch.progress_retry_still_suffix': '，仍有 {still} 筆可重試',
             'batch.filter_hsk': '只顯示 Headshot Kills > Total Kills (爆頭倒掛)',
             'batch.total_count_label': '總筆數:',
             'batch.th_compare': '對照',
@@ -596,6 +608,11 @@
             'index.loading_bar_shd': 'ISAC // SHD TACTICAL AUDIT PIPELINE',
             'index.loading_bar_anna': 'ANNA // ROGUE NETWORK ANALYSIS',
             'index.loading_target': 'Target Agent:',
+            'index.loading_stage_1': 'Resolving Agent ID...',
+            'index.loading_stage_2': 'Fetching official Ubisoft stats...',
+            'index.loading_stage_3': 'Running 4-track audit & anti-false-positive filters...',
+            'index.loading_stage_4': 'Cross-checking community records & compiling report...',
+            'index.loading_stage_done': 'Audit Complete',
             'index.err_title': 'Lookup Failed',
             'index.btn_refresh': 'Refresh Stats',
             'index.btn_refreshing': 'Refreshing...',
@@ -746,6 +763,13 @@
             'batch.btn_retry_failed': 'Retry Failed ({n})',
             'batch.progress_init': 'Scanning agent roster...',
             'batch.progress_done_count': '{done} / {total} Done',
+            'batch.progress_scanning_item': 'Scanning [{idx}/{total}]:',
+            'batch.progress_scan_complete': 'Batch scan complete ({ok} succeeded{retrySuffix})',
+            'batch.progress_scan_retry_suffix': ', {retry} retryable',
+            'batch.progress_retrying_item': 'Retrying [{idx}/{total}]:',
+            'batch.progress_retry_count': 'Retry {done} / {total}',
+            'batch.progress_retry_complete': 'Retry complete: recovered {recovered} / {total}{stillSuffix}',
+            'batch.progress_retry_still_suffix': ' ({still} still retryable)',
             'batch.filter_hsk': 'Show Headshot Kills > Total Kills only (Counter Anomaly)',
             'batch.total_count_label': 'Total:',
             'batch.th_compare': 'Pick',
@@ -1226,9 +1250,18 @@
         PLAYSTYLE_MAP,
     };
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => applyDOM(document));
-    } else {
+    function finishPendingI18n() {
         applyDOM(document);
+        document.documentElement.classList.remove('i18n-pending');
+    }
+
+    setTimeout(() => {
+        document.documentElement.classList.remove('i18n-pending');
+    }, 300);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', finishPendingI18n);
+    } else {
+        finishPendingI18n();
     }
 })();

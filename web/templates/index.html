@@ -548,7 +548,7 @@
                 </div>
                 <div class="flex items-baseline justify-center sm:justify-start gap-3">
                     <span id="loading-ring-pct-text" class="text-3xl sm:text-4xl font-black font-mono text-[#FF6B00] tabular-nums">1%</span>
-                    <span id="loading-ring-stage-text" class="text-base sm:text-lg font-bold text-white truncate">正在解析特工識別碼...</span>
+                    <span id="loading-ring-stage-text" data-i18n="index.loading_stage_1" class="text-base sm:text-lg font-bold text-white truncate">正在解析特工識別碼...</span>
                 </div>
                 <div class="text-sm font-mono text-slate-400 flex items-center justify-center sm:justify-start gap-2">
                     <span data-i18n="index.loading_target">目標特工：</span>
@@ -564,7 +564,7 @@
                     <span class="isac-pulse-dot">
                         <span class="w-2.5 h-2.5 rounded-full bg-[#FF6B00]"></span>
                     </span>
-                    <span id="loading-stage-text" class="text-base sm:text-lg font-bold text-white truncate">正在解析特工識別碼...</span>
+                    <span id="loading-stage-text" data-i18n="index.loading_stage_1" class="text-base sm:text-lg font-bold text-white truncate">正在解析特工識別碼...</span>
                 </div>
                 <span id="loading-pct-text" class="text-2xl sm:text-3xl font-black font-mono text-[#FF6B00] tabular-nums flex-shrink-0">1%</span>
             </div>
@@ -1044,11 +1044,11 @@
     }
 
     function stageLabelForPct(pct) {
-        if (pct >= 100) return '稽核完成';
-        if (pct >= 90) return '正在比對社群紀錄並彙整報告...';
-        if (pct >= 70) return '正在執行四項判斷標準與過濾運算...';
-        if (pct >= 40) return '正在連線取得官方戰績數據...';
-        return '正在解析特工識別碼...';
+        if (pct >= 100) return _tr('index.loading_stage_done');
+        if (pct >= 90) return _tr('index.loading_stage_4');
+        if (pct >= 70) return _tr('index.loading_stage_3');
+        if (pct >= 40) return _tr('index.loading_stage_2');
+        return _tr('index.loading_stage_1');
     }
 
     const SHD_RING_CIRCUMFERENCE = 2 * Math.PI * 52; // 326.7256
@@ -1108,7 +1108,7 @@
         if (targetBar) targetBar.textContent = username;
         if (targetRing) targetRing.textContent = username;
 
-        setLoadingProgress(1, '正在解析特工識別碼...');
+        setLoadingProgress(1, _tr('index.loading_stage_1'));
         document.getElementById('loading-state').classList.remove('hidden');
 
         // 分階段平滑推進：1 -> 15 -> 45 -> 75 -> 92（等待 API 回應）
@@ -1135,7 +1135,7 @@
     function finishLoadingTo100() {
         stopLoadingProgress();
         return new Promise((resolve) => {
-            setLoadingProgress(100, '稽核完成');
+            setLoadingProgress(100, _tr('index.loading_stage_done'));
             setTimeout(() => {
                 document.getElementById('loading-state').classList.add('hidden');
                 resolve();
