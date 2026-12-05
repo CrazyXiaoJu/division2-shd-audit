@@ -4,12 +4,13 @@ Ubisoft API 認證與查詢客戶端 (core/ubi_client.py)
 支援 auto / mock / live 模式切換與優雅降級
 """
 
+import asyncio
 import json
 import logging
 import os
 from pathlib import Path
 import time
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import httpx
 
@@ -32,6 +33,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 DEFAULT_ACC2_SESSION_FILE = DATA_DIR / "local_session_acc2.json"
 DEFAULT_ACC3_SESSION_FILE = DATA_DIR / "local_session_acc3.json"
 CHANNEL_DEGRADED_ALERT_THRESHOLD = 2
+MAX_UPSTREAM_CONCURRENCY = 8
 
 EXTRA_CHANNEL_SPECS = [
     ("acc_2_tw", "UBI_ACC2", 2.5, 6.0),
@@ -97,6 +99,10 @@ class UbisoftClient:
         self._paused_channels: Set[str] = set()
         self._query_cooldown_until: Dict[str, float] = {}
         self._query_backoff_level: Dict[str, int] = {}
+        self._max_upstream_concurrency: int = MAX_UPSTREAM_CONCURRENCY
+        self._upstream_semaphore: Optional[asyncio.Semaphore] = None
+        self._upstream_semaphore_loop: Optional[asyncio.AbstractEventLoop] = None
+        self._inflight_queries: Dict[Tuple[str, str], asyncio.Task] = {}
 
     def _init_extra_provider(
         self,
@@ -303,6 +309,21 @@ class UbisoftClient:
             )
         return overview
 
+    @staticmethod
+    def _normalize_single_flight_key(platform: Platform, username: str) -> Tuple[str, str]:
+        """標準化 Single-Flight 快取鍵：(platform, player_name)，保留 Xbox/XBL ID 中間空白字元。"""
+        plat_str = platform.value.lower() if isinstance(platform, Platform) else str(platform).strip().lower()
+        normalized_name = (username or "").strip().lower()
+        return (plat_str, normalized_name)
+
+    def _get_upstream_semaphore(self) -> asyncio.Semaphore:
+        """取得綁定於當前事件迴圈的上游併發限制器 asyncio.Semaphore(8)。"""
+        loop = asyncio.get_running_loop()
+        if self._upstream_semaphore is None or self._upstream_semaphore_loop is not loop:
+            self._upstream_semaphore = asyncio.Semaphore(self._max_upstream_concurrency)
+            self._upstream_semaphore_loop = loop
+        return self._upstream_semaphore
+
     async def get_player_stats(
         self,
         username: str,
@@ -312,7 +333,7 @@ class UbisoftClient:
         force_refresh: bool = False,
     ) -> PlayerStats:
         """
-        查詢玩家戰績（支援雙通道輪詢分流與無縫 Failover）
+        查詢玩家戰績（支援雙通道輪詢分流、無縫 Failover、Single-Flight 合併與上游併發上限保護）
         :param mode: 'auto' (預設), 'mock' (強制離線), 'live' (強制官方直連)
         :param force_refresh: True 時繞過快取直連 Ubisoft 拉取最新數據並覆寫快取
         """
@@ -325,7 +346,7 @@ class UbisoftClient:
                 debug_raw=debug_raw,
             )
 
-        # 2. 優先檢查共享 SQLite 快取（命中快取不消耗任何通道配額）
+        # 2. 優先檢查共享 SQLite 快取（命中快取不消耗任何通道配額，亦不受上游併發限制）
         if not force_refresh:
             cached_result = await self.cache_db.get_cached_player(username, platform)
             if cached_result:
@@ -333,6 +354,37 @@ class UbisoftClient:
                 logger.info("命中特工 [%s (%s)] 本地快取 (更新於: %s)", username, platform.value, updated_at.isoformat())
                 return player_stats
 
+        # 3. Single-Flight（進行中請求合併）：相同 (platform, player_name) 併發未命中快取時共用同一個 Task
+        sf_key = self._normalize_single_flight_key(platform, username)
+        loop = asyncio.get_running_loop()
+        existing_task = self._inflight_queries.get(sf_key)
+        if existing_task is not None and not existing_task.done() and existing_task.get_loop() is loop:
+            logger.debug("Single-Flight 命中進行中查詢: %s", sf_key)
+            return await asyncio.shield(existing_task)
+
+        async def _run_upstream() -> PlayerStats:
+            try:
+                async with self._get_upstream_semaphore():
+                    return await self._query_upstream_player_stats(
+                        username=username,
+                        platform=platform,
+                        debug_raw=debug_raw,
+                    )
+            finally:
+                if self._inflight_queries.get(sf_key) is asyncio.current_task():
+                    self._inflight_queries.pop(sf_key, None)
+
+        task = asyncio.create_task(_run_upstream())
+        self._inflight_queries[sf_key] = task
+        return await asyncio.shield(task)
+
+    async def _query_upstream_player_stats(
+        self,
+        username: str,
+        platform: Platform = Platform.UPLAY,
+        debug_raw: bool = True,
+    ) -> PlayerStats:
+        """實際打代理池／Ubisoft API 的上游查詢流程（受 Single-Flight 與 Semaphore(8) 保護）"""
         # 3. 多通道輪詢分流 + 429/超時自動隔離退避 + 異常立即無縫 Failover
         all_providers = self.get_channel_providers()
         providers = [
