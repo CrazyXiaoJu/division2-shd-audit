@@ -555,7 +555,7 @@
 
         for (let i = 0; i < total; i++) {
             const username = names[i];
-            document.getElementById('progress-status').innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping"></span><span>${isEn ? `Scanning [${i + 1}/${total}]:` : `正在查詢 [${i + 1}/${total}]:`} <b class="font-agent-id">${escHtml(username)}</b>...</span>`;
+            document.getElementById('progress-status').innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping"></span><span>${_btr('batch.progress_scanning_item', { idx: i + 1, total })} <b class="font-agent-id">${escHtml(username)}</b>...</span>`;
             const res = await querySingleAgent(username, lastPlatform);
             batchResults.push(res);
 
@@ -572,9 +572,10 @@
 
         const retryCount = batchResults.filter(r => !r.success && r.errorType === 'retryable').length;
         const okCount = batchResults.filter(r => r.success).length;
-        document.getElementById('progress-status').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">${isEn ? `Batch scan complete (${okCount} succeeded${retryCount > 0 ? `, ${retryCount} retryable` : ''})` : `批次掃描完成（成功 ${okCount} 筆${retryCount > 0 ? `，可重試失敗 ${retryCount} 筆` : ''}）`}</span>`;
+        const retrySuffix = retryCount > 0 ? _btr('batch.progress_scan_retry_suffix', { retry: retryCount }) : '';
+        document.getElementById('progress-status').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">${_btr('batch.progress_scan_complete', { ok: okCount, retrySuffix })}</span>`;
         updateRetryButton();
-        showToast(isEn ? `Scan complete: ${okCount} / ${total} succeeded` : `掃描完成：成功 ${okCount} / ${total} 筆`, retryCount > 0 ? 'info' : 'success');
+        showToast(_btr('batch.toast_scan_done', { ok: okCount, total }), retryCount > 0 ? 'info' : 'success');
     }
 
     async function retryFailedTargets() {
@@ -600,7 +601,7 @@
         for (let k = 0; k < total; k++) {
             const idx = targetIndices[k];
             const item = batchResults[idx];
-            document.getElementById('progress-status').innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping"></span><span>正在重試 [${k + 1}/${total}]: <b class="font-agent-id">${escHtml(item.username)}</b>...</span>`;
+            document.getElementById('progress-status').innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping"></span><span>${_btr('batch.progress_retrying_item', { idx: k + 1, total })} <b class="font-agent-id">${escHtml(item.username)}</b>...</span>`;
             const res = await querySingleAgent(item.username, item.platform || lastPlatform);
             batchResults[idx] = res;
             if (res.success) recovered++;
@@ -608,17 +609,15 @@
             completed++;
             const pct = Math.round((completed / total) * 100);
             document.getElementById('progress-bar').style.width = `${pct}%`;
-            document.getElementById('progress-count').textContent = `重試 ${completed} / ${total}`;
+            document.getElementById('progress-count').textContent = _btr('batch.progress_retry_count', { done: completed, total });
             renderTableRows();
         }
 
         isScanning = false;
         startBtn.disabled = false;
         const stillFailed = batchResults.filter(r => !r.success && r.errorType === 'retryable').length;
-        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
-        document.getElementById('progress-status').innerHTML = isEn
-            ? `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">Retry complete: recovered ${recovered} / ${total}${stillFailed > 0 ? ` (${stillFailed} still retryable)` : ''}</span>`
-            : `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">重試完成：已補回 ${recovered} / ${total} 筆${stillFailed > 0 ? `，仍有 ${stillFailed} 筆可重試` : ''}</span>`;
+        const stillSuffix = stillFailed > 0 ? _btr('batch.progress_retry_still_suffix', { still: stillFailed }) : '';
+        document.getElementById('progress-status').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">${_btr('batch.progress_retry_complete', { recovered, total, stillSuffix })}</span>`;
         updateRetryButton();
         showToast(_btr('batch.toast_retry_done', { count: recovered }), stillFailed > 0 ? 'info' : 'success');
     }
