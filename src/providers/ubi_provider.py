@@ -705,11 +705,18 @@ class UbiServicesProvider(StatsProvider):
         )
 
         # 6b. 若此平台總遊玩時間為 0 且無任何戰績，檢查同 userId 是否於其他平台有帳號，附上友善提示資訊
-        if (
-            player_stats.total_playtime_hours <= 0.0
-            and player_stats.npc_kills == 0
-            and player_stats.weapon_hits == 0
-        ):
+        has_no_stats = (
+            float(player_stats.total_playtime_hours or 0.0) <= 0.0
+            and int(player_stats.npc_kills or 0) == 0
+            and int(player_stats.pvp_kills or 0) == 0
+            and int(player_stats.weapon_hits or 0) == 0
+            and int(player_stats.headshot_hits or 0) == 0
+            and int(player_stats.shd_level or 0) == 0
+            and int(player_stats.commendation_score or 0) == 0
+            and int(player_stats.xp_ow or 0) == 0
+            and int(player_stats.dz_xp or 0) == 0
+        )
+        if has_no_stats:
             linked_others: List[Dict[str, str]] = []
             if user_id:
                 linked_others = await self._fetch_linked_other_platforms(
@@ -724,6 +731,8 @@ class UbiServicesProvider(StatsProvider):
             if isinstance(player_stats.raw_data, dict):
                 player_stats.raw_data["_no_stats_on_platform"] = True
                 player_stats.raw_data["_linked_other_platforms"] = linked_others
+            # 無《全境封鎖 2》遊玩紀錄之空帳號不寫入正常玩家快取／戰績列表
+            return player_stats
 
         # 7. 寫入快取與更名歷史
         await self.cache_db.set_cached_player(player_stats)

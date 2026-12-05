@@ -601,14 +601,15 @@
             <div class="flex items-start space-x-3">
                 <i class="fa-solid fa-circle-info text-sky-400 text-xl mt-0.5 flex-shrink-0"></i>
                 <div class="space-y-1.5 min-w-0">
-                    <div id="platform-hint-msg" class="font-bold text-base text-sky-100 leading-relaxed">
-                        此平台尚無遊玩紀錄，請確認是否選錯平台（PC / PlayStation / Xbox）
+                    <div id="platform-hint-msg" data-i18n="index.platform_no_stats" class="font-bold text-base text-sky-100 leading-relaxed">
+                        已找到此 Ubisoft 帳號，但該 ID 尚無任何《全境封鎖 2》遊玩紀錄，請重新確認暱稱或平台是否輸入錯誤。
                     </div>
                     <div id="platform-hint-links" class="hidden flex flex-wrap items-center gap-2 pt-1"></div>
                 </div>
             </div>
         </div>
 
+        <div id="report-details-wrapper" class="space-y-6">
         <!-- 社群人工認證紀錄警報條／白名單認證卡片（置頂） -->
         <div id="verified-record-card" class="hidden p-6 rounded border border-red-500 bg-red-950/40 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -870,6 +871,7 @@
                     <pre id="raw-json-output" class="p-4 text-sm font-mono text-slate-300 overflow-x-auto max-h-80 bg-[#090C10]"></pre>
                 </div>
             </div>
+        </div>
         </div>
     </div>
 </div>
@@ -1292,7 +1294,8 @@
 
             await finishLoadingTo100();
             currentReport = data;
-            if (data && data.player && data.player.username) {
+            const isNoPlayHistory = Boolean(data && (data.no_play_history || (data.platform_hint && data.platform_hint.no_stats)));
+            if (!isNoPlayHistory && data && data.player && data.player.username) {
                 saveRecentSearch(data.player.username, data.player.platform || platform, data.scoring && data.scoring.risk_level);
                 updateResultUrl(data.player.username, data.player.platform || platform);
             }
@@ -1394,6 +1397,49 @@
     function renderReport(report) {
         const mainCol = document.getElementById('main-audit-column');
         if (mainCol) mainCol.classList.add('has-audit-activity');
+        const isNoPlayHistory = Boolean(
+            report && (report.no_play_history || (report.platform_hint && report.platform_hint.no_stats))
+        );
+        const phBanner = document.getElementById('platform-hint-banner');
+        const phMsg = document.getElementById('platform-hint-msg');
+        const phLinks = document.getElementById('platform-hint-links');
+        const detailsWrapper = document.getElementById('report-details-wrapper');
+
+        if (isNoPlayHistory) {
+            if (typeof window.isAnnaActive === 'function' && window.isAnnaActive() && typeof window.exitAnnaNetwork === 'function') {
+                window.exitAnnaNetwork();
+            }
+            if (detailsWrapper) detailsWrapper.classList.add('hidden');
+            if (phMsg) {
+                const localizedNoStats = _tr('index.platform_no_stats');
+                phMsg.textContent = (localizedNoStats && localizedNoStats !== 'index.platform_no_stats')
+                    ? localizedNoStats
+                    : ((report.platform_hint && report.platform_hint.message) || '已找到此 Ubisoft 帳號，但該 ID 尚無任何《全境封鎖 2》遊玩紀錄，請重新確認暱稱或平台是否輸入錯誤。');
+            }
+            if (phLinks) {
+                phLinks.textContent = '';
+                phLinks.classList.add('hidden');
+            }
+            if (phBanner) phBanner.classList.remove('hidden');
+
+            // 徹底清空 DOM 中的個人資訊欄位（頭貼、ID、平台標籤、狀態與原始 JSON）
+            const avatarImg = document.getElementById('agent-avatar');
+            if (avatarImg) { avatarImg.removeAttribute('src'); avatarImg.classList.add('hidden'); }
+            const avatarFb = document.getElementById('agent-avatar-fallback');
+            if (avatarFb) avatarFb.classList.remove('hidden');
+            ['agent-username', 'agent-profile-id', 'agent-pid-short', 'agent-platform', 'agent-cache', 'raw-json-output'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = '';
+            });
+            const vrCard = document.getElementById('verified-record-card');
+            if (vrCard) vrCard.classList.add('hidden');
+            document.getElementById('report-container').classList.remove('hidden');
+            return;
+        }
+
+        if (phBanner) phBanner.classList.add('hidden');
+        if (detailsWrapper) detailsWrapper.classList.remove('hidden');
+
         const p = report.player;
         const sc = report.scoring || { total_score: 0, risk_level: 'CLEAN', filter_tags: [], tracks: [], rate_alerts: [] };
 
@@ -1414,44 +1460,6 @@
         document.getElementById('details-drawer').classList.add('hidden');
         document.getElementById('details-chevron').style.transform = 'rotate(0deg)';
         startRefreshCooldown(report.refresh_cooldown_seconds || 0);
-
-        // 0b. 平台無遊玩紀錄友善提示（總時數 0 且無戰績時顯示，附關聯平台快速切換）
-        const phBanner = document.getElementById('platform-hint-banner');
-        const phMsg = document.getElementById('platform-hint-msg');
-        const phLinks = document.getElementById('platform-hint-links');
-        const ph = report.platform_hint || null;
-        if (phBanner && ph && ph.no_stats) {
-            if (phMsg) phMsg.textContent = ph.message || '此平台尚無遊玩紀錄，請確認是否選錯平台（PC / PlayStation / Xbox）';
-            if (phLinks) {
-                phLinks.textContent = '';
-                const linked = Array.isArray(ph.linked_platforms) ? ph.linked_platforms : [];
-                if (linked.length > 0) {
-                    const labelMap = { uplay: 'PC (Ubisoft)', psn: 'PlayStation', xbl: 'Xbox' };
-                    const prefix = document.createElement('span');
-                    prefix.className = 'text-xs sm:text-sm text-sky-200/85';
-                    prefix.textContent = '偵測到同帳號關聯平台：';
-                    phLinks.appendChild(prefix);
-                    linked.forEach(item => {
-                        const btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.className = 'px-3 py-1 rounded text-xs sm:text-sm font-bold bg-sky-500/20 hover:bg-sky-500/35 text-sky-100 border border-sky-400/50 transition cursor-pointer';
-                        btn.textContent = `改查 ${labelMap[item.platform] || item.platform} (${item.username})`;
-                        btn.addEventListener('click', () => {
-                            document.getElementById('username').value = item.username;
-                            document.getElementById('platform').value = item.platform;
-                            document.getElementById('audit-form').dispatchEvent(new Event('submit'));
-                        });
-                        phLinks.appendChild(btn);
-                    });
-                    phLinks.classList.remove('hidden');
-                } else {
-                    phLinks.classList.add('hidden');
-                }
-            }
-            phBanner.classList.remove('hidden');
-        } else if (phBanner) {
-            phBanner.classList.add('hidden');
-        }
 
         // 1. 特工識別（顯示實際命中的真實平台徽章 UPLAY / PSN / XBL）
         document.getElementById('agent-username').textContent = p.username;

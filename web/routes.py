@@ -44,7 +44,7 @@ from src.core.benchmarks import detect_playstyle_tags, get_population_benchmark_
 from src.core.browser_auth import get_browser_auth_manager
 from src.core.scoring import get_scorer
 from src.core.ubi_client import get_ubi_client
-from src.models import Platform
+from src.models import Platform, PlayerStats
 from src.providers.ubi_provider import (
     CircuitBreakerError,
     CloudCredentialMaintenanceError,
@@ -834,15 +834,32 @@ def _get_auto_platform_order(clean_name: str) -> Tuple[Platform, ...]:
     return (Platform.UPLAY, Platform.PSN, Platform.XBL)
 
 
+def _has_no_division2_history(player_stats) -> bool:
+    """判斷特工是否完全沒有《全境封鎖 2》遊玩紀錄（總時數與核心統計皆為 0）"""
+    if player_stats is None:
+        return True
+    return (
+        float(getattr(player_stats, "total_playtime_hours", 0.0) or 0.0) <= 0.0
+        and int(getattr(player_stats, "npc_kills", 0) or 0) == 0
+        and int(getattr(player_stats, "pvp_kills", 0) or 0) == 0
+        and int(getattr(player_stats, "weapon_hits", 0) or 0) == 0
+        and int(getattr(player_stats, "headshot_hits", 0) or 0) == 0
+        and int(getattr(player_stats, "shd_level", 0) or 0) == 0
+        and int(getattr(player_stats, "commendation_score", 0) or 0) == 0
+        and int(getattr(player_stats, "xp_ow", 0) or 0) == 0
+        and int(getattr(player_stats, "dz_xp", 0) or 0) == 0
+    )
+
+
 async def _find_cached_active_platform(
     client,
     clean_name: str,
     platforms: Tuple[Platform, ...],
 ) -> Optional[Platform]:
-    """優先掃描 SQLite 有效快取，回傳第一個已有實質遊玩時數 (> 0) 的平台以省去即時 API 消耗"""
+    """優先掃描 SQLite 有效快取，回傳第一個已有實質《全境封鎖 2》遊玩紀錄的平台以省去即時 API 消耗"""
     for plat in platforms:
         hit = await client.cache_db.get_cached_player(clean_name, plat)
-        if hit is not None and float(hit[0].total_playtime_hours or 0.0) > 0.0:
+        if hit is not None and not _has_no_division2_history(hit[0]):
             return plat
     return None
 
@@ -888,8 +905,7 @@ async def _execute_single_audit(
                     continue
                 raise
 
-            p_info = res.get("player") or {}
-            if float(p_info.get("total_playtime_hours") or 0.0) > 0.0:
+            if not res.get("no_play_history"):
                 return res
             if fallback_zero_report is None:
                 fallback_zero_report = res
@@ -980,6 +996,45 @@ async def _execute_single_audit_for_platform(
             else:
                 raise
 
+        # 若此平台 Ubisoft 帳號存在但完全無《全境封鎖 2》遊玩紀錄：
+        # 網頁端 API 明確回傳無紀錄狀態，且隱藏頭貼 URL、Ubisoft Profile ID 等所有個人資訊
+        if _has_no_division2_history(player_stats):
+            sanitized_player = PlayerStats(
+                username=clean_name,
+                profile_id="",
+                platform=platform_enum,
+            )
+            report = AnalysisEngine.analyze(
+                player=sanitized_player,
+                nickname_history=[],
+                is_cached=False,
+                cache_updated_at=None,
+            )
+            report_data = report.model_dump(mode="json")
+            if isinstance(report_data.get("player"), dict):
+                report_data["player"]["profile_id"] = ""
+                report_data["player"]["avatar_url"] = ""
+            report_data["nickname_history"] = []
+            report_data["is_cached"] = False
+            report_data["cache_updated_at"] = None
+            report_data["is_stale_fallback"] = False
+            report_data["force_refreshed"] = False
+            report_data["refresh_cooldown_seconds"] = 0
+            report_data["verified_record"] = None
+            report_data["snapshot_delta"] = None
+            report_data["delta"] = None
+            report_data["playstyle_tags"] = []
+            report_data["population_pr"] = None
+            report_data["no_play_history"] = True
+            report_data["platform_hint"] = {
+                "no_stats": True,
+                "message": "已找到此 Ubisoft 帳號，但該 ID 尚無任何《全境封鎖 2》遊玩紀錄，請重新確認暱稱或平台是否輸入錯誤。",
+                "linked_platforms": [],
+            }
+            report_data["raw_api_data"] = {}
+            report_data["field_mappings"] = {}
+            return report_data
+
         # 僅對已存在於 verified_records 的認證作弊者／同夥自動追蹤改名並附掛社群認證卡片
         verified_record, _ = await client.cache_db.record_verified_username_sighting(
             player_stats.profile_id, player_stats.username
@@ -1034,20 +1089,8 @@ async def _execute_single_audit_for_platform(
         report_data["playstyle_tags"] = await _merge_custom_and_playstyle_tags(
             client.cache_db, player_stats.profile_id, base_tags
         )
-        raw_dict = player_stats.raw_data if isinstance(player_stats.raw_data, dict) else {}
-        if (
-            float(player_stats.total_playtime_hours or 0.0) <= 0.0
-            and int(player_stats.npc_kills or 0) == 0
-            and int(player_stats.weapon_hits or 0) == 0
-        ):
-            linked_others = raw_dict.get("_linked_other_platforms") or []
-            report_data["platform_hint"] = {
-                "no_stats": True,
-                "message": "此平台尚無遊玩紀錄，請確認是否選錯平台（PC / PlayStation / Xbox）",
-                "linked_platforms": linked_others,
-            }
-        else:
-            report_data["platform_hint"] = None
+        report_data["no_play_history"] = False
+        report_data["platform_hint"] = None
         try:
             report_data["population_pr"] = await get_population_benchmark_cache().evaluate_player_pr(
                 client.cache_db, player_stats
