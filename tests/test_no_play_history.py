@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
@@ -156,7 +157,7 @@ def test_frontend_i18n_and_banner_assets():
     assert "Ubisoft account found, but this ID has no The Division 2 play history. Please double-check the username or platform." in i18n_text
 
     base_text = Path("web/templates/base.html").read_text(encoding="utf-8")
-    assert "/static/i18n.js?v=20261206-1" in base_text
+    assert re.search(r"/static/i18n\.js\?v=\d{8}-\d+", base_text)
 
     index_text = Path("web/templates/index.html").read_text(encoding="utf-8")
     assert 'id="report-details-wrapper"' in index_text

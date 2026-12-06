@@ -117,7 +117,7 @@ def test_dynamic_og_meta_and_security_headers(monkeypatch, tmp_path):
         assert "Zao_R_Demo｜SHD-Audit 戰績稽核" in r_cached.text
         assert "時均爆頭：820.0/h" in r_cached.text
         assert "NPC 擊殺：250.0/h" in r_cached.text
-        assert "https://ubisoft-avatars.akamaized.net/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/default_256_256.png" in r_cached.text
+        assert "http://localhost:8000/api/card/uplay/Zao_R_Demo.png" in r_cached.text
 
         # 3. 未命中快取之參數查詢：安全降級回預設 OG，不打外部 API
         r_miss = tc.get("/?username=NotInCacheAgent&platform=uplay")

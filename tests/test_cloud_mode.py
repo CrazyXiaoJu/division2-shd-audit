@@ -188,7 +188,7 @@ def test_cloud_mode_guest_access_protection_and_sync_session(monkeypatch, tmp_pa
         # 1. 訪客免登入開啟首頁、批次與唯讀權重頁
         r_index = tc.get("/")
         assert r_index.status_code == 200
-        assert "系統憑證維護中" in r_index.text
+        assert "全數通道離線，目前僅提供已快取之資料查詢" in r_index.text
         assert 'id="nav-auth-link"' not in r_index.text
 
         r_batch = tc.get("/batch")

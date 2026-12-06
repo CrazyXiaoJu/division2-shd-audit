@@ -106,7 +106,7 @@ def test_health_exposes_channel_status_without_secrets(monkeypatch, tmp_path):
         assert "channels" in data
         assert isinstance(data["channels"], list)
         assert data["channels_total"] == 2
-        assert [c["label"] for c in data["channels"]] == ["通道 1", "通道 2"]
+        assert [c["label"] for c in data["channels"]] == ["節點 01", "節點 02"]
         assert all(c["status"] in ("online", "degraded") for c in data["channels"])
         assert all(isinstance(c["online"], bool) for c in data["channels"])
         # 嚴格確認不含任何內部通道代號、地區代碼、代理位址、IP 或機密字串
