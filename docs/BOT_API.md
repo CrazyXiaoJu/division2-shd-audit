@@ -33,7 +33,7 @@ X-Bot-Api-Key: <由 SHD-Audit 站長核發之專屬金鑰>
 | 參數 | 位置 | 必填 | 預設值 | 說明 |
 | :--- | :--- | :--- | :--- | :--- |
 | `username` | Path | 是 | — | Ubisoft 特工 ID（1–64 字元，建議 URL-encode） |
-| `platform` | Query | 否 | `uplay` | 遊戲平台：`uplay`（PC，預設維持 `uplay` 確保向下相容）、`psn`（PlayStation）、`xbl`（Xbox），或傳入 `auto` 自動偵測跨平台（優先命中 4 小時快取、含空白鍵 Gamertag 直查 `xbl`，其餘依序 `uplay` → `psn` → `xbl`） |
+| `platform` | Query | 否 | `auto` | 遊戲平台：省略或留空預設為 `auto`（自動偵測跨平台：優先命中 4 小時快取、含空白鍵 Gamertag 直查 `xbl`，其餘依序 `uplay` → `psn` → `xbl`）；亦可明確指定 `uplay`（PC）、`psn`（PlayStation）或 `xbl`（Xbox） |
 | `refresh` | Query | 否 | `false` | `false` 優先讀取 4 小時 SQLite 快取；`true` 強制穿透抓取最新數據（單一特工受 180 秒冷卻限制） |
 
 #### 速率限制（Rate Limit）
@@ -46,7 +46,7 @@ X-Bot-Api-Key: <由 SHD-Audit 站長核發之專屬金鑰>
 #### 請求範例
 
 ```bash
-curl -sS "https://your-domain.example/api/bot/player/AgentName_01?platform=uplay&refresh=false" \
+curl -sS "https://your-domain.example/api/bot/player/AgentName_01?platform=auto&refresh=false" \
   -H "X-Bot-Api-Key: YOUR_BOT_API_KEY"
 ```
 
@@ -126,7 +126,8 @@ curl -sS "https://your-domain.example/api/bot/player/AgentName_01?platform=uplay
     "updated_at": "2026-12-01T07:30:00+00:00",
     "refresh_cooldown_seconds": 120
   },
-  "report_url": "https://your-domain.example/?player=AgentName_01"
+  "report_url": "https://your-domain.example/?player=AgentName_01",
+  "card_image_url": "https://your-domain.example/api/card/uplay/AgentName_01.png?v=1796110200&tv=4"
 }
 ```
 
@@ -145,11 +146,12 @@ curl -sS "https://your-domain.example/api/bot/player/AgentName_01?platform=uplay
 | `risk.data_integrity_anomaly` | `bool` | 是否觸發「爆頭擊殺倒掛／資料源異常」標記 |
 | `verification.status` | `string` | `none`、`verified_clean`（人工複核白名單）、`confirmed_cheater`（確認作弊者）、`cheater_companion`（外掛同夥）、`watchlist`（觀察名單） |
 | `verification.is_whitelisted` / `is_confirmed_blacklist` | `bool` | 快速判斷是否已人工確認清白或確認黑名單 |
-| `playstyle_tags` | `array` | 依戰績自動推斷之特工流派／資歷稱號（最多 18 項，含 `code`、`label`、`description`、`color`） |
+| `playstyle_tags` | `array` | 依戰績自動推斷之特工流派／資歷稱號（最多 18 項），並合併管理員頒發之「永久專屬稱號」（含 `code`、`label`、`description`、`color`，專屬稱號另含 `is_custom`、`badge_style`、`name_style` 等欄位） |
 | `population_pr` | `object \| null` | 與本站快取母體對比之玩家數據百分位排行（PR 值與樣本數） |
 | `snapshot_delta` | `object \| null` | 若資料庫累積 2 筆以上快照且時數差 `>= 1.0h`，回傳近期區間增量（Bot 端點預設不啟用暴衝警告旗標） |
 | `cache.cached` / `updated_at` | `bool` / `string` | 是否命中快取與資料更新時間（ISO-8601 UTC） |
-| `report_url` | `string` | 網頁完整報告直達連結（`https://your-domain.example/?player=...`） |
+| `report_url` | `string` | 網頁完整報告直達連結（`https://your-domain.example/?player=...`；非 PC 平台會自動附加 `&platform=psn\|xbl`） |
+| `card_image_url` | `string` | 後端 Pillow 生成之 `1200×630` PNG 戰報分享預覽卡直達網址（含 `v` 與 `tv` 快取版本參數），可直接作為 Discord Embed `image` |
 
 ---
 
