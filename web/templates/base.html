@@ -514,8 +514,115 @@
         .shd-preview-light .shd-name-effect {
             filter: brightness(0.76) saturate(1.15);
         }
+
+        /* 永久專屬稱號徽章階級感：微發光邊框 + 輕微斜向金屬掃光 */
+        @keyframes shd-badge-shimmer {
+            0%   { transform: translateX(-160%) skewX(-20deg); }
+            35%  { transform: translateX(220%) skewX(-20deg); }
+            100% { transform: translateX(220%) skewX(-20deg); }
+        }
+        .shd-custom-badge {
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 12px rgba(255, 191, 36, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+        }
+        .shd-custom-badge::after {
+            content: "";
+            position: absolute;
+            top: -20%;
+            left: 0;
+            width: 45%;
+            height: 140%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+            pointer-events: none;
+            animation: shd-badge-shimmer 4.8s ease-in-out infinite;
+        }
+        html.light .shd-custom-badge,
+        .shd-preview-light .shd-custom-badge {
+            box-shadow: 0 0 8px rgba(180, 120, 20, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+        }
+        html.light .shd-custom-badge::after,
+        .shd-preview-light .shd-custom-badge::after {
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+        }
+        .shd-tags-divider {
+            display: inline-block;
+            width: 1px;
+            height: 16px;
+            background-color: rgba(255, 255, 255, 0.22);
+            margin: 0 2px;
+            align-self: center;
+        }
+        html.light .shd-tags-divider {
+            background-color: rgba(15, 23, 42, 0.22);
+        }
+        .shd-tags-toggle-btn {
+            background: transparent;
+            border: 1px dashed rgba(148, 163, 184, 0.45);
+            color: #CBD5E1;
+        }
+        .shd-tags-toggle-btn:hover {
+            border-color: rgba(255, 107, 0, 0.8);
+            color: #FF6B00;
+        }
+        html.light .shd-tags-toggle-btn {
+            border-color: rgba(100, 116, 139, 0.48);
+            color: #475569;
+        }
+        html.light .shd-tags-toggle-btn:hover {
+            border-color: rgba(234, 88, 12, 0.85);
+            color: #EA580C;
+        }
     </style>
-    <script src="/static/i18n.js?v=20261207-1"></script>
+    <script>
+        window.SHD_BADGE_UTIL = {
+            hexToRgb(hex) {
+                const m = /^#([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})$/.exec(String(hex || '').trim());
+                if (!m) return { r: 255, g: 107, b: 0 };
+                return { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
+            },
+            applyCustomBadgeStyle(el, hex, isLight) {
+                if (!el) return;
+                const { r, g, b } = this.hexToRgb(hex);
+                if (isLight) {
+                    const dr = Math.round(r * 0.56);
+                    const dg = Math.round(g * 0.56);
+                    const db = Math.round(b * 0.56);
+                    el.style.background = `linear-gradient(135deg, rgba(${r},${g},${b},0.18), rgba(${r},${g},${b},0.07))`;
+                    el.style.borderColor = `rgba(${r},${g},${b},0.68)`;
+                    el.style.color = `rgb(${dr},${dg},${db})`;
+                    el.style.boxShadow = `0 0 8px rgba(${r},${g},${b},0.20), inset 0 1px 0 rgba(255,255,255,0.5)`;
+                } else {
+                    const lr = Math.min(255, r + 55);
+                    const lg = Math.min(255, g + 55);
+                    const lb = Math.min(255, b + 55);
+                    el.style.background = `linear-gradient(135deg, rgba(${r},${g},${b},0.25), rgba(${r},${g},${b},0.10))`;
+                    el.style.borderColor = `rgba(${r},${g},${b},0.75)`;
+                    el.style.color = `rgb(${lr},${lg},${lb})`;
+                    el.style.boxShadow = `0 0 12px rgba(${r},${g},${b},0.30), inset 0 1px 0 rgba(255,255,255,0.16)`;
+                }
+            },
+            clearCustomBadgeStyle(el) {
+                if (!el) return;
+                el.style.background = '';
+                el.style.borderColor = '';
+                el.style.color = '';
+                el.style.boxShadow = '';
+            },
+            buildCanvasPalette(hex) {
+                const { r, g, b } = this.hexToRgb(hex);
+                const lr = Math.min(255, r + 60);
+                const lg = Math.min(255, g + 60);
+                const lb = Math.min(255, b + 60);
+                return {
+                    bg: `rgba(${r},${g},${b},0.22)`,
+                    border: `rgba(${r},${g},${b},0.78)`,
+                    fg: `rgb(${lr},${lg},${lb})`,
+                };
+            },
+        };
+    </script>
+    <script src="/static/i18n.js?v=20261207-2"></script>
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased overflow-x-hidden">

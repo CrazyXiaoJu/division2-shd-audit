@@ -49,7 +49,7 @@ from src.core.card_renderer import (
     render_fallback_card_png,
     render_share_card_png,
 )
-from src.storage.cache_db import normalize_custom_name_style
+from src.storage.cache_db import normalize_custom_badge_style, normalize_custom_name_style
 from src.core.scoring import get_scorer
 from src.core.ubi_client import get_ubi_client
 from src.models import FilterFlag, Platform, PlayerStats
@@ -1858,6 +1858,7 @@ async def _merge_custom_and_playstyle_tags(
                 "name_color_primary": row.get("name_color_primary") or "",
                 "name_color_secondary": row.get("name_color_secondary") or "",
                 "name_color_tertiary": row.get("name_color_tertiary") or "",
+                "badge_custom_color": row.get("badge_custom_color") or "",
             }
         )
     merged.extend(base_tags or [])
@@ -1939,7 +1940,8 @@ class CustomTitleCreateRequest(BaseModel):
     target: str = ""          # 玩家 ID 或直接貼入 Ubisoft profile_id (UUID)
     platform: str = "auto"    # auto / uplay / psn / xbl
     title_text: str           # 例如：🛠️ 先鋒測試員
-    badge_style: str = "gold" # gold / cyan / purple / crimson
+    badge_style: str = "gold" # gold / cyan / purple / crimson / custom
+    badge_custom_color: str = "" # 自訂 RGB HEX (#RRGGBB)
     description: str = ""     # 頒發說明（點擊／懸停氣泡顯示）
     name_style: str = "none"  # none / solid / gradient / holographic
     name_color_primary: str = ""
@@ -1950,6 +1952,7 @@ class CustomTitleCreateRequest(BaseModel):
 class CustomTitleUpdateRequest(BaseModel):
     title_text: Optional[str] = None
     badge_style: Optional[str] = None
+    badge_custom_color: Optional[str] = None
     description: Optional[str] = None
     name_style: Optional[str] = None
     name_color_primary: Optional[str] = None
@@ -1981,10 +1984,8 @@ async def api_admin_create_custom_title(request: Request, req: CustomTitleCreate
     clean_title = (req.title_text or "").strip()
     if not clean_title or len(clean_title) > 48:
         raise HTTPException(status_code=400, detail="稱號文字長度須為 1–48 字元。")
-    style = (req.badge_style or "gold").strip().lower()
-    if style not in ("gold", "cyan", "purple", "crimson"):
-        raise HTTPException(status_code=400, detail="無效的稱號配色，僅支援 gold / cyan / purple / crimson。")
     try:
+        style, b_custom = normalize_custom_badge_style(req.badge_style, req.badge_custom_color)
         n_style, c1, c2, c3 = normalize_custom_name_style(
             req.name_style, req.name_color_primary, req.name_color_secondary, req.name_color_tertiary
         )
@@ -2062,6 +2063,7 @@ async def api_admin_create_custom_title(request: Request, req: CustomTitleCreate
         name_color_primary=c1,
         name_color_secondary=c2,
         name_color_tertiary=c3,
+        badge_custom_color=b_custom,
     )
     clear_share_card_cache()
     await client.cache_db.append_admin_audit_log(
@@ -2085,8 +2087,8 @@ async def api_admin_update_custom_title(request: Request, title_id: int, req: Cu
         ct = req.title_text.strip()
         if not ct or len(ct) > 48:
             raise HTTPException(status_code=400, detail="稱號文字長度須為 1–48 字元。")
-    if req.badge_style is not None and req.badge_style.strip().lower() not in ("gold", "cyan", "purple", "crimson"):
-        raise HTTPException(status_code=400, detail="無效的稱號配色，僅支援 gold / cyan / purple / crimson。")
+    if req.badge_style is not None and req.badge_style.strip().lower() not in ("gold", "cyan", "purple", "crimson", "custom"):
+        raise HTTPException(status_code=400, detail="無效的稱號配色，僅支援 gold / cyan / purple / crimson / custom。")
 
     client = get_ubi_client()
     try:
@@ -2099,6 +2101,7 @@ async def api_admin_update_custom_title(request: Request, title_id: int, req: Cu
             name_color_primary=req.name_color_primary,
             name_color_secondary=req.name_color_secondary,
             name_color_tertiary=req.name_color_tertiary,
+            badge_custom_color=req.badge_custom_color,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

@@ -257,3 +257,36 @@ async def test_custom_title_name_effects_migration_validation_edit_and_card(monk
         card_resp = tc.get("/api/card/uplay/HoloAgent.png")
         assert card_resp.status_code == 200
         assert Image.open(BytesIO(card_resp.content)).size == (1200, 630)
+
+        # 2h. 自訂 RGB 徽章配色 (badge_style="custom") 驗證、編輯與 Bot 相容性
+        bad_badge = tc.post(
+            "/api/admin/custom-titles",
+            headers=owner_hdr,
+            json={
+                "target": "HoloAgent",
+                "title_text": "測試徽章",
+                "badge_style": "custom",
+                "badge_custom_color": "not-a-hex",
+            },
+        )
+        assert bad_badge.status_code == 400
+
+        r_custom_badge = tc.patch(
+            f"/api/admin/custom-titles/{t1['id']}",
+            headers=owner_hdr,
+            json={
+                "badge_style": "custom",
+                "badge_custom_color": "#22d3ee",
+            },
+        )
+        assert r_custom_badge.status_code == 200
+        assert r_custom_badge.json()["title"]["badge_style"] == "custom"
+        assert r_custom_badge.json()["title"]["badge_custom_color"] == "#22D3EE"
+
+        audit_res2 = tc.post("/api/audit", json={"username": "HoloAgent", "platform": "uplay"}).json()
+        assert audit_res2["playstyle_tags"][0]["color"] == "custom"
+        assert audit_res2["playstyle_tags"][0]["badge_custom_color"] == "#22D3EE"
+
+        bot_res2 = tc.get("/api/bot/player/HoloAgent", headers={"X-Bot-Api-Key": "bot-effect-key"}).json()
+        assert bot_res2["playstyle_tags"][0]["color"] == "custom"
+        assert bot_res2["playstyle_tags"][0]["badge_custom_color"] == "#22D3EE"
