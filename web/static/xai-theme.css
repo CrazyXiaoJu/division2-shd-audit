@@ -1,18 +1,20 @@
 /* ==========================================================================
    SHD-Audit — xAI Tactical Minimalist Theme (Beta) + SHD Orange (#FF6B00)
+   Starship Terminal Layout: #0a0a0a canvas, hairline bands, 4-col metric strip,
+   large light-weight display numbers, mono eyebrows, high-contrast pills.
    Activated via html[data-ui-theme="xai"]
    ========================================================================== */
 
 html[data-ui-theme="xai"] {
     --shd-bg: #0a0a0a;
-    --shd-panel: #141518;
-    --shd-inset: #1a1c20;
+    --shd-panel: #111215;
+    --shd-inset: #16181d;
     --shd-border: #212327;
     --shd-input-border: rgba(255, 255, 255, 0.2);
     --shd-orange: #FF6B00;
     --shd-text-strong: #ffffff;
     --shd-text-body: #dadbdf;
-    --shd-text-muted: #8b9098;
+    --shd-text-muted: #7d8187;
     --shd-grid: transparent;
 }
 
@@ -26,12 +28,13 @@ html[data-ui-theme="xai"] body {
 /* Navbar, Footer & Mobile Drawer */
 html[data-ui-theme="xai"] nav {
     background-color: rgba(10, 10, 10, 0.94) !important;
-    border-bottom-color: #212327 !important;
+    border-bottom: 1px solid #212327 !important;
+    backdrop-filter: blur(12px);
 }
 
 html[data-ui-theme="xai"] footer {
-    background-color: #080808 !important;
-    border-top-color: #212327 !important;
+    background-color: #0a0a0a !important;
+    border-top: 1px solid #212327 !important;
 }
 
 html[data-ui-theme="xai"] #mobile-nav-menu,
@@ -53,28 +56,147 @@ html[data-ui-theme="xai"] .changelog-tab:hover {
     color: #FFFFFF !important;
 }
 
-/* Minimalist Hairline Cards (remove HUD corner ticks) */
-html[data-ui-theme="xai"] .hud-panel {
-    background-color: #141518 !important;
-    border: 1px solid #212327 !important;
-    border-radius: 8px !important;
-    box-shadow: none !important;
-}
+/* ==========================================================================
+   xAI Starship Terminal Layout Refactor (Hairline Bands & Display Typography)
+   ========================================================================== */
 
+/* Remove all HUD corner ticks */
 html[data-ui-theme="xai"] .hud-panel::before,
 html[data-ui-theme="xai"] .hud-panel::after {
     display: none !important;
 }
 
+/* Base .hud-panel becomes flat hairline surface */
+html[data-ui-theme="xai"] .hud-panel {
+    background-color: #111215 !important;
+    border: 1px solid #212327 !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+}
+
+/* Main Hero Search Panel -> Open Hairline Band with Mono Eyebrow + Big Display H1 */
+html[data-ui-theme="xai"] #main-audit-column > .hud-panel:first-child {
+    background-color: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid #212327 !important;
+    border-radius: 0 !important;
+    padding: 12px 0 32px 0 !important;
+}
+
+html[data-ui-theme="xai"] #main-audit-column > .hud-panel:first-child h1 {
+    position: relative;
+    display: block !important;
+    font-size: clamp(30px, 4.2vw, 48px) !important;
+    font-weight: 400 !important;
+    line-height: 1.08 !important;
+    letter-spacing: -1.4px !important;
+    color: #ffffff !important;
+    padding-top: 22px;
+}
+
+html[data-ui-theme="xai"] #main-audit-column > .hud-panel:first-child h1::before {
+    content: "// DIVISION 2 TELEMETRY AUDIT";
+    position: absolute;
+    top: 0;
+    left: 0;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: #FF6B00;
+}
+
+html[data-ui-theme="xai"] #main-audit-column > .hud-panel:first-child h1 > i {
+    display: none !important;
+}
+
+/* Result Identity + Score Band -> Open Hairline Band */
+html[data-ui-theme="xai"] #result-area > .hud-panel:first-child,
+html[data-ui-theme="xai"] #result-area > div > .hud-panel:first-child {
+    background-color: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid #212327 !important;
+    border-radius: 0 !important;
+    padding: 16px 0 30px 0 !important;
+}
+
+html[data-ui-theme="xai"] #risk-score-value {
+    font-size: clamp(44px, 5.2vw, 66px) !important;
+    font-weight: 400 !important;
+    letter-spacing: -2px !important;
+    line-height: 1 !important;
+    color: #ffffff !important;
+}
+
+/* 4-Track Audit Breakdown -> xAI 4-Column Hairline Strip with Mono Numbering */
+html[data-ui-theme="xai"] #tracks-cards {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    border-top: 1px solid #212327;
+    border-bottom: 1px solid #212327;
+    counter-reset: xai-track;
+}
+
+html[data-ui-theme="xai"] #tracks-cards > * {
+    counter-increment: xai-track;
+    background-color: transparent !important;
+    border: none !important;
+    border-right: 1px solid #212327 !important;
+    border-radius: 0 !important;
+    padding: 22px 20px !important;
+    position: relative;
+}
+
+html[data-ui-theme="xai"] #tracks-cards > *:last-child {
+    border-right: none !important;
+}
+
+html[data-ui-theme="xai"] #tracks-cards > *::before {
+    content: "0" counter(xai-track) " // TELEMETRY TRACK";
+    display: block;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: #7d8187;
+    margin-bottom: 10px;
+}
+
+@media (max-width: 1024px) {
+    html[data-ui-theme="xai"] #tracks-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    html[data-ui-theme="xai"] #tracks-cards > * {
+        border-bottom: 1px solid #212327 !important;
+    }
+    html[data-ui-theme="xai"] #tracks-cards > *:nth-child(2n) {
+        border-right: none !important;
+    }
+}
+
+@media (max-width: 600px) {
+    html[data-ui-theme="xai"] #tracks-cards {
+        grid-template-columns: 1fr !important;
+    }
+    html[data-ui-theme="xai"] #tracks-cards > * {
+        border-right: none !important;
+        padding: 18px 4px !important;
+    }
+}
+
+/* Insets & Inputs */
 html[data-ui-theme="xai"] .hud-inset {
-    background-color: #191b1f !important;
-    border: 1px solid #262930 !important;
+    background-color: #14161a !important;
+    border: 1px solid #24272d !important;
     border-radius: 8px !important;
 }
 
 html[data-ui-theme="xai"] .hud-input {
     background-color: #1a1c20 !important;
-    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    border: 1px solid #2a2d34 !important;
     border-radius: 8px !important;
     color: #ffffff !important;
 }
@@ -89,7 +211,7 @@ html[data-ui-theme="xai"] .bg-\[\#11161D\],
 html[data-ui-theme="xai"] .bg-\[\#0d1322\],
 html[data-ui-theme="xai"] .bg-gray-900,
 html[data-ui-theme="xai"] .bg-gray-900\/80 {
-    background-color: #141518 !important;
+    background-color: #111215 !important;
 }
 
 html[data-ui-theme="xai"] .bg-\[\#0C1016\],
@@ -97,7 +219,7 @@ html[data-ui-theme="xai"] .bg-\[\#0C1016\]\/60,
 html[data-ui-theme="xai"] .bg-\[\#090C10\],
 html[data-ui-theme="xai"] .bg-\[\#0a0f1c\],
 html[data-ui-theme="xai"] .bg-gray-950 {
-    background-color: #181a1f !important;
+    background-color: #16181d !important;
 }
 
 html[data-ui-theme="xai"] .border-white\/10,
@@ -105,7 +227,7 @@ html[data-ui-theme="xai"] .border-white\/15,
 html[data-ui-theme="xai"] .border-white\/5,
 html[data-ui-theme="xai"] .border-gray-800,
 html[data-ui-theme="xai"] .border-gray-700 {
-    border-color: #24272d !important;
+    border-color: #212327 !important;
 }
 
 html[data-ui-theme="xai"] .divide-white\/5 > :not([hidden]) ~ :not([hidden]) {
@@ -130,18 +252,18 @@ html[data-ui-theme="xai"] .text-slate-400,
 html[data-ui-theme="xai"] .text-slate-500,
 html[data-ui-theme="xai"] .text-gray-400,
 html[data-ui-theme="xai"] .text-gray-500 {
-    color: #8b9098 !important;
+    color: #7d8187 !important;
 }
 
 /* ==========================================================================
-   High-Contrast Button Hierarchy (xAI Tactical Minimalist)
-   1. Primary CTA (RUN AUDIT / Submit): Solid SHD Orange (#FF6B00)
-   2. Secondary Buttons: #15171C dark gray + bright border + clear hover
+   High-Contrast Pill Button Hierarchy (xAI Tactical Minimalist)
+   1. Primary CTA (RUN AUDIT / Submit): Solid SHD Orange (#FF6B00) Pill
+   2. Secondary Buttons: #15171C dark gray + bright border + clear hover Pill
    3. Selected / Active Platform & Force Refresh: High-contrast orange accent
-   4. Report / Danger Buttons: Dark red alert style
+   4. Report / Danger Buttons: Dark red alert Pill
    ========================================================================== */
 
-/* 1. Primary CTA (Solid SHD Orange) */
+/* 1. Primary CTA (Solid SHD Orange Pill) */
 html[data-ui-theme="xai"]:not([data-network="anna"]) #btn-submit,
 html[data-ui-theme="xai"]:not([data-network="anna"]) #btn-start-batch,
 html[data-ui-theme="xai"]:not([data-network="anna"]) #btn-submit-report,
@@ -175,13 +297,12 @@ html[data-ui-theme="xai"]:not([data-network="anna"]) #btn-grant-title * {
     color: #0A0A0A !important;
 }
 
-/* 2. Secondary Buttons (#15171C + clear bright border + hover feedback) */
+/* 2. Secondary Pill Buttons (#15171C + clear bright border + hover feedback) */
 html[data-ui-theme="xai"] #nav-auth-pill,
 html[data-ui-theme="xai"] #theme-toggle-btn,
 html[data-ui-theme="xai"] #btn-mobile-menu,
 html[data-ui-theme="xai"] #btn-export-png,
 html[data-ui-theme="xai"] #btn-copy-link,
-html[data-ui-theme="xai"] #btn-toggle-details,
 html[data-ui-theme="xai"] #btn-add-slot,
 html[data-ui-theme="xai"] #btn-compare-1v1,
 html[data-ui-theme="xai"] #btn-retry-failed,
@@ -195,6 +316,7 @@ html[data-ui-theme="xai"] button[onclick="addEvidenceRow()"] {
     background-color: #15171C !important;
     color: #E5E7EB !important;
     border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    border-radius: 9999px !important;
     transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
@@ -203,7 +325,6 @@ html[data-ui-theme="xai"] #theme-toggle-btn:hover,
 html[data-ui-theme="xai"] #btn-mobile-menu:hover,
 html[data-ui-theme="xai"] #btn-export-png:hover,
 html[data-ui-theme="xai"] #btn-copy-link:hover,
-html[data-ui-theme="xai"] #btn-toggle-details:hover,
 html[data-ui-theme="xai"] #btn-add-slot:hover,
 html[data-ui-theme="xai"] #btn-compare-1v1:hover,
 html[data-ui-theme="xai"] #btn-retry-failed:hover,
@@ -223,17 +344,27 @@ html[data-ui-theme="xai"] button[onclick="addEvidenceRow()"]:hover {
 html[data-ui-theme="xai"] #lang-segmented {
     background-color: #15171C !important;
     border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    border-radius: 9999px !important;
+}
+
+html[data-ui-theme="xai"] #lang-segmented button {
+    border-radius: 9999px !important;
 }
 
 html[data-ui-theme="xai"] #ui-theme-toggle-btn {
-    background-color: rgba(255, 107, 0, 0.16) !important;
+    background-color: rgba(255, 107, 0, 0.18) !important;
     border: 1.5px solid #FF6B00 !important;
+    border-radius: 9999px !important;
     color: #FF8A33 !important;
 }
 
 html[data-ui-theme="xai"] #ui-theme-toggle-btn:hover {
-    background-color: rgba(255, 107, 0, 0.26) !important;
+    background-color: rgba(255, 107, 0, 0.3) !important;
     color: #FFFFFF !important;
+}
+
+html[data-ui-theme="xai"] nav a[href="/admin/reports"] {
+    border-radius: 9999px !important;
 }
 
 /* Recent search pills */
@@ -246,15 +377,16 @@ html[data-ui-theme="xai"] #recent-searches-list button {
 
 html[data-ui-theme="xai"] #recent-searches-list button:hover {
     background-color: #1F232B !important;
-    border-color: rgba(255, 255, 255, 0.6) !important;
+    border-color: rgba(255, 255, 255, 0.65) !important;
     color: #FFFFFF !important;
 }
 
-/* 3. Force Refresh & Active Accent Buttons */
+/* 3. Force Refresh & Active Accent Pill Buttons */
 html[data-ui-theme="xai"]:not([data-network="anna"]) #btn-force-refresh {
     background-color: rgba(255, 107, 0, 0.2) !important;
     color: #FF8A33 !important;
     border: 1.5px solid #FF6B00 !important;
+    border-radius: 9999px !important;
     font-weight: 700 !important;
 }
 
@@ -267,12 +399,13 @@ html[data-ui-theme="xai"]:not([data-network="anna"]) #btn-force-refresh:hover * 
     color: #0A0A0A !important;
 }
 
-/* 4. Report / Danger Buttons (Dark Red Alert Style) */
+/* 4. Report / Danger Pill Buttons (Dark Red Alert Style) */
 html[data-ui-theme="xai"] #btn-report-agent,
 html[data-ui-theme="xai"] .bg-red-950\/60 {
     background-color: rgba(153, 27, 27, 0.48) !important;
     color: #FFFFFF !important;
     border: 1px solid rgba(239, 68, 68, 0.65) !important;
+    border-radius: 9999px !important;
     font-weight: 600 !important;
 }
 
