@@ -573,6 +573,29 @@
             border-color: rgba(234, 88, 12, 0.85);
             color: #EA580C;
         }
+
+        /* 雙層背景漸層／全息流光徽章（padding-box 內底 + border-box 漸層邊框） */
+        @keyframes shd-badge-holo-border {
+            0%   { background-position: 0% 0%, 0% 50%; }
+            50%  { background-position: 0% 0%, 100% 50%; }
+            100% { background-position: 0% 0%, 0% 50%; }
+        }
+        .shd-badge-gradient-box {
+            border: 1.5px solid transparent !important;
+            background-origin: padding-box, border-box !important;
+            background-clip: padding-box, border-box !important;
+        }
+        .shd-badge-holo-box {
+            border: 1.5px solid transparent !important;
+            background-origin: padding-box, border-box !important;
+            background-clip: padding-box, border-box !important;
+            background-size: 100% 100%, 200% 200% !important;
+            animation: shd-badge-holo-border 5.5s ease-in-out infinite;
+        }
+        html.light .shd-badge-text-effect,
+        .shd-preview-light .shd-badge-text-effect {
+            filter: brightness(0.76) saturate(1.15);
+        }
     </style>
     <script>
         window.SHD_BADGE_UTIL = {
@@ -580,6 +603,78 @@
                 const m = /^#([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})$/.exec(String(hex || '').trim());
                 if (!m) return { r: 255, g: 107, b: 0 };
                 return { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
+            },
+            splitLeadingEmoji(text) {
+                const str = String(text || '');
+                const m = /^((?:[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B00}-\u{2BFF}][\u{FE00}-\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]*)+)\s*(.*)$/u.exec(str);
+                if (m && m[1] && m[2]) {
+                    return { emoji: m[1], rest: m[2] };
+                }
+                return { emoji: '', rest: str };
+            },
+            setBadgeTextWithEffect(el, text, effectMode, c1, c2, c3) {
+                if (!el) return;
+                el.textContent = '';
+                const { emoji, rest } = this.splitLeadingEmoji(text);
+                if (emoji) {
+                    const emSpan = document.createElement('span');
+                    emSpan.className = 'mr-1 relative z-[1]';
+                    emSpan.textContent = emoji;
+                    el.appendChild(emSpan);
+                }
+                const txtSpan = document.createElement('span');
+                txtSpan.className = 'relative z-[1]';
+                if (effectMode === 'gradient') {
+                    txtSpan.className += ' shd-badge-text-effect shd-name-gradient';
+                    txtSpan.style.setProperty('--shd-c1', c1);
+                    txtSpan.style.setProperty('--shd-c2', c2);
+                } else if (effectMode === 'holographic') {
+                    txtSpan.className += ' shd-badge-text-effect shd-name-holographic';
+                    txtSpan.style.setProperty('--shd-c1', c1);
+                    txtSpan.style.setProperty('--shd-c2', c2);
+                    txtSpan.style.setProperty('--shd-c3', c3);
+                }
+                txtSpan.textContent = rest;
+                el.appendChild(txtSpan);
+            },
+            applyBadgeEffect(el, titleText, style, c1, c2, c3, isLight) {
+                if (!el) return;
+                this.clearCustomBadgeStyle(el);
+                el.classList.remove('shd-badge-gradient-box', 'shd-badge-holo-box');
+                const isHex = (v) => /^#[0-9A-Fa-f]{6}$/.test(String(v || '').trim());
+                const st = String(style || 'gold').toLowerCase();
+                if ((st === 'custom' || st === 'solid') && isHex(c1)) {
+                    this.applyCustomBadgeStyle(el, c1, isLight);
+                    this.setBadgeTextWithEffect(el, titleText, 'none');
+                    return true;
+                }
+                if (st === 'gradient' && isHex(c1) && isHex(c2)) {
+                    const { r, g, b } = this.hexToRgb(c1);
+                    const innerBg = isLight ? 'rgba(248,250,252,0.92)' : 'rgba(13,17,23,0.90)';
+                    el.classList.add('shd-badge-gradient-box');
+                    el.style.backgroundImage = `linear-gradient(${innerBg}, ${innerBg}), linear-gradient(90deg, ${c1}, ${c2})`;
+                    el.style.boxShadow = isLight
+                        ? `0 0 8px rgba(${r},${g},${b},0.22)`
+                        : `0 0 12px rgba(${r},${g},${b},0.32)`;
+                    this.setBadgeTextWithEffect(el, titleText, 'gradient', c1, c2);
+                    return true;
+                }
+                if (st === 'holographic') {
+                    const hc1 = isHex(c1) ? c1 : '#7DD3FC';
+                    const hc2 = isHex(c2) ? c2 : '#C084FC';
+                    const hc3 = isHex(c3) ? c3 : '#F472B6';
+                    const { r, g, b } = this.hexToRgb(hc2);
+                    const innerBg = isLight ? 'rgba(248,250,252,0.92)' : 'rgba(13,17,23,0.90)';
+                    el.classList.add('shd-badge-holo-box');
+                    el.style.backgroundImage = `linear-gradient(${innerBg}, ${innerBg}), linear-gradient(90deg, ${hc1}, ${hc2}, ${hc3}, ${hc1})`;
+                    el.style.boxShadow = isLight
+                        ? `0 0 8px rgba(${r},${g},${b},0.24)`
+                        : `0 0 14px rgba(${r},${g},${b},0.34)`;
+                    this.setBadgeTextWithEffect(el, titleText, 'holographic', hc1, hc2, hc3);
+                    return true;
+                }
+                this.setBadgeTextWithEffect(el, titleText, 'none');
+                return false;
             },
             applyCustomBadgeStyle(el, hex, isLight) {
                 if (!el) return;
@@ -605,6 +700,7 @@
             clearCustomBadgeStyle(el) {
                 if (!el) return;
                 el.style.background = '';
+                el.style.backgroundImage = '';
                 el.style.borderColor = '';
                 el.style.color = '';
                 el.style.boxShadow = '';
@@ -622,7 +718,7 @@
             },
         };
     </script>
-    <script src="/static/i18n.js?v=20261207-2"></script>
+    <script src="/static/i18n.js?v=20261207-3"></script>
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased overflow-x-hidden">

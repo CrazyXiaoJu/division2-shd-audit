@@ -14,7 +14,7 @@ from src.config import CACHE_DB_PATH, get_cache_ttl_minutes
 
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 VALID_NAME_STYLES = ("none", "solid", "gradient", "holographic")
-VALID_BADGE_STYLES = ("gold", "cyan", "purple", "crimson", "custom")
+VALID_BADGE_STYLES = ("gold", "cyan", "purple", "crimson", "custom", "preset", "solid", "gradient", "holographic")
 DEFAULT_HOLO_COLORS = ("#7DD3FC", "#C084FC", "#F472B6")
 
 
@@ -66,17 +66,37 @@ def normalize_custom_name_style(
 def normalize_custom_badge_style(
     badge_style: Optional[str] = "gold",
     badge_custom_color: Optional[str] = "",
-) -> Tuple[str, str]:
-    """標準化與驗證專屬稱號徽章配色（支援四色預設與 custom HEX）"""
+    badge_color_primary: Optional[str] = "",
+    badge_color_secondary: Optional[str] = "",
+    badge_color_tertiary: Optional[str] = "",
+) -> Tuple[str, str, str, str, str]:
+    """標準化與驗證專屬稱號徽章配色（支援四色預設、preset、solid/custom、gradient、holographic）"""
     style = (badge_style or "gold").strip().lower()
     if style not in VALID_BADGE_STYLES:
-        raise ValueError("無效的稱號配色，僅支援 gold / cyan / purple / crimson / custom")
-    custom_hex = _validate_hex_color(badge_custom_color, "徽章自訂色 (badge_custom_color)")
-    if style == "custom":
-        if not custom_hex:
-            raise ValueError("選擇自訂 RGB 徽章配色時須提供合法 HEX 色碼")
-        return ("custom", custom_hex)
-    return (style, "")
+        raise ValueError("無效的稱號配色，僅支援 gold / cyan / purple / crimson / preset / solid / gradient / holographic")
+
+    raw_c1 = badge_color_primary or badge_custom_color
+    c1 = _validate_hex_color(raw_c1, "徽章主色 (badge_color_primary)")
+    c2 = _validate_hex_color(badge_color_secondary, "徽章第二色 (badge_color_secondary)")
+    c3 = _validate_hex_color(badge_color_tertiary, "徽章第三色 (badge_color_tertiary)")
+
+    if style == "preset":
+        return ("gold", "", "", "", "")
+    if style in ("gold", "cyan", "purple", "crimson"):
+        return (style, "", "", "", "")
+    if style in ("custom", "solid"):
+        if not c1:
+            raise ValueError("選擇純色徽章配色時須提供合法 HEX 色碼")
+        return (style, c1, c1, "", "")
+    if style == "gradient":
+        if not c1 or not c2:
+            raise ValueError("選擇雙色漸層徽章配色時須提供起點色與終點色 HEX 色碼")
+        return ("gradient", c1, c1, c2, "")
+    # holographic
+    c1 = c1 or DEFAULT_HOLO_COLORS[0]
+    c2 = c2 or DEFAULT_HOLO_COLORS[1]
+    c3 = c3 or DEFAULT_HOLO_COLORS[2]
+    return ("holographic", c1, c1, c2, c3)
 
 
 class CacheDB:
@@ -316,7 +336,10 @@ class CacheDB:
                     name_color_primary TEXT DEFAULT '',
                     name_color_secondary TEXT DEFAULT '',
                     name_color_tertiary TEXT DEFAULT '',
-                    badge_custom_color TEXT DEFAULT ''
+                    badge_custom_color TEXT DEFAULT '',
+                    badge_color_primary TEXT DEFAULT '',
+                    badge_color_secondary TEXT DEFAULT '',
+                    badge_color_tertiary TEXT DEFAULT ''
                 )
             """)
             async with db.execute("PRAGMA table_info(custom_titles)") as cur:
@@ -331,6 +354,12 @@ class CacheDB:
                 await db.execute("ALTER TABLE custom_titles ADD COLUMN name_color_tertiary TEXT DEFAULT ''")
             if "badge_custom_color" not in ct_cols:
                 await db.execute("ALTER TABLE custom_titles ADD COLUMN badge_custom_color TEXT DEFAULT ''")
+            if "badge_color_primary" not in ct_cols:
+                await db.execute("ALTER TABLE custom_titles ADD COLUMN badge_color_primary TEXT DEFAULT ''")
+            if "badge_color_secondary" not in ct_cols:
+                await db.execute("ALTER TABLE custom_titles ADD COLUMN badge_color_secondary TEXT DEFAULT ''")
+            if "badge_color_tertiary" not in ct_cols:
+                await db.execute("ALTER TABLE custom_titles ADD COLUMN badge_color_tertiary TEXT DEFAULT ''")
             await db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_custom_titles_profile
                 ON custom_titles(profile_id)
@@ -1586,6 +1615,8 @@ class CacheDB:
     # ==========================================
     @staticmethod
     def _row_to_custom_title(row) -> dict:
+        b_custom = (row[13] or "") if len(row) > 13 else ""
+        b_c1 = (row[14] or b_custom) if len(row) > 14 else b_custom
         return {
             "id": row[0],
             "profile_id": row[1],
@@ -1600,7 +1631,10 @@ class CacheDB:
             "name_color_primary": (row[10] or "") if len(row) > 10 else "",
             "name_color_secondary": (row[11] or "") if len(row) > 11 else "",
             "name_color_tertiary": (row[12] or "") if len(row) > 12 else "",
-            "badge_custom_color": (row[13] or "") if len(row) > 13 else "",
+            "badge_custom_color": b_custom,
+            "badge_color_primary": b_c1,
+            "badge_color_secondary": (row[15] or "") if len(row) > 15 else "",
+            "badge_color_tertiary": (row[16] or "") if len(row) > 16 else "",
         }
 
     async def add_custom_title(
@@ -1617,6 +1651,9 @@ class CacheDB:
         name_color_secondary: str = "",
         name_color_tertiary: str = "",
         badge_custom_color: str = "",
+        badge_color_primary: str = "",
+        badge_color_secondary: str = "",
+        badge_color_tertiary: str = "",
     ) -> dict:
         """頒發一筆綁定 Ubisoft profile_id 的永久專屬稱號"""
         await self.init_db()
@@ -1626,7 +1663,9 @@ class CacheDB:
         clean_title = (title_text or "").strip()[:48]
         if not clean_title:
             raise ValueError("稱號文字不可為空")
-        style, b_custom = normalize_custom_badge_style(badge_style, badge_custom_color)
+        style, b_custom, bc1, bc2, bc3 = normalize_custom_badge_style(
+            badge_style, badge_custom_color, badge_color_primary, badge_color_secondary, badge_color_tertiary
+        )
         n_style, c1, c2, c3 = normalize_custom_name_style(
             name_style, name_color_primary, name_color_secondary, name_color_tertiary
         )
@@ -1636,8 +1675,9 @@ class CacheDB:
                 """
                 INSERT INTO custom_titles
                     (profile_id, display_name, platform, title_text, badge_style, description, granted_by, created_at,
-                     name_style, name_color_primary, name_color_secondary, name_color_tertiary, badge_custom_color)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     name_style, name_color_primary, name_color_secondary, name_color_tertiary,
+                     badge_custom_color, badge_color_primary, badge_color_secondary, badge_color_tertiary)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     pid,
@@ -1653,6 +1693,9 @@ class CacheDB:
                     c2,
                     c3,
                     b_custom,
+                    bc1,
+                    bc2,
+                    bc3,
                 ),
             )
             new_id = int(cursor.lastrowid)
@@ -1672,6 +1715,9 @@ class CacheDB:
             "name_color_secondary": c2,
             "name_color_tertiary": c3,
             "badge_custom_color": b_custom,
+            "badge_color_primary": bc1,
+            "badge_color_secondary": bc2,
+            "badge_color_tertiary": bc3,
         }
 
     async def update_custom_title(
@@ -1686,6 +1732,9 @@ class CacheDB:
         name_color_secondary: Optional[str] = None,
         name_color_tertiary: Optional[str] = None,
         badge_custom_color: Optional[str] = None,
+        badge_color_primary: Optional[str] = None,
+        badge_color_secondary: Optional[str] = None,
+        badge_color_tertiary: Optional[str] = None,
     ) -> Optional[dict]:
         """更新既有永久專屬稱號的文字、徽章配色或玩家名稱顏色特效"""
         await self.init_db()
@@ -1695,7 +1744,7 @@ class CacheDB:
                 SELECT id, profile_id, display_name, platform, title_text,
                        badge_style, description, granted_by, created_at,
                        name_style, name_color_primary, name_color_secondary, name_color_tertiary,
-                       badge_custom_color
+                       badge_custom_color, badge_color_primary, badge_color_secondary, badge_color_tertiary
                 FROM custom_titles
                 WHERE id = ?
                 """,
@@ -1711,7 +1760,14 @@ class CacheDB:
                 raise ValueError("稱號文字不可為空")
             eff_badge = badge_style if badge_style is not None else existing["badge_style"]
             eff_b_custom = badge_custom_color if badge_custom_color is not None else existing["badge_custom_color"]
-            new_badge, new_b_custom = normalize_custom_badge_style(eff_badge, eff_b_custom)
+            eff_bc1 = badge_color_primary if badge_color_primary is not None else (
+                badge_custom_color if badge_custom_color is not None else existing["badge_color_primary"]
+            )
+            eff_bc2 = badge_color_secondary if badge_color_secondary is not None else existing["badge_color_secondary"]
+            eff_bc3 = badge_color_tertiary if badge_color_tertiary is not None else existing["badge_color_tertiary"]
+            new_badge, new_b_custom, bc1, bc2, bc3 = normalize_custom_badge_style(
+                eff_badge, eff_b_custom, eff_bc1, eff_bc2, eff_bc3
+            )
             new_desc = (description if description is not None else existing["description"]).strip()[:240]
 
             eff_style = name_style if name_style is not None else existing["name_style"]
@@ -1725,10 +1781,10 @@ class CacheDB:
                 UPDATE custom_titles
                 SET title_text = ?, badge_style = ?, description = ?,
                     name_style = ?, name_color_primary = ?, name_color_secondary = ?, name_color_tertiary = ?,
-                    badge_custom_color = ?
+                    badge_custom_color = ?, badge_color_primary = ?, badge_color_secondary = ?, badge_color_tertiary = ?
                 WHERE id = ?
                 """,
-                (new_title, new_badge, new_desc, n_style, c1, c2, c3, new_b_custom, int(title_id)),
+                (new_title, new_badge, new_desc, n_style, c1, c2, c3, new_b_custom, bc1, bc2, bc3, int(title_id)),
             )
             await db.commit()
 
@@ -1741,6 +1797,9 @@ class CacheDB:
             "name_color_secondary": c2,
             "name_color_tertiary": c3,
             "badge_custom_color": new_b_custom,
+            "badge_color_primary": bc1,
+            "badge_color_secondary": bc2,
+            "badge_color_tertiary": bc3,
         })
         return existing
 
@@ -1756,7 +1815,7 @@ class CacheDB:
                 SELECT id, profile_id, display_name, platform, title_text,
                        badge_style, description, granted_by, created_at,
                        name_style, name_color_primary, name_color_secondary, name_color_tertiary,
-                       badge_custom_color
+                       badge_custom_color, badge_color_primary, badge_color_secondary, badge_color_tertiary
                 FROM custom_titles
                 WHERE profile_id = ?
                 ORDER BY id ASC
@@ -1775,7 +1834,7 @@ class CacheDB:
                 SELECT id, profile_id, display_name, platform, title_text,
                        badge_style, description, granted_by, created_at,
                        name_style, name_color_primary, name_color_secondary, name_color_tertiary,
-                       badge_custom_color
+                       badge_custom_color, badge_color_primary, badge_color_secondary, badge_color_tertiary
                 FROM custom_titles
                 ORDER BY id DESC
                 LIMIT ?
@@ -1794,7 +1853,7 @@ class CacheDB:
                 SELECT id, profile_id, display_name, platform, title_text,
                        badge_style, description, granted_by, created_at,
                        name_style, name_color_primary, name_color_secondary, name_color_tertiary,
-                       badge_custom_color
+                       badge_custom_color, badge_color_primary, badge_color_secondary, badge_color_tertiary
                 FROM custom_titles
                 WHERE id = ?
                 """,

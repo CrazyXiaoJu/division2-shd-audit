@@ -290,3 +290,36 @@ async def test_custom_title_name_effects_migration_validation_edit_and_card(monk
         bot_res2 = tc.get("/api/bot/player/HoloAgent", headers={"X-Bot-Api-Key": "bot-effect-key"}).json()
         assert bot_res2["playstyle_tags"][0]["color"] == "custom"
         assert bot_res2["playstyle_tags"][0]["badge_custom_color"] == "#22D3EE"
+
+        # 2i. 徽章本體支援雙色漸層、三色全息與玩家 ID 不分大小寫反查
+        r_holo_badge = tc.post(
+            "/api/admin/custom-titles",
+            headers=owner_hdr,
+            json={
+                "target": "holoagent",  # 故意全小寫測試不分大小寫
+                "title_text": "✨ 雙色漸層徽章",
+                "badge_style": "gradient",
+                "badge_color_primary": "#38bdf8",
+                "badge_color_secondary": "#c084fc",
+            },
+        )
+        assert r_holo_badge.status_code == 200
+        tb = r_holo_badge.json()["title"]
+        assert tb["profile_id"] == pid
+        assert tb["badge_style"] == "gradient"
+        assert tb["badge_color_primary"] == "#38BDF8"
+        assert tb["badge_color_secondary"] == "#C084FC"
+
+        r_patch_holo = tc.patch(
+            f"/api/admin/custom-titles/{tb['id']}",
+            headers=owner_hdr,
+            json={
+                "badge_style": "holographic",
+                "badge_color_primary": "#7DD3FC",
+                "badge_color_secondary": "#C084FC",
+                "badge_color_tertiary": "",
+            },
+        )
+        assert r_patch_holo.status_code == 200
+        assert r_patch_holo.json()["title"]["badge_style"] == "holographic"
+        assert r_patch_holo.json()["title"]["badge_color_tertiary"] == "#F472B6"

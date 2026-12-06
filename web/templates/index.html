@@ -1565,20 +1565,25 @@
                     const loc = window.SHD_I18N ? window.SHD_I18N.localizePlaystyleTag(tag) : { label: tag.label || '', description: tag.description || '' };
                     const pill = document.createElement('button');
                     pill.type = 'button';
-                    const isCustomHex = Boolean(
-                        tag.is_custom &&
-                        tag.color === 'custom' &&
-                        /^#[0-9A-Fa-f]{6}$/.test(String(tag.badge_custom_color || '').trim())
-                    );
+                    const bStyle = String(tag.color || 'gold').toLowerCase();
+                    const bc1 = tag.badge_color_primary || tag.badge_custom_color || '';
+                    const bc2 = tag.badge_color_secondary || '';
+                    const bc3 = tag.badge_color_tertiary || '';
+                    const isAdvancedBadge = Boolean(tag.is_custom && ['custom', 'solid', 'gradient', 'holographic'].includes(bStyle));
                     const customCls = tag.is_custom ? 'shd-custom-badge ' : '';
-                    const colorCls = isCustomHex ? '' : (tagColorMap[tag.color] || tagColorMap.cyan);
+                    const colorCls = isAdvancedBadge ? '' : (tagColorMap[tag.color] || tagColorMap.cyan);
                     pill.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold border cursor-pointer hover:brightness-110 transition ${customCls}${colorCls}`;
-                    if (isCustomHex && window.SHD_BADGE_UTIL) {
-                        pill.dataset.customBadgeHex = tag.badge_custom_color;
-                        window.SHD_BADGE_UTIL.applyCustomBadgeStyle(pill, tag.badge_custom_color, isLightMode);
+                    if (isAdvancedBadge && window.SHD_BADGE_UTIL) {
+                        pill.dataset.badgeStyle = bStyle;
+                        pill.dataset.badgeC1 = bc1;
+                        pill.dataset.badgeC2 = bc2;
+                        pill.dataset.badgeC3 = bc3;
+                        pill.dataset.badgeLabel = loc.label || '';
+                        window.SHD_BADGE_UTIL.applyBadgeEffect(pill, loc.label || '', bStyle, bc1, bc2, bc3, isLightMode);
+                    } else {
+                        pill.textContent = loc.label || '';
                     }
                     pill.title = loc.description || '';
-                    pill.textContent = loc.label || '';
                     pill.addEventListener('click', () => openTitlesCatalogModal({ label: loc.label, description: loc.description }));
                     styleTagsBox.appendChild(pill);
                     prevWasCustom = Boolean(tag.is_custom);
@@ -1633,8 +1638,16 @@
         if (!window._shdBadgeThemeObserver) {
             window._shdBadgeThemeObserver = new MutationObserver(() => {
                 const isLight = document.documentElement.classList.contains('light');
-                document.querySelectorAll('#agent-playstyle-tags [data-custom-badge-hex]').forEach(el => {
-                    window.SHD_BADGE_UTIL?.applyCustomBadgeStyle(el, el.dataset.customBadgeHex, isLight);
+                document.querySelectorAll('#agent-playstyle-tags [data-badge-style]').forEach(el => {
+                    window.SHD_BADGE_UTIL?.applyBadgeEffect(
+                        el,
+                        el.dataset.badgeLabel || '',
+                        el.dataset.badgeStyle,
+                        el.dataset.badgeC1,
+                        el.dataset.badgeC2,
+                        el.dataset.badgeC3,
+                        isLight
+                    );
                 });
             });
             window._shdBadgeThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
@@ -2396,27 +2409,50 @@
             ctx.font = `700 13px ${SANS}`;
             _locStyleTags.forEach(tag => {
                 const lbl = String(tag.label || '');
-                const isCustomBadge = (
-                    tag.color === 'custom' &&
-                    /^#[0-9A-Fa-f]{6}$/.test(String(tag.badge_custom_color || '').trim()) &&
-                    window.SHD_BADGE_UTIL
-                );
-                const pal = isCustomBadge
-                    ? window.SHD_BADGE_UTIL.buildCanvasPalette(tag.badge_custom_color)
-                    : (pillPalette[tag.color] || pillPalette.cyan);
+                const bStyle = String(tag.color || 'cyan').toLowerCase();
+                const bc1 = String(tag.badge_color_primary || tag.badge_custom_color || '').trim();
+                const bc2 = String(tag.badge_color_secondary || '').trim();
+                const bc3 = String(tag.badge_color_tertiary || '').trim();
+                const _isHex = (v) => /^#[0-9A-Fa-f]{6}$/.test(v);
                 const tw = ctx.measureText(lbl).width + 22;
                 if (pillX > PAD + 26 && pillX + tw > pillMaxX) {
                     pillX = PAD + 26;
                     pillY += 34;
                 }
                 _canvasRoundRect(ctx, pillX, pillY, tw, 28, 14);
-                ctx.fillStyle = pal.bg;
-                ctx.fill();
-                ctx.strokeStyle = pal.border;
-                ctx.lineWidth = 1;
-                ctx.stroke();
-                ctx.fillStyle = pal.fg;
-                ctx.fillText(lbl, pillX + 11, pillY + 19);
+                if (tag.is_custom && (bStyle === 'gradient' || bStyle === 'holographic')) {
+                    const c1 = _isHex(bc1) ? bc1 : '#7DD3FC';
+                    const c2 = _isHex(bc2) ? bc2 : '#C084FC';
+                    const grad = ctx.createLinearGradient(pillX, pillY, pillX + tw, pillY);
+                    if (bStyle === 'gradient') {
+                        grad.addColorStop(0, c1);
+                        grad.addColorStop(1, c2);
+                    } else {
+                        const c3 = _isHex(bc3) ? bc3 : '#F472B6';
+                        grad.addColorStop(0, c1);
+                        grad.addColorStop(0.5, c2);
+                        grad.addColorStop(1, c3);
+                    }
+                    ctx.fillStyle = 'rgba(13,17,23,0.92)';
+                    ctx.fill();
+                    ctx.strokeStyle = grad;
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    ctx.fillStyle = grad;
+                    ctx.fillText(lbl, pillX + 11, pillY + 19);
+                } else {
+                    const isSolidCustom = Boolean(tag.is_custom && (bStyle === 'custom' || bStyle === 'solid') && _isHex(bc1) && window.SHD_BADGE_UTIL);
+                    const pal = isSolidCustom
+                        ? window.SHD_BADGE_UTIL.buildCanvasPalette(bc1)
+                        : (pillPalette[tag.color] || pillPalette.cyan);
+                    ctx.fillStyle = pal.bg;
+                    ctx.fill();
+                    ctx.strokeStyle = pal.border;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                    ctx.fillStyle = pal.fg;
+                    ctx.fillText(lbl, pillX + 11, pillY + 19);
+                }
                 pillX += tw + 8;
             });
 

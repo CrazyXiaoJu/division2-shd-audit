@@ -22,8 +22,8 @@
 ### Single Agent Audit, 4-Track Scoring & Population PR Benchmarks (Dark Mode)
 ![SHD-Audit English UI](docs/screenshots/home-en.png)
 
-### One-Click 2x HD PNG Report Card Export (2560px)
-![English 2x HD PNG Report Card](docs/screenshots/report-card-en.png)
+### One-Click PNG Report Card Export
+![English PNG Report Card](docs/screenshots/report-card-en.png)
 
 ### A.N.N.A. Rogue Terminal Theme & Anonymized Channel Health Popover
 ![A.N.N.A. Rogue Terminal Theme (English)](docs/screenshots/anna-mode-en.png)
@@ -44,7 +44,7 @@
 - **Traditional Chinese Default + Manual English Switch**: Defaults to Traditional Chinese (`zh-TW`) with a segmented language switcher in the navbar and shareable `?lang=en` URLs, covering all 4 public pages, drawers, modals, and Toast notifications.
 - **URL Deep Links & Recent Searches Capsules**: Automatically updates the address bar to `?u=<ID>&p=<platform>` after lookup with a one-click **Copy Link** button; stores up to 8 recent searches in `localStorage` with risk status dots and per-pill removal.
 - **Daily Escalation Targeted Loot Sidebar (`★ META` Highlights)**: Displayed as a sticky right sidebar on wide screens (`>= 1440px`) and a collapsible card on `< 1440px`. Polls and locally caches ProtoTrack.gg data and icons (zero hotlinking), aligns to the daily `16:00 UTC+8` reset countdown & smart refresh window, and highlights curated **★ META** gear/brand sets from `data/meta_loot.json` with role tooltips.
-- **Bilingual 2x HD PNG Report Card Export**: Pure client-side Canvas renders a 2560px 2x HD report card (core stats, 4 scoring tracks, and playstyle titles) matching the active UI language, alongside bilingual Discord Markdown summary copy and dynamic Open Graph social preview cards.
+- **Bilingual PNG Report Card Export**: Pure client-side Canvas renders a high-resolution PNG report card (core stats, 4 scoring tracks, and playstyle titles) matching the active UI language, alongside bilingual Discord Markdown summary copy and dynamic Open Graph social preview cards.
 - **Dual Tactical Loading Animations & 3 Visual Themes**: Dark / Light mode toggle, randomized SHD Ring / ISAC Bar loading animations, **A.N.N.A. Rogue Terminal** theme (charcoal black + tactical crimson, keeping `CLEAN` ratings emerald green to avoid misreading, and supported in PNG exports), plus **Hunter EMP Glitch** feedback on high-risk or confirmed-cheater profiles (strictly exempted for `verified_clean` whitelist entries).
 - **Anonymized Service Channel Indicator**: Shows live channel availability in the navbar; hovering or tapping reveals per-channel health booleans. The public `/health` endpoint exposes only anonymous channel numbers and online status—never IPs, regions, or internal identifiers.
 

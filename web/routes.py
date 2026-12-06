@@ -1859,6 +1859,9 @@ async def _merge_custom_and_playstyle_tags(
                 "name_color_secondary": row.get("name_color_secondary") or "",
                 "name_color_tertiary": row.get("name_color_tertiary") or "",
                 "badge_custom_color": row.get("badge_custom_color") or "",
+                "badge_color_primary": row.get("badge_color_primary") or row.get("badge_custom_color") or "",
+                "badge_color_secondary": row.get("badge_color_secondary") or "",
+                "badge_color_tertiary": row.get("badge_color_tertiary") or "",
             }
         )
     merged.extend(base_tags or [])
@@ -1940,8 +1943,11 @@ class CustomTitleCreateRequest(BaseModel):
     target: str = ""          # 玩家 ID 或直接貼入 Ubisoft profile_id (UUID)
     platform: str = "auto"    # auto / uplay / psn / xbl
     title_text: str           # 例如：🛠️ 先鋒測試員
-    badge_style: str = "gold" # gold / cyan / purple / crimson / custom
-    badge_custom_color: str = "" # 自訂 RGB HEX (#RRGGBB)
+    badge_style: str = "gold" # gold / cyan / purple / crimson / custom / solid / gradient / holographic
+    badge_custom_color: str = "" # 向下相容舊版自訂 RGB HEX (#RRGGBB)
+    badge_color_primary: str = ""
+    badge_color_secondary: str = ""
+    badge_color_tertiary: str = ""
     description: str = ""     # 頒發說明（點擊／懸停氣泡顯示）
     name_style: str = "none"  # none / solid / gradient / holographic
     name_color_primary: str = ""
@@ -1953,6 +1959,9 @@ class CustomTitleUpdateRequest(BaseModel):
     title_text: Optional[str] = None
     badge_style: Optional[str] = None
     badge_custom_color: Optional[str] = None
+    badge_color_primary: Optional[str] = None
+    badge_color_secondary: Optional[str] = None
+    badge_color_tertiary: Optional[str] = None
     description: Optional[str] = None
     name_style: Optional[str] = None
     name_color_primary: Optional[str] = None
@@ -1985,7 +1994,13 @@ async def api_admin_create_custom_title(request: Request, req: CustomTitleCreate
     if not clean_title or len(clean_title) > 48:
         raise HTTPException(status_code=400, detail="稱號文字長度須為 1–48 字元。")
     try:
-        style, b_custom = normalize_custom_badge_style(req.badge_style, req.badge_custom_color)
+        style, b_custom, bc1, bc2, bc3 = normalize_custom_badge_style(
+            req.badge_style,
+            req.badge_custom_color,
+            req.badge_color_primary,
+            req.badge_color_secondary,
+            req.badge_color_tertiary,
+        )
         n_style, c1, c2, c3 = normalize_custom_name_style(
             req.name_style, req.name_color_primary, req.name_color_secondary, req.name_color_tertiary
         )
@@ -2064,6 +2079,9 @@ async def api_admin_create_custom_title(request: Request, req: CustomTitleCreate
         name_color_secondary=c2,
         name_color_tertiary=c3,
         badge_custom_color=b_custom,
+        badge_color_primary=bc1,
+        badge_color_secondary=bc2,
+        badge_color_tertiary=bc3,
     )
     clear_share_card_cache()
     await client.cache_db.append_admin_audit_log(
@@ -2087,8 +2105,10 @@ async def api_admin_update_custom_title(request: Request, title_id: int, req: Cu
         ct = req.title_text.strip()
         if not ct or len(ct) > 48:
             raise HTTPException(status_code=400, detail="稱號文字長度須為 1–48 字元。")
-    if req.badge_style is not None and req.badge_style.strip().lower() not in ("gold", "cyan", "purple", "crimson", "custom"):
-        raise HTTPException(status_code=400, detail="無效的稱號配色，僅支援 gold / cyan / purple / crimson / custom。")
+    if req.badge_style is not None and req.badge_style.strip().lower() not in (
+        "gold", "cyan", "purple", "crimson", "custom", "preset", "solid", "gradient", "holographic"
+    ):
+        raise HTTPException(status_code=400, detail="無效的稱號配色。")
 
     client = get_ubi_client()
     try:
@@ -2102,6 +2122,9 @@ async def api_admin_update_custom_title(request: Request, title_id: int, req: Cu
             name_color_secondary=req.name_color_secondary,
             name_color_tertiary=req.name_color_tertiary,
             badge_custom_color=req.badge_custom_color,
+            badge_color_primary=req.badge_color_primary,
+            badge_color_secondary=req.badge_color_secondary,
+            badge_color_tertiary=req.badge_color_tertiary,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

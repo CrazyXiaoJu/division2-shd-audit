@@ -216,7 +216,7 @@
                         <span data-i18n="admin.ct_title">頒發永久專屬稱號</span>
                     </h2>
                     <p data-i18n="admin.ct_desc" class="text-sm sm:text-base text-slate-400 mt-1">
-                        綁定 Ubisoft 永久 <code class="font-mono text-slate-200">profile_id</code>，獨立於 4 小時快取（即使改名或強制重整皆永久保留），查詢結果與 2x PNG 戰報會自動置頂顯示。
+                        綁定 Ubisoft 永久 <code class="font-mono text-slate-200">profile_id</code>，獨立於 4 小時快取（即使改名或強制重整皆永久保留），查詢結果與 PNG 戰報會自動置頂顯示。
                     </p>
                 </div>
                 <form id="custom-title-form" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 text-base">
@@ -224,6 +224,7 @@
                         <label data-i18n="admin.ct_target" class="block text-sm text-slate-300 font-mono mb-1.5">玩家 ID 或 Ubisoft UUID *</label>
                         <input type="text" id="ct-target" required maxlength="64" placeholder="輸入玩家 ID（或直接貼 UUID）" data-i18n-placeholder="admin.ct_ph_target"
                             class="hud-input w-full h-[46px] px-3.5 text-base font-agent-id">
+                        <div class="text-xs text-slate-400 mt-1">玩家 ID 不分大小寫</div>
                     </div>
                     <div class="md:col-span-2">
                         <label data-i18n="admin.lbl_plat" class="block text-sm text-slate-300 font-mono mb-1.5">平台</label>
@@ -234,30 +235,114 @@
                             <option value="xbl">Xbox (XBL)</option>
                         </select>
                     </div>
-                    <div class="md:col-span-3">
+                    <div class="md:col-span-6">
                         <label data-i18n="admin.ct_text" class="block text-sm text-slate-300 font-mono mb-1.5">稱號文字 *</label>
                         <input type="text" id="ct-title-text" required maxlength="48" placeholder="例：🛠️ 先鋒測試員" data-i18n-placeholder="admin.ct_ph_text"
                             class="hud-input w-full h-[46px] px-3.5 text-base">
                     </div>
-                    <div class="md:col-span-3">
-                        <label data-i18n="admin.ct_style" class="block text-sm text-slate-300 font-mono mb-1.5">徽章配色</label>
-                        <select id="ct-badge-style" class="hud-input w-full h-[46px] px-3 text-base cursor-pointer">
-                            <option value="gold" selected>Gold</option>
-                            <option value="cyan">Cyan</option>
-                            <option value="purple">Purple</option>
-                            <option value="crimson">Crimson</option>
-                            <option value="custom">Custom（自訂 RGB）</option>
-                        </select>
-                    </div>
-                    <div id="ct-badge-custom-row" class="hidden md:col-span-12 flex flex-wrap items-center gap-3 hud-inset px-3.5 py-2.5 border border-white/10">
-                        <span class="text-xs font-mono text-slate-300">徽章本體自訂 RGB：</span>
-                        <input type="color" id="ct-badge-custom-picker" value="#FF6B00" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
-                        <input type="text" id="ct-badge-custom-hex" value="#FF6B00" maxlength="7" placeholder="#FF6B00"
-                            class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
-                        <button type="button" onclick="syncBadgeColorFromName()"
-                            class="px-3 py-1.5 rounded bg-[#0C1016] hover:bg-white/10 text-sky-300 border border-sky-500/40 text-xs font-bold transition cursor-pointer">
-                            <i class="fa-solid fa-eye-dropper mr-1"></i>跟隨玩家名字主色
-                        </button>
+
+                    <!-- 徽章本體風格（預設四色 / 自訂純色 / 雙色漸層 / 三色全息） -->
+                    <div class="md:col-span-12 hud-inset p-4 sm:p-5 space-y-3.5 border border-white/10">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-certificate text-amber-400"></i>
+                                    <span>稱號徽章本體風格</span>
+                                </div>
+                                <div class="text-xs text-slate-400 mt-0.5">支援預設四色、自訂純色、雙色漸層與三色全息流光，或一鍵同步玩家名字風格。</div>
+                            </div>
+                            <button type="button" onclick="syncBadgeFromNameEffect()"
+                                class="px-3 py-1.5 rounded bg-[#0C1016] hover:bg-white/10 text-sky-300 border border-sky-500/40 text-xs font-bold transition cursor-pointer">
+                                <i class="fa-solid fa-link mr-1"></i>同步套用玩家名字風格與配色
+                            </button>
+                        </div>
+
+                        <div id="ct-badge-mode-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <button type="button" data-bmode="preset" onclick="setCtBadgeMode('preset')"
+                                class="ct-bmode-card text-left p-2.5 rounded border transition cursor-pointer">
+                                <div class="text-sm font-bold text-amber-300">預設四色</div>
+                                <div class="text-xs text-slate-400 mt-0.5">金／青／紫／緋紅</div>
+                            </button>
+                            <button type="button" data-bmode="solid" onclick="setCtBadgeMode('solid')"
+                                class="ct-bmode-card text-left p-2.5 rounded border transition cursor-pointer">
+                                <div class="text-sm font-bold text-sky-300">自訂純色</div>
+                                <div class="text-xs text-slate-400 mt-0.5">單一自訂 RGB</div>
+                            </button>
+                            <button type="button" data-bmode="gradient" onclick="setCtBadgeMode('gradient')"
+                                class="ct-bmode-card text-left p-2.5 rounded border transition cursor-pointer">
+                                <div class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent">雙色漸層</div>
+                                <div class="text-xs text-slate-400 mt-0.5">雙色邊框與文字</div>
+                            </button>
+                            <button type="button" data-bmode="holographic" onclick="setCtBadgeMode('holographic')"
+                                class="ct-bmode-card text-left p-2.5 rounded border transition cursor-pointer">
+                                <div class="text-sm font-bold shd-name-holographic" style="--shd-c1:#7DD3FC;--shd-c2:#C084FC;--shd-c3:#F472B6;">三色全息</div>
+                                <div class="text-xs text-slate-400 mt-0.5">三色流光動畫</div>
+                            </button>
+                        </div>
+
+                        <!-- 預設四色選擇 -->
+                        <div id="ct-bpanel-preset" class="pt-1">
+                            <select id="ct-badge-style" class="hud-input w-full sm:w-64 h-[42px] px-3 text-sm cursor-pointer">
+                                <option value="gold" selected>Gold（榮耀金）</option>
+                                <option value="cyan">Cyan（戰術青）</option>
+                                <option value="purple">Purple（神秘紫）</option>
+                                <option value="crimson">Crimson（緋紅）</option>
+                            </select>
+                        </div>
+
+                        <!-- 徽章純色 -->
+                        <div id="ct-bpanel-solid" class="hidden flex flex-wrap items-center gap-3 pt-1">
+                            <label class="text-xs font-mono text-slate-300">主色</label>
+                            <input type="color" id="ct-badge-solid-picker" value="#FF6B00" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
+                            <input type="text" id="ct-badge-solid-hex" value="#FF6B00" maxlength="7" placeholder="#FF6B00"
+                                class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
+                            <div class="flex flex-wrap items-center gap-1.5" id="ct-badge-solid-swatches"></div>
+                        </div>
+
+                        <!-- 徽章雙色漸層 -->
+                        <div id="ct-bpanel-gradient" class="hidden space-y-2.5 pt-1">
+                            <div class="flex flex-wrap items-center gap-4">
+                                <div class="flex items-center gap-2">
+                                    <label class="text-xs font-mono text-slate-300">起點色</label>
+                                    <input type="color" id="ct-badge-grad-c1-picker" value="#38BDF8" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
+                                    <input type="text" id="ct-badge-grad-c1-hex" value="#38BDF8" maxlength="7" class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <label class="text-xs font-mono text-slate-300">終點色</label>
+                                    <input type="color" id="ct-badge-grad-c2-picker" value="#C084FC" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
+                                    <input type="text" id="ct-badge-grad-c2-hex" value="#C084FC" maxlength="7" class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-mono text-slate-400">精選漸層：</span>
+                                <div class="flex flex-wrap gap-1.5" id="ct-badge-grad-presets"></div>
+                            </div>
+                        </div>
+
+                        <!-- 徽章三色全息 -->
+                        <div id="ct-bpanel-holographic" class="hidden space-y-2.5 pt-1">
+                            <div class="flex flex-wrap items-center gap-4">
+                                <div class="flex items-center gap-2">
+                                    <label class="text-xs font-mono text-slate-300">第 1 色</label>
+                                    <input type="color" id="ct-badge-holo-c1-picker" value="#7DD3FC" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
+                                    <input type="text" id="ct-badge-holo-c1-hex" value="#7DD3FC" maxlength="7" class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <label class="text-xs font-mono text-slate-300">第 2 色</label>
+                                    <input type="color" id="ct-badge-holo-c2-picker" value="#C084FC" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
+                                    <input type="text" id="ct-badge-holo-c2-hex" value="#C084FC" maxlength="7" class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <label class="text-xs font-mono text-slate-300">第 3 色</label>
+                                    <input type="color" id="ct-badge-holo-c3-picker" value="#F472B6" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
+                                    <input type="text" id="ct-badge-holo-c3-hex" value="#F472B6" maxlength="7" class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-mono text-slate-400">精選全息：</span>
+                                <div class="flex flex-wrap gap-1.5" id="ct-badge-holo-presets"></div>
+                            </div>
+                        </div>
                     </div>
                     <div class="md:col-span-12">
                         <label data-i18n="admin.ct_note" class="block text-sm text-slate-300 font-mono mb-1.5">頒發說明（點擊／懸停稱號氣泡顯示）</label>
@@ -585,7 +670,7 @@
         { name: '日落晚霞', c1: '#FB7185', c2: '#FBBF24' },
     ];
     const CT_HOLO_PRESETS = [
-        { name: 'Discord 經典全息', c1: '#7DD3FC', c2: '#C084FC', c3: '#F472B6' },
+        { name: '經典全息', c1: '#7DD3FC', c2: '#C084FC', c3: '#F472B6' },
         { name: 'SHD 熔岩流光', c1: '#FF6B00', c2: '#FBBF24', c3: '#EF4444' },
         { name: '極光青綠', c1: '#34D399', c2: '#38BDF8', c3: '#818CF8' },
         { name: '賽博紫金', c1: '#A855F7', c2: '#EC4899', c3: '#FACC15' },
@@ -593,6 +678,7 @@
     ];
 
     let ctCurrentNameStyle = 'none';
+    let ctCurrentBadgeMode = 'preset';
     let ctEditingTitleId = null;
     let ctCachedTitles = [];
 
@@ -647,6 +733,62 @@
             if (el) el.classList.toggle('hidden', ctCurrentNameStyle !== p);
         });
         updateCtLivePreview();
+    }
+
+    function setCtBadgeMode(mode) {
+        ctCurrentBadgeMode = ['preset', 'solid', 'gradient', 'holographic'].includes(mode) ? mode : 'preset';
+        document.querySelectorAll('#ct-badge-mode-cards .ct-bmode-card').forEach(btn => {
+            const active = btn.dataset.bmode === ctCurrentBadgeMode;
+            btn.className = `ct-bmode-card text-left p-2.5 rounded border transition cursor-pointer ${
+                active
+                    ? 'bg-[#FF6B00]/15 border-[#FF6B00] ring-1 ring-[#FF6B00]/60'
+                    : 'bg-[#0C1016] border-white/10 hover:border-white/30'
+            }`;
+        });
+        ['preset', 'solid', 'gradient', 'holographic'].forEach(p => {
+            const el = document.getElementById(`ct-bpanel-${p}`);
+            if (el) el.classList.toggle('hidden', ctCurrentBadgeMode !== p);
+        });
+        updateCtLivePreview();
+    }
+
+    function _getCtBadgePayload() {
+        if (ctCurrentBadgeMode === 'solid') {
+            const c1 = _normHex(document.getElementById('ct-badge-solid-hex')?.value, '#FF6B00');
+            return { badge_style: 'solid', badge_custom_color: c1, badge_color_primary: c1, badge_color_secondary: '', badge_color_tertiary: '' };
+        }
+        if (ctCurrentBadgeMode === 'gradient') {
+            const c1 = _normHex(document.getElementById('ct-badge-grad-c1-hex')?.value, '#38BDF8');
+            const c2 = _normHex(document.getElementById('ct-badge-grad-c2-hex')?.value, '#C084FC');
+            return { badge_style: 'gradient', badge_custom_color: c1, badge_color_primary: c1, badge_color_secondary: c2, badge_color_tertiary: '' };
+        }
+        if (ctCurrentBadgeMode === 'holographic') {
+            const c1 = _normHex(document.getElementById('ct-badge-holo-c1-hex')?.value, '#7DD3FC');
+            const c2 = _normHex(document.getElementById('ct-badge-holo-c2-hex')?.value, '#C084FC');
+            const c3 = _normHex(document.getElementById('ct-badge-holo-c3-hex')?.value, '#F472B6');
+            return { badge_style: 'holographic', badge_custom_color: c1, badge_color_primary: c1, badge_color_secondary: c2, badge_color_tertiary: c3 };
+        }
+        const presetVal = (document.getElementById('ct-badge-style')?.value || 'gold').trim();
+        return { badge_style: presetVal, badge_custom_color: '', badge_color_primary: '', badge_color_secondary: '', badge_color_tertiary: '' };
+    }
+
+    function syncBadgeFromNameEffect() {
+        const eff = _getCtColorsForPayload();
+        if (eff.name_style === 'solid') {
+            _setColorPair('ct-badge-solid-picker', 'ct-badge-solid-hex', eff.name_color_primary, '#FF6B00');
+            setCtBadgeMode('solid');
+        } else if (eff.name_style === 'gradient') {
+            _setColorPair('ct-badge-grad-c1-picker', 'ct-badge-grad-c1-hex', eff.name_color_primary, '#38BDF8');
+            _setColorPair('ct-badge-grad-c2-picker', 'ct-badge-grad-c2-hex', eff.name_color_secondary, '#C084FC');
+            setCtBadgeMode('gradient');
+        } else if (eff.name_style === 'holographic') {
+            _setColorPair('ct-badge-holo-c1-picker', 'ct-badge-holo-c1-hex', eff.name_color_primary, '#7DD3FC');
+            _setColorPair('ct-badge-holo-c2-picker', 'ct-badge-holo-c2-hex', eff.name_color_secondary, '#C084FC');
+            _setColorPair('ct-badge-holo-c3-picker', 'ct-badge-holo-c3-hex', eff.name_color_tertiary, '#F472B6');
+            setCtBadgeMode('holographic');
+        } else {
+            setCtBadgeMode('preset');
+        }
     }
 
     function _getCtColorsForPayload() {
@@ -704,7 +846,7 @@
         const rawTarget = (document.getElementById('ct-target')?.value || '').trim();
         const previewName = rawTarget || 'Agent_Demo';
         const rawTitle = (document.getElementById('ct-title-text')?.value || '').trim() || '🛠️ 先鋒測試員';
-        const badgeStyle = (document.getElementById('ct-badge-style')?.value || 'gold').trim();
+        const bPay = _getCtBadgePayload();
         const eff = _getCtColorsForPayload();
 
         const darkNameEl = document.getElementById('ct-preview-dark-name');
@@ -722,26 +864,18 @@
             _applyNameEffectToEl(lightNameEl, eff, 'font-agent-id text-lg font-black text-slate-900 truncate');
         }
         if (darkPillEl) {
-            darkPillEl.textContent = rawTitle;
-            if (badgeStyle === 'custom') {
-                const bHex = _normHex(document.getElementById('ct-badge-custom-hex')?.value, '#FF6B00');
-                darkPillEl.className = 'shd-custom-badge px-2.5 py-0.5 rounded-full text-xs font-bold border whitespace-nowrap';
-                window.SHD_BADGE_UTIL?.applyCustomBadgeStyle(darkPillEl, bHex, false);
-            } else {
-                window.SHD_BADGE_UTIL?.clearCustomBadgeStyle(darkPillEl);
-                darkPillEl.className = `shd-custom-badge px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${CT_STYLE_CLS[badgeStyle] || CT_STYLE_CLS.gold}`;
-            }
+            const isPreset = ['gold', 'cyan', 'purple', 'crimson'].includes(bPay.badge_style);
+            darkPillEl.className = isPreset
+                ? `shd-custom-badge inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${CT_STYLE_CLS[bPay.badge_style] || CT_STYLE_CLS.gold}`
+                : 'shd-custom-badge inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border whitespace-nowrap';
+            window.SHD_BADGE_UTIL?.applyBadgeEffect(darkPillEl, rawTitle, bPay.badge_style, bPay.badge_color_primary, bPay.badge_color_secondary, bPay.badge_color_tertiary, false);
         }
         if (lightPillEl) {
-            lightPillEl.textContent = rawTitle;
-            if (badgeStyle === 'custom') {
-                const bHex = _normHex(document.getElementById('ct-badge-custom-hex')?.value, '#FF6B00');
-                lightPillEl.className = 'shd-custom-badge px-2.5 py-0.5 rounded-full text-xs font-bold border whitespace-nowrap';
-                window.SHD_BADGE_UTIL?.applyCustomBadgeStyle(lightPillEl, bHex, true);
-            } else {
-                window.SHD_BADGE_UTIL?.clearCustomBadgeStyle(lightPillEl);
-                lightPillEl.className = `shd-custom-badge px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${CT_STYLE_LIGHT_CLS[badgeStyle] || CT_STYLE_LIGHT_CLS.gold}`;
-            }
+            const isPreset = ['gold', 'cyan', 'purple', 'crimson'].includes(bPay.badge_style);
+            lightPillEl.className = isPreset
+                ? `shd-custom-badge inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${CT_STYLE_LIGHT_CLS[bPay.badge_style] || CT_STYLE_LIGHT_CLS.gold}`
+                : 'shd-custom-badge inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border whitespace-nowrap';
+            window.SHD_BADGE_UTIL?.applyBadgeEffect(lightPillEl, rawTitle, bPay.badge_style, bPay.badge_color_primary, bPay.badge_color_secondary, bPay.badge_color_tertiary, true);
         }
         if (labelEl) {
             const labels = { none: '預設（純白）', solid: `純色 ${eff.name_color_primary}`, gradient: `漸層 ${eff.name_color_primary} → ${eff.name_color_secondary}`, holographic: `全息 ${eff.name_color_primary} → ${eff.name_color_secondary} → ${eff.name_color_tertiary}` };
@@ -812,16 +946,65 @@
         _bindColorPair('ct-holo-c1-picker', 'ct-holo-c1-hex', '#7DD3FC');
         _bindColorPair('ct-holo-c2-picker', 'ct-holo-c2-hex', '#C084FC');
         _bindColorPair('ct-holo-c3-picker', 'ct-holo-c3-hex', '#F472B6');
-        _bindColorPair('ct-badge-custom-picker', 'ct-badge-custom-hex', '#FF6B00');
+        _bindColorPair('ct-badge-solid-picker', 'ct-badge-solid-hex', '#FF6B00');
+        _bindColorPair('ct-badge-grad-c1-picker', 'ct-badge-grad-c1-hex', '#38BDF8');
+        _bindColorPair('ct-badge-grad-c2-picker', 'ct-badge-grad-c2-hex', '#C084FC');
+        _bindColorPair('ct-badge-holo-c1-picker', 'ct-badge-holo-c1-hex', '#7DD3FC');
+        _bindColorPair('ct-badge-holo-c2-picker', 'ct-badge-holo-c2-hex', '#C084FC');
+        _bindColorPair('ct-badge-holo-c3-picker', 'ct-badge-holo-c3-hex', '#F472B6');
 
-        const badgeSelect = document.getElementById('ct-badge-style');
-        const toggleCustomBadgeRow = () => {
-            const isCustom = (badgeSelect?.value || 'gold') === 'custom';
-            document.getElementById('ct-badge-custom-row')?.classList.toggle('hidden', !isCustom);
-            updateCtLivePreview();
-        };
-        if (badgeSelect) {
-            badgeSelect.addEventListener('change', toggleCustomBadgeRow);
+        const bSwBox = document.getElementById('ct-badge-solid-swatches');
+        if (bSwBox && !bSwBox.dataset.init) {
+            bSwBox.dataset.init = '1';
+            CT_SOLID_SWATCHES.forEach(hex => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.title = hex;
+                b.className = 'w-6 h-6 rounded-full border border-white/30 hover:scale-110 transition cursor-pointer';
+                b.style.backgroundColor = hex;
+                b.addEventListener('click', () => {
+                    _setColorPair('ct-badge-solid-picker', 'ct-badge-solid-hex', hex, '#FF6B00');
+                    updateCtLivePreview();
+                });
+                bSwBox.appendChild(b);
+            });
+        }
+        const bGradBox = document.getElementById('ct-badge-grad-presets');
+        if (bGradBox && !bGradBox.dataset.init) {
+            bGradBox.dataset.init = '1';
+            CT_GRAD_PRESETS.forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'px-2.5 py-1 rounded-full text-xs font-bold text-white border border-white/20 hover:border-white/60 transition cursor-pointer';
+                b.style.backgroundImage = `linear-gradient(90deg, ${p.c1}, ${p.c2})`;
+                b.style.textShadow = '0 1px 2px rgba(0,0,0,0.75)';
+                b.textContent = p.name;
+                b.addEventListener('click', () => {
+                    _setColorPair('ct-badge-grad-c1-picker', 'ct-badge-grad-c1-hex', p.c1, '#38BDF8');
+                    _setColorPair('ct-badge-grad-c2-picker', 'ct-badge-grad-c2-hex', p.c2, '#C084FC');
+                    updateCtLivePreview();
+                });
+                bGradBox.appendChild(b);
+            });
+        }
+        const bHoloBox = document.getElementById('ct-badge-holo-presets');
+        if (bHoloBox && !bHoloBox.dataset.init) {
+            bHoloBox.dataset.init = '1';
+            CT_HOLO_PRESETS.forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'px-2.5 py-1 rounded-full text-xs font-bold text-white border border-white/20 hover:border-white/60 transition cursor-pointer';
+                b.style.backgroundImage = `linear-gradient(90deg, ${p.c1}, ${p.c2}, ${p.c3})`;
+                b.style.textShadow = '0 1px 2px rgba(0,0,0,0.75)';
+                b.textContent = p.name;
+                b.addEventListener('click', () => {
+                    _setColorPair('ct-badge-holo-c1-picker', 'ct-badge-holo-c1-hex', p.c1, '#7DD3FC');
+                    _setColorPair('ct-badge-holo-c2-picker', 'ct-badge-holo-c2-hex', p.c2, '#C084FC');
+                    _setColorPair('ct-badge-holo-c3-picker', 'ct-badge-holo-c3-hex', p.c3, '#F472B6');
+                    updateCtLivePreview();
+                });
+                bHoloBox.appendChild(b);
+            });
         }
 
         ['ct-target', 'ct-title-text', 'ct-badge-style'].forEach(id => {
@@ -831,19 +1014,8 @@
                 el.addEventListener('change', updateCtLivePreview);
             }
         });
+        setCtBadgeMode('preset');
         setCtNameStyle('none');
-    }
-
-    function syncBadgeColorFromName() {
-        const eff = _getCtColorsForPayload();
-        const targetHex = _normHex(eff.name_color_primary, '#FF6B00');
-        _setColorPair('ct-badge-custom-picker', 'ct-badge-custom-hex', targetHex, '#FF6B00');
-        const sel = document.getElementById('ct-badge-style');
-        if (sel && sel.value !== 'custom') {
-            sel.value = 'custom';
-            document.getElementById('ct-badge-custom-row')?.classList.remove('hidden');
-        }
-        updateCtLivePreview();
     }
 
     function startEditCustomTitle(id) {
@@ -855,10 +1027,23 @@
         if (targetEl) { targetEl.value = t.display_name || t.profile_id; targetEl.disabled = true; }
         if (platEl) { platEl.value = t.platform || 'uplay'; platEl.disabled = true; }
         document.getElementById('ct-title-text').value = t.title_text || '';
-        document.getElementById('ct-badge-style').value = t.badge_style || 'gold';
-        const isCustomBadge = (t.badge_style || 'gold') === 'custom';
-        document.getElementById('ct-badge-custom-row')?.classList.toggle('hidden', !isCustomBadge);
-        _setColorPair('ct-badge-custom-picker', 'ct-badge-custom-hex', t.badge_custom_color, '#FF6B00');
+        const bs = t.badge_style || 'gold';
+        if (bs === 'custom' || bs === 'solid') {
+            _setColorPair('ct-badge-solid-picker', 'ct-badge-solid-hex', t.badge_color_primary || t.badge_custom_color, '#FF6B00');
+            setCtBadgeMode('solid');
+        } else if (bs === 'gradient') {
+            _setColorPair('ct-badge-grad-c1-picker', 'ct-badge-grad-c1-hex', t.badge_color_primary, '#38BDF8');
+            _setColorPair('ct-badge-grad-c2-picker', 'ct-badge-grad-c2-hex', t.badge_color_secondary, '#C084FC');
+            setCtBadgeMode('gradient');
+        } else if (bs === 'holographic') {
+            _setColorPair('ct-badge-holo-c1-picker', 'ct-badge-holo-c1-hex', t.badge_color_primary, '#7DD3FC');
+            _setColorPair('ct-badge-holo-c2-picker', 'ct-badge-holo-c2-hex', t.badge_color_secondary, '#C084FC');
+            _setColorPair('ct-badge-holo-c3-picker', 'ct-badge-holo-c3-hex', t.badge_color_tertiary, '#F472B6');
+            setCtBadgeMode('holographic');
+        } else {
+            document.getElementById('ct-badge-style').value = bs;
+            setCtBadgeMode('preset');
+        }
         document.getElementById('ct-description').value = t.description || '';
 
         const st = t.name_style || 'none';
@@ -893,8 +1078,7 @@
         if (platEl) { platEl.disabled = false; platEl.value = 'auto'; }
         document.getElementById('ct-title-text').value = '';
         document.getElementById('ct-badge-style').value = 'gold';
-        document.getElementById('ct-badge-custom-row')?.classList.add('hidden');
-        _setColorPair('ct-badge-custom-picker', 'ct-badge-custom-hex', '#FF6B00', '#FF6B00');
+        setCtBadgeMode('preset');
         document.getElementById('ct-description').value = '';
         document.getElementById('ct-edit-badge')?.classList.add('hidden');
         document.getElementById('btn-cancel-edit-title')?.classList.add('hidden');
@@ -939,14 +1123,8 @@
             }
             const styleNames = { none: '', solid: '純色 ID', gradient: '漸層 ID', holographic: '全息 ID' };
             box.innerHTML = list.map(t => {
-                const isCustomBadge = (t.badge_style === 'custom' && /^#[0-9A-Fa-f]{6}$/.test(t.badge_custom_color || ''));
-                const pillCls = isCustomBadge ? 'border' : (CT_STYLE_CLS[t.badge_style] || CT_STYLE_CLS.gold);
-                let customPillStyle = '';
-                if (isCustomBadge && window.SHD_BADGE_UTIL) {
-                    const { r, g, b } = window.SHD_BADGE_UTIL.hexToRgb(t.badge_custom_color);
-                    const lr = Math.min(255, r + 55), lg = Math.min(255, g + 55), lb = Math.min(255, b + 55);
-                    customPillStyle = `style="background:linear-gradient(135deg,rgba(${r},${g},${b},0.25),rgba(${r},${g},${b},0.10));border-color:rgba(${r},${g},${b},0.75);color:rgb(${lr},${lg},${lb});box-shadow:0 0 10px rgba(${r},${g},${b},0.28);"`;
-                }
+                const isPreset = ['gold', 'cyan', 'purple', 'crimson'].includes(t.badge_style);
+                const pillCls = isPreset ? (CT_STYLE_CLS[t.badge_style] || CT_STYLE_CLS.gold) : 'border';
                 const shortPid = t.profile_id ? `#${t.profile_id.slice(0, 8)}` : '';
                 const nameAttr = _buildInlineNameEffectStyle(t);
                 const effTag = styleNames[t.name_style] ? `<span class="px-1.5 py-0.5 rounded bg-white/10 text-[11px] font-mono text-sky-300">${esc(styleNames[t.name_style])}</span>` : '';
@@ -954,7 +1132,7 @@
                 <div class="hud-inset p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="space-y-1.5 min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="shd-custom-badge px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold ${pillCls}" ${customPillStyle}>${esc(t.title_text)}</span>
+                            <span id="ct-list-pill-${t.id}" class="shd-custom-badge inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold ${pillCls}">${esc(t.title_text)}</span>
                             <span ${nameAttr}>${esc(t.display_name || '未知特工')}</span>
                             <span class="px-1.5 py-0.5 rounded bg-white/10 text-xs font-mono uppercase text-slate-300">${esc(t.platform)}</span>
                             <span class="text-xs font-mono text-slate-400">${esc(shortPid)}</span>
@@ -977,6 +1155,20 @@
                     </div>
                 </div>`;
             }).join('');
+            list.forEach(t => {
+                const pillEl = document.getElementById(`ct-list-pill-${t.id}`);
+                if (pillEl && window.SHD_BADGE_UTIL) {
+                    window.SHD_BADGE_UTIL.applyBadgeEffect(
+                        pillEl,
+                        t.title_text,
+                        t.badge_style,
+                        t.badge_color_primary || t.badge_custom_color,
+                        t.badge_color_secondary,
+                        t.badge_color_tertiary,
+                        false
+                    );
+                }
+            });
         } catch (e) {
             box.innerHTML = `<div class="text-red-400 font-mono">載入失敗：${esc(e.message)}</div>`;
         }
@@ -1016,15 +1208,11 @@
         if (btn) btn.disabled = true;
         try {
             const eff = _getCtColorsForPayload();
-            const badgeStyleVal = (document.getElementById('ct-badge-style')?.value || 'gold').trim();
-            const badgeCustomHex = badgeStyleVal === 'custom'
-                ? _normHex(document.getElementById('ct-badge-custom-hex')?.value, '#FF6B00')
-                : '';
+            const bPay = _getCtBadgePayload();
             if (ctEditingTitleId !== null) {
                 const payload = {
                     title_text: (document.getElementById('ct-title-text')?.value || '').trim(),
-                    badge_style: badgeStyleVal,
-                    badge_custom_color: badgeCustomHex,
+                    ...bPay,
                     description: (document.getElementById('ct-description')?.value || '').trim(),
                     ...eff,
                 };
@@ -1043,8 +1231,7 @@
                     target: (document.getElementById('ct-target')?.value || '').trim(),
                     platform: (document.getElementById('ct-platform')?.value || 'auto').trim(),
                     title_text: (document.getElementById('ct-title-text')?.value || '').trim(),
-                    badge_style: badgeStyleVal,
-                    badge_custom_color: badgeCustomHex,
+                    ...bPay,
                     description: (document.getElementById('ct-description')?.value || '').trim(),
                     ...eff,
                 };
@@ -1059,7 +1246,7 @@
                 document.getElementById('ct-title-text').value = '';
                 document.getElementById('ct-description').value = '';
                 document.getElementById('ct-badge-style').value = 'gold';
-                document.getElementById('ct-badge-custom-row')?.classList.add('hidden');
+                setCtBadgeMode('preset');
                 setCtNameStyle('none');
                 loadCustomTitles();
             }
