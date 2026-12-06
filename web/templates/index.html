@@ -660,7 +660,7 @@
                     <div class="min-w-0 space-y-1.5">
                         <div class="flex flex-wrap items-center gap-2.5">
                             <h2 id="agent-username" class="text-2xl sm:text-4xl font-black text-white font-agent-id truncate"></h2>
-                            <span id="agent-pid-short" class="px-2 py-0.5 text-sm font-agent-id rounded bg-[#0C1016] text-slate-300 border border-white/10"></span>
+                            <span id="agent-pid-short" title="點擊複製完整 Ubisoft UUID" class="px-2 py-0.5 text-sm font-agent-id rounded bg-[#0C1016] text-slate-300 border border-white/10 cursor-pointer hover:border-[#FF6B00]/70 hover:text-white transition select-none"></span>
                             <span id="agent-platform" class="px-2 py-0.5 text-sm font-mono font-bold uppercase rounded bg-[#0C1016] text-slate-200 border border-white/10"></span>
                             <!-- 玩家戰鬥風格中性標籤（緊接在 UPLAY 標籤右側，純流派標註不加減分） -->
                             <div id="agent-playstyle-tags" class="hidden flex flex-wrap items-center gap-1.5"></div>
@@ -1394,6 +1394,52 @@
         `).join('');
     }
 
+    function resolvePlayerNameEffect(report) {
+        if (!report) return null;
+        if (report.name_effect && report.name_effect.style && report.name_effect.style !== 'none') {
+            return report.name_effect;
+        }
+        const tags = Array.isArray(report.playstyle_tags) ? report.playstyle_tags : [];
+        const custom = tags.filter(t => t && t.is_custom);
+        for (let i = custom.length - 1; i >= 0; i--) {
+            const st = String(custom[i].name_style || 'none').toLowerCase();
+            if (st !== 'none') {
+                return {
+                    style: st,
+                    primary: custom[i].name_color_primary || '',
+                    secondary: custom[i].name_color_secondary || '',
+                    tertiary: custom[i].name_color_tertiary || '',
+                };
+            }
+        }
+        return null;
+    }
+
+    function applyAgentUsernameEffect(el, effect) {
+        if (!el) return;
+        const baseCls = 'text-2xl sm:text-4xl font-black text-white font-agent-id truncate';
+        el.style.removeProperty('--shd-c1');
+        el.style.removeProperty('--shd-c2');
+        el.style.removeProperty('--shd-c3');
+        const isHex = (v) => /^#[0-9A-Fa-f]{6}$/.test(String(v || '').trim());
+        const st = effect && effect.style ? String(effect.style).toLowerCase() : 'none';
+        if (st === 'solid' && isHex(effect.primary)) {
+            el.className = `${baseCls} shd-name-effect shd-name-solid`;
+            el.style.setProperty('--shd-c1', effect.primary.trim());
+        } else if (st === 'gradient' && isHex(effect.primary) && isHex(effect.secondary)) {
+            el.className = `${baseCls} shd-name-effect shd-name-gradient`;
+            el.style.setProperty('--shd-c1', effect.primary.trim());
+            el.style.setProperty('--shd-c2', effect.secondary.trim());
+        } else if (st === 'holographic') {
+            el.className = `${baseCls} shd-name-effect shd-name-holographic`;
+            el.style.setProperty('--shd-c1', isHex(effect.primary) ? effect.primary.trim() : '#7DD3FC');
+            el.style.setProperty('--shd-c2', isHex(effect.secondary) ? effect.secondary.trim() : '#C084FC');
+            el.style.setProperty('--shd-c3', isHex(effect.tertiary) ? effect.tertiary.trim() : '#F472B6');
+        } else {
+            el.className = baseCls;
+        }
+    }
+
     function renderReport(report) {
         const mainCol = document.getElementById('main-audit-column');
         if (mainCol) mainCol.classList.add('has-audit-activity');
@@ -1431,6 +1477,7 @@
                 const el = document.getElementById(id);
                 if (el) el.textContent = '';
             });
+            applyAgentUsernameEffect(document.getElementById('agent-username'), null);
             const vrCard = document.getElementById('verified-record-card');
             if (vrCard) vrCard.classList.add('hidden');
             document.getElementById('report-container').classList.remove('hidden');
@@ -1462,7 +1509,9 @@
         startRefreshCooldown(report.refresh_cooldown_seconds || 0);
 
         // 1. 特工識別（顯示實際命中的真實平台徽章 UPLAY / PSN / XBL）
-        document.getElementById('agent-username').textContent = p.username;
+        const usernameEl = document.getElementById('agent-username');
+        usernameEl.textContent = p.username;
+        applyAgentUsernameEffect(usernameEl, resolvePlayerNameEffect(report));
         const platBadgeEl = document.getElementById('agent-platform');
         const resolvedPlat = String(p.platform || 'uplay').toLowerCase();
         const platBadgeStyles = {
@@ -1492,32 +1541,60 @@
                 slate: 'bg-slate-500/20 text-slate-200 border-slate-400/45',
             };
             let tagsExpanded = false;
+            const orderedTags = [
+                ...styleTags.filter(t => t && t.is_custom),
+                ...styleTags.filter(t => !t || !t.is_custom),
+            ];
             const renderStylePills = () => {
                 styleTagsBox.textContent = '';
-                if (styleTags.length === 0) {
+                if (orderedTags.length === 0) {
                     styleTagsBox.classList.add('hidden');
                     return;
                 }
-                const needsCollapse = styleTags.length > 4;
-                const visibleList = (needsCollapse && !tagsExpanded) ? styleTags.slice(0, 3) : styleTags;
+                const needsCollapse = orderedTags.length > 4;
+                const visibleList = (needsCollapse && !tagsExpanded) ? orderedTags.slice(0, 3) : orderedTags;
+                const isLightMode = document.documentElement.classList.contains('light');
+                let prevWasCustom = false;
                 visibleList.forEach(tag => {
+                    if (prevWasCustom && !tag.is_custom) {
+                        const divider = document.createElement('span');
+                        divider.className = 'shd-tags-divider';
+                        divider.setAttribute('aria-hidden', 'true');
+                        styleTagsBox.appendChild(divider);
+                    }
                     const loc = window.SHD_I18N ? window.SHD_I18N.localizePlaystyleTag(tag) : { label: tag.label || '', description: tag.description || '' };
                     const pill = document.createElement('button');
                     pill.type = 'button';
-                    const colorCls = tagColorMap[tag.color] || tagColorMap.cyan;
-                    pill.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold border cursor-pointer hover:brightness-110 transition ${colorCls}`;
+                    const bStyle = String(tag.color || 'gold').toLowerCase();
+                    const bc1 = tag.badge_color_primary || tag.badge_custom_color || '';
+                    const bc2 = tag.badge_color_secondary || '';
+                    const bc3 = tag.badge_color_tertiary || '';
+                    const isAdvancedBadge = Boolean(tag.is_custom && ['custom', 'solid', 'gradient', 'holographic'].includes(bStyle));
+                    const customCls = tag.is_custom ? 'shd-custom-badge ' : '';
+                    const colorCls = isAdvancedBadge ? '' : (tagColorMap[tag.color] || tagColorMap.cyan);
+                    pill.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold border cursor-pointer hover:brightness-110 transition ${customCls}${colorCls}`;
+                    if (isAdvancedBadge && window.SHD_BADGE_UTIL) {
+                        pill.dataset.badgeStyle = bStyle;
+                        pill.dataset.badgeC1 = bc1;
+                        pill.dataset.badgeC2 = bc2;
+                        pill.dataset.badgeC3 = bc3;
+                        pill.dataset.badgeLabel = loc.label || '';
+                        window.SHD_BADGE_UTIL.applyBadgeEffect(pill, loc.label || '', bStyle, bc1, bc2, bc3, isLightMode);
+                    } else {
+                        pill.textContent = loc.label || '';
+                    }
                     pill.title = loc.description || '';
-                    pill.textContent = loc.label || '';
                     pill.addEventListener('click', () => openTitlesCatalogModal({ label: loc.label, description: loc.description }));
                     styleTagsBox.appendChild(pill);
+                    prevWasCustom = Boolean(tag.is_custom);
                 });
                 if (needsCollapse) {
                     const toggleBtn = document.createElement('button');
                     toggleBtn.type = 'button';
-                    toggleBtn.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold font-mono bg-white/10 hover:bg-[#FF6B00]/20 text-slate-200 hover:text-[#FF6B00] border border-white/20 hover:border-[#FF6B00]/60 transition cursor-pointer';
+                    toggleBtn.className = 'shd-tags-toggle-btn inline-flex items-center px-2 py-0.5 rounded text-xs font-mono transition cursor-pointer';
                     const tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
-                    toggleBtn.textContent = tagsExpanded ? tr('index.collapse_tags') : `+${styleTags.length - 3}`;
-                    toggleBtn.title = tagsExpanded ? tr('index.collapse_tags_title') : tr('index.expand_tags_title', { n: styleTags.length });
+                    toggleBtn.textContent = tagsExpanded ? `▴ ${tr('index.collapse_tags')}` : `+${orderedTags.length - 3}`;
+                    toggleBtn.title = tagsExpanded ? tr('index.collapse_tags_title') : tr('index.expand_tags_title', { n: orderedTags.length });
                     toggleBtn.addEventListener('click', () => {
                         tagsExpanded = !tagsExpanded;
                         renderStylePills();
@@ -1527,6 +1604,53 @@
                 styleTagsBox.classList.remove('hidden');
             };
             renderStylePills();
+        }
+        // 短碼 #xxxxxxxx 點擊一鍵複製完整 Ubisoft UUID
+        const pidShortEl = document.getElementById('agent-pid-short');
+        if (pidShortEl && !pidShortEl.dataset.copyBound) {
+            pidShortEl.dataset.copyBound = '1';
+            let copyTimer = null;
+            pidShortEl.addEventListener('click', async () => {
+                const fullPid = currentReport && currentReport.player ? String(currentReport.player.profile_id || '').trim() : '';
+                if (!fullPid) return;
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(fullPid);
+                    } else {
+                        const ta = document.createElement('textarea');
+                        ta.value = fullPid;
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        document.execCommand('copy');
+                        document.body.removeChild(ta);
+                    }
+                    pidShortEl.textContent = '✓ 已複製 UUID';
+                    if (copyTimer) clearTimeout(copyTimer);
+                    copyTimer = setTimeout(() => {
+                        const curFull = currentReport && currentReport.player ? String(currentReport.player.profile_id || '').trim() : fullPid;
+                        pidShortEl.textContent = curFull ? `#${curFull.slice(0, 8)}` : '';
+                    }, 1200);
+                } catch (_) {}
+            });
+        }
+        if (!window._shdBadgeThemeObserver) {
+            window._shdBadgeThemeObserver = new MutationObserver(() => {
+                const isLight = document.documentElement.classList.contains('light');
+                document.querySelectorAll('#agent-playstyle-tags [data-badge-style]').forEach(el => {
+                    window.SHD_BADGE_UTIL?.applyBadgeEffect(
+                        el,
+                        el.dataset.badgeLabel || '',
+                        el.dataset.badgeStyle,
+                        el.dataset.badgeC1,
+                        el.dataset.badgeC2,
+                        el.dataset.badgeC3,
+                        isLight
+                    );
+                });
+            });
+            window._shdBadgeThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
         }
         document.getElementById('btn-report-agent').href = `/report?u=${encodeURIComponent(p.username)}&p=${encodeURIComponent(p.platform)}`;
         document.getElementById('quick-playtime-shd').textContent = `${p.total_playtime_hours.toFixed(1)}h · Lv.${fmtNum(p.shd_level)}`;
@@ -2219,12 +2343,33 @@
             ctx.fillStyle = ACCENT_TEXT;
             ctx.fillText(HEADER_TAG, PAD + 26, curY + 34);
 
-            // 特工名稱 + 平台 + 短 ID
+            // 特工名稱 + 平台 + 短 ID（支援永久專屬稱號 ID 顏色特效）
             const agentName = String(p.username || 'Unknown');
             ctx.font = `900 34px ${MONO}`;
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillText(agentName, PAD + 26, curY + 78);
             const nameW = ctx.measureText(agentName).width;
+            const nameEff = resolvePlayerNameEffect(currentReport);
+            const _isHex = (v) => /^#[0-9A-Fa-f]{6}$/.test(String(v || '').trim());
+            if (nameEff && nameEff.style === 'solid' && _isHex(nameEff.primary)) {
+                ctx.fillStyle = nameEff.primary;
+            } else if (nameEff && (nameEff.style === 'gradient' || nameEff.style === 'holographic')) {
+                const gradW = Math.max(10, Math.min(nameW, 470));
+                const grad = ctx.createLinearGradient(PAD + 26, 0, PAD + 26 + gradW, 0);
+                const c1 = _isHex(nameEff.primary) ? nameEff.primary : '#7DD3FC';
+                const c2 = _isHex(nameEff.secondary) ? nameEff.secondary : '#C084FC';
+                if (nameEff.style === 'gradient') {
+                    grad.addColorStop(0, c1);
+                    grad.addColorStop(1, c2);
+                } else {
+                    const c3 = _isHex(nameEff.tertiary) ? nameEff.tertiary : '#F472B6';
+                    grad.addColorStop(0, c1);
+                    grad.addColorStop(0.5, c2);
+                    grad.addColorStop(1, c3);
+                }
+                ctx.fillStyle = grad;
+            } else {
+                ctx.fillStyle = '#FFFFFF';
+            }
+            ctx.fillText(agentName, PAD + 26, curY + 78);
 
             const platLabel = String(p.platform || 'uplay').toUpperCase();
             const platX = PAD + 26 + Math.min(nameW, 470) + 14;
@@ -2264,20 +2409,50 @@
             ctx.font = `700 13px ${SANS}`;
             _locStyleTags.forEach(tag => {
                 const lbl = String(tag.label || '');
-                const pal = pillPalette[tag.color] || pillPalette.cyan;
+                const bStyle = String(tag.color || 'cyan').toLowerCase();
+                const bc1 = String(tag.badge_color_primary || tag.badge_custom_color || '').trim();
+                const bc2 = String(tag.badge_color_secondary || '').trim();
+                const bc3 = String(tag.badge_color_tertiary || '').trim();
+                const _isHex = (v) => /^#[0-9A-Fa-f]{6}$/.test(v);
                 const tw = ctx.measureText(lbl).width + 22;
                 if (pillX > PAD + 26 && pillX + tw > pillMaxX) {
                     pillX = PAD + 26;
                     pillY += 34;
                 }
                 _canvasRoundRect(ctx, pillX, pillY, tw, 28, 14);
-                ctx.fillStyle = pal.bg;
-                ctx.fill();
-                ctx.strokeStyle = pal.border;
-                ctx.lineWidth = 1;
-                ctx.stroke();
-                ctx.fillStyle = pal.fg;
-                ctx.fillText(lbl, pillX + 11, pillY + 19);
+                if (tag.is_custom && (bStyle === 'gradient' || bStyle === 'holographic')) {
+                    const c1 = _isHex(bc1) ? bc1 : '#7DD3FC';
+                    const c2 = _isHex(bc2) ? bc2 : '#C084FC';
+                    const grad = ctx.createLinearGradient(pillX, pillY, pillX + tw, pillY);
+                    if (bStyle === 'gradient') {
+                        grad.addColorStop(0, c1);
+                        grad.addColorStop(1, c2);
+                    } else {
+                        const c3 = _isHex(bc3) ? bc3 : '#F472B6';
+                        grad.addColorStop(0, c1);
+                        grad.addColorStop(0.5, c2);
+                        grad.addColorStop(1, c3);
+                    }
+                    ctx.fillStyle = 'rgba(13,17,23,0.92)';
+                    ctx.fill();
+                    ctx.strokeStyle = grad;
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    ctx.fillStyle = grad;
+                    ctx.fillText(lbl, pillX + 11, pillY + 19);
+                } else {
+                    const isSolidCustom = Boolean(tag.is_custom && (bStyle === 'custom' || bStyle === 'solid') && _isHex(bc1) && window.SHD_BADGE_UTIL);
+                    const pal = isSolidCustom
+                        ? window.SHD_BADGE_UTIL.buildCanvasPalette(bc1)
+                        : (pillPalette[tag.color] || pillPalette.cyan);
+                    ctx.fillStyle = pal.bg;
+                    ctx.fill();
+                    ctx.strokeStyle = pal.border;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                    ctx.fillStyle = pal.fg;
+                    ctx.fillText(lbl, pillX + 11, pillY + 19);
+                }
                 pillX += tw + 8;
             });
 

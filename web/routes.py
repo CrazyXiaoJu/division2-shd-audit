@@ -16,10 +16,10 @@ import re
 import secrets
 import time
 from typing import Deque, Dict, List, Optional, Tuple
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 import aiosqlite
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
@@ -42,9 +42,17 @@ from src.config import (
 from src.core.alerts import get_owner_alert_notifier
 from src.core.benchmarks import detect_playstyle_tags, get_population_benchmark_cache
 from src.core.browser_auth import get_browser_auth_manager
+from src.core.card_renderer import (
+    CARD_TEMPLATE_VERSION,
+    clear_share_card_cache,
+    fetch_avatar_bytes,
+    render_fallback_card_png,
+    render_share_card_png,
+)
+from src.storage.cache_db import normalize_custom_badge_style, normalize_custom_name_style
 from src.core.scoring import get_scorer
 from src.core.ubi_client import get_ubi_client
-from src.models import Platform, PlayerStats
+from src.models import FilterFlag, Platform, PlayerStats
 from src.providers.ubi_provider import (
     CircuitBreakerError,
     CloudCredentialMaintenanceError,
@@ -599,13 +607,22 @@ async def health_check():
     cached_count = await client.cache_db.get_cache_count()
     internal_channels = client.get_channels_health()
 
+    _KNOWN_REGIONS = {"JP", "TW", "SG", "HK", "KR", "US", "EU"}
     public_channels = []
-    for idx, ch_info in enumerate(internal_channels.values(), start=1):
+    for idx, (ch_name, ch_info) in enumerate(internal_channels.items(), start=1):
         is_online = bool(ch_info.get("ready"))
+        region_code = None
+        for token in reversed(str(ch_name or "").upper().split("_")):
+            if token in _KNOWN_REGIONS:
+                region_code = token
+                break
+        if region_code is None and 3 <= idx <= 9:
+            region_code = "JP"
         public_channels.append(
             {
                 "id": idx,
-                "label": f"通道 {idx}",
+                "label": f"節點 {idx:02d}",
+                "region": region_code,
                 "status": "online" if is_online else "degraded",
                 "online": is_online,
             }
@@ -694,7 +711,7 @@ async def page_index(
                 init_user, Platform(init_platform), allow_stale=True
             )
             if cached:
-                cached_stats, _ = cached
+                cached_stats, cached_updated_at = cached
                 report = AnalysisEngine.analyze(cached_stats)
                 sc = report.scoring
                 risk_label_map = {
@@ -706,11 +723,8 @@ async def page_index(
                 rk_key = sc.risk_level.value if sc else "CLEAN"
                 rk_label, rk_color = risk_label_map.get(rk_key, ("正常", "#FF6B00"))
                 score_val = sc.total_score if sc else 0.0
-                avatar = cached_stats.avatar_url or (
-                    f"https://ubisoft-avatars.akamaized.net/{cached_stats.profile_id}/default_256_256.png"
-                    if cached_stats.profile_id
-                    else f"{public_base}/static/og-banner.png"
-                )
+                updated_ts = int(cached_updated_at.timestamp()) if cached_updated_at else int(time.time())
+                card_img_url = f"{public_base}/api/card/{init_platform}/{quote(cached_stats.username, safe='')}.png?v={updated_ts}&tv={CARD_TEMPLATE_VERSION}"
                 og = {
                     "site_name": "SHD-Audit",
                     "title": f"{cached_stats.username}｜SHD-Audit 戰績稽核（{score_val:.1f}/100 · {rk_label}）",
@@ -720,10 +734,14 @@ async def page_index(
                         f"NPC 擊殺：{cached_stats.kills_per_hour:.1f}/h｜"
                         f"總時數：{cached_stats.total_playtime_hours:.1f}h"
                     ),
-                    "image": avatar,
+                    "image": card_img_url,
                     "url": f"{public_base}/?username={quote(cached_stats.username)}&platform={init_platform}",
                     "theme_color": rk_color,
+                    "twitter_card": "summary_large_image",
                 }
+            else:
+                og["image"] = f"{public_base}/api/card/{init_platform}/{quote(init_user, safe='')}.png?tv={CARD_TEMPLATE_VERSION}"
+                og["url"] = f"{public_base}/?u={quote(init_user)}&p={init_platform}"
         except Exception as exc:
             logger.debug("組裝動態 OG 預覽卡略過: %s", exc)
 
@@ -1089,6 +1107,7 @@ async def _execute_single_audit_for_platform(
         report_data["playstyle_tags"] = await _merge_custom_and_playstyle_tags(
             client.cache_db, player_stats.profile_id, base_tags
         )
+        report_data["name_effect"] = _resolve_player_name_effect(report_data["playstyle_tags"])
         report_data["no_play_history"] = False
         report_data["platform_hint"] = None
         try:
@@ -1835,10 +1854,33 @@ async def _merge_custom_and_playstyle_tags(
                 "color": row.get("badge_style") or "gold",
                 "is_custom": True,
                 "granted_by": grantor,
+                "name_style": row.get("name_style") or "none",
+                "name_color_primary": row.get("name_color_primary") or "",
+                "name_color_secondary": row.get("name_color_secondary") or "",
+                "name_color_tertiary": row.get("name_color_tertiary") or "",
+                "badge_custom_color": row.get("badge_custom_color") or "",
+                "badge_color_primary": row.get("badge_color_primary") or row.get("badge_custom_color") or "",
+                "badge_color_secondary": row.get("badge_color_secondary") or "",
+                "badge_color_tertiary": row.get("badge_color_tertiary") or "",
             }
         )
     merged.extend(base_tags or [])
     return merged
+
+
+def _resolve_player_name_effect(tags: List[dict]) -> Optional[dict]:
+    """從 playstyle_tags 選出最新頒發（或第一順位）有設定 name_style != 'none' 的玩家 ID 特效"""
+    custom_tags = [t for t in (tags or []) if t.get("is_custom")]
+    for t in reversed(custom_tags):
+        st = (t.get("name_style") or "none").strip().lower()
+        if st != "none":
+            return {
+                "style": st,
+                "primary": t.get("name_color_primary") or "",
+                "secondary": t.get("name_color_secondary") or "",
+                "tertiary": t.get("name_color_tertiary") or "",
+            }
+    return None
 
 
 async def build_weekly_health_summary(client) -> dict:
@@ -1901,8 +1943,30 @@ class CustomTitleCreateRequest(BaseModel):
     target: str = ""          # 玩家 ID 或直接貼入 Ubisoft profile_id (UUID)
     platform: str = "auto"    # auto / uplay / psn / xbl
     title_text: str           # 例如：🛠️ 先鋒測試員
-    badge_style: str = "gold" # gold / cyan / purple / crimson
+    badge_style: str = "gold" # gold / cyan / purple / crimson / custom / solid / gradient / holographic
+    badge_custom_color: str = "" # 向下相容舊版自訂 RGB HEX (#RRGGBB)
+    badge_color_primary: str = ""
+    badge_color_secondary: str = ""
+    badge_color_tertiary: str = ""
     description: str = ""     # 頒發說明（點擊／懸停氣泡顯示）
+    name_style: str = "none"  # none / solid / gradient / holographic
+    name_color_primary: str = ""
+    name_color_secondary: str = ""
+    name_color_tertiary: str = ""
+
+
+class CustomTitleUpdateRequest(BaseModel):
+    title_text: Optional[str] = None
+    badge_style: Optional[str] = None
+    badge_custom_color: Optional[str] = None
+    badge_color_primary: Optional[str] = None
+    badge_color_secondary: Optional[str] = None
+    badge_color_tertiary: Optional[str] = None
+    description: Optional[str] = None
+    name_style: Optional[str] = None
+    name_color_primary: Optional[str] = None
+    name_color_secondary: Optional[str] = None
+    name_color_tertiary: Optional[str] = None
 
 
 @router.get("/api/admin/custom-titles")
@@ -1929,9 +1993,19 @@ async def api_admin_create_custom_title(request: Request, req: CustomTitleCreate
     clean_title = (req.title_text or "").strip()
     if not clean_title or len(clean_title) > 48:
         raise HTTPException(status_code=400, detail="稱號文字長度須為 1–48 字元。")
-    style = (req.badge_style or "gold").strip().lower()
-    if style not in ("gold", "cyan", "purple", "crimson"):
-        raise HTTPException(status_code=400, detail="無效的稱號配色，僅支援 gold / cyan / purple / crimson。")
+    try:
+        style, b_custom, bc1, bc2, bc3 = normalize_custom_badge_style(
+            req.badge_style,
+            req.badge_custom_color,
+            req.badge_color_primary,
+            req.badge_color_secondary,
+            req.badge_color_tertiary,
+        )
+        n_style, c1, c2, c3 = normalize_custom_name_style(
+            req.name_style, req.name_color_primary, req.name_color_secondary, req.name_color_tertiary
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
     client = get_ubi_client()
     resolved_pid = ""
@@ -2000,16 +2074,74 @@ async def api_admin_create_custom_title(request: Request, req: CustomTitleCreate
         badge_style=style,
         description=(req.description or "").strip(),
         granted_by=ident["signature_name"],
+        name_style=n_style,
+        name_color_primary=c1,
+        name_color_secondary=c2,
+        name_color_tertiary=c3,
+        badge_custom_color=b_custom,
+        badge_color_primary=bc1,
+        badge_color_secondary=bc2,
+        badge_color_tertiary=bc3,
     )
+    clear_share_card_cache()
     await client.cache_db.append_admin_audit_log(
         actor_signature=ident["signature_name"],
         actor_role=ident["role"],
         action="grant_custom_title",
         target_username=resolved_name,
         target_profile_id=resolved_pid,
-        summary=f"頒發永久專屬稱號「{clean_title}」(配色={style})：{req.description or '無附加說明'}",
+        summary=f"頒發永久專屬稱號「{clean_title}」(配色={style}, 名稱特效={n_style})：{req.description or '無附加說明'}",
     )
     return {"status": "ok", "title": record, "message": f"已頒發永久專屬稱號「{clean_title}」予 {resolved_name}！"}
+
+
+@router.patch("/api/admin/custom-titles/{title_id}")
+async def api_admin_update_custom_title(request: Request, title_id: int, req: CustomTitleUpdateRequest):
+    """編輯既有永久專屬稱號之文字、徽章配色或玩家名稱顏色特效（限 owner / senior_admin）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] not in ("owner", "senior_admin"):
+        raise HTTPException(status_code=403, detail="僅限站長或高階管理員編輯專屬稱號。")
+    if req.title_text is not None:
+        ct = req.title_text.strip()
+        if not ct or len(ct) > 48:
+            raise HTTPException(status_code=400, detail="稱號文字長度須為 1–48 字元。")
+    if req.badge_style is not None and req.badge_style.strip().lower() not in (
+        "gold", "cyan", "purple", "crimson", "custom", "preset", "solid", "gradient", "holographic"
+    ):
+        raise HTTPException(status_code=400, detail="無效的稱號配色。")
+
+    client = get_ubi_client()
+    try:
+        updated = await client.cache_db.update_custom_title(
+            title_id,
+            title_text=req.title_text,
+            badge_style=req.badge_style,
+            description=req.description,
+            name_style=req.name_style,
+            name_color_primary=req.name_color_primary,
+            name_color_secondary=req.name_color_secondary,
+            name_color_tertiary=req.name_color_tertiary,
+            badge_custom_color=req.badge_custom_color,
+            badge_color_primary=req.badge_color_primary,
+            badge_color_secondary=req.badge_color_secondary,
+            badge_color_tertiary=req.badge_color_tertiary,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    if not updated:
+        raise HTTPException(status_code=404, detail=f"找不到編號 #{title_id} 的專屬稱號。")
+
+    clear_share_card_cache()
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="update_custom_title",
+        target_username=updated.get("display_name", ""),
+        target_profile_id=updated.get("profile_id", ""),
+        summary=f"編輯永久專屬稱號 #{title_id}「{updated.get('title_text', '')}」(名稱特效={updated.get('name_style', 'none')})",
+    )
+    return {"status": "ok", "title": updated, "message": f"已更新專屬稱號「{updated.get('title_text', '')}」！"}
 
 
 @router.delete("/api/admin/custom-titles/{title_id}")
@@ -2022,6 +2154,7 @@ async def api_admin_delete_custom_title(request: Request, title_id: int):
     deleted = await client.cache_db.delete_custom_title(title_id)
     if not deleted:
         raise HTTPException(status_code=404, detail=f"找不到編號 #{title_id} 的專屬稱號。")
+    clear_share_card_cache()
     await client.cache_db.append_admin_audit_log(
         actor_signature=ident["signature_name"],
         actor_role=ident["role"],
@@ -2422,13 +2555,13 @@ _BOT_VERIFIED_LABELS_ZH = {
 async def api_bot_query_player(
     request: Request,
     username: str,
-    platform: str = "uplay",
+    platform: Optional[str] = None,
     refresh: bool = False,
 ):
     """
     外部 Discord Bot 專屬端點一：玩家戰績與風險查詢（Header: X-Bot-Api-Key）
     - 預設優先讀取 4 小時 SQLite 快取（快取限流 60/min；穿透 Ubisoft 即時查詢限流 15/min）
-    - 未帶 platform 時維持預設 uplay（100% 向下相容）；另支援 platform=auto 智慧偵測跨平台
+    - 省略 platform、傳空值或 platform=auto 時皆自動偵測跨平台（PC/uplay → PSN → Xbox）；明確指定 uplay/psn/xbl（不分大小寫）時維持單平台查詢
     - refresh=true 沿用 3 分鐘（180 秒）防刷冷卻保護
     """
     bot_source = _require_bot_identity(request)
@@ -2437,7 +2570,7 @@ async def api_bot_query_player(
     if not clean_name or len(clean_name) > 64:
         raise HTTPException(status_code=422, detail="特工名稱長度須為 1–64 字元。")
 
-    plat_lower = (platform or "uplay").strip().lower()
+    plat_lower = (platform or "").strip().lower() or "auto"
     if plat_lower not in ("uplay", "psn", "xbl", "auto"):
         raise HTTPException(status_code=422, detail="無效的平台參數，僅支援 uplay / psn / xbl / auto。")
 
@@ -2668,6 +2801,8 @@ async def _execute_bot_query_for_platform(
         report_url = f"{public_base}/?player={quote(player_stats.username)}"
         if plat_lower != "uplay":
             report_url += f"&platform={plat_lower}"
+        card_ts = int(cache_updated_at.timestamp()) if cache_updated_at else int(time.time())
+        card_image_url = f"{public_base}/api/card/{plat_lower}/{quote(player_stats.username, safe='')}.png?v={card_ts}&tv={CARD_TEMPLATE_VERSION}"
 
         logger.info("Bot 查詢特工 [%s] (%s) 來源=%s cached=%s", player_stats.username, plat_lower, bot_source, is_cached)
         return {
@@ -2731,6 +2866,7 @@ async def _execute_bot_query_for_platform(
                 "refresh_cooldown_seconds": refresh_rem,
             },
             "report_url": report_url,
+            "card_image_url": card_image_url,
         }
 
     except (PlayerNotFoundError, ValueError) as e:
@@ -2832,3 +2968,131 @@ async def api_bot_submit_report(request: Request, req: BotReportSubmitRequest):
             else f"已建立待審舉報 #{created['id']}（目標：{target_player}），將由管理員人工核實佐證後處理。"
         ),
     }
+
+
+def _detect_hs_anomaly_level(sc, player_stats: PlayerStats) -> Optional[str]:
+    """沿用後端 Scoring 引擎的判斷依據 1（每小時爆頭數）異常旗標與門檻"""
+    if not sc:
+        return None
+    flags_set = {t.flag for t in (sc.filter_tags or [])}
+    if FilterFlag.HEADSHOT_RATE_CHEATER in flags_set:
+        return "cheater"
+    if FilterFlag.HEADSHOT_RATE_SUSPECT in flags_set:
+        return "suspect"
+    try:
+        hs_cfg = (
+            get_scorer()
+            .config.get("tracks", {})
+            .get("track1_headshots", {})
+            .get("headshots_per_hour", {})
+        )
+        normal_max = float(hs_cfg.get("normal_max", 500.0))
+        t1 = next((t for t in (sc.tracks or []) if t.track_id == 1), None)
+        if t1 and t1.score > 0 and float(player_stats.headshots_per_hour) > normal_max:
+            return "suspect"
+    except Exception:
+        pass
+    return None
+
+
+@router.get("/api/card/{platform}/{player}.png")
+async def api_share_card_png(platform: str, player: str):
+    """
+    獨立 1200x630 Pillow 戰報分享預覽圖（供 Open Graph og:image 與外部 Bot 使用）。
+    優先讀取既有快取與資料庫，避免濫刷 Ubisoft API；查無快取或空帳號回傳乾淨預設卡（絕不回傳 500）。
+    """
+    clean_name = unquote(player).strip()
+    plat_lower = (platform or "uplay").strip().lower()
+    if not clean_name or len(clean_name) > 64:
+        png = render_fallback_card_png("SHD Agent", "uplay", "無效的特工 ID 參數")
+        return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=120"})
+
+    client = get_ubi_client()
+    resolved_plat: Optional[Platform] = None
+    if plat_lower == "auto":
+        order = _get_auto_platform_order(clean_name)
+        resolved_plat = await _find_cached_active_platform(client, clean_name, order)
+        if resolved_plat is None:
+            resolved_plat = Platform.UPLAY
+    elif plat_lower in ("uplay", "psn", "xbl"):
+        resolved_plat = Platform(plat_lower)
+    else:
+        png = render_fallback_card_png(clean_name, "uplay", "不支援的平台類型")
+        return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=120"})
+
+    try:
+        cached = await client.cache_db.get_cached_player(clean_name, resolved_plat, allow_stale=True)
+        if cached is None:
+            old_rec = await client.cache_db.find_verified_record_by_username(clean_name, resolved_plat.value)
+            if old_rec and old_rec.get("current_username"):
+                cached = await client.cache_db.get_cached_player(
+                    old_rec["current_username"], resolved_plat, allow_stale=True
+                )
+
+        if cached is None:
+            png = render_fallback_card_png(clean_name, resolved_plat.value)
+            return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=120"})
+
+        player_stats, updated_at = cached
+        if float(player_stats.total_playtime_hours or 0.0) <= 0.0 and int(player_stats.npc_kills or 0) <= 0:
+            png = render_fallback_card_png(
+                player_stats.username,
+                resolved_plat.value,
+                "尚無《全境封鎖 2》有效遊玩紀錄",
+            )
+            return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=300"})
+
+        report = AnalysisEngine.analyze(
+            player=player_stats,
+            is_cached=True,
+            cache_updated_at=updated_at,
+        )
+        sc = report.scoring
+        rk_code = sc.risk_level.value if sc else "CLEAN"
+        score_val = float(sc.total_score) if sc else 0.0
+        hs_anomaly = _detect_hs_anomaly_level(sc, player_stats)
+
+        base_tags = detect_playstyle_tags(player_stats, scoring=sc)
+        playstyle_tags = await _merge_custom_and_playstyle_tags(
+            client.cache_db, player_stats.profile_id, base_tags
+        )
+
+        verified_record = await client.cache_db.get_verified_record_by_profile_id(player_stats.profile_id)
+        if not verified_record:
+            verified_record = await client.cache_db.find_verified_record_by_username(
+                player_stats.username, resolved_plat.value
+            )
+        verified_type = verified_record.get("record_type") if verified_record else None
+
+        avatar_url = player_stats.avatar_url or (
+            f"https://ubisoft-avatars.akamaized.net/{player_stats.profile_id}/default_256_256.png"
+            if player_stats.profile_id
+            else ""
+        )
+        avatar_bytes = await fetch_avatar_bytes(avatar_url, timeout_seconds=2.5)
+
+        png = render_share_card_png(
+            username=player_stats.username,
+            platform=resolved_plat.value,
+            total_score=score_val,
+            risk_level=rk_code,
+            total_playtime_hours=float(player_stats.total_playtime_hours),
+            real_hs_hit_rate=float(player_stats.real_hs_hit_rate),
+            kills_per_hour=float(player_stats.kills_per_hour),
+            headshots_per_hour=float(player_stats.headshots_per_hour),
+            commendation_score=int(player_stats.commendation_score or 0),
+            playstyle_tags=playstyle_tags,
+            hs_anomaly_level=hs_anomaly,
+            verified_type=verified_type,
+            updated_at=updated_at,
+            avatar_bytes=avatar_bytes,
+        )
+        return Response(
+            content=png,
+            media_type="image/png",
+            headers={"Cache-Control": "public, max-age=600"},
+        )
+    except Exception as exc:
+        logger.warning("生成分享預覽圖失敗 [%s/%s]: %s", resolved_plat.value, clean_name, exc)
+        png = render_fallback_card_png(clean_name, resolved_plat.value)
+        return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=60"})

@@ -22,8 +22,8 @@
 ### Single Agent Audit, 4-Track Scoring & Population PR Benchmarks (Dark Mode)
 ![SHD-Audit English UI](docs/screenshots/home-en.png)
 
-### One-Click 2x HD PNG Report Card Export (2560px)
-![English 2x HD PNG Report Card](docs/screenshots/report-card-en.png)
+### One-Click PNG Report Export
+![English PNG Report](docs/screenshots/report-card-en.png)
 
 ### A.N.N.A. Rogue Terminal Theme & Anonymized Channel Health Popover
 ![A.N.N.A. Rogue Terminal Theme (English)](docs/screenshots/anna-mode-en.png)
@@ -34,23 +34,23 @@
 ## Key Features
 
 ### Stats Lookup & Transparent Analysis
-- **Cross-Platform Auto-Detection (PC / PSN / Xbox)**: Both Single Audit (`/`) and Batch Scan (`/batch`) support **automatic platform detection** (checks the 4-hour SQLite cache first; Xbox Gamertags containing spaces route directly to Xbox; all other IDs probe PC → PSN → Xbox in order and display the matched platform badge). Batch Scan also supports multi-line paste, **automatic list noise cleaning & deduplication counter** (strips clan tags, list numbering, and duplicate IDs), retry for failed lookups, CSV export, and a **1v1 Side-by-Side Compare Modal**.
+- **Cross-Platform Auto-Detection (PC / PSN / Xbox)**: Both Single Audit (`/`) and Batch Scan (`/batch`) support **automatic platform detection** (checks the 4-hour SQLite cache first; Xbox Gamertags containing spaces route directly to Xbox; all other IDs probe PC → PSN → Xbox in order, skip empty profiles without play history, and display the matched platform badge; if all platforms have zero play history, PII such as `profile_id` and `avatar_url` is masked). Batch Scan also supports multi-line paste, **automatic list noise cleaning & deduplication counter** (strips clan tags, list numbering, and duplicate IDs), retry for failed lookups, CSV export, and a **1v1 Side-by-Side Compare Modal**.
 - **4-Track Public Scoring Rules & Key Metric `?` Tooltips**: Computes risk scores from [`config/weights.yaml`](config/weights.yaml) (Headshots/hr & Real Headshot Rate: 40 pts, Open World / Clan XP Rate: 20 pts, Kill & Output Efficiency: 30 pts, True PvP Anomaly: 10 pts), with built-in **Toxic DZ PvE Filter** and **Headshot Kill Integrity Flag**, plus objective `?` tooltips next to **Playtime, True Headshot Rate & HS/h, Critical Hit Rate, and Headshot Kill %**.
 - **Population PR Benchmarks & 18 Playstyle Titles**: Computes percentile ranks (PR) against the local cached agent population and automatically awards 18 playstyle, faction, and veteran titles (such as *Skill / Oxidizer Build*, *Headhunter Sniper*, *All-Red DPS*, *Dark Zone Veteran*, etc.). Clicking any title opens the full trigger rule catalog.
-- **Admin-Granted Permanent Custom Titles**: Supports awarding permanent, `profile_id`-bound custom titles from the admin panel (with 4 badge styles: Gold, Cyan, Purple, Crimson and custom descriptions), persisted independently of the 4-hour stats cache and pinned first on the player card.
+- **Admin-Granted Permanent Custom Titles & Player ID Color Effects**: Supports awarding and inline-editing (`PATCH`) permanent, `profile_id`-bound custom titles from the admin panel—including 4 preset badge styles (Gold, Cyan, Purple, Crimson) plus **custom Solid, 2-Color Gradient, and 3-Color Holographic badges & Player ID color effects**—persisted independently of the 4-hour stats cache, pinned first on the player card, and synchronized across the web UI, 2x PNG report, and social share card.
 - **Historical Snapshot Delta & Trends**: Throttles daily snapshots (`player_snapshots`), surfaces quick `vs. N days ago: +hours / +kills` deltas (`delta`) on the main card, and displays interval rate trends once multiple snapshots accumulate.
 
 ### Visuals, Report Export & Interactive UX
 - **Traditional Chinese Default + Manual English Switch**: Defaults to Traditional Chinese (`zh-TW`) with a segmented language switcher in the navbar and shareable `?lang=en` URLs, covering all 4 public pages, drawers, modals, and Toast notifications.
-- **URL Deep Links & Recent Searches Capsules**: Automatically updates the address bar to `?u=<ID>&p=<platform>` after lookup with a one-click **Copy Link** button; stores up to 8 recent searches in `localStorage` with risk status dots and per-pill removal.
+- **URL Deep Links, Short UUID Copy & Keyboard Shortcuts**: Automatically updates the address bar to `?u=<ID>&p=<platform>` after lookup with a one-click **Copy Link** button, and lets users click the short UUID pill (`#xxxxxxxx`) to copy the full Ubisoft `profile_id`; stores up to 8 recent searches in `localStorage` with risk status dots and per-pill removal, and supports `/` to focus search and `Esc` to close modals/drawers.
 - **Daily Escalation Targeted Loot Sidebar (`★ META` Highlights)**: Displayed as a sticky right sidebar on wide screens (`>= 1440px`) and a collapsible card on `< 1440px`. Polls and locally caches ProtoTrack.gg data and icons (zero hotlinking), aligns to the daily `16:00 UTC+8` reset countdown & smart refresh window, and highlights curated **★ META** gear/brand sets from `data/meta_loot.json` with role tooltips.
-- **Bilingual 2x HD PNG Report Card Export**: Pure client-side Canvas renders a 2560px 2x HD report card (core stats, 4 scoring tracks, and playstyle titles) matching the active UI language, alongside bilingual Discord Markdown summary copy and dynamic Open Graph social preview cards.
-- **Dual Tactical Loading Animations & 3 Visual Themes**: Dark / Light mode toggle, randomized SHD Ring / ISAC Bar loading animations, **A.N.N.A. Rogue Terminal** theme (charcoal black + tactical crimson, keeping `CLEAN` ratings emerald green to avoid misreading, and supported in PNG exports), plus **Hunter EMP Glitch** feedback on high-risk or confirmed-cheater profiles (strictly exempted for `verified_clean` whitelist entries).
-- **Anonymized Service Channel Indicator**: Shows live channel availability in the navbar; hovering or tapping reveals per-channel health booleans. The public `/health` endpoint exposes only anonymous channel numbers and online status—never IPs, regions, or internal identifiers.
+- **Bilingual 2x PNG Report Preview Modal & `1200×630` Social Share Card**: Pure client-side Canvas renders a 2x high-resolution PNG report and opens a preview modal (with one-click clipboard copy and download) matching the active UI language, alongside bilingual Discord Markdown summary copy. The backend Pillow renderer (`/api/card/{platform}/{player}.png`) also generates `1200×630` dynamic Open Graph social preview cards with real Ubisoft avatar compositing, dynamic headshot-anomaly slot replacement, and graceful fallback cards.
+- **Dual Tactical Loading Animations & 3 Visual Themes**: Dark / Light mode toggle, randomized SHD Ring / ISAC Bar loading animations, **A.N.N.A. Rogue Terminal** theme (charcoal black + tactical crimson, keeping `CLEAN` ratings emerald green to avoid misreading, and supported in PNG report exports), plus **Hunter EMP Glitch** feedback on high-risk or confirmed-cheater profiles (strictly exempted for `verified_clean` whitelist entries).
+- **Anonymized Service Channel Indicator & 3-Tier Maintenance Banner**: Shows live channel availability in the navbar; hovering or tapping reveals per-node health status, while automatically toggling a 3-tier maintenance banner (online / partial offline / all offline, previewable via `?preview_channel_status=partial|offline`). The public `/health` endpoint exposes only anonymous node numbers, health status, and region codes (e.g., `JP`, `TW`, `SG`)—never IPs or internal identifiers.
 
 ### Reliability, Optional Scaling & Security
-- **4-Hour Cache & Anti-Abuse Throttling**: Default **4-hour (240-minute)** cache shared between the web UI and `/api/bot/`, with a manual Force Refresh button protected by a 3-minute cooldown. Outbound Ubisoft requests enforce a global 3-second interval, per-IP rate limiting, and bidirectional 429/403 circuit breakers.
-- **Out-of-the-Box Single Channel + Optional Multi-Channel Pool**: **A single Ubisoft credential is all you need for self-hosting.** For high-traffic public deployments, optional extra accounts and SOCKS5 proxies can be configured in `.env` for round-robin load balancing, instant failover, and independent 25-minute `rm_v1` background ticket rotation, plus optional Discord Webhook owner alerts.
+- **4-Hour Cache, Single-Flight & Anti-Abuse Throttling**: Default **4-hour (240-minute)** cache shared between the web UI and `/api/bot/`, with a manual Force Refresh button protected by a 3-minute cooldown. Includes Single-Flight request coalescing and a `Semaphore(8)` upstream concurrency limit, global 3-second outbound interval, per-IP rate limiting, bidirectional 429/403 circuit breakers, and daily pruning of 30-day stale player cache rows with `PRAGMA optimize`.
+- **Out-of-the-Box Single Channel + Optional Multi-Channel Pool**: **A single Ubisoft credential is all you need for self-hosting.** For high-traffic public deployments, optional extra accounts and SOCKS5 proxies can be configured in `.env` (supporting `UBI_PROXY_URL` on the primary channel and `UBI_ACC2`–`UBI_ACC10` for round-robin balancing, instant failover, daily staggered sliding renewal, Layer-2 HTTP Basic + TOTP 2FA auto re-login, and 25-minute proactive `rm_v1` rotation), plus optional Discord Webhook owner alerts and Monday 09:00 (UTC+8) weekly health reports.
 - **External Bot & Automation API**: Exposes `GET /api/bot/player/{username}` and `POST /api/bot/reports` for external Discord bots or automation workflows (e.g., webhooks / n8n), secured with independent constant-time `X-Bot-Api-Key` auth and tiered rate limits completely isolated from admin privileges (see [`docs/BOT_API.md`](docs/BOT_API.md)).
 - **Community Reports, RBAC Admin Panel & Cloud Hardening**: Supports public evidence submissions (`/report`) with automatic same-target grouping. `/admin/reports` enforces 4-tier RBAC (`owner`, `senior_admin`, `reviewer`, `triage_viewer`), verified-clean whitelists, `profile_id`-based username history tracking, and immutable audit logs. In `DEPLOY_MODE=cloud`, `/auth` is hidden from visitors and restricted to the `owner` key.
 
@@ -91,6 +91,8 @@ python -m pytest tests/ -q
 division2-shd-audit/
 ├── config/
 │   └── weights.yaml              # 4-track scoring rules & filter thresholds (hot-reloadable)
+├── data/
+│   └── meta_loot.json            # Daily targeted loot ★ META highlights & role tips
 ├── deploy/
 │   ├── Caddyfile.example         # Caddy reverse proxy & automatic HTTPS template
 │   ├── backup_db.sh              # SQLite WAL hot-backup & PRAGMA optimize script
@@ -105,16 +107,16 @@ division2-shd-audit/
 ├── src/
 │   ├── analyzer/                 # Rule evaluation & composite risk analysis engine
 │   ├── bot/                      # Optional: built-in Discord Bot example module
-│   ├── core/                     # Scorer, population PR, 18 titles, multi-channel client, alerts
+│   ├── core/                     # Scorer, population PR, 18 titles, 1200×630 card renderer, targeted loot, client, alerts
 │   ├── providers/                # Ubisoft API provider & offline mock provider
 │   ├── storage/                  # SQLite WAL cache, snapshots, reports, custom titles, RBAC & logs
 │   ├── cli.py                    # CLI lookup utility
 │   ├── config.py                 # Environment variable loader
 │   └── models.py                 # Pydantic data models
 ├── web/
-│   ├── app.py                    # FastAPI entrypoint, security headers & 25-min ticket rotation
-│   ├── routes.py                 # Web routes, REST API, Bot API & anonymous /health
-│   ├── static/                   # i18n.js dictionary, SHD / A.N.N.A. icons & favicon
+│   ├── app.py                    # FastAPI entrypoint, security headers, 2-layer renewal & weekly/prune schedulers
+│   ├── routes.py                 # Web routes, REST API, Bot API, share card PNG & anonymous /health
+│   ├── static/                   # i18n.js, fonts, card template, og-banner.png, loot icons & favicon
 │   └── templates/                # Jinja2 tactical HUD frontend templates
 ├── tests/                        # pytest unit test suite
 ├── .env.example                  # Environment variable template (contains zero real secrets)
@@ -137,7 +139,7 @@ division2-shd-audit/
 | `FORCE_REFRESH_COOLDOWN_SECONDS` | `180` | Per-agent manual Force Refresh cooldown in seconds (default: 3 minutes) |
 | `UBI_OUTBOUND_MIN_INTERVAL_SECONDS` | `3.0` | Global minimum interval between outbound Ubisoft API requests (seconds) |
 | `IP_RATE_LIMIT_PER_MINUTE` | `10` | Per-IP live lookup limit per minute (cache hits are unlimited) |
-| `UBI_ACC2_*` / `UBI_ACC3_*` | `false` | Optional scaling: enable multi-account / multi-proxy pool (not required for single-node) |
+| `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC10_*` | *(empty)* / `false` | Optional scaling: primary proxy & multi-account / multi-proxy pool (not required for single-node) |
 
 ---
 
@@ -178,7 +180,7 @@ Please read README.en.md and .env.example first, then ask me the following quest
   2. **Single-Instance Rotation Rule**: `rm_v1` is single-use rolling (issuing a new ticket immediately invalidates the previous one). **Never share the same Ubisoft account ticket across multiple running instances**, or they will invalidate each other.
 
 ### 3. Optional Scaling: Multi-Account Proxy Pool & External Bot / Automation Integration
-- **Multi-Channel Pool (Optional)**: Standard clan or personal deployments only need one credential. For high-concurrency public sites, optional `UBI_ACC2_*` / `UBI_ACC3_*` settings in `.env` let you attach extra accounts with dedicated SOCKS5 proxies and state files for round-robin balancing and instant failover while keeping `/health` anonymous.
+- **Multi-Channel Pool (Optional)**: Standard clan or personal deployments only need one credential. For high-concurrency public sites, optional `UBI_PROXY_URL` and `UBI_ACC2_*`–`UBI_ACC10_*` settings in `.env` let you attach extra accounts with dedicated SOCKS5 proxies, state files, and optional 2FA auto re-login (`TOTP_SECRET`) for round-robin balancing and instant failover while keeping `/health` limited to anonymous node numbers and region codes.
 - **External Discord Bot / Automation Workflows**: Beyond the included `src/bot/discord_bot.py` example, you can integrate external Discord bots or automation tools (webhooks, n8n, etc.) via `GET /api/bot/player/{username}` and `POST /api/bot/reports` with isolated `X-Bot-Api-Key` permissions. See [`docs/BOT_API.md`](docs/BOT_API.md) for full specs.
 
 </details>

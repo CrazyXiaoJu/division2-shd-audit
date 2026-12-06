@@ -186,13 +186,13 @@ async def test_weekly_report_nine_channels_overview(tmp_path):
 
     client = UbisoftClient(cache_db=db, use_mock=False)
     summary = await build_weekly_health_summary(client)
-    assert len(summary["channels"]) == 9
+    assert len(summary["channels"]) == 10
     assert summary["channels"][0]["queries_7d"] == 1
     assert summary["channels"][1]["rate_limit_429_7d"] == 1
 
     embed = build_weekly_health_report_embed(summary, is_test=True)
     field_names = [f["name"] for f in embed["fields"]]
-    assert "📡 9 通道詳細總覽 (UTC+8)" in field_names
+    assert "📡 10 通道詳細總覽 (UTC+8)" in field_names
     overview_val = next(f["value"] for f in embed["fields"] if f["name"].startswith("📡"))
     assert "通道 1" in overview_val
     assert "通道 9" in overview_val

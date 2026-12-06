@@ -33,9 +33,13 @@
     <meta name="twitter:image" content="{{ (og.image if og else 'https://shd-audit1.com/static/og-banner.png') }}">
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <link rel="shortcut icon" href="/static/favicon.ico">
-    <!-- 預載入使用者光亮／黑暗主題偏好（避免閃爍） -->
+    <!-- 預載入使用者光亮／黑暗主題偏好（避免閃爍）並清除舊版雙風格殘留鍵值 -->
     <script>
         (function() {
+            try {
+                localStorage.removeItem('shd_ui_theme');
+                document.documentElement.removeAttribute('data-ui-theme');
+            } catch (e) {}
             var saved = localStorage.getItem('shd_theme');
             var theme = (saved === 'light') ? 'light' : 'dark';
             document.documentElement.classList.remove('dark', 'light');
@@ -188,6 +192,8 @@
         html.light .text-emerald-400 {
             color: #047857 !important;
         }
+        html.light .text-amber-100,
+        html.light .text-amber-200,
         html.light .text-amber-300,
         html.light .text-amber-400 {
             color: #B45309 !important;
@@ -472,57 +478,296 @@
             background-color: #10131A;
             border-right-color: rgba(217, 43, 43, 0.35);
         }
+
+        /* 永久專屬稱號：玩家 ID 顏色特效（純色 / 雙色漸層 / 全息流光） */
+        @keyframes shd-holo-flow {
+            0%   { background-position: 0% 50%; }
+            50%  { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .shd-name-solid {
+            color: var(--shd-c1, #FFFFFF) !important;
+        }
+        .shd-name-gradient {
+            background-image: linear-gradient(90deg, var(--shd-c1, #7DD3FC), var(--shd-c2, #C084FC));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent !important;
+            -webkit-text-fill-color: transparent;
+        }
+        .shd-name-holographic {
+            background-image: linear-gradient(
+                90deg,
+                var(--shd-c1, #7DD3FC),
+                var(--shd-c2, #C084FC),
+                var(--shd-c3, #F472B6),
+                var(--shd-c1, #7DD3FC)
+            );
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent !important;
+            -webkit-text-fill-color: transparent;
+            animation: shd-holo-flow 5.5s ease-in-out infinite;
+        }
+        html.light .shd-name-effect,
+        .shd-preview-light .shd-name-effect {
+            filter: brightness(0.76) saturate(1.15);
+        }
+
+        /* 永久專屬稱號徽章階級感：微發光邊框 + 輕微斜向金屬掃光 */
+        @keyframes shd-badge-shimmer {
+            0%   { transform: translateX(-160%) skewX(-20deg); }
+            35%  { transform: translateX(220%) skewX(-20deg); }
+            100% { transform: translateX(220%) skewX(-20deg); }
+        }
+        .shd-custom-badge {
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 12px rgba(255, 191, 36, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+        }
+        .shd-custom-badge::after {
+            content: "";
+            position: absolute;
+            top: -20%;
+            left: 0;
+            width: 45%;
+            height: 140%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+            pointer-events: none;
+            animation: shd-badge-shimmer 4.8s ease-in-out infinite;
+        }
+        html.light .shd-custom-badge,
+        .shd-preview-light .shd-custom-badge {
+            box-shadow: 0 0 8px rgba(180, 120, 20, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+        }
+        html.light .shd-custom-badge::after,
+        .shd-preview-light .shd-custom-badge::after {
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+        }
+        .shd-tags-divider {
+            display: inline-block;
+            width: 1px;
+            height: 16px;
+            background-color: rgba(255, 255, 255, 0.22);
+            margin: 0 2px;
+            align-self: center;
+        }
+        html.light .shd-tags-divider {
+            background-color: rgba(15, 23, 42, 0.22);
+        }
+        .shd-tags-toggle-btn {
+            background: transparent;
+            border: 1px dashed rgba(148, 163, 184, 0.45);
+            color: #CBD5E1;
+        }
+        .shd-tags-toggle-btn:hover {
+            border-color: rgba(255, 107, 0, 0.8);
+            color: #FF6B00;
+        }
+        html.light .shd-tags-toggle-btn {
+            border-color: rgba(100, 116, 139, 0.48);
+            color: #475569;
+        }
+        html.light .shd-tags-toggle-btn:hover {
+            border-color: rgba(234, 88, 12, 0.85);
+            color: #EA580C;
+        }
+
+        /* 雙層背景漸層／全息流光徽章（padding-box 內底 + border-box 漸層邊框） */
+        @keyframes shd-badge-holo-border {
+            0%   { background-position: 0% 0%, 0% 50%; }
+            50%  { background-position: 0% 0%, 100% 50%; }
+            100% { background-position: 0% 0%, 0% 50%; }
+        }
+        .shd-badge-gradient-box {
+            border: 1.5px solid transparent !important;
+            background-origin: padding-box, border-box !important;
+            background-clip: padding-box, border-box !important;
+        }
+        .shd-badge-holo-box {
+            border: 1.5px solid transparent !important;
+            background-origin: padding-box, border-box !important;
+            background-clip: padding-box, border-box !important;
+            background-size: 100% 100%, 200% 200% !important;
+            animation: shd-badge-holo-border 5.5s ease-in-out infinite;
+        }
+        html.light .shd-badge-text-effect,
+        .shd-preview-light .shd-badge-text-effect {
+            filter: brightness(0.76) saturate(1.15);
+        }
     </style>
-    <script src="/static/i18n.js?v=20261206-1"></script>
+    <script>
+        window.SHD_BADGE_UTIL = {
+            hexToRgb(hex) {
+                const m = /^#([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})$/.exec(String(hex || '').trim());
+                if (!m) return { r: 255, g: 107, b: 0 };
+                return { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
+            },
+            splitLeadingEmoji(text) {
+                const str = String(text || '');
+                const m = /^((?:[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B00}-\u{2BFF}][\u{FE00}-\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]*)+)\s*(.*)$/u.exec(str);
+                if (m && m[1] && m[2]) {
+                    return { emoji: m[1], rest: m[2] };
+                }
+                return { emoji: '', rest: str };
+            },
+            setBadgeTextWithEffect(el, text, effectMode, c1, c2, c3) {
+                if (!el) return;
+                el.textContent = '';
+                const { emoji, rest } = this.splitLeadingEmoji(text);
+                if (emoji) {
+                    const emSpan = document.createElement('span');
+                    emSpan.className = 'mr-1 relative z-[1]';
+                    emSpan.textContent = emoji;
+                    el.appendChild(emSpan);
+                }
+                const txtSpan = document.createElement('span');
+                txtSpan.className = 'relative z-[1]';
+                if (effectMode === 'gradient') {
+                    txtSpan.className += ' shd-badge-text-effect shd-name-gradient';
+                    txtSpan.style.setProperty('--shd-c1', c1);
+                    txtSpan.style.setProperty('--shd-c2', c2);
+                } else if (effectMode === 'holographic') {
+                    txtSpan.className += ' shd-badge-text-effect shd-name-holographic';
+                    txtSpan.style.setProperty('--shd-c1', c1);
+                    txtSpan.style.setProperty('--shd-c2', c2);
+                    txtSpan.style.setProperty('--shd-c3', c3);
+                }
+                txtSpan.textContent = rest;
+                el.appendChild(txtSpan);
+            },
+            applyBadgeEffect(el, titleText, style, c1, c2, c3, isLight) {
+                if (!el) return;
+                this.clearCustomBadgeStyle(el);
+                el.classList.remove('shd-badge-gradient-box', 'shd-badge-holo-box');
+                const isHex = (v) => /^#[0-9A-Fa-f]{6}$/.test(String(v || '').trim());
+                const st = String(style || 'gold').toLowerCase();
+                if ((st === 'custom' || st === 'solid') && isHex(c1)) {
+                    this.applyCustomBadgeStyle(el, c1, isLight);
+                    this.setBadgeTextWithEffect(el, titleText, 'none');
+                    return true;
+                }
+                if (st === 'gradient' && isHex(c1) && isHex(c2)) {
+                    const { r, g, b } = this.hexToRgb(c1);
+                    const innerBg = isLight ? 'rgba(248,250,252,0.92)' : 'rgba(13,17,23,0.90)';
+                    el.classList.add('shd-badge-gradient-box');
+                    el.style.backgroundImage = `linear-gradient(${innerBg}, ${innerBg}), linear-gradient(90deg, ${c1}, ${c2})`;
+                    el.style.boxShadow = isLight
+                        ? `0 0 8px rgba(${r},${g},${b},0.22)`
+                        : `0 0 12px rgba(${r},${g},${b},0.32)`;
+                    this.setBadgeTextWithEffect(el, titleText, 'gradient', c1, c2);
+                    return true;
+                }
+                if (st === 'holographic') {
+                    const hc1 = isHex(c1) ? c1 : '#7DD3FC';
+                    const hc2 = isHex(c2) ? c2 : '#C084FC';
+                    const hc3 = isHex(c3) ? c3 : '#F472B6';
+                    const { r, g, b } = this.hexToRgb(hc2);
+                    const innerBg = isLight ? 'rgba(248,250,252,0.92)' : 'rgba(13,17,23,0.90)';
+                    el.classList.add('shd-badge-holo-box');
+                    el.style.backgroundImage = `linear-gradient(${innerBg}, ${innerBg}), linear-gradient(90deg, ${hc1}, ${hc2}, ${hc3}, ${hc1})`;
+                    el.style.boxShadow = isLight
+                        ? `0 0 8px rgba(${r},${g},${b},0.24)`
+                        : `0 0 14px rgba(${r},${g},${b},0.34)`;
+                    this.setBadgeTextWithEffect(el, titleText, 'holographic', hc1, hc2, hc3);
+                    return true;
+                }
+                this.setBadgeTextWithEffect(el, titleText, 'none');
+                return false;
+            },
+            applyCustomBadgeStyle(el, hex, isLight) {
+                if (!el) return;
+                const { r, g, b } = this.hexToRgb(hex);
+                if (isLight) {
+                    const dr = Math.round(r * 0.56);
+                    const dg = Math.round(g * 0.56);
+                    const db = Math.round(b * 0.56);
+                    el.style.background = `linear-gradient(135deg, rgba(${r},${g},${b},0.18), rgba(${r},${g},${b},0.07))`;
+                    el.style.borderColor = `rgba(${r},${g},${b},0.68)`;
+                    el.style.color = `rgb(${dr},${dg},${db})`;
+                    el.style.boxShadow = `0 0 8px rgba(${r},${g},${b},0.20), inset 0 1px 0 rgba(255,255,255,0.5)`;
+                } else {
+                    const lr = Math.min(255, r + 55);
+                    const lg = Math.min(255, g + 55);
+                    const lb = Math.min(255, b + 55);
+                    el.style.background = `linear-gradient(135deg, rgba(${r},${g},${b},0.25), rgba(${r},${g},${b},0.10))`;
+                    el.style.borderColor = `rgba(${r},${g},${b},0.75)`;
+                    el.style.color = `rgb(${lr},${lg},${lb})`;
+                    el.style.boxShadow = `0 0 12px rgba(${r},${g},${b},0.30), inset 0 1px 0 rgba(255,255,255,0.16)`;
+                }
+            },
+            clearCustomBadgeStyle(el) {
+                if (!el) return;
+                el.style.background = '';
+                el.style.backgroundImage = '';
+                el.style.borderColor = '';
+                el.style.color = '';
+                el.style.boxShadow = '';
+            },
+            buildCanvasPalette(hex) {
+                const { r, g, b } = this.hexToRgb(hex);
+                const lr = Math.min(255, r + 60);
+                const lg = Math.min(255, g + 60);
+                const lb = Math.min(255, b + 60);
+                return {
+                    bg: `rgba(${r},${g},${b},0.22)`,
+                    border: `rgba(${r},${g},${b},0.78)`,
+                    fg: `rgb(${lr},${lg},${lb})`,
+                };
+            },
+        };
+    </script>
+    <script src="/static/i18n.js?v=20261207-3"></script>
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased overflow-x-hidden">
     <!-- 頂部 SHD 戰術導覽列（桌面等比例放大單列 / 手機漢堡精簡折疊） -->
     <nav class="border-b border-white/10 bg-[#090C10]/95 backdrop-blur sticky top-0 z-50">
-        <div class="max-w-[1400px] mx-auto px-2.5 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16 md:h-20 gap-1.5 sm:gap-3 lg:gap-5">
+        <div class="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-2.5 xl:px-3 2xl:px-6">
+            <div class="flex items-center justify-between min-h-[64px] lg:min-h-[72px] py-2 lg:py-3 gap-1.5 2xl:gap-3">
                 <!-- 左側品牌（正常點擊回首頁；A.N.N.A. 啟動時自動切換為 ANNA.webp 等大徽章） -->
-                <a href="/" class="flex items-center space-x-2 sm:space-x-3 flex-shrink-0 group">
-                    <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="anna-hide w-8 h-8 sm:w-10 sm:h-10 md:w-11 md:h-11 object-contain flex-shrink-0">
-                    <img src="/static/ANNA.webp" alt="A.N.N.A." class="anna-only w-8 h-8 sm:w-10 sm:h-10 md:w-11 md:h-11 object-contain flex-shrink-0">
+                <a href="/" class="flex items-center space-x-2 2xl:space-x-2.5 flex-shrink-0 group">
+                    <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="anna-hide w-8 h-8 lg:w-9 lg:h-9 2xl:w-10 2xl:h-10 object-contain flex-shrink-0">
+                    <img src="/static/ANNA.webp" alt="A.N.N.A." class="anna-only w-8 h-8 lg:w-9 lg:h-9 2xl:w-10 2xl:h-10 object-contain flex-shrink-0">
                     <div class="leading-tight whitespace-nowrap">
-                        <span class="text-base sm:text-lg md:text-2xl font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
-                        <span data-i18n="site.subtitle" class="hidden sm:block text-xs md:text-[13px] font-semibold text-slate-400 font-mono tracking-widest uppercase">全境封鎖 2 戰績稽核</span>
+                        <span class="text-base sm:text-lg lg:text-[19px] 2xl:text-[22px] font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
+                        <span data-i18n="site.subtitle" class="hidden 2xl:block text-[12px] font-semibold text-slate-400 font-mono tracking-widest uppercase">全境封鎖 2 戰績稽核</span>
                     </div>
                 </a>
 
-                <!-- 中央導覽連結（桌面版放大一號單列對齊） -->
-                <div class="hidden md:flex items-center space-x-1.5 lg:space-x-2 text-[15px] lg:text-base font-bold">
-                    <a href="/" class="px-3.5 lg:px-4 py-2.5 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-crosshairs text-sm lg:text-[15px]"></i>
+                <!-- 中央導覽連結（桌面版單列對齊，高度 40–42px） -->
+                <div class="hidden lg:flex items-center gap-0.5 xl:gap-1 2xl:gap-3 text-[12.5px] xl:text-[13.5px] 2xl:text-[15px] font-medium">
+                    <a href="/" class="lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-4 py-2 rounded transition whitespace-nowrap flex items-center gap-1.5 2xl:gap-2 {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-crosshairs text-[14px] xl:text-[15px] 2xl:text-[17px]"></i>
                         <span data-i18n="nav.single">單人稽核</span>
                     </a>
-                    <a href="/batch" class="px-3.5 lg:px-4 py-2.5 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'batch' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-list-check text-sm lg:text-[15px]"></i>
+                    <a href="/batch" class="lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-4 py-2 rounded transition whitespace-nowrap flex items-center gap-1.5 2xl:gap-2 {% if active_page == 'batch' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-list-check text-[14px] xl:text-[15px] 2xl:text-[17px]"></i>
                         <span data-i18n="nav.batch">批次掃描</span>
                     </a>
-                    <a href="/report" class="px-3.5 lg:px-4 py-2.5 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'report' %}bg-red-500/15 text-red-400 border border-red-500/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-flag text-sm lg:text-[15px] text-red-400"></i>
+                    <a href="/report" class="lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-4 py-2 rounded transition whitespace-nowrap flex items-center gap-1.5 2xl:gap-2 {% if active_page == 'report' %}bg-red-500/15 text-red-400 border border-red-500/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-flag text-[14px] xl:text-[15px] 2xl:text-[17px] text-red-400"></i>
                         <span data-i18n="nav.report">舉報作弊者</span>
                     </a>
                     {% if not is_cloud %}
-                    <a href="/auth" id="nav-auth-link" class="px-3.5 lg:px-4 py-2.5 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'auth' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-key text-sm lg:text-[15px] text-[#FF6B00]"></i>
+                    <a href="/auth" id="nav-auth-link" class="lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-4 py-2 rounded transition whitespace-nowrap flex items-center gap-1.5 2xl:gap-2 {% if active_page == 'auth' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-key text-[14px] xl:text-[15px] 2xl:text-[17px] text-[#FF6B00]"></i>
                         <span data-i18n="nav.auth">本機驗證</span>
                         <span id="nav-auth-dot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
                     </a>
                     {% endif %}
-                    <a href="/weights" class="px-3.5 lg:px-4 py-2.5 rounded transition whitespace-nowrap flex items-center space-x-2 {% if active_page == 'weights' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-sliders text-sm lg:text-[15px]"></i>
+                    <a href="/weights" class="lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-4 py-2 rounded transition whitespace-nowrap flex items-center gap-1.5 2xl:gap-2 {% if active_page == 'weights' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-sliders text-[14px] xl:text-[15px] 2xl:text-[17px]"></i>
                         <span data-i18n="nav.weights">判斷標準</span>
                     </a>
                 </div>
 
-                <!-- 右側狀態與管理員入口（桌面版等高 44px；窄螢幕精簡防裁切） -->
-                <div class="flex items-center space-x-1.5 sm:space-x-2.5 lg:space-x-3 flex-shrink-0">
+                <!-- 右側狀態與管理員入口（桌面版統一拉齊至 40–42px；不折行） -->
+                <div class="flex items-center gap-1 2xl:gap-2 flex-shrink-0">
                     <div id="nav-status-wrapper" class="relative">
                         <button type="button" id="nav-auth-pill" onclick="toggleChannelPopover(event)" aria-haspopup="true" aria-expanded="false"
-                            class="h-9 sm:h-10 md:h-11 px-2 sm:px-3 md:px-4 rounded border border-white/10 bg-[#11161D] hover:border-white/25 text-slate-400 text-xs sm:text-sm md:text-[15px] font-mono flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition cursor-pointer">
+                            class="h-9 lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-3.5 rounded border border-white/10 bg-[#11161D] hover:border-white/25 text-slate-400 text-xs xl:text-[13px] 2xl:text-[14px] font-mono flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer">
                             <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
                             <span id="nav-auth-text" data-i18n="nav.detecting">檢測中</span>
                             <i class="fa-solid fa-chevron-down text-[10px] opacity-60 hidden sm:inline"></i>
@@ -530,13 +775,13 @@
 
                         <!-- 通道即時健康狀態氣泡面板（桌面 hover / 手機點擊展開） -->
                         <div id="nav-channel-popover-wrap"
-                            class="absolute right-0 top-full pt-2 w-56 z-50 opacity-0 invisible translate-y-1 pointer-events-none transition-all duration-150">
-                            <div id="nav-channel-popover" class="nav-channel-popover rounded p-3 text-xs font-mono">
+                            class="absolute right-0 top-full pt-2 w-[272px] z-50 opacity-0 invisible translate-y-1 pointer-events-none transition-all duration-150">
+                            <div id="nav-channel-popover" class="nav-channel-popover rounded p-3.5 text-[13px] font-mono">
                                 <div class="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
-                                    <span data-i18n="nav.channels_title" class="font-bold tracking-wider text-slate-200">服務通道狀態</span>
-                                    <span id="nav-channel-summary" class="text-[11px] font-bold text-slate-400 tabular-nums">--/--</span>
+                                    <span data-i18n="nav.channels_title" class="font-bold tracking-wider text-slate-200 text-[13px]">服務通道狀態</span>
+                                    <span id="nav-channel-summary" class="text-xs font-bold text-slate-400 tabular-nums">--/--</span>
                                 </div>
-                                <div id="nav-channel-list" class="space-y-1.5 max-h-72 overflow-y-auto pr-0.5">
+                                <div id="nav-channel-list" class="space-y-1.5 max-h-[400px] overflow-y-auto pr-0.5">
                                     <div class="text-slate-400 text-center py-1" data-i18n="nav.detecting">檢測中...</div>
                                 </div>
                                 {% if not is_cloud %}
@@ -551,30 +796,30 @@
                     </div>
 
                     <a href="/admin/reports"
-                        class="h-9 sm:h-10 md:h-11 px-2.5 sm:px-3.5 md:px-4 rounded border text-xs sm:text-sm md:text-[15px] font-bold transition flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
-                        <i class="fa-solid fa-user-shield text-xs md:text-sm"></i>
+                        class="h-9 lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-3.5 rounded border text-xs xl:text-[13px] 2xl:text-[14px] font-bold transition flex items-center gap-1.5 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
+                        <i class="fa-solid fa-user-shield text-xs 2xl:text-sm"></i>
                         <span class="sm:hidden" data-i18n="nav.admin_short">後台</span>
                         <span class="hidden sm:inline" data-i18n="{{ 'nav.admin_logged_in' if is_admin_logged_in else 'nav.admin_entry' }}">{{ '管理員後台' if is_admin_logged_in else '管理員入口' }}</span>
                     </a>
 
-                    <!-- 雙段語系切換鈕（繁中 | EN，高亮標示目前生效語系，與運作中／深淺鈕等高 44px） -->
+                    <!-- 雙段語系切換鈕（繁中 | EN，高亮標示目前生效語系） -->
                     <div id="lang-segmented" role="group" aria-label="Language Switcher" data-i18n-title="nav.lang_switch_title" title="切換語言 (繁體中文 / English)"
-                        class="hidden md:inline-flex h-11 p-1 rounded border border-white/15 bg-[#11161D] items-center space-x-1 text-xs font-mono font-bold flex-shrink-0">
+                        class="hidden lg:inline-flex h-[40px] 2xl:h-[42px] p-0.5 2xl:p-1 rounded border border-white/15 bg-[#11161D] items-center gap-0.5 text-[12px] 2xl:text-[13.5px] font-mono font-bold whitespace-nowrap flex-shrink-0">
                         <button type="button" data-lang-opt="zh-TW" onclick="SHD_I18N.setLang('zh-TW')"
-                            class="h-full px-2.5 rounded transition cursor-pointer bg-[#FF6B00] text-[#090C10] font-black">繁中</button>
+                            class="h-full px-1.5 2xl:px-2.5 rounded transition cursor-pointer bg-[#FF6B00] text-[#090C10] font-black whitespace-nowrap">繁中</button>
                         <button type="button" data-lang-opt="en" onclick="SHD_I18N.setLang('en')"
-                            class="h-full px-2.5 rounded transition cursor-pointer text-slate-400 hover:text-white">EN</button>
+                            class="h-full px-1.5 2xl:px-2.5 rounded transition cursor-pointer text-slate-400 hover:text-white whitespace-nowrap">EN</button>
                     </div>
 
-                    <!-- 桌面版深色／淺色模式切換鈕（置於導覽列最右側，與運作中／管理員後台等高 44px） -->
+                    <!-- 桌面版深色／淺色模式切換鈕（置於導覽列最右側） -->
                     <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" title="切換為淺色模式" aria-label="切換深色／淺色模式"
-                        class="hidden md:inline-flex w-11 h-11 rounded border border-white/15 bg-[#11161D] hover:border-[#FF6B00] text-slate-200 hover:text-[#FF6B00] items-center justify-center transition cursor-pointer flex-shrink-0">
-                        <i id="theme-toggle-icon" class="fa-solid fa-sun text-[#FF6B00] text-lg"></i>
+                        class="hidden lg:inline-flex w-[40px] h-[40px] 2xl:w-[42px] 2xl:h-[42px] rounded border border-white/15 bg-[#11161D] hover:border-[#FF6B00] text-slate-200 hover:text-[#FF6B00] items-center justify-center transition cursor-pointer flex-shrink-0">
+                        <i id="theme-toggle-icon" class="fa-solid fa-sun text-[#FF6B00] text-base 2xl:text-lg"></i>
                     </button>
 
-                    <!-- 手機版漢堡選單按鈕 (< 768px) -->
+                    <!-- 手機／平板漢堡選單按鈕 (< 1024px) -->
                     <button type="button" id="btn-mobile-menu" onclick="toggleMobileNav()" aria-label="展開選單"
-                        class="md:hidden w-9 h-9 rounded border border-white/15 bg-[#11161D] text-slate-200 hover:border-[#FF6B00] hover:text-[#FF6B00] flex items-center justify-center transition flex-shrink-0">
+                        class="lg:hidden w-9 h-9 rounded border border-white/15 bg-[#11161D] text-slate-200 hover:border-[#FF6B00] hover:text-[#FF6B00] flex items-center justify-center transition flex-shrink-0">
                         <i id="mobile-menu-icon" class="fa-solid fa-bars text-base"></i>
                     </button>
                 </div>
@@ -582,7 +827,7 @@
         </div>
 
         <!-- 手機版折疊抽屜選單 -->
-        <div id="mobile-nav-menu" class="hidden md:hidden border-t border-white/10 bg-[#0D1117] px-4 py-3 space-y-1.5 text-base font-semibold">
+        <div id="mobile-nav-menu" class="hidden lg:hidden border-t border-white/10 bg-[#0D1117] px-4 py-3 space-y-1.5 text-base font-semibold">
             <a href="/" class="block px-3.5 py-2.5 rounded {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
                 <i class="fa-solid fa-crosshairs w-5 text-center mr-1.5"></i><span data-i18n="nav.single">單人稽核</span>
             </a>
@@ -653,10 +898,10 @@
 
     <!-- 主要內容區（寬度放寬至 1280px） -->
     <main class="flex-grow {% block main_max_w %}max-w-[1280px]{% endblock %} mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full text-base">
-        <div id="cloud-maintenance-banner" class="{% if not (is_cloud and cloud_maintenance) %}hidden {% endif %}mb-6 p-4 rounded border border-amber-500/50 bg-amber-950/30 text-amber-200 text-sm flex items-center space-x-3">
-            <i class="fa-solid fa-triangle-exclamation text-amber-400 text-lg flex-shrink-0"></i>
+        <div id="cloud-maintenance-banner" class="{% if not (is_cloud and cloud_maintenance) %}hidden {% endif %}mb-6 p-4 rounded border border-red-500/50 bg-red-950/35 text-red-200 text-sm flex items-center space-x-3">
+            <i id="cloud-maintenance-icon" class="fa-solid fa-circle-exclamation text-red-400 text-lg flex-shrink-0"></i>
             <div>
-                <div data-i18n="banner.maintenance" class="font-bold text-base text-amber-100">系統憑證維護中（目前僅提供歷史快取查詢，站長正在更新憑證，稍後即恢復即時查詢）</div>
+                <div id="cloud-maintenance-text" data-i18n="banner.all_offline" class="font-bold text-base text-red-100">全數通道離線，目前僅提供已快取之資料查詢</div>
             </div>
         </div>
         {% block content %}{% endblock %}
@@ -912,18 +1157,61 @@
             }
             listEl.innerHTML = channels.map((ch, idx) => {
                 const isOnline = Boolean(ch && (ch.online === true || ch.status === 'online'));
-                const chNum = (ch && ch.id) ? ch.id : (idx + 1);
-                const label = tr('nav.channel_n', { n: chNum });
+                const rawNum = (ch && ch.id) ? ch.id : (idx + 1);
+                const chNum = String(rawNum).padStart(2, '0');
+                const regCode = (ch && ch.region) ? String(ch.region).toUpperCase() : '';
+                const regKey = regCode ? `nav.region_${regCode}` : '';
+                const regLabel = regKey ? tr(regKey) : '';
+                const hasValidRegion = Boolean(regCode && regLabel && regLabel !== regKey);
+                const label = hasValidRegion
+                    ? tr('nav.channel_n_region', { n: chNum, region: regLabel })
+                    : tr('nav.channel_n', { n: chNum });
                 const dotCls = isOnline ? 'bg-emerald-400' : 'bg-red-500';
                 const statusTxt = isOnline ? tr('nav.channel_online') : tr('nav.channel_offline');
                 const statusCls = isOnline ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold';
-                return `<div class="flex items-center justify-between py-1 px-2 rounded bg-white/5">`
+                return `<div class="flex items-center justify-between py-1 px-2.5 rounded bg-white/5 tabular-nums text-[13px]">`
                     + `<span class="text-slate-200 font-semibold">${label}</span>`
                     + `<span class="inline-flex items-center space-x-1.5 ${statusCls}">`
                     + `<span class="w-2 h-2 rounded-full ${dotCls} flex-shrink-0"></span>`
                     + `<span>${statusTxt}</span>`
                     + `</span></div>`;
             }).join('');
+        }
+
+        function getPreviewChannelStatus() {
+            try {
+                const mode = new URLSearchParams(window.location.search).get('preview_channel_status');
+                if (mode === 'partial' || mode === 'offline') return mode;
+            } catch (e) {}
+            return null;
+        }
+
+        function setChannelBannerState(mode) {
+            const banner = document.getElementById('cloud-maintenance-banner');
+            if (!banner) return;
+            const icon = document.getElementById('cloud-maintenance-icon');
+            const textEl = document.getElementById('cloud-maintenance-text');
+            const tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
+
+            if (mode === 'partial') {
+                banner.className = 'mb-6 p-4 rounded border border-amber-500/50 bg-amber-950/30 text-amber-200 text-sm flex items-center space-x-3';
+                if (icon) icon.className = 'fa-solid fa-triangle-exclamation text-amber-400 text-lg flex-shrink-0';
+                if (textEl) {
+                    textEl.className = 'font-bold text-base text-amber-100';
+                    textEl.setAttribute('data-i18n', 'banner.partial_offline');
+                    textEl.textContent = tr('banner.partial_offline');
+                }
+            } else if (mode === 'offline') {
+                banner.className = 'mb-6 p-4 rounded border border-red-500/50 bg-red-950/35 text-red-200 text-sm flex items-center space-x-3';
+                if (icon) icon.className = 'fa-solid fa-circle-exclamation text-red-400 text-lg flex-shrink-0';
+                if (textEl) {
+                    textEl.className = 'font-bold text-base text-red-100';
+                    textEl.setAttribute('data-i18n', 'banner.all_offline');
+                    textEl.textContent = tr('banner.all_offline');
+                }
+            } else {
+                banner.classList.add('hidden');
+            }
         }
 
         // 全域導覽列憑證與多通道健康狀態更新
@@ -940,21 +1228,44 @@
                 const dot = document.getElementById('nav-auth-dot');
                 const indicator = document.getElementById('nav-auth-indicator');
                 const text = document.getElementById('nav-auth-text');
-                const banner = document.getElementById('cloud-maintenance-banner');
-                if (banner) {
-                    if (data.deploy_mode === 'cloud' && data.cloud_maintenance) {
-                        banner.classList.remove('hidden');
-                    } else {
-                        banner.classList.add('hidden');
-                    }
-                }
                 if (!indicator || !text) return;
 
-                const channels = (health && Array.isArray(health.channels)) ? health.channels : [];
-                const total = health && typeof health.channels_total === 'number' ? health.channels_total : channels.length;
-                const online = health && typeof health.channels_online === 'number'
+                let channels = (health && Array.isArray(health.channels)) ? health.channels.slice() : [];
+                let total = health && typeof health.channels_total === 'number' ? health.channels_total : channels.length;
+                let online = health && typeof health.channels_online === 'number'
                     ? health.channels_online
                     : channels.filter((c) => c && (c.online === true || c.status === 'online')).length;
+
+                const previewMode = getPreviewChannelStatus();
+                if (previewMode) {
+                    const effectiveTotal = total > 0 ? total : 10;
+                    total = effectiveTotal;
+                    if (previewMode === 'partial') {
+                        online = effectiveTotal > 1
+                            ? Math.max(1, Math.min(effectiveTotal - 1, Math.round(effectiveTotal * 0.7)))
+                            : 1;
+                    } else {
+                        online = 0;
+                    }
+                    if (channels.length > 0) {
+                        channels = channels.map((ch, idx) => {
+                            const simOnline = idx < online;
+                            return Object.assign({}, ch, {
+                                online: simOnline,
+                                status: simOnline ? 'online' : 'degraded',
+                            });
+                        });
+                    } else {
+                        channels = Array.from({ length: effectiveTotal }, (_, idx) => {
+                            const simOnline = idx < online;
+                            return {
+                                id: idx + 1,
+                                online: simOnline,
+                                status: simOnline ? 'online' : 'degraded',
+                            };
+                        });
+                    }
+                }
 
                 renderChannelPopover(channels, online, total);
 
@@ -965,16 +1276,19 @@
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
                             text.textContent = `${tr('nav.online')} (${online}/${total})`;
                             text.className = 'text-emerald-300 font-bold tabular-nums';
+                            setChannelBannerState('online');
                         } else if (online > 0) {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 flex-shrink-0';
                             text.textContent = `${tr('nav.degraded')} (${online}/${total})`;
                             text.className = 'text-amber-300 font-bold tabular-nums';
+                            setChannelBannerState('partial');
                         } else {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 flex-shrink-0';
                             text.textContent = `${tr('nav.offline')} (0/${total})`;
                             text.className = 'text-red-400 font-bold tabular-nums';
+                            setChannelBannerState('offline');
                         }
                         return;
                     }
@@ -983,15 +1297,20 @@
                         indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 flex-shrink-0';
                         text.textContent = `${tr('nav.offline')} (0/0)`;
                         text.className = 'text-red-400 font-bold tabular-nums';
+                        setChannelBannerState('offline');
                     } else if (data.is_authenticated) {
                         if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
                         indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
                         text.textContent = tr('nav.online');
                         text.className = 'text-emerald-300 font-bold';
+                        setChannelBannerState('online');
+                    } else {
+                        setChannelBannerState('online');
                     }
                     return;
                 }
 
+                setChannelBannerState('online');
                 if (data.is_authenticated) {
                     if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
                     indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
