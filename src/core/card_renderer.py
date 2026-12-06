@@ -10,6 +10,7 @@ from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
@@ -161,6 +162,12 @@ def _draw_pill(
     return x + w
 
 
+def _strip_unsupported_emoji(text: str) -> str:
+    """移除 Noto Sans CJK 不支援的彩色 Emoji 與變體選擇符，避免出現方塊亂碼"""
+    cleaned = re.sub(r"[\U00010000-\U0010FFFF\u2600-\u27BF\uFE00-\uFE0F\u200D]+", "", str(text or ""))
+    return cleaned.strip()
+
+
 def _pick_representative_title(playstyle_tags: List[Dict[str, Any]], commendation_score: int) -> Tuple[str, str]:
     """
     從已解鎖稱號挑選代表性 1 個（優先專屬稱號或第一個稱號）；
@@ -169,12 +176,18 @@ def _pick_representative_title(playstyle_tags: List[Dict[str, Any]], commendatio
     if playstyle_tags:
         for tag in playstyle_tags:
             if isinstance(tag, dict) and tag.get("is_custom") and tag.get("label"):
-                return "特工稱號", str(tag["label"])
+                lbl = _strip_unsupported_emoji(str(tag["label"]))
+                if lbl:
+                    return "特工稱號", lbl
         first = playstyle_tags[0]
         if isinstance(first, dict) and first.get("label"):
-            return "特工稱號", str(first["label"])
+            lbl = _strip_unsupported_emoji(str(first["label"]))
+            if lbl:
+                return "特工稱號", lbl
         if isinstance(first, str) and first.strip():
-            return "特工稱號", first.strip()
+            lbl = _strip_unsupported_emoji(first)
+            if lbl:
+                return "特工稱號", lbl
     return "功勳分數", f"{int(commendation_score or 0):,}"
 
 
