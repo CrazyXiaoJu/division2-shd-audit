@@ -1394,6 +1394,52 @@
         `).join('');
     }
 
+    function resolvePlayerNameEffect(report) {
+        if (!report) return null;
+        if (report.name_effect && report.name_effect.style && report.name_effect.style !== 'none') {
+            return report.name_effect;
+        }
+        const tags = Array.isArray(report.playstyle_tags) ? report.playstyle_tags : [];
+        const custom = tags.filter(t => t && t.is_custom);
+        for (let i = custom.length - 1; i >= 0; i--) {
+            const st = String(custom[i].name_style || 'none').toLowerCase();
+            if (st !== 'none') {
+                return {
+                    style: st,
+                    primary: custom[i].name_color_primary || '',
+                    secondary: custom[i].name_color_secondary || '',
+                    tertiary: custom[i].name_color_tertiary || '',
+                };
+            }
+        }
+        return null;
+    }
+
+    function applyAgentUsernameEffect(el, effect) {
+        if (!el) return;
+        const baseCls = 'text-2xl sm:text-4xl font-black text-white font-agent-id truncate';
+        el.style.removeProperty('--shd-c1');
+        el.style.removeProperty('--shd-c2');
+        el.style.removeProperty('--shd-c3');
+        const isHex = (v) => /^#[0-9A-Fa-f]{6}$/.test(String(v || '').trim());
+        const st = effect && effect.style ? String(effect.style).toLowerCase() : 'none';
+        if (st === 'solid' && isHex(effect.primary)) {
+            el.className = `${baseCls} shd-name-effect shd-name-solid`;
+            el.style.setProperty('--shd-c1', effect.primary.trim());
+        } else if (st === 'gradient' && isHex(effect.primary) && isHex(effect.secondary)) {
+            el.className = `${baseCls} shd-name-effect shd-name-gradient`;
+            el.style.setProperty('--shd-c1', effect.primary.trim());
+            el.style.setProperty('--shd-c2', effect.secondary.trim());
+        } else if (st === 'holographic') {
+            el.className = `${baseCls} shd-name-effect shd-name-holographic`;
+            el.style.setProperty('--shd-c1', isHex(effect.primary) ? effect.primary.trim() : '#7DD3FC');
+            el.style.setProperty('--shd-c2', isHex(effect.secondary) ? effect.secondary.trim() : '#C084FC');
+            el.style.setProperty('--shd-c3', isHex(effect.tertiary) ? effect.tertiary.trim() : '#F472B6');
+        } else {
+            el.className = baseCls;
+        }
+    }
+
     function renderReport(report) {
         const mainCol = document.getElementById('main-audit-column');
         if (mainCol) mainCol.classList.add('has-audit-activity');
@@ -1431,6 +1477,7 @@
                 const el = document.getElementById(id);
                 if (el) el.textContent = '';
             });
+            applyAgentUsernameEffect(document.getElementById('agent-username'), null);
             const vrCard = document.getElementById('verified-record-card');
             if (vrCard) vrCard.classList.add('hidden');
             document.getElementById('report-container').classList.remove('hidden');
@@ -1462,7 +1509,9 @@
         startRefreshCooldown(report.refresh_cooldown_seconds || 0);
 
         // 1. 特工識別（顯示實際命中的真實平台徽章 UPLAY / PSN / XBL）
-        document.getElementById('agent-username').textContent = p.username;
+        const usernameEl = document.getElementById('agent-username');
+        usernameEl.textContent = p.username;
+        applyAgentUsernameEffect(usernameEl, resolvePlayerNameEffect(report));
         const platBadgeEl = document.getElementById('agent-platform');
         const resolvedPlat = String(p.platform || 'uplay').toLowerCase();
         const platBadgeStyles = {
@@ -2219,12 +2268,33 @@
             ctx.fillStyle = ACCENT_TEXT;
             ctx.fillText(HEADER_TAG, PAD + 26, curY + 34);
 
-            // 特工名稱 + 平台 + 短 ID
+            // 特工名稱 + 平台 + 短 ID（支援永久專屬稱號 ID 顏色特效）
             const agentName = String(p.username || 'Unknown');
             ctx.font = `900 34px ${MONO}`;
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillText(agentName, PAD + 26, curY + 78);
             const nameW = ctx.measureText(agentName).width;
+            const nameEff = resolvePlayerNameEffect(currentReport);
+            const _isHex = (v) => /^#[0-9A-Fa-f]{6}$/.test(String(v || '').trim());
+            if (nameEff && nameEff.style === 'solid' && _isHex(nameEff.primary)) {
+                ctx.fillStyle = nameEff.primary;
+            } else if (nameEff && (nameEff.style === 'gradient' || nameEff.style === 'holographic')) {
+                const gradW = Math.max(10, Math.min(nameW, 470));
+                const grad = ctx.createLinearGradient(PAD + 26, 0, PAD + 26 + gradW, 0);
+                const c1 = _isHex(nameEff.primary) ? nameEff.primary : '#7DD3FC';
+                const c2 = _isHex(nameEff.secondary) ? nameEff.secondary : '#C084FC';
+                if (nameEff.style === 'gradient') {
+                    grad.addColorStop(0, c1);
+                    grad.addColorStop(1, c2);
+                } else {
+                    const c3 = _isHex(nameEff.tertiary) ? nameEff.tertiary : '#F472B6';
+                    grad.addColorStop(0, c1);
+                    grad.addColorStop(0.5, c2);
+                    grad.addColorStop(1, c3);
+                }
+                ctx.fillStyle = grad;
+            } else {
+                ctx.fillStyle = '#FFFFFF';
+            }
+            ctx.fillText(agentName, PAD + 26, curY + 78);
 
             const platLabel = String(p.platform || 'uplay').toUpperCase();
             const platX = PAD + 26 + Math.min(nameW, 470) + 14;

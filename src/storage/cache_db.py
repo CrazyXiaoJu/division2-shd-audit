@@ -4,12 +4,62 @@ SQLite 快取與資料持久化模組（基於 aiosqlite）
 """
 
 import json
+import re
 from datetime import datetime, timezone, timedelta
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 import aiosqlite
 
 from src.models import PlayerStats, Platform
 from src.config import CACHE_DB_PATH, get_cache_ttl_minutes
+
+HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+VALID_NAME_STYLES = ("none", "solid", "gradient", "holographic")
+DEFAULT_HOLO_COLORS = ("#7DD3FC", "#C084FC", "#F472B6")
+
+
+def _validate_hex_color(val: Optional[str], field_label: str) -> str:
+    """驗證 HEX 色碼格式 (#RRGGBB)，防止 CSS 注入；空字串直接回傳空字串"""
+    cleaned = (val or "").strip()
+    if not cleaned:
+        return ""
+    if not HEX_COLOR_RE.match(cleaned):
+        raise ValueError(f"{field_label} 須為合法 HEX 色碼（例如 #FF6B00）")
+    return cleaned.upper()
+
+
+def normalize_custom_name_style(
+    name_style: Optional[str] = "none",
+    primary: Optional[str] = "",
+    secondary: Optional[str] = "",
+    tertiary: Optional[str] = "",
+) -> Tuple[str, str, str, str]:
+    """標準化與驗證玩家 ID 顏色特效參數"""
+    style = (name_style or "none").strip().lower()
+    if style not in VALID_NAME_STYLES:
+        raise ValueError("無效的名稱特效風格，僅支援 none / solid / gradient / holographic")
+
+    c1 = _validate_hex_color(primary, "主色 (primary)")
+    c2 = _validate_hex_color(secondary, "第二色 (secondary)")
+    c3 = _validate_hex_color(tertiary, "第三色 (tertiary)")
+
+    if style == "none":
+        return ("none", "", "", "")
+    if style == "solid":
+        if not c1:
+            raise ValueError("純色特效須提供主色 HEX 色碼")
+        return ("solid", c1, "", "")
+    if style == "gradient":
+        if not c1 or not c2:
+            raise ValueError("漸層特效須提供起點色與終點色 HEX 色碼")
+        return ("gradient", c1, c2, "")
+    # holographic
+    if not c1:
+        c1 = DEFAULT_HOLO_COLORS[0]
+    if not c2:
+        c2 = DEFAULT_HOLO_COLORS[1]
+    if not c3:
+        c3 = DEFAULT_HOLO_COLORS[2]
+    return ("holographic", c1, c2, c3)
 
 
 class CacheDB:
@@ -244,9 +294,23 @@ class CacheDB:
                     badge_style TEXT NOT NULL DEFAULT 'gold',
                     description TEXT NOT NULL DEFAULT '',
                     granted_by TEXT NOT NULL DEFAULT '',
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    name_style TEXT DEFAULT 'none',
+                    name_color_primary TEXT DEFAULT '',
+                    name_color_secondary TEXT DEFAULT '',
+                    name_color_tertiary TEXT DEFAULT ''
                 )
             """)
+            async with db.execute("PRAGMA table_info(custom_titles)") as cur:
+                ct_cols = {row[1] for row in await cur.fetchall()}
+            if "name_style" not in ct_cols:
+                await db.execute("ALTER TABLE custom_titles ADD COLUMN name_style TEXT DEFAULT 'none'")
+            if "name_color_primary" not in ct_cols:
+                await db.execute("ALTER TABLE custom_titles ADD COLUMN name_color_primary TEXT DEFAULT ''")
+            if "name_color_secondary" not in ct_cols:
+                await db.execute("ALTER TABLE custom_titles ADD COLUMN name_color_secondary TEXT DEFAULT ''")
+            if "name_color_tertiary" not in ct_cols:
+                await db.execute("ALTER TABLE custom_titles ADD COLUMN name_color_tertiary TEXT DEFAULT ''")
             await db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_custom_titles_profile
                 ON custom_titles(profile_id)
@@ -1500,6 +1564,24 @@ class CacheDB:
     # ==========================================
     # 10. 永久專屬稱號 (custom_titles，獨立於快取)
     # ==========================================
+    @staticmethod
+    def _row_to_custom_title(row) -> dict:
+        return {
+            "id": row[0],
+            "profile_id": row[1],
+            "display_name": row[2] or "",
+            "platform": row[3] or "uplay",
+            "title_text": row[4],
+            "badge_style": row[5] or "gold",
+            "description": row[6] or "",
+            "granted_by": row[7] or "",
+            "created_at": row[8],
+            "name_style": (row[9] or "none") if len(row) > 9 else "none",
+            "name_color_primary": (row[10] or "") if len(row) > 10 else "",
+            "name_color_secondary": (row[11] or "") if len(row) > 11 else "",
+            "name_color_tertiary": (row[12] or "") if len(row) > 12 else "",
+        }
+
     async def add_custom_title(
         self,
         profile_id: str,
@@ -1509,6 +1591,10 @@ class CacheDB:
         badge_style: str = "gold",
         description: str = "",
         granted_by: str = "站長",
+        name_style: str = "none",
+        name_color_primary: str = "",
+        name_color_secondary: str = "",
+        name_color_tertiary: str = "",
     ) -> dict:
         """頒發一筆綁定 Ubisoft profile_id 的永久專屬稱號"""
         await self.init_db()
@@ -1521,13 +1607,17 @@ class CacheDB:
         style = (badge_style or "gold").strip().lower()
         if style not in ("gold", "cyan", "purple", "crimson"):
             style = "gold"
+        n_style, c1, c2, c3 = normalize_custom_name_style(
+            name_style, name_color_primary, name_color_secondary, name_color_tertiary
+        )
         now_iso = datetime.now(timezone.utc).isoformat()
         async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
             cursor = await db.execute(
                 """
                 INSERT INTO custom_titles
-                    (profile_id, display_name, platform, title_text, badge_style, description, granted_by, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    (profile_id, display_name, platform, title_text, badge_style, description, granted_by, created_at,
+                     name_style, name_color_primary, name_color_secondary, name_color_tertiary)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     pid,
@@ -1538,6 +1628,10 @@ class CacheDB:
                     (description or "").strip()[:240],
                     (granted_by or "站長").strip()[:48],
                     now_iso,
+                    n_style,
+                    c1,
+                    c2,
+                    c3,
                 ),
             )
             new_id = int(cursor.lastrowid)
@@ -1552,7 +1646,77 @@ class CacheDB:
             "description": (description or "").strip()[:240],
             "granted_by": (granted_by or "站長").strip()[:48],
             "created_at": now_iso,
+            "name_style": n_style,
+            "name_color_primary": c1,
+            "name_color_secondary": c2,
+            "name_color_tertiary": c3,
         }
+
+    async def update_custom_title(
+        self,
+        title_id: int,
+        *,
+        title_text: Optional[str] = None,
+        badge_style: Optional[str] = None,
+        description: Optional[str] = None,
+        name_style: Optional[str] = None,
+        name_color_primary: Optional[str] = None,
+        name_color_secondary: Optional[str] = None,
+        name_color_tertiary: Optional[str] = None,
+    ) -> Optional[dict]:
+        """更新既有永久專屬稱號的文字、徽章配色或玩家名稱顏色特效"""
+        await self.init_db()
+        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with db.execute(
+                """
+                SELECT id, profile_id, display_name, platform, title_text,
+                       badge_style, description, granted_by, created_at,
+                       name_style, name_color_primary, name_color_secondary, name_color_tertiary
+                FROM custom_titles
+                WHERE id = ?
+                """,
+                (int(title_id),),
+            ) as cursor:
+                row = await cursor.fetchone()
+            if not row:
+                return None
+
+            existing = self._row_to_custom_title(row)
+            new_title = (title_text if title_text is not None else existing["title_text"]).strip()[:48]
+            if not new_title:
+                raise ValueError("稱號文字不可為空")
+            new_badge = (badge_style if badge_style is not None else existing["badge_style"]).strip().lower()
+            if new_badge not in ("gold", "cyan", "purple", "crimson"):
+                new_badge = existing["badge_style"]
+            new_desc = (description if description is not None else existing["description"]).strip()[:240]
+
+            eff_style = name_style if name_style is not None else existing["name_style"]
+            eff_c1 = name_color_primary if name_color_primary is not None else existing["name_color_primary"]
+            eff_c2 = name_color_secondary if name_color_secondary is not None else existing["name_color_secondary"]
+            eff_c3 = name_color_tertiary if name_color_tertiary is not None else existing["name_color_tertiary"]
+            n_style, c1, c2, c3 = normalize_custom_name_style(eff_style, eff_c1, eff_c2, eff_c3)
+
+            await db.execute(
+                """
+                UPDATE custom_titles
+                SET title_text = ?, badge_style = ?, description = ?,
+                    name_style = ?, name_color_primary = ?, name_color_secondary = ?, name_color_tertiary = ?
+                WHERE id = ?
+                """,
+                (new_title, new_badge, new_desc, n_style, c1, c2, c3, int(title_id)),
+            )
+            await db.commit()
+
+        existing.update({
+            "title_text": new_title,
+            "badge_style": new_badge,
+            "description": new_desc,
+            "name_style": n_style,
+            "name_color_primary": c1,
+            "name_color_secondary": c2,
+            "name_color_tertiary": c3,
+        })
+        return existing
 
     async def get_custom_titles_for_profile(self, profile_id: str) -> List[dict]:
         """取得指定 Ubisoft profile_id 擁有的所有永久專屬稱號"""
@@ -1564,7 +1728,8 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, profile_id, display_name, platform, title_text,
-                       badge_style, description, granted_by, created_at
+                       badge_style, description, granted_by, created_at,
+                       name_style, name_color_primary, name_color_secondary, name_color_tertiary
                 FROM custom_titles
                 WHERE profile_id = ?
                 ORDER BY id ASC
@@ -1572,20 +1737,7 @@ class CacheDB:
                 (pid,),
             ) as cursor:
                 rows = await cursor.fetchall()
-        return [
-            {
-                "id": r[0],
-                "profile_id": r[1],
-                "display_name": r[2] or "",
-                "platform": r[3] or "uplay",
-                "title_text": r[4],
-                "badge_style": r[5] or "gold",
-                "description": r[6] or "",
-                "granted_by": r[7] or "",
-                "created_at": r[8],
-            }
-            for r in rows
-        ]
+        return [self._row_to_custom_title(r) for r in rows]
 
     async def list_custom_titles(self, limit: int = 300) -> List[dict]:
         """列出所有已頒發之永久專屬稱號（最新在前）"""
@@ -1594,7 +1746,8 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, profile_id, display_name, platform, title_text,
-                       badge_style, description, granted_by, created_at
+                       badge_style, description, granted_by, created_at,
+                       name_style, name_color_primary, name_color_secondary, name_color_tertiary
                 FROM custom_titles
                 ORDER BY id DESC
                 LIMIT ?
@@ -1602,20 +1755,7 @@ class CacheDB:
                 (max(1, min(int(limit), 1000)),),
             ) as cursor:
                 rows = await cursor.fetchall()
-        return [
-            {
-                "id": r[0],
-                "profile_id": r[1],
-                "display_name": r[2] or "",
-                "platform": r[3] or "uplay",
-                "title_text": r[4],
-                "badge_style": r[5] or "gold",
-                "description": r[6] or "",
-                "granted_by": r[7] or "",
-                "created_at": r[8],
-            }
-            for r in rows
-        ]
+        return [self._row_to_custom_title(r) for r in rows]
 
     async def delete_custom_title(self, title_id: int) -> Optional[dict]:
         """移除指定 ID 的永久專屬稱號並回傳被刪除紀錄（供寫入稽核日誌）"""
@@ -1624,7 +1764,8 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, profile_id, display_name, platform, title_text,
-                       badge_style, description, granted_by, created_at
+                       badge_style, description, granted_by, created_at,
+                       name_style, name_color_primary, name_color_secondary, name_color_tertiary
                 FROM custom_titles
                 WHERE id = ?
                 """,
@@ -1635,17 +1776,7 @@ class CacheDB:
                 return None
             await db.execute("DELETE FROM custom_titles WHERE id = ?", (int(title_id),))
             await db.commit()
-        return {
-            "id": row[0],
-            "profile_id": row[1],
-            "display_name": row[2] or "",
-            "platform": row[3] or "uplay",
-            "title_text": row[4],
-            "badge_style": row[5] or "gold",
-            "description": row[6] or "",
-            "granted_by": row[7] or "",
-            "created_at": row[8],
-        }
+        return self._row_to_custom_title(row)
 
     # ==========================================
     # 11. 系統週報遙測計數與持久化 KV

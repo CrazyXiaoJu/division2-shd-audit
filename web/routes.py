@@ -42,7 +42,14 @@ from src.config import (
 from src.core.alerts import get_owner_alert_notifier
 from src.core.benchmarks import detect_playstyle_tags, get_population_benchmark_cache
 from src.core.browser_auth import get_browser_auth_manager
-from src.core.card_renderer import fetch_avatar_bytes, render_fallback_card_png, render_share_card_png
+from src.core.card_renderer import (
+    CARD_TEMPLATE_VERSION,
+    clear_share_card_cache,
+    fetch_avatar_bytes,
+    render_fallback_card_png,
+    render_share_card_png,
+)
+from src.storage.cache_db import normalize_custom_name_style
 from src.core.scoring import get_scorer
 from src.core.ubi_client import get_ubi_client
 from src.models import FilterFlag, Platform, PlayerStats
@@ -717,7 +724,7 @@ async def page_index(
                 rk_label, rk_color = risk_label_map.get(rk_key, ("正常", "#FF6B00"))
                 score_val = sc.total_score if sc else 0.0
                 updated_ts = int(cached_updated_at.timestamp()) if cached_updated_at else int(time.time())
-                card_img_url = f"{public_base}/api/card/{init_platform}/{quote(cached_stats.username, safe='')}.png?v={updated_ts}"
+                card_img_url = f"{public_base}/api/card/{init_platform}/{quote(cached_stats.username, safe='')}.png?v={updated_ts}&tv={CARD_TEMPLATE_VERSION}"
                 og = {
                     "site_name": "SHD-Audit",
                     "title": f"{cached_stats.username}｜SHD-Audit 戰績稽核（{score_val:.1f}/100 · {rk_label}）",
@@ -733,7 +740,7 @@ async def page_index(
                     "twitter_card": "summary_large_image",
                 }
             else:
-                og["image"] = f"{public_base}/api/card/{init_platform}/{quote(init_user, safe='')}.png"
+                og["image"] = f"{public_base}/api/card/{init_platform}/{quote(init_user, safe='')}.png?tv={CARD_TEMPLATE_VERSION}"
                 og["url"] = f"{public_base}/?u={quote(init_user)}&p={init_platform}"
         except Exception as exc:
             logger.debug("組裝動態 OG 預覽卡略過: %s", exc)
@@ -1100,6 +1107,7 @@ async def _execute_single_audit_for_platform(
         report_data["playstyle_tags"] = await _merge_custom_and_playstyle_tags(
             client.cache_db, player_stats.profile_id, base_tags
         )
+        report_data["name_effect"] = _resolve_player_name_effect(report_data["playstyle_tags"])
         report_data["no_play_history"] = False
         report_data["platform_hint"] = None
         try:
@@ -1846,10 +1854,29 @@ async def _merge_custom_and_playstyle_tags(
                 "color": row.get("badge_style") or "gold",
                 "is_custom": True,
                 "granted_by": grantor,
+                "name_style": row.get("name_style") or "none",
+                "name_color_primary": row.get("name_color_primary") or "",
+                "name_color_secondary": row.get("name_color_secondary") or "",
+                "name_color_tertiary": row.get("name_color_tertiary") or "",
             }
         )
     merged.extend(base_tags or [])
     return merged
+
+
+def _resolve_player_name_effect(tags: List[dict]) -> Optional[dict]:
+    """從 playstyle_tags 選出最新頒發（或第一順位）有設定 name_style != 'none' 的玩家 ID 特效"""
+    custom_tags = [t for t in (tags or []) if t.get("is_custom")]
+    for t in reversed(custom_tags):
+        st = (t.get("name_style") or "none").strip().lower()
+        if st != "none":
+            return {
+                "style": st,
+                "primary": t.get("name_color_primary") or "",
+                "secondary": t.get("name_color_secondary") or "",
+                "tertiary": t.get("name_color_tertiary") or "",
+            }
+    return None
 
 
 async def build_weekly_health_summary(client) -> dict:
@@ -1914,6 +1941,20 @@ class CustomTitleCreateRequest(BaseModel):
     title_text: str           # 例如：🛠️ 先鋒測試員
     badge_style: str = "gold" # gold / cyan / purple / crimson
     description: str = ""     # 頒發說明（點擊／懸停氣泡顯示）
+    name_style: str = "none"  # none / solid / gradient / holographic
+    name_color_primary: str = ""
+    name_color_secondary: str = ""
+    name_color_tertiary: str = ""
+
+
+class CustomTitleUpdateRequest(BaseModel):
+    title_text: Optional[str] = None
+    badge_style: Optional[str] = None
+    description: Optional[str] = None
+    name_style: Optional[str] = None
+    name_color_primary: Optional[str] = None
+    name_color_secondary: Optional[str] = None
+    name_color_tertiary: Optional[str] = None
 
 
 @router.get("/api/admin/custom-titles")
@@ -1943,6 +1984,12 @@ async def api_admin_create_custom_title(request: Request, req: CustomTitleCreate
     style = (req.badge_style or "gold").strip().lower()
     if style not in ("gold", "cyan", "purple", "crimson"):
         raise HTTPException(status_code=400, detail="無效的稱號配色，僅支援 gold / cyan / purple / crimson。")
+    try:
+        n_style, c1, c2, c3 = normalize_custom_name_style(
+            req.name_style, req.name_color_primary, req.name_color_secondary, req.name_color_tertiary
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
     client = get_ubi_client()
     resolved_pid = ""
@@ -2011,16 +2058,64 @@ async def api_admin_create_custom_title(request: Request, req: CustomTitleCreate
         badge_style=style,
         description=(req.description or "").strip(),
         granted_by=ident["signature_name"],
+        name_style=n_style,
+        name_color_primary=c1,
+        name_color_secondary=c2,
+        name_color_tertiary=c3,
     )
+    clear_share_card_cache()
     await client.cache_db.append_admin_audit_log(
         actor_signature=ident["signature_name"],
         actor_role=ident["role"],
         action="grant_custom_title",
         target_username=resolved_name,
         target_profile_id=resolved_pid,
-        summary=f"頒發永久專屬稱號「{clean_title}」(配色={style})：{req.description or '無附加說明'}",
+        summary=f"頒發永久專屬稱號「{clean_title}」(配色={style}, 名稱特效={n_style})：{req.description or '無附加說明'}",
     )
     return {"status": "ok", "title": record, "message": f"已頒發永久專屬稱號「{clean_title}」予 {resolved_name}！"}
+
+
+@router.patch("/api/admin/custom-titles/{title_id}")
+async def api_admin_update_custom_title(request: Request, title_id: int, req: CustomTitleUpdateRequest):
+    """編輯既有永久專屬稱號之文字、徽章配色或玩家名稱顏色特效（限 owner / senior_admin）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] not in ("owner", "senior_admin"):
+        raise HTTPException(status_code=403, detail="僅限站長或高階管理員編輯專屬稱號。")
+    if req.title_text is not None:
+        ct = req.title_text.strip()
+        if not ct or len(ct) > 48:
+            raise HTTPException(status_code=400, detail="稱號文字長度須為 1–48 字元。")
+    if req.badge_style is not None and req.badge_style.strip().lower() not in ("gold", "cyan", "purple", "crimson"):
+        raise HTTPException(status_code=400, detail="無效的稱號配色，僅支援 gold / cyan / purple / crimson。")
+
+    client = get_ubi_client()
+    try:
+        updated = await client.cache_db.update_custom_title(
+            title_id,
+            title_text=req.title_text,
+            badge_style=req.badge_style,
+            description=req.description,
+            name_style=req.name_style,
+            name_color_primary=req.name_color_primary,
+            name_color_secondary=req.name_color_secondary,
+            name_color_tertiary=req.name_color_tertiary,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    if not updated:
+        raise HTTPException(status_code=404, detail=f"找不到編號 #{title_id} 的專屬稱號。")
+
+    clear_share_card_cache()
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="update_custom_title",
+        target_username=updated.get("display_name", ""),
+        target_profile_id=updated.get("profile_id", ""),
+        summary=f"編輯永久專屬稱號 #{title_id}「{updated.get('title_text', '')}」(名稱特效={updated.get('name_style', 'none')})",
+    )
+    return {"status": "ok", "title": updated, "message": f"已更新專屬稱號「{updated.get('title_text', '')}」！"}
 
 
 @router.delete("/api/admin/custom-titles/{title_id}")
@@ -2033,6 +2128,7 @@ async def api_admin_delete_custom_title(request: Request, title_id: int):
     deleted = await client.cache_db.delete_custom_title(title_id)
     if not deleted:
         raise HTTPException(status_code=404, detail=f"找不到編號 #{title_id} 的專屬稱號。")
+    clear_share_card_cache()
     await client.cache_db.append_admin_audit_log(
         actor_signature=ident["signature_name"],
         actor_role=ident["role"],
@@ -2680,7 +2776,7 @@ async def _execute_bot_query_for_platform(
         if plat_lower != "uplay":
             report_url += f"&platform={plat_lower}"
         card_ts = int(cache_updated_at.timestamp()) if cache_updated_at else int(time.time())
-        card_image_url = f"{public_base}/api/card/{plat_lower}/{quote(player_stats.username, safe='')}.png?v={card_ts}"
+        card_image_url = f"{public_base}/api/card/{plat_lower}/{quote(player_stats.username, safe='')}.png?v={card_ts}&tv={CARD_TEMPLATE_VERSION}"
 
         logger.info("Bot 查詢特工 [%s] (%s) 來源=%s cached=%s", player_stats.username, plat_lower, bot_source, is_cached)
         return {

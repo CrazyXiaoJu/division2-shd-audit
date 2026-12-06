@@ -24,7 +24,8 @@ _PHOENIX_PATH = _PROJECT_ROOT / "web" / "static" / "shd-phoenix.png"
 _FONTS_DIR = _PROJECT_ROOT / "web" / "static" / "fonts"
 
 # 輕量記憶體 PNG 與頭貼快取（避免重複爬蟲與抓圖耗費 CPU/網路）
-_CARD_RENDER_VERSION = "v4"
+CARD_TEMPLATE_VERSION = "4"
+_CARD_RENDER_VERSION = f"v{CARD_TEMPLATE_VERSION}"
 _PNG_CACHE_MAX = 256
 _AVATAR_CACHE_MAX = 256
 _png_cache: OrderedDict[Tuple[str, ...], bytes] = OrderedDict()
@@ -32,6 +33,96 @@ _avatar_cache: OrderedDict[str, bytes] = OrderedDict()
 _base_template_rgba: Optional[Image.Image] = None
 _phoenix_icon_rgba: Optional[Image.Image] = None
 _font_cache: Dict[Tuple[str, int], ImageFont.FreeTypeFont | ImageFont.ImageFont] = {}
+
+_HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+_DEFAULT_HOLO = ("#7DD3FC", "#C084FC", "#F472B6")
+
+
+def clear_share_card_cache() -> None:
+    """清空記憶體中之 PNG 戰報卡片快取（例如稱號或名稱特效變更後立即生效）"""
+    _png_cache.clear()
+
+
+def _hex_to_rgb(hex_color: str, fallback: Tuple[int, int, int] = (255, 255, 255)) -> Tuple[int, int, int]:
+    c = (hex_color or "").strip()
+    if not _HEX_RE.match(c):
+        return fallback
+    return (int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16))
+
+
+def _resolve_name_effect(playstyle_tags: Optional[List[Dict[str, Any]]]) -> Optional[Tuple[str, str, str, str]]:
+    """從 playstyle_tags 解析最新頒發（或第一順位）有設定 name_style != 'none' 的玩家 ID 特效"""
+    custom_tags = [t for t in (playstyle_tags or []) if isinstance(t, dict) and t.get("is_custom")]
+    for t in reversed(custom_tags):
+        st = str(t.get("name_style") or "none").strip().lower()
+        if st not in ("solid", "gradient", "holographic"):
+            continue
+        c1 = str(t.get("name_color_primary") or "").strip().upper()
+        c2 = str(t.get("name_color_secondary") or "").strip().upper()
+        c3 = str(t.get("name_color_tertiary") or "").strip().upper()
+        if st == "solid" and _HEX_RE.match(c1):
+            return ("solid", c1, "", "")
+        if st == "gradient" and _HEX_RE.match(c1) and _HEX_RE.match(c2):
+            return ("gradient", c1, c2, "")
+        if st == "holographic":
+            c1 = c1 if _HEX_RE.match(c1) else _DEFAULT_HOLO[0]
+            c2 = c2 if _HEX_RE.match(c2) else _DEFAULT_HOLO[1]
+            c3 = c3 if _HEX_RE.match(c3) else _DEFAULT_HOLO[2]
+            return ("holographic", c1, c2, c3)
+    return None
+
+
+def _draw_styled_username(
+    overlay: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    xy: Tuple[int, int],
+    text: str,
+    size: int,
+    name_effect: Optional[Tuple[str, str, str, str]],
+) -> None:
+    """繪製玩家 ID（支援預設白字、純色、雙色漸層與三色全息漸層文字遮罩）"""
+    if not name_effect:
+        _draw_mixed_text(draw, xy, text, size, weight="bold", fill=(255, 255, 255, 255))
+        return
+
+    style, c1, c2, c3 = name_effect
+    if style == "solid":
+        rgb = _hex_to_rgb(c1)
+        _draw_mixed_text(draw, xy, text, size, weight="bold", fill=(rgb[0], rgb[1], rgb[2], 255))
+        return
+
+    # gradient / holographic：建立文字 Alpha 遮罩並合成水平多色漸層圖層
+    text_w = max(2, int(_measure_mixed_width(draw, text, size, "bold")) + 12)
+    pad_top = 12
+    box_h = size + pad_top * 2
+    mask = Image.new("L", (text_w, box_h), 0)
+    mask_draw = ImageDraw.Draw(mask)
+    _draw_mixed_text(mask_draw, (0, pad_top), text, size, weight="bold", fill=255)
+
+    stops: List[Tuple[int, int, int]] = (
+        [_hex_to_rgb(c1), _hex_to_rgb(c2)]
+        if style == "gradient"
+        else [_hex_to_rgb(c1), _hex_to_rgb(c2), _hex_to_rgb(c3)]
+    )
+
+    grad_row = Image.new("RGBA", (text_w, 1))
+    px = grad_row.load()
+    n_seg = len(stops) - 1
+    denom = max(1, text_w - 1)
+    for x in range(text_w):
+        t_pos = (x / denom) * n_seg
+        idx = min(n_seg - 1, int(t_pos))
+        local_t = t_pos - idx
+        r0, g0, b0 = stops[idx]
+        r1, g1, b1 = stops[idx + 1]
+        px[x, 0] = (
+            int(round(r0 + (r1 - r0) * local_t)),
+            int(round(g0 + (g1 - g0) * local_t)),
+            int(round(b0 + (b1 - b0) * local_t)),
+            255,
+        )
+    grad_img = grad_row.resize((text_w, box_h), Image.Resampling.NEAREST)
+    overlay.paste(grad_img, (xy[0], xy[1] - pad_top), mask)
 
 # 色彩定義
 _RISK_STYLES: Dict[str, Tuple[str, str, Tuple[int, int, int]]] = {
@@ -395,6 +486,8 @@ def render_share_card_png(
     ts_obj = updated_at or datetime.now(timezone.utc)
     ts_iso = ts_obj.isoformat()
     has_avatar = "1" if avatar_bytes else "0"
+    name_effect = _resolve_name_effect(playstyle_tags)
+    effect_key = "|".join(name_effect) if name_effect else ""
     cache_key = (
         _CARD_RENDER_VERSION,
         str(platform).lower(),
@@ -404,6 +497,7 @@ def render_share_card_png(
         str(hs_anomaly_level or ""),
         str(verified_type or ""),
         has_avatar,
+        effect_key,
         ts_iso[:16],
     )
     if cache_key in _png_cache:
@@ -428,7 +522,7 @@ def render_share_card_png(
     # 頂部資訊區：玩家 ID (48px Bold) + 平台與風險膠囊 (16px SemiBold, 高 38px)
     name_size = _fit_mixed_size(draw, username, max_width=700, start_size=48, min_size=30, weight="bold")
     display_name = _truncate_mixed(draw, username, name_size, "bold", 700)
-    _draw_mixed_text(draw, (228, 42), display_name, name_size, weight="bold", fill=(255, 255, 255, 255))
+    _draw_styled_username(overlay, draw, (228, 42), display_name, name_size, name_effect)
 
     plat_label = _PLATFORM_LABELS.get(str(platform).lower(), str(platform).upper())
     next_x = _draw_pill(
@@ -461,12 +555,12 @@ def render_share_card_png(
         min_height=38,
     )
 
-    # 中間左側：綜合風險評分 (20px) + 主分數 (72px Bold) / 100 (28px SemiBold) + 10 格進度條 + 說明 (17px #B8C2D0)
-    _draw_mixed_text(draw, (78, 256), "綜合風險評分", 20, weight="bold", fill=(155, 166, 184, 255))
+    # 中間左側：綜合風險評分 (23px Bold #E2E8F0) + 主分數 (72px Bold) / 100 (28px SemiBold) + 10 格進度條 + 說明 (20px SemiBold #CBD5E1)
+    _draw_mixed_text(draw, (78, 254), "綜合風險評分", 23, weight="bold", fill=(226, 232, 240, 255))
 
     score_str = f"{float(total_score):.1f}"
     score_end_x = _draw_mixed_text(draw, (78, 300), score_str, 72, weight="bold", fill=(255, 255, 255, 255))
-    _draw_mixed_text(draw, (score_end_x + 12, 336), "/ 100", 28, weight="semibold", fill=(142, 153, 170, 255))
+    _draw_mixed_text(draw, (score_end_x + 12, 336), "/ 100", 28, weight="semibold", fill=(168, 179, 197, 255))
 
     # 10 格分段式進度條
     seg_x0 = 78
@@ -482,11 +576,11 @@ def render_share_card_png(
         color = (*rk_rgb, 245) if idx < filled_count else (36, 42, 52, 220)
         draw.rounded_rectangle([sx, seg_y, sx + seg_w, seg_y + seg_h], radius=4, fill=color)
 
-    desc_trimmed = _truncate_mixed(draw, rk_desc, 17, "regular", 468)
-    _draw_mixed_text(draw, (78, 454), desc_trimmed, 17, weight="regular", fill=(184, 194, 208, 255))
+    desc_trimmed = _truncate_mixed(draw, rk_desc, 20, "semibold", 468)
+    _draw_mixed_text(draw, (78, 452), desc_trimmed, 20, weight="semibold", fill=(203, 213, 225, 255))
 
-    # 中間右側：2×2 數據區（標題 17px #9BA6B8，數值 30px Bold，垂直間距拉開）
-    lbl_color = (155, 166, 184, 255)
+    # 中間右側：2×2 數據區（標題 21px SemiBold #CBD5E1，數值 33px Bold，與左側橘色豎條對齊）
+    lbl_color = (203, 213, 225, 255)
     val_color = (255, 255, 255, 255)
 
     # 欄位 1（正常顯示稱號/功勳；若每小時爆頭異常則動態替換並高對比凸顯）
@@ -509,45 +603,52 @@ def render_share_card_png(
         c1_lbl_color = lbl_color
         c1_val_color = val_color
 
-    c1_val_size = _fit_mixed_size(draw, c1_val, max_width=196, start_size=30, min_size=20, weight="bold")
-    c1_val_trimmed = _truncate_mixed(draw, c1_val, c1_val_size, "bold", 196)
-    _draw_mixed_text(draw, (670, 266), c1_label, 17, weight="medium", fill=c1_lbl_color)
-    _draw_mixed_text(draw, (670, 298), c1_val_trimmed, c1_val_size, weight="bold", fill=c1_val_color)
+    c1_lbl_size = _fit_mixed_size(draw, c1_label, max_width=198, start_size=21, min_size=18, weight="semibold")
+    c1_val_size = _fit_mixed_size(draw, c1_val, max_width=198, start_size=33, min_size=22, weight="bold")
+    c1_val_trimmed = _truncate_mixed(draw, c1_val, c1_val_size, "bold", 198)
+    _draw_mixed_text(draw, (670, 267), c1_label, c1_lbl_size, weight="semibold", fill=c1_lbl_color)
+    _draw_mixed_text(draw, (670, 297), c1_val_trimmed, c1_val_size, weight="bold", fill=c1_val_color)
 
     # 欄位 2：遊玩時數
-    _draw_mixed_text(draw, (936, 266), "遊玩時數", 17, weight="medium", fill=lbl_color)
-    _draw_mixed_text(draw, (936, 298), f"{float(total_playtime_hours):.1f} h", 30, weight="bold", fill=val_color)
+    c2_val = f"{float(total_playtime_hours):.1f} h"
+    c2_val_size = _fit_mixed_size(draw, c2_val, max_width=200, start_size=33, min_size=24, weight="bold")
+    _draw_mixed_text(draw, (936, 267), "遊玩時數", 21, weight="semibold", fill=lbl_color)
+    _draw_mixed_text(draw, (936, 297), c2_val, c2_val_size, weight="bold", fill=val_color)
 
     # 欄位 3：真實爆頭率
-    _draw_mixed_text(draw, (670, 398), "真實爆頭率", 17, weight="medium", fill=lbl_color)
-    _draw_mixed_text(draw, (670, 430), f"{float(real_hs_hit_rate):.1f}%", 30, weight="bold", fill=val_color)
+    c3_val = f"{float(real_hs_hit_rate):.1f}%"
+    c3_val_size = _fit_mixed_size(draw, c3_val, max_width=198, start_size=33, min_size=24, weight="bold")
+    _draw_mixed_text(draw, (670, 400), "真實爆頭率", 21, weight="semibold", fill=lbl_color)
+    _draw_mixed_text(draw, (670, 430), c3_val, c3_val_size, weight="bold", fill=val_color)
 
     # 欄位 4：擊殺效率
-    _draw_mixed_text(draw, (936, 398), "擊殺效率", 17, weight="medium", fill=lbl_color)
-    _draw_mixed_text(draw, (936, 430), f"{float(kills_per_hour):.1f} 殺/h", 30, weight="bold", fill=val_color)
+    c4_val = f"{float(kills_per_hour):.1f} 殺/h"
+    c4_val_size = _fit_mixed_size(draw, c4_val, max_width=200, start_size=33, min_size=24, weight="bold")
+    _draw_mixed_text(draw, (936, 400), "擊殺效率", 21, weight="semibold", fill=lbl_color)
+    _draw_mixed_text(draw, (936, 430), c4_val, c4_val_size, weight="bold", fill=val_color)
 
-    # 底部資訊列（y=576..615）
+    # 底部資訊列（y=574..615）
     if verified_type and verified_type in _VERIFIED_BADGES:
         v_text, v_rgb = _VERIFIED_BADGES[verified_type]
         _draw_pill(
             draw,
-            (46, 576),
+            (46, 574),
             v_text,
-            font_size=15,
+            font_size=17,
             weight="semibold",
             fg=v_rgb,
             bg=(v_rgb[0], v_rgb[1], v_rgb[2], 34),
             border=(v_rgb[0], v_rgb[1], v_rgb[2], 190),
-            pad_x=16,
-            pad_y=5,
-            min_height=32,
+            pad_x=18,
+            pad_y=6,
+            min_height=36,
         )
 
     tz_taipei = timezone(timedelta(hours=8))
     ts_local = ts_obj.astimezone(tz_taipei) if ts_obj.tzinfo else ts_obj.replace(tzinfo=timezone.utc).astimezone(tz_taipei)
     watermark = f"資料更新：{ts_local.strftime('%Y-%m-%d %H:%M')} (UTC+8)  |  shd-audit1.com"
-    wm_w = _measure_mixed_width(draw, watermark, 15, "regular")
-    _draw_mixed_text(draw, (1150 - wm_w, 583), watermark, 15, weight="regular", fill=(142, 153, 170, 235))
+    wm_w = _measure_mixed_width(draw, watermark, 18, "medium")
+    _draw_mixed_text(draw, (1150 - wm_w, 582), watermark, 18, weight="medium", fill=(168, 179, 197, 255))
 
     merged = Image.alpha_composite(canvas, overlay).convert("RGB")
     buf = BytesIO()
@@ -599,18 +700,20 @@ def render_fallback_card_png(username: str, platform: str, message: str = "尚�
     )
 
     _draw_mixed_text(draw, (78, 316), message, 26, weight="bold", fill=(226, 232, 240, 255))
+    fb_sub = "前往 shd-audit1.com 取得最新 Ubisoft 官方統計與四項風險評估"
+    fb_sub_size = _fit_mixed_size(draw, fb_sub, max_width=468, start_size=19, min_size=15, weight="medium")
     _draw_mixed_text(
         draw,
         (78, 368),
-        "前往 shd-audit1.com 取得最新 Ubisoft 官方統計與四項風險評估",
-        19,
-        weight="regular",
-        fill=(184, 194, 208, 255),
+        _truncate_mixed(draw, fb_sub, fb_sub_size, "medium", 468),
+        fb_sub_size,
+        weight="medium",
+        fill=(203, 213, 225, 255),
     )
 
     wm = "shd-audit1.com"
-    wm_w = _measure_mixed_width(draw, wm, 15, "regular")
-    _draw_mixed_text(draw, (1150 - wm_w, 583), wm, 15, weight="regular", fill=(142, 153, 170, 235))
+    wm_w = _measure_mixed_width(draw, wm, 18, "medium")
+    _draw_mixed_text(draw, (1150 - wm_w, 582), wm, 18, weight="medium", fill=(168, 179, 197, 255))
 
     merged = Image.alpha_composite(canvas, overlay).convert("RGB")
     buf = BytesIO()

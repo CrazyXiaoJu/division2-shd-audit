@@ -6,6 +6,7 @@ from pathlib import Path
 from PIL import Image
 from fastapi.testclient import TestClient
 
+from src.core.card_renderer import CARD_TEMPLATE_VERSION
 from src.models import Platform, PlayerStats
 from web.app import app
 
@@ -83,6 +84,7 @@ def test_share_card_endpoints_and_og_tags(monkeypatch, tmp_path):
         r_og = tc.get("/?u=Xbox%20Agent%20Two&p=xbl")
         assert r_og.status_code == 200
         assert "https://shd-audit1.com/api/card/xbl/Xbox%20Agent%20Two.png" in r_og.text
+        assert f"tv={CARD_TEMPLATE_VERSION}" in r_og.text
         assert 'name="twitter:card" content="summary_large_image"' in r_og.text
 
         # 6. /api/bot/ 純新增 card_image_url 與 report_url
@@ -95,3 +97,4 @@ def test_share_card_endpoints_and_og_tags(monkeypatch, tmp_path):
         assert j["player"]["username"] == "Xbox Agent Two"
         assert "report_url" in j
         assert j["card_image_url"].startswith("https://shd-audit1.com/api/card/xbl/Xbox%20Agent%20Two.png")
+        assert f"tv={CARD_TEMPLATE_VERSION}" in j["card_image_url"]
