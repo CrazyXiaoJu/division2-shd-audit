@@ -33,15 +33,17 @@
     <meta name="twitter:image" content="{{ (og.image if og else 'https://shd-audit1.com/static/og-banner.png') }}">
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <link rel="shortcut icon" href="/static/favicon.ico">
-    <!-- 預載入使用者光亮／黑暗主題與雙風格主題偏好（避免閃爍） -->
+    <!-- 預載入使用者光亮／黑暗主題偏好（避免閃爍）並清除舊版雙風格殘留鍵值 -->
     <script>
         (function() {
+            try {
+                localStorage.removeItem('shd_ui_theme');
+                document.documentElement.removeAttribute('data-ui-theme');
+            } catch (e) {}
             var saved = localStorage.getItem('shd_theme');
-            var uiTheme = localStorage.getItem('shd_ui_theme') || 'classic';
-            var theme = (uiTheme === 'xai') ? 'dark' : ((saved === 'light') ? 'light' : 'dark');
+            var theme = (saved === 'light') ? 'light' : 'dark';
             document.documentElement.classList.remove('dark', 'light');
             document.documentElement.classList.add(theme);
-            document.documentElement.setAttribute('data-ui-theme', uiTheme === 'xai' ? 'xai' : 'classic');
         })();
     </script>
     <!-- Tailwind CSS CDN -->
@@ -477,8 +479,7 @@
             border-right-color: rgba(217, 43, 43, 0.35);
         }
     </style>
-    <script src="/static/i18n.js?v=20261206-3"></script>
-    <link rel="stylesheet" href="/static/xai-theme.css?v=20261206-5">
+    <script src="/static/i18n.js?v=20261206-4"></script>
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased overflow-x-hidden">
@@ -571,14 +572,6 @@
                             class="h-full px-1.5 2xl:px-2.5 rounded transition cursor-pointer text-slate-400 hover:text-white whitespace-nowrap">EN</button>
                     </div>
 
-                    <!-- 桌面版雙風格主題切換鈕（經典風格 / xAI 風格 測試中） -->
-                    <button type="button" id="ui-theme-toggle-btn" onclick="toggleUiTheme()"
-                        title="切換雙主題介面（測試中功能）" aria-label="切換雙主題介面（測試中功能）"
-                        class="hidden lg:inline-flex h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-3.5 rounded border border-white/15 bg-[#11161D] hover:border-[#FF6B00] text-slate-200 hover:text-[#FF6B00] items-center gap-1.5 text-[12px] xl:text-[12.5px] 2xl:text-[13.5px] font-mono font-bold whitespace-nowrap transition cursor-pointer flex-shrink-0">
-                        <i class="fa-solid fa-wand-magic-sparkles text-[#FF6B00] text-xs 2xl:text-sm"></i>
-                        <span id="ui-theme-toggle-label">xAI 風格 (測試中)</span>
-                    </button>
-
                     <!-- 桌面版深色／淺色模式切換鈕（置於導覽列最右側） -->
                     <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" title="切換為淺色模式" aria-label="切換深色／淺色模式"
                         class="hidden lg:inline-flex w-[40px] h-[40px] 2xl:w-[42px] 2xl:h-[42px] rounded border border-white/15 bg-[#11161D] hover:border-[#FF6B00] text-slate-200 hover:text-[#FF6B00] items-center justify-center transition cursor-pointer flex-shrink-0">
@@ -625,10 +618,6 @@
                         class="px-2.5 py-1 rounded transition cursor-pointer text-slate-400 hover:text-white">EN</button>
                 </div>
             </div>
-            <button type="button" id="mobile-ui-theme-toggle-btn" onclick="toggleUiTheme()" class="w-full text-left px-3.5 py-2.5 rounded text-slate-200 hover:bg-white/5 border border-white/10 flex items-center space-x-2">
-                <i class="fa-solid fa-wand-magic-sparkles w-5 text-center text-[#FF6B00]"></i>
-                <span id="mobile-ui-theme-label">xAI 風格 (測試中)</span>
-            </button>
             <button type="button" onclick="toggleTheme()" class="w-full text-left px-3.5 py-2.5 rounded text-slate-200 hover:bg-white/5 border border-white/10 flex items-center space-x-2">
                 <i id="mobile-theme-icon" class="fa-solid fa-sun w-5 text-center text-[#FF6B00]"></i>
                 <span id="mobile-theme-label">切換為光亮模式</span>
@@ -747,50 +736,11 @@
             if (mLabel) mLabel.textContent = nextTip;
         }
 
-        function syncUiThemeUI() {
-            const isXai = document.documentElement.getAttribute('data-ui-theme') === 'xai';
-            const btn = document.getElementById('ui-theme-toggle-btn');
-            const label = document.getElementById('ui-theme-toggle-label');
-            const mLabel = document.getElementById('mobile-ui-theme-label');
-            const tr = (k) => (window.SHD_I18N ? window.SHD_I18N.t(k) : k);
-            const text = isXai ? tr('nav.ui_theme_classic') : tr('nav.ui_theme_xai');
-            const tip = tr('nav.ui_theme_beta_tip');
-            if (btn) {
-                btn.title = tip;
-                btn.setAttribute('aria-label', tip);
-            }
-            if (label) label.textContent = text;
-            if (mLabel) mLabel.textContent = text;
-        }
-
-        function toggleUiTheme() {
-            const isXai = document.documentElement.getAttribute('data-ui-theme') === 'xai';
-            const next = isXai ? 'classic' : 'xai';
-            localStorage.setItem('shd_ui_theme', next);
-            document.documentElement.setAttribute('data-ui-theme', next);
-            if (next === 'xai') {
-                document.documentElement.classList.remove('light');
-                document.documentElement.classList.add('dark');
-            } else {
-                const saved = localStorage.getItem('shd_theme');
-                const restore = (saved === 'light') ? 'light' : 'dark';
-                document.documentElement.classList.remove('dark', 'light');
-                document.documentElement.classList.add(restore);
-            }
-            syncUiThemeUI();
-            syncThemeToggleUI();
-        }
-
         function toggleTheme() {
             const isLight = document.documentElement.classList.contains('light');
             const next = isLight ? 'dark' : 'light';
             localStorage.setItem('shd_theme', next);
-            // 若目前位於 xAI 主題或 A.N.N.A. 終端，切換深淺色即切回經典主題並套用新主題
-            if (document.documentElement.getAttribute('data-ui-theme') === 'xai') {
-                localStorage.setItem('shd_ui_theme', 'classic');
-                document.documentElement.setAttribute('data-ui-theme', 'classic');
-                syncUiThemeUI();
-            }
+            // 若目前位於 A.N.N.A. 終端，切換主題即同步退出並套用新主題
             if (document.documentElement.getAttribute('data-network') === 'anna') {
                 document.documentElement.removeAttribute('data-network');
             }
@@ -874,10 +824,7 @@
         window.enterAnnaNetwork = enterAnnaNetwork;
         window.exitAnnaNetwork = exitAnnaNetwork;
 
-        document.addEventListener('DOMContentLoaded', () => {
-            syncThemeToggleUI();
-            syncUiThemeUI();
-        });
+        document.addEventListener('DOMContentLoaded', syncThemeToggleUI);
 
         function toggleMobileNav() {
             const menu = document.getElementById('mobile-nav-menu');
@@ -1140,7 +1087,6 @@
         window.addEventListener('shd:langchange', () => {
             updateNavAuthBadge();
             syncThemeToggleUI();
-            syncUiThemeUI();
         });
 
         function openChangelogDrawer() {
