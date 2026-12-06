@@ -600,13 +600,20 @@ async def health_check():
     cached_count = await client.cache_db.get_cache_count()
     internal_channels = client.get_channels_health()
 
+    _KNOWN_REGIONS = {"JP", "TW", "SG", "HK", "KR", "US", "EU"}
     public_channels = []
-    for idx, ch_info in enumerate(internal_channels.values(), start=1):
+    for idx, (ch_name, ch_info) in enumerate(internal_channels.items(), start=1):
         is_online = bool(ch_info.get("ready"))
+        region_code = None
+        for token in reversed(str(ch_name or "").upper().split("_")):
+            if token in _KNOWN_REGIONS:
+                region_code = token
+                break
         public_channels.append(
             {
                 "id": idx,
-                "label": f"通道 {idx}",
+                "label": f"節點 {idx:02d}",
+                "region": region_code,
                 "status": "online" if is_online else "degraded",
                 "online": is_online,
             }

@@ -22,7 +22,7 @@ _TEMPLATE_PATH = _PROJECT_ROOT / "web" / "static" / "assets" / "card_template.pn
 _PHOENIX_PATH = _PROJECT_ROOT / "web" / "static" / "shd-phoenix.png"
 
 # 輕量記憶體 PNG 與頭貼快取（避免重複爬蟲與抓圖耗費 CPU/網路）
-_CARD_RENDER_VERSION = "v2"
+_CARD_RENDER_VERSION = "v3"
 _PNG_CACHE_MAX = 256
 _AVATAR_CACHE_MAX = 256
 _png_cache: OrderedDict[Tuple[str, ...], bytes] = OrderedDict()
@@ -153,16 +153,21 @@ def _draw_pill(
     border: Tuple[int, int, int, int],
     pad_x: int = 16,
     pad_y: int = 7,
+    min_height: int = 36,
 ) -> int:
-    """繪製圓角膠囊標籤並回傳右緣 x 座標"""
+    """繪製圓角膠囊標籤，並依可視筆畫邊界 (textbbox) 進行精準視覺中心對齊"""
     x, y = xy
     bbox = draw.textbbox((0, 0), text, font=font)
     tw = bbox[2] - bbox[0]
     th = bbox[3] - bbox[1]
     w = tw + pad_x * 2
-    h = th + pad_y * 2 + 4
+    h = max(min_height, th + pad_y * 2)
     draw.rounded_rectangle([x, y, x + w, y + h], radius=h // 2, fill=bg, outline=border, width=2)
-    draw.text((x + pad_x, y + pad_y - bbox[1]), text, font=font, fill=fg)
+    pill_center_x = x + w / 2.0
+    pill_center_y = y + h / 2.0
+    tx = pill_center_x - tw / 2.0 - bbox[0]
+    ty = pill_center_y - th / 2.0 - bbox[1]
+    draw.text((tx, ty), text, font=font, fill=fg)
     return x + w
 
 
@@ -393,7 +398,7 @@ def render_share_card_png(
         v_text, v_rgb = _VERIFIED_BADGES[verified_type]
         _draw_pill(
             draw,
-            (46, 577),
+            (46, 576),
             v_text,
             footer_font,
             fg=v_rgb,
@@ -401,6 +406,7 @@ def render_share_card_png(
             border=(v_rgb[0], v_rgb[1], v_rgb[2], 190),
             pad_x=14,
             pad_y=4,
+            min_height=30,
         )
 
     tz_taipei = timezone(timedelta(hours=8))
