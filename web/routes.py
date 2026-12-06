@@ -2424,13 +2424,13 @@ _BOT_VERIFIED_LABELS_ZH = {
 async def api_bot_query_player(
     request: Request,
     username: str,
-    platform: str = "uplay",
+    platform: Optional[str] = None,
     refresh: bool = False,
 ):
     """
     外部 Discord Bot 專屬端點一：玩家戰績與風險查詢（Header: X-Bot-Api-Key）
     - 預設優先讀取 4 小時 SQLite 快取（快取限流 60/min；穿透 Ubisoft 即時查詢限流 15/min）
-    - 未帶 platform 時維持預設 uplay（100% 向下相容）；另支援 platform=auto 智慧偵測跨平台
+    - 省略 platform、傳空值或 platform=auto 時皆自動偵測跨平台（PC/uplay → PSN → Xbox）；明確指定 uplay/psn/xbl（不分大小寫）時維持單平台查詢
     - refresh=true 沿用 3 分鐘（180 秒）防刷冷卻保護
     """
     bot_source = _require_bot_identity(request)
@@ -2439,7 +2439,7 @@ async def api_bot_query_player(
     if not clean_name or len(clean_name) > 64:
         raise HTTPException(status_code=422, detail="特工名稱長度須為 1–64 字元。")
 
-    plat_lower = (platform or "uplay").strip().lower()
+    plat_lower = (platform or "").strip().lower() or "auto"
     if plat_lower not in ("uplay", "psn", "xbl", "auto"):
         raise HTTPException(status_code=422, detail="無效的平台參數，僅支援 uplay / psn / xbl / auto。")
 

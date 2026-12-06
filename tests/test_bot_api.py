@@ -243,12 +243,20 @@ async def test_smart_auto_platform_detection_web_and_bot(monkeypatch, tmp_path):
         assert r_psn_cached.json()["player"]["platform"] == "psn"
         assert calls == [("PsnAgent_01", "psn")]
 
-        # D. /api/bot/player/{username} 未帶 platform 仍維持預設 uplay（100% 向下相容）
+        # D. /api/bot/player/{username} 未帶 platform 或空值時自動偵測跨平台（命中 psn）
         hdr = {"X-Bot-Api-Key": "bot-auto-secret-key"}
         calls.clear()
         r_bot_default = tc.get("/api/bot/player/PsnAgent_01", headers=hdr)
-        assert r_bot_default.status_code == 404
-        assert calls == [("PsnAgent_01", "uplay")]
+        assert r_bot_default.status_code == 200
+        assert r_bot_default.json()["player"]["platform"] == "psn"
+        assert "/api/card/psn/PsnAgent_01.png" in r_bot_default.json()["card_image_url"]
+        assert "platform=psn" in r_bot_default.json()["report_url"]
+        assert calls == [("PsnAgent_01", "psn")]
+
+        calls.clear()
+        r_bot_empty = tc.get("/api/bot/player/PsnAgent_01?platform=", headers=hdr)
+        assert r_bot_empty.status_code == 200
+        assert r_bot_empty.json()["player"]["platform"] == "psn"
 
         # E. /api/bot/player/{username}?platform=auto 正常支援並命中快取且不改動 JSON 欄位
         calls.clear()
