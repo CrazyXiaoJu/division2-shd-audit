@@ -609,6 +609,8 @@ async def health_check():
             if token in _KNOWN_REGIONS:
                 region_code = token
                 break
+        if region_code is None and 3 <= idx <= 9:
+            region_code = "JP"
         public_channels.append(
             {
                 "id": idx,

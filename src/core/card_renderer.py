@@ -1,6 +1,7 @@
 """
 SHD-Audit 1200x630 Pillow 戰報分享預覽圖生成器
 - 專供 Open Graph (og:image) 與外部 Bot (card_image_url) 使用
+- 英數字採用 Inter（Regular / Medium / SemiBold / Bold），繁體中文採用 Noto Sans CJK TC，並透過基線 (anchor="ls") 分字元混排對齊
 - 與前端 2x 完整戰報匯出功能完全獨立
 """
 
@@ -16,19 +17,21 @@ from typing import Any, Dict, List, Optional, Tuple
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 import httpx
 
-# 專案根目錄與靜態底圖路徑
+# 專案根目錄與靜態資源路徑
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 _TEMPLATE_PATH = _PROJECT_ROOT / "web" / "static" / "assets" / "card_template.png"
 _PHOENIX_PATH = _PROJECT_ROOT / "web" / "static" / "shd-phoenix.png"
+_FONTS_DIR = _PROJECT_ROOT / "web" / "static" / "fonts"
 
 # 輕量記憶體 PNG 與頭貼快取（避免重複爬蟲與抓圖耗費 CPU/網路）
-_CARD_RENDER_VERSION = "v3"
+_CARD_RENDER_VERSION = "v4"
 _PNG_CACHE_MAX = 256
 _AVATAR_CACHE_MAX = 256
 _png_cache: OrderedDict[Tuple[str, ...], bytes] = OrderedDict()
 _avatar_cache: OrderedDict[str, bytes] = OrderedDict()
 _base_template_rgba: Optional[Image.Image] = None
 _phoenix_icon_rgba: Optional[Image.Image] = None
+_font_cache: Dict[Tuple[str, int], ImageFont.FreeTypeFont | ImageFont.ImageFont] = {}
 
 # 色彩定義
 _RISK_STYLES: Dict[str, Tuple[str, str, Tuple[int, int, int]]] = {
@@ -52,8 +55,36 @@ _VERIFIED_BADGES: Dict[str, Tuple[str, Tuple[int, int, int]]] = {
 }
 
 
-def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    """載入明確支援繁體中文與英文的無襯線字型（優先 Noto Sans CJK TC）"""
+def _load_inter_font(size: int, weight: str = "regular") -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """載入 Inter 無襯線英數字型（支援 regular / medium / semibold / bold）"""
+    w_key = weight.lower()
+    cache_key = (f"inter_{w_key}", size)
+    if cache_key in _font_cache:
+        return _font_cache[cache_key]
+
+    file_map = {
+        "regular": "Inter-Regular.ttf",
+        "medium": "Inter-Medium.ttf",
+        "semibold": "Inter-SemiBold.ttf",
+        "bold": "Inter-Bold.ttf",
+    }
+    p = _FONTS_DIR / file_map.get(w_key, "Inter-Regular.ttf")
+    if p.exists():
+        try:
+            font = ImageFont.truetype(str(p), size=size)
+            _font_cache[cache_key] = font
+            return font
+        except Exception:
+            pass
+    return _load_cjk_font(size, bold=(w_key in ("semibold", "bold")))
+
+
+def _load_cjk_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """載入繁體中文無襯線字型（優先 Noto Sans CJK TC index=3）"""
+    cache_key = (f"cjk_{'bold' if bold else 'reg'}", size)
+    if cache_key in _font_cache:
+        return _font_cache[cache_key]
+
     candidates: List[Tuple[str, int]] = []
     if bold:
         candidates.extend([
@@ -76,10 +107,143 @@ def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageF
         p = Path(path_str)
         if p.exists():
             try:
-                return ImageFont.truetype(str(p), size=size, index=idx)
+                font = ImageFont.truetype(str(p), size=size, index=idx)
+                _font_cache[cache_key] = font
+                return font
             except Exception:
                 continue
     return ImageFont.load_default()
+
+
+def _is_latin_char(ch: str) -> bool:
+    """判斷字元是否走 Inter（ASCII / 拉丁字母 / 數字 / 半形標點）"""
+    return ord(ch) < 0x2E80
+
+
+def _split_script_runs(text: str) -> List[Tuple[bool, str]]:
+    """將混合字串拆分為連續的 (is_latin, substring) 片段"""
+    if not text:
+        return []
+    runs: List[Tuple[bool, str]] = []
+    cur_latin = _is_latin_char(text[0])
+    buf: List[str] = [text[0]]
+    for ch in text[1:]:
+        is_lat = _is_latin_char(ch)
+        if is_lat == cur_latin:
+            buf.append(ch)
+        else:
+            runs.append((cur_latin, "".join(buf)))
+            cur_latin = is_lat
+            buf = [ch]
+    runs.append((cur_latin, "".join(buf)))
+    return runs
+
+
+def _get_run_font(is_latin: bool, size: int, weight: str) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    if is_latin:
+        return _load_inter_font(size, weight=weight)
+    return _load_cjk_font(size, bold=(weight in ("semibold", "bold")))
+
+
+def _measure_mixed_width(draw: ImageDraw.ImageDraw, text: str, size: int, weight: str = "regular") -> float:
+    """計算混排文字總寬度"""
+    total = 0.0
+    for is_lat, seg in _split_script_runs(text):
+        f = _get_run_font(is_lat, size, weight)
+        total += float(draw.textlength(seg, font=f))
+    return total
+
+
+def _mixed_text_bbox(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    size: int,
+    weight: str = "regular",
+) -> Tuple[float, float, float, float]:
+    """回傳以 (0, baseline=0) 為原點的混排可視邊界 (left, top, right, bottom)"""
+    runs = _split_script_runs(text)
+    if not runs:
+        return (0.0, -float(size), 0.0, 0.0)
+    cursor_x = 0.0
+    min_x = float("inf")
+    min_y = float("inf")
+    max_x = float("-inf")
+    max_y = float("-inf")
+    for is_lat, seg in runs:
+        f = _get_run_font(is_lat, size, weight)
+        try:
+            bx0, by0, bx1, by1 = draw.textbbox((cursor_x, 0), seg, font=f, anchor="ls")
+        except Exception:
+            bx0, by0, bx1, by1 = draw.textbbox((cursor_x, 0), seg, font=f)
+        min_x = min(min_x, float(bx0))
+        min_y = min(min_y, float(by0))
+        max_x = max(max_x, float(bx1))
+        max_y = max(max_y, float(by1))
+        cursor_x += float(draw.textlength(seg, font=f))
+    return (min_x, min_y, max_x, max_y)
+
+
+def _draw_mixed_text(
+    draw: ImageDraw.ImageDraw,
+    xy: Tuple[float, float],
+    text: str,
+    size: int,
+    weight: str = "regular",
+    fill: Tuple[int, ...] = (255, 255, 255, 255),
+    anchor: str = "lt",
+) -> float:
+    """
+    以基線對齊繪製中英數混排文字：
+    - anchor="ls": xy[1] 即為基線 y
+    - anchor="lt": xy[1] 為視覺上緣，依混排 bbox 自動換算基線 y
+    回傳繪製後的右緣 x 座標。
+    """
+    runs = _split_script_runs(text)
+    if not runs:
+        return float(xy[0])
+    cursor_x = float(xy[0])
+    if anchor == "ls":
+        baseline_y = float(xy[1])
+    else:
+        _, min_y, _, _ = _mixed_text_bbox(draw, text, size, weight)
+        baseline_y = float(xy[1]) - min_y
+
+    for is_lat, seg in runs:
+        f = _get_run_font(is_lat, size, weight)
+        try:
+            draw.text((cursor_x, baseline_y), seg, font=f, fill=fill, anchor="ls")
+        except Exception:
+            draw.text((cursor_x, xy[1]), seg, font=f, fill=fill)
+        cursor_x += float(draw.textlength(seg, font=f))
+    return cursor_x
+
+
+def _truncate_mixed(draw: ImageDraw.ImageDraw, text: str, size: int, weight: str, max_width: int) -> str:
+    """若混排文字寬度超過 max_width，自動截斷並加上省略號"""
+    if not text:
+        return ""
+    if _measure_mixed_width(draw, text, size, weight) <= max_width:
+        return text
+    ellipsis = "…"
+    trimmed = text
+    while len(trimmed) > 1 and _measure_mixed_width(draw, trimmed + ellipsis, size, weight) > max_width:
+        trimmed = trimmed[:-1]
+    return trimmed + ellipsis
+
+
+def _fit_mixed_size(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    max_width: int,
+    start_size: int,
+    min_size: int,
+    weight: str = "bold",
+) -> int:
+    """自動縮放混排字級以容納長 ID 或稱號"""
+    for sz in range(start_size, min_size - 1, -2):
+        if _measure_mixed_width(draw, text, sz, weight) <= max_width:
+            return sz
+    return min_size
 
 
 def _get_base_template() -> Image.Image:
@@ -109,65 +273,32 @@ def _get_phoenix_icon() -> Optional[Image.Image]:
     return _phoenix_icon_rgba
 
 
-def _truncate_to_width(
-    draw: ImageDraw.ImageDraw,
-    text: str,
-    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
-    max_width: int,
-) -> str:
-    """若文字寬度超過 max_width，自動截斷並加上省略號"""
-    if not text:
-        return ""
-    if draw.textlength(text, font=font) <= max_width:
-        return text
-    ellipsis = "…"
-    trimmed = text
-    while len(trimmed) > 1 and draw.textlength(trimmed + ellipsis, font=font) > max_width:
-        trimmed = trimmed[:-1]
-    return trimmed + ellipsis
-
-
-def _fit_font_size(
-    draw: ImageDraw.ImageDraw,
-    text: str,
-    max_width: int,
-    start_size: int,
-    min_size: int,
-    bold: bool = True,
-) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    """自動縮放字體大小以容納長 ID 或稱號"""
-    for sz in range(start_size, min_size - 1, -2):
-        f = _load_font(sz, bold=bold)
-        if draw.textlength(text, font=f) <= max_width:
-            return f
-    return _load_font(min_size, bold=bold)
-
-
 def _draw_pill(
     draw: ImageDraw.ImageDraw,
     xy: Tuple[int, int],
     text: str,
-    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    font_size: int,
+    weight: str,
     fg: Tuple[int, int, int],
     bg: Tuple[int, int, int, int],
     border: Tuple[int, int, int, int],
-    pad_x: int = 16,
-    pad_y: int = 7,
-    min_height: int = 36,
+    pad_x: int = 18,
+    pad_y: int = 8,
+    min_height: int = 38,
 ) -> int:
-    """繪製圓角膠囊標籤，並依可視筆畫邊界 (textbbox) 進行精準視覺中心對齊"""
+    """繪製圓角膠囊標籤，並依混排可視邊界 (textbbox) 進行精準視覺中心對齊"""
     x, y = xy
-    bbox = draw.textbbox((0, 0), text, font=font)
-    tw = bbox[2] - bbox[0]
-    th = bbox[3] - bbox[1]
-    w = tw + pad_x * 2
-    h = max(min_height, th + pad_y * 2)
+    bx0, by0, bx1, by1 = _mixed_text_bbox(draw, text, font_size, weight)
+    tw = bx1 - bx0
+    th = by1 - by0
+    w = int(round(tw)) + pad_x * 2
+    h = max(min_height, int(round(th)) + pad_y * 2)
     draw.rounded_rectangle([x, y, x + w, y + h], radius=h // 2, fill=bg, outline=border, width=2)
     pill_center_x = x + w / 2.0
     pill_center_y = y + h / 2.0
-    tx = pill_center_x - tw / 2.0 - bbox[0]
-    ty = pill_center_y - th / 2.0 - bbox[1]
-    draw.text((tx, ty), text, font=font, fill=fg)
+    tx = pill_center_x - tw / 2.0 - bx0
+    ty = pill_center_y - th / 2.0 - by0
+    _draw_mixed_text(draw, (tx, ty), text, font_size, weight=weight, fill=fg, anchor="ls")
     return x + w
 
 
@@ -213,7 +344,6 @@ async def fetch_avatar_bytes(avatar_url: str, timeout_seconds: float = 2.5) -> O
             resp = await client.get(url)
             if resp.status_code == 200 and resp.content:
                 data = resp.content
-                # 驗證為合法圖片後再快取
                 with Image.open(BytesIO(data)) as test_im:
                     test_im.verify()
                 _avatar_cache[url] = data
@@ -295,50 +425,52 @@ def render_share_card_png(
             py = 29 + (156 - phoenix.height) // 2
             overlay.paste(phoenix, (px, py), phoenix)
 
-    # 頂部資訊區：玩家 ID + 平台標籤 + 風險等級徽章（避開右上角鳳凰 x>=965）
-    name_font = _fit_font_size(draw, username, max_width=700, start_size=46, min_size=28, bold=True)
-    display_name = _truncate_to_width(draw, username, name_font, 700)
-    draw.text((228, 42), display_name, font=name_font, fill=(255, 255, 255, 255))
+    # 頂部資訊區：玩家 ID (48px Bold) + 平台與風險膠囊 (16px SemiBold, 高 38px)
+    name_size = _fit_mixed_size(draw, username, max_width=700, start_size=48, min_size=30, weight="bold")
+    display_name = _truncate_mixed(draw, username, name_size, "bold", 700)
+    _draw_mixed_text(draw, (228, 42), display_name, name_size, weight="bold", fill=(255, 255, 255, 255))
 
-    pill_font = _load_font(19, bold=True)
     plat_label = _PLATFORM_LABELS.get(str(platform).lower(), str(platform).upper())
     next_x = _draw_pill(
         draw,
-        (228, 122),
+        (228, 120),
         plat_label,
-        pill_font,
+        font_size=16,
+        weight="semibold",
         fg=(226, 232, 240),
         bg=(30, 36, 46, 230),
         border=(90, 102, 122, 200),
+        pad_x=18,
+        pad_y=8,
+        min_height=38,
     )
 
     rk_key = str(risk_level or "CLEAN").upper()
     rk_label, rk_desc, rk_rgb = _RISK_STYLES.get(rk_key, _RISK_STYLES["CLEAN"])
     _draw_pill(
         draw,
-        (next_x + 14, 122),
+        (next_x + 14, 120),
         rk_label,
-        pill_font,
+        font_size=16,
+        weight="semibold",
         fg=rk_rgb,
         bg=(rk_rgb[0], rk_rgb[1], rk_rgb[2], 38),
         border=(rk_rgb[0], rk_rgb[1], rk_rgb[2], 190),
+        pad_x=18,
+        pad_y=8,
+        min_height=38,
     )
 
-    # 中間左側：綜合風險評分 + 10 格分段式進度條（框區 x=46..578, y=233..513）
-    lbl_font = _load_font(22, bold=True)
-    sub_font = _load_font(18, bold=False)
-    draw.text((78, 258), "綜合風險評分", font=lbl_font, fill=(148, 163, 184, 255))
+    # 中間左側：綜合風險評分 (20px) + 主分數 (72px Bold) / 100 (28px SemiBold) + 10 格進度條 + 說明 (17px #B8C2D0)
+    _draw_mixed_text(draw, (78, 256), "綜合風險評分", 20, weight="bold", fill=(155, 166, 184, 255))
 
-    score_font = _load_font(66, bold=True)
     score_str = f"{float(total_score):.1f}"
-    draw.text((78, 298), score_str, font=score_font, fill=(255, 255, 255, 255))
-    score_w = int(draw.textlength(score_str, font=score_font))
-    denom_font = _load_font(28, bold=True)
-    draw.text((78 + score_w + 10, 334), "/ 100", font=denom_font, fill=(125, 136, 152, 255))
+    score_end_x = _draw_mixed_text(draw, (78, 300), score_str, 72, weight="bold", fill=(255, 255, 255, 255))
+    _draw_mixed_text(draw, (score_end_x + 12, 336), "/ 100", 28, weight="semibold", fill=(142, 153, 170, 255))
 
     # 10 格分段式進度條
     seg_x0 = 78
-    seg_y = 404
+    seg_y = 406
     seg_w = 40
     seg_h = 22
     seg_gap = 7
@@ -350,11 +482,12 @@ def render_share_card_png(
         color = (*rk_rgb, 245) if idx < filled_count else (36, 42, 52, 220)
         draw.rounded_rectangle([sx, seg_y, sx + seg_w, seg_y + seg_h], radius=4, fill=color)
 
-    draw.text((78, 452), _truncate_to_width(draw, rk_desc, sub_font, 468), font=sub_font, fill=(184, 194, 207, 255))
+    desc_trimmed = _truncate_mixed(draw, rk_desc, 17, "regular", 468)
+    _draw_mixed_text(draw, (78, 454), desc_trimmed, 17, weight="regular", fill=(184, 194, 208, 255))
 
-    # 中間右側：2×2 數據區（框區 x=618..1150, y=233..513）
-    cell_lbl_font = _load_font(18, bold=False)
-    cell_val_font_lg = _load_font(34, bold=True)
+    # 中間右側：2×2 數據區（標題 17px #9BA6B8，數值 30px Bold，垂直間距拉開）
+    lbl_color = (155, 166, 184, 255)
+    val_color = (255, 255, 255, 255)
 
     # 欄位 1（正常顯示稱號/功勳；若每小時爆頭異常則動態替換並高對比凸顯）
     if hs_anomaly_level in ("cheater", "suspect"):
@@ -366,55 +499,55 @@ def render_share_card_png(
             outline=(*alert_rgb, 235),
             width=2,
         )
-        draw.rounded_rectangle([645, 272, 655, 330], radius=4, fill=(*alert_rgb, 255))
+        draw.rounded_rectangle([645, 268, 655, 334], radius=4, fill=(*alert_rgb, 255))
         c1_label = "每小時爆頭數（異常）"
         c1_val = f"{headshots_per_hour:,.0f} 爆頭/h"
         c1_lbl_color = (*alert_rgb, 255)
         c1_val_color = (*alert_rgb, 255)
     else:
         c1_label, c1_val = _pick_representative_title(playstyle_tags or [], commendation_score)
-        c1_lbl_color = (148, 163, 184, 255)
-        c1_val_color = (255, 255, 255, 255)
+        c1_lbl_color = lbl_color
+        c1_val_color = val_color
 
-    c1_val_font = _fit_font_size(draw, c1_val, max_width=195, start_size=30, min_size=19, bold=True)
-    draw.text((670, 266), c1_label, font=cell_lbl_font, fill=c1_lbl_color)
-    draw.text((670, 298), _truncate_to_width(draw, c1_val, c1_val_font, 195), font=c1_val_font, fill=c1_val_color)
+    c1_val_size = _fit_mixed_size(draw, c1_val, max_width=196, start_size=30, min_size=20, weight="bold")
+    c1_val_trimmed = _truncate_mixed(draw, c1_val, c1_val_size, "bold", 196)
+    _draw_mixed_text(draw, (670, 266), c1_label, 17, weight="medium", fill=c1_lbl_color)
+    _draw_mixed_text(draw, (670, 298), c1_val_trimmed, c1_val_size, weight="bold", fill=c1_val_color)
 
     # 欄位 2：遊玩時數
-    draw.text((936, 266), "遊玩時數", font=cell_lbl_font, fill=(148, 163, 184, 255))
-    draw.text((936, 298), f"{float(total_playtime_hours):.1f} h", font=cell_val_font_lg, fill=(255, 255, 255, 255))
+    _draw_mixed_text(draw, (936, 266), "遊玩時數", 17, weight="medium", fill=lbl_color)
+    _draw_mixed_text(draw, (936, 298), f"{float(total_playtime_hours):.1f} h", 30, weight="bold", fill=val_color)
 
     # 欄位 3：真實爆頭率
-    draw.text((670, 398), "真實爆頭率", font=cell_lbl_font, fill=(148, 163, 184, 255))
-    draw.text((670, 430), f"{float(real_hs_hit_rate):.1f}%", font=cell_val_font_lg, fill=(255, 255, 255, 255))
+    _draw_mixed_text(draw, (670, 398), "真實爆頭率", 17, weight="medium", fill=lbl_color)
+    _draw_mixed_text(draw, (670, 430), f"{float(real_hs_hit_rate):.1f}%", 30, weight="bold", fill=val_color)
 
     # 欄位 4：擊殺效率
-    draw.text((936, 398), "擊殺效率", font=cell_lbl_font, fill=(148, 163, 184, 255))
-    draw.text((936, 430), f"{float(kills_per_hour):.1f} 殺/h", font=cell_val_font_lg, fill=(255, 255, 255, 255))
+    _draw_mixed_text(draw, (936, 398), "擊殺效率", 17, weight="medium", fill=lbl_color)
+    _draw_mixed_text(draw, (936, 430), f"{float(kills_per_hour):.1f} 殺/h", 30, weight="bold", fill=val_color)
 
     # 底部資訊列（y=576..615）
-    footer_font = _load_font(18, bold=True)
     if verified_type and verified_type in _VERIFIED_BADGES:
         v_text, v_rgb = _VERIFIED_BADGES[verified_type]
         _draw_pill(
             draw,
             (46, 576),
             v_text,
-            footer_font,
+            font_size=15,
+            weight="semibold",
             fg=v_rgb,
             bg=(v_rgb[0], v_rgb[1], v_rgb[2], 34),
             border=(v_rgb[0], v_rgb[1], v_rgb[2], 190),
-            pad_x=14,
-            pad_y=4,
-            min_height=30,
+            pad_x=16,
+            pad_y=5,
+            min_height=32,
         )
 
     tz_taipei = timezone(timedelta(hours=8))
     ts_local = ts_obj.astimezone(tz_taipei) if ts_obj.tzinfo else ts_obj.replace(tzinfo=timezone.utc).astimezone(tz_taipei)
     watermark = f"資料更新：{ts_local.strftime('%Y-%m-%d %H:%M')} (UTC+8)  |  shd-audit1.com"
-    wm_font = _load_font(17, bold=False)
-    wm_w = draw.textlength(watermark, font=wm_font)
-    draw.text((1150 - wm_w, 584), watermark, font=wm_font, fill=(148, 163, 184, 230))
+    wm_w = _measure_mixed_width(draw, watermark, 15, "regular")
+    _draw_mixed_text(draw, (1150 - wm_w, 583), watermark, 15, weight="regular", fill=(142, 153, 170, 235))
 
     merged = Image.alpha_composite(canvas, overlay).convert("RGB")
     buf = BytesIO()
@@ -439,21 +572,45 @@ def render_fallback_card_png(username: str, platform: str, message: str = "尚�
         py = 29 + (156 - phoenix.height) // 2
         overlay.paste(phoenix, (px, py), phoenix)
 
-    name_font = _fit_font_size(draw, username or "SHD Agent", max_width=700, start_size=46, min_size=28, bold=True)
-    draw.text((228, 42), _truncate_to_width(draw, username or "SHD Agent", name_font, 700), font=name_font, fill=(255, 255, 255, 255))
+    display_u = username or "SHD Agent"
+    name_size = _fit_mixed_size(draw, display_u, max_width=700, start_size=48, min_size=30, weight="bold")
+    _draw_mixed_text(
+        draw,
+        (228, 42),
+        _truncate_mixed(draw, display_u, name_size, "bold", 700),
+        name_size,
+        weight="bold",
+        fill=(255, 255, 255, 255),
+    )
 
-    pill_font = _load_font(19, bold=True)
     plat_label = _PLATFORM_LABELS.get(str(platform).lower(), str(platform).upper())
-    _draw_pill(draw, (228, 122), plat_label, pill_font, fg=(226, 232, 240), bg=(30, 36, 46, 230), border=(90, 102, 122, 200))
+    _draw_pill(
+        draw,
+        (228, 120),
+        plat_label,
+        font_size=16,
+        weight="semibold",
+        fg=(226, 232, 240),
+        bg=(30, 36, 46, 230),
+        border=(90, 102, 122, 200),
+        pad_x=18,
+        pad_y=8,
+        min_height=38,
+    )
 
-    msg_font = _load_font(26, bold=True)
-    draw.text((78, 320), message, font=msg_font, fill=(226, 232, 240, 255))
-    sub_font = _load_font(19, bold=False)
-    draw.text((78, 372), "前往 shd-audit1.com 取得最新 Ubisoft 官方統計與四項風險評估", font=sub_font, fill=(148, 163, 184, 255))
+    _draw_mixed_text(draw, (78, 316), message, 26, weight="bold", fill=(226, 232, 240, 255))
+    _draw_mixed_text(
+        draw,
+        (78, 368),
+        "前往 shd-audit1.com 取得最新 Ubisoft 官方統計與四項風險評估",
+        19,
+        weight="regular",
+        fill=(184, 194, 208, 255),
+    )
 
-    wm_font = _load_font(17, bold=False)
     wm = "shd-audit1.com"
-    draw.text((1150 - draw.textlength(wm, font=wm_font), 584), wm, font=wm_font, fill=(148, 163, 184, 230))
+    wm_w = _measure_mixed_width(draw, wm, 15, "regular")
+    _draw_mixed_text(draw, (1150 - wm_w, 583), wm, 15, weight="regular", fill=(142, 153, 170, 235))
 
     merged = Image.alpha_composite(canvas, overlay).convert("RGB")
     buf = BytesIO()
