@@ -438,7 +438,7 @@ def build_weekly_health_report_embed(
         "fields": [
             {"name": "👥 玩家與資料庫統計", "value": player_field, "inline": False},
             {"name": "🤖 Bot API 與通道健康", "value": bot_field, "inline": False},
-            {"name": "📡 9 通道詳細總覽 (UTC+8)", "value": ch_text[:1020], "inline": False},
+            {"name": f"📡 {len(channels)} 通道詳細總覽 (UTC+8)", "value": ch_text[:1020], "inline": False},
             {"name": "🖥️ 主機資源快照", "value": host_field, "inline": False},
         ],
         "footer": {"text": f"SHD-Audit Weekly Health Brief · {_format_tw_time(now_utc)}"},

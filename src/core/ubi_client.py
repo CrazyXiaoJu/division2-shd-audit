@@ -44,6 +44,7 @@ EXTRA_CHANNEL_SPECS = [
     ("acc_7_jp6", "UBI_ACC7", 3.0, 8.0),
     ("acc_8_jp7", "UBI_ACC8", 3.0, 8.0),
     ("acc_9_jp8", "UBI_ACC9", 3.0, 8.0),
+    ("acc_10_sg", "UBI_ACC10", 3.0, 8.0),
 ]
 
 
@@ -67,11 +68,12 @@ class UbisoftClient:
             self.use_mock = use_mock
 
         self._mock_provider = MockProvider()
-        # 通道 1 (acc_1_jp)：既有 Oracle 主機 1 本機直連通道，完全維持原本行為與狀態檔
+        # 通道 1 (acc_1_jp)：讀取 UBI_PROXY_URL（若未設定則維持直連）
+        primary_proxy_url = os.getenv("UBI_PROXY_URL", "").strip() or None
         self._ubi_provider = UbiServicesProvider(
             cache_db=self.cache_db,
             channel_name="acc_1_jp",
-            proxy_url=None,
+            proxy_url=primary_proxy_url,
             session_file=None,
             use_sqlite_session=True,
         )
