@@ -188,6 +188,8 @@
         html.light .text-emerald-400 {
             color: #047857 !important;
         }
+        html.light .text-amber-100,
+        html.light .text-amber-200,
         html.light .text-amber-300,
         html.light .text-amber-400 {
             color: #B45309 !important;
@@ -473,7 +475,7 @@
             border-right-color: rgba(217, 43, 43, 0.35);
         }
     </style>
-    <script src="/static/i18n.js?v=20261206-1"></script>
+    <script src="/static/i18n.js?v=20261206-2"></script>
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased overflow-x-hidden">
@@ -653,10 +655,10 @@
 
     <!-- 主要內容區（寬度放寬至 1280px） -->
     <main class="flex-grow {% block main_max_w %}max-w-[1280px]{% endblock %} mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full text-base">
-        <div id="cloud-maintenance-banner" class="{% if not (is_cloud and cloud_maintenance) %}hidden {% endif %}mb-6 p-4 rounded border border-amber-500/50 bg-amber-950/30 text-amber-200 text-sm flex items-center space-x-3">
-            <i class="fa-solid fa-triangle-exclamation text-amber-400 text-lg flex-shrink-0"></i>
+        <div id="cloud-maintenance-banner" class="{% if not (is_cloud and cloud_maintenance) %}hidden {% endif %}mb-6 p-4 rounded border border-red-500/50 bg-red-950/35 text-red-200 text-sm flex items-center space-x-3">
+            <i id="cloud-maintenance-icon" class="fa-solid fa-circle-exclamation text-red-400 text-lg flex-shrink-0"></i>
             <div>
-                <div data-i18n="banner.maintenance" class="font-bold text-base text-amber-100">系統憑證維護中（目前僅提供歷史快取查詢，站長正在更新憑證，稍後即恢復即時查詢）</div>
+                <div id="cloud-maintenance-text" data-i18n="banner.all_offline" class="font-bold text-base text-red-100">全數通道離線，目前僅提供已快取之資料查詢</div>
             </div>
         </div>
         {% block content %}{% endblock %}
@@ -926,6 +928,42 @@
             }).join('');
         }
 
+        function getPreviewChannelStatus() {
+            try {
+                const mode = new URLSearchParams(window.location.search).get('preview_channel_status');
+                if (mode === 'partial' || mode === 'offline') return mode;
+            } catch (e) {}
+            return null;
+        }
+
+        function setChannelBannerState(mode) {
+            const banner = document.getElementById('cloud-maintenance-banner');
+            if (!banner) return;
+            const icon = document.getElementById('cloud-maintenance-icon');
+            const textEl = document.getElementById('cloud-maintenance-text');
+            const tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
+
+            if (mode === 'partial') {
+                banner.className = 'mb-6 p-4 rounded border border-amber-500/50 bg-amber-950/30 text-amber-200 text-sm flex items-center space-x-3';
+                if (icon) icon.className = 'fa-solid fa-triangle-exclamation text-amber-400 text-lg flex-shrink-0';
+                if (textEl) {
+                    textEl.className = 'font-bold text-base text-amber-100';
+                    textEl.setAttribute('data-i18n', 'banner.partial_offline');
+                    textEl.textContent = tr('banner.partial_offline');
+                }
+            } else if (mode === 'offline') {
+                banner.className = 'mb-6 p-4 rounded border border-red-500/50 bg-red-950/35 text-red-200 text-sm flex items-center space-x-3';
+                if (icon) icon.className = 'fa-solid fa-circle-exclamation text-red-400 text-lg flex-shrink-0';
+                if (textEl) {
+                    textEl.className = 'font-bold text-base text-red-100';
+                    textEl.setAttribute('data-i18n', 'banner.all_offline');
+                    textEl.textContent = tr('banner.all_offline');
+                }
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
         // 全域導覽列憑證與多通道健康狀態更新
         async function updateNavAuthBadge() {
             const tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
@@ -940,21 +978,44 @@
                 const dot = document.getElementById('nav-auth-dot');
                 const indicator = document.getElementById('nav-auth-indicator');
                 const text = document.getElementById('nav-auth-text');
-                const banner = document.getElementById('cloud-maintenance-banner');
-                if (banner) {
-                    if (data.deploy_mode === 'cloud' && data.cloud_maintenance) {
-                        banner.classList.remove('hidden');
-                    } else {
-                        banner.classList.add('hidden');
-                    }
-                }
                 if (!indicator || !text) return;
 
-                const channels = (health && Array.isArray(health.channels)) ? health.channels : [];
-                const total = health && typeof health.channels_total === 'number' ? health.channels_total : channels.length;
-                const online = health && typeof health.channels_online === 'number'
+                let channels = (health && Array.isArray(health.channels)) ? health.channels.slice() : [];
+                let total = health && typeof health.channels_total === 'number' ? health.channels_total : channels.length;
+                let online = health && typeof health.channels_online === 'number'
                     ? health.channels_online
                     : channels.filter((c) => c && (c.online === true || c.status === 'online')).length;
+
+                const previewMode = getPreviewChannelStatus();
+                if (previewMode) {
+                    const effectiveTotal = total > 0 ? total : 10;
+                    total = effectiveTotal;
+                    if (previewMode === 'partial') {
+                        online = effectiveTotal > 1
+                            ? Math.max(1, Math.min(effectiveTotal - 1, Math.round(effectiveTotal * 0.7)))
+                            : 1;
+                    } else {
+                        online = 0;
+                    }
+                    if (channels.length > 0) {
+                        channels = channels.map((ch, idx) => {
+                            const simOnline = idx < online;
+                            return Object.assign({}, ch, {
+                                online: simOnline,
+                                status: simOnline ? 'online' : 'degraded',
+                            });
+                        });
+                    } else {
+                        channels = Array.from({ length: effectiveTotal }, (_, idx) => {
+                            const simOnline = idx < online;
+                            return {
+                                id: idx + 1,
+                                online: simOnline,
+                                status: simOnline ? 'online' : 'degraded',
+                            };
+                        });
+                    }
+                }
 
                 renderChannelPopover(channels, online, total);
 
@@ -965,16 +1026,19 @@
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
                             text.textContent = `${tr('nav.online')} (${online}/${total})`;
                             text.className = 'text-emerald-300 font-bold tabular-nums';
+                            setChannelBannerState('online');
                         } else if (online > 0) {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 flex-shrink-0';
                             text.textContent = `${tr('nav.degraded')} (${online}/${total})`;
                             text.className = 'text-amber-300 font-bold tabular-nums';
+                            setChannelBannerState('partial');
                         } else {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 flex-shrink-0';
                             text.textContent = `${tr('nav.offline')} (0/${total})`;
                             text.className = 'text-red-400 font-bold tabular-nums';
+                            setChannelBannerState('offline');
                         }
                         return;
                     }
@@ -983,15 +1047,20 @@
                         indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 flex-shrink-0';
                         text.textContent = `${tr('nav.offline')} (0/0)`;
                         text.className = 'text-red-400 font-bold tabular-nums';
+                        setChannelBannerState('offline');
                     } else if (data.is_authenticated) {
                         if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
                         indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
                         text.textContent = tr('nav.online');
                         text.className = 'text-emerald-300 font-bold';
+                        setChannelBannerState('online');
+                    } else {
+                        setChannelBannerState('online');
                     }
                     return;
                 }
 
+                setChannelBannerState('online');
                 if (data.is_authenticated) {
                     if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
                     indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
