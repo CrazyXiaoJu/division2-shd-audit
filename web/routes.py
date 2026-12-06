@@ -42,7 +42,7 @@ from src.config import (
 from src.core.alerts import get_owner_alert_notifier
 from src.core.benchmarks import detect_playstyle_tags, get_population_benchmark_cache
 from src.core.browser_auth import get_browser_auth_manager
-from src.core.card_renderer import render_fallback_card_png, render_share_card_png
+from src.core.card_renderer import fetch_avatar_bytes, render_fallback_card_png, render_share_card_png
 from src.core.scoring import get_scorer
 from src.core.ubi_client import get_ubi_client
 from src.models import FilterFlag, Platform, PlayerStats
@@ -2933,6 +2933,13 @@ async def api_share_card_png(platform: str, player: str):
             )
         verified_type = verified_record.get("record_type") if verified_record else None
 
+        avatar_url = player_stats.avatar_url or (
+            f"https://ubisoft-avatars.akamaized.net/{player_stats.profile_id}/default_256_256.png"
+            if player_stats.profile_id
+            else ""
+        )
+        avatar_bytes = await fetch_avatar_bytes(avatar_url, timeout_seconds=2.5)
+
         png = render_share_card_png(
             username=player_stats.username,
             platform=resolved_plat.value,
@@ -2947,6 +2954,7 @@ async def api_share_card_png(platform: str, player: str):
             hs_anomaly_level=hs_anomaly,
             verified_type=verified_type,
             updated_at=updated_at,
+            avatar_bytes=avatar_bytes,
         )
         return Response(
             content=png,

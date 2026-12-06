@@ -13,16 +13,20 @@ from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+import httpx
 
 # 專案根目錄與靜態底圖路徑
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 _TEMPLATE_PATH = _PROJECT_ROOT / "web" / "static" / "assets" / "card_template.png"
 _PHOENIX_PATH = _PROJECT_ROOT / "web" / "static" / "shd-phoenix.png"
 
-# 輕量記憶體 PNG 快取（避免重複爬蟲重繪耗費 CPU）
+# 輕量記憶體 PNG 與頭貼快取（避免重複爬蟲與抓圖耗費 CPU/網路）
+_CARD_RENDER_VERSION = "v2"
 _PNG_CACHE_MAX = 256
+_AVATAR_CACHE_MAX = 256
 _png_cache: OrderedDict[Tuple[str, ...], bytes] = OrderedDict()
+_avatar_cache: OrderedDict[str, bytes] = OrderedDict()
 _base_template_rgba: Optional[Image.Image] = None
 _phoenix_icon_rgba: Optional[Image.Image] = None
 
@@ -191,6 +195,46 @@ def _pick_representative_title(playstyle_tags: List[Dict[str, Any]], commendatio
     return "功勳分數", f"{int(commendation_score or 0):,}"
 
 
+async def fetch_avatar_bytes(avatar_url: str, timeout_seconds: float = 2.5) -> Optional[bytes]:
+    """非同步下載玩家 Ubisoft 頭貼（短 timeout 2.5s + 記憶體快取，失敗優雅回傳 None）"""
+    url = (avatar_url or "").strip()
+    if not url or not url.startswith(("http://", "https://")):
+        return None
+    if url in _avatar_cache:
+        _avatar_cache.move_to_end(url)
+        return _avatar_cache[url]
+    try:
+        async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=True) as client:
+            resp = await client.get(url)
+            if resp.status_code == 200 and resp.content:
+                data = resp.content
+                # 驗證為合法圖片後再快取
+                with Image.open(BytesIO(data)) as test_im:
+                    test_im.verify()
+                _avatar_cache[url] = data
+                if len(_avatar_cache) > _AVATAR_CACHE_MAX:
+                    _avatar_cache.popitem(last=False)
+                return data
+    except Exception:
+        return None
+    return None
+
+
+def _build_rounded_avatar(avatar_bytes: bytes, size: int = 148, radius: int = 12) -> Optional[Image.Image]:
+    """將頭貼 bytes 以 cover 模式縮放裁切並套用圓角遮罩"""
+    try:
+        im = Image.open(BytesIO(avatar_bytes)).convert("RGBA")
+        fitted = ImageOps.fit(im, (size, size), method=Image.Resampling.LANCZOS, centering=(0.5, 0.5))
+        mask = Image.new("L", (size, size), 0)
+        mask_draw = ImageDraw.Draw(mask)
+        mask_draw.rounded_rectangle([0, 0, size - 1, size - 1], radius=radius, fill=255)
+        out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        out.paste(fitted, (0, 0), mask)
+        return out
+    except Exception:
+        return None
+
+
 def render_share_card_png(
     *,
     username: str,
@@ -206,20 +250,25 @@ def render_share_card_png(
     hs_anomaly_level: Optional[str] = None,
     verified_type: Optional[str] = None,
     updated_at: Optional[datetime] = None,
+    avatar_bytes: Optional[bytes] = None,
 ) -> bytes:
     """
     繪製 1200x630 SHD-Audit 戰報分享預覽圖（PNG bytes）。
     - hs_anomaly_level: None | "suspect" | "cheater"（直接由後端 Scoring 旗標傳入）
+    - avatar_bytes: 玩家真實頭貼 bytes（若為 None 或無效則優雅退回 SHD 鳳凰圖示）
     """
     ts_obj = updated_at or datetime.now(timezone.utc)
     ts_iso = ts_obj.isoformat()
+    has_avatar = "1" if avatar_bytes else "0"
     cache_key = (
+        _CARD_RENDER_VERSION,
         str(platform).lower(),
         str(username),
         f"{total_score:.1f}",
         str(risk_level),
         str(hs_anomaly_level or ""),
         str(verified_type or ""),
+        has_avatar,
         ts_iso[:16],
     )
     if cache_key in _png_cache:
@@ -230,12 +279,16 @@ def render_share_card_png(
     overlay = Image.new("RGBA", (1200, 630), (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
 
-    # 左上角方框置入 SHD 鳳凰徽章
-    phoenix = _get_phoenix_icon()
-    if phoenix is not None:
-        px = 46 + (156 - phoenix.width) // 2
-        py = 29 + (156 - phoenix.height) // 2
-        overlay.paste(phoenix, (px, py), phoenix)
+    # 左上角頭像方框 (x=46..202, y=29..185)：優先繪製玩家真實頭貼，失敗退回 SHD 鳳凰徽章
+    rounded_avatar = _build_rounded_avatar(avatar_bytes, size=148, radius=12) if avatar_bytes else None
+    if rounded_avatar is not None:
+        overlay.paste(rounded_avatar, (50, 33), rounded_avatar)
+    else:
+        phoenix = _get_phoenix_icon()
+        if phoenix is not None:
+            px = 46 + (156 - phoenix.width) // 2
+            py = 29 + (156 - phoenix.height) // 2
+            overlay.paste(phoenix, (px, py), phoenix)
 
     # 頂部資訊區：玩家 ID + 平台標籤 + 風險等級徽章（避開右上角鳳凰 x>=965）
     name_font = _fit_font_size(draw, username, max_width=700, start_size=46, min_size=28, bold=True)
