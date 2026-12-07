@@ -4,6 +4,7 @@
 
 > Open-Source Cross-Platform (PC / PSN / Xbox) Agent Stats Audit & Anomaly Analysis Tool for *Tom Clancy's The Division 2*
 
+[![CI](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
