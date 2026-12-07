@@ -28,7 +28,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-cloud.txt
-          pip install pytest pytest-asyncio httpx
+          pip install pytest pytest-asyncio httpx "discord.py>=2.4.0" "pyotp>=2.9.0"
 
       - name: Run test suite
         run: python -m pytest tests/ -q
