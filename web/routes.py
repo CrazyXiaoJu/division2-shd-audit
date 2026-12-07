@@ -582,16 +582,17 @@ class VerifiedRecordUpsertRequest(BaseModel):
 
 @router.get("/api/targeted-loot")
 async def get_daily_targeted_loot():
-    """公開唯讀端點：回傳經後端 2 小時快取與繁中官方譯名對照的今日戰鬥升級目標掉落。"""
+    """公開唯讀端點：回傳經後端 2 小時快取（重置窗口 5 分鐘重試）與繁中官方譯名對照的今日戰鬥升級目標掉落。"""
+    headers = {"Cache-Control": "no-store, max-age=0"}
     try:
         from src.core.targeted_loot import get_targeted_loot
 
         payload = await get_targeted_loot()
         if not payload:
-            return {"available": False}
-        return {"available": True, **payload}
+            return JSONResponse(content={"available": False}, headers=headers)
+        return JSONResponse(content={"available": True, **payload}, headers=headers)
     except Exception:
-        return {"available": False}
+        return JSONResponse(content={"available": False}, headers=headers)
 
 
 # ==============================================================================
