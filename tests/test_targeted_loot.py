@@ -25,11 +25,14 @@ def _make_html(date_str: str, mission: str, loot: str) -> str:
     """
 
 
-def test_china_light_industries_translation():
+def test_official_zh_tw_brand_translations():
     tl._dict_cache = None
-    assert tl.translate_term("China Light Industries", ["brand_sets"]) == "中國光工業公司"
-    assert tl.translate_term("China Light Industries Corporation", ["brand_sets"]) == "中國光工業公司"
-    assert tl.translate_term("China Light", ["brand_sets"]) == "中國光工業公司"
+    assert tl.translate_term("China Light Industries", ["brand_sets"]) == "中國輕工業公司"
+    assert tl.translate_term("China Light Industries Corporation", ["brand_sets"]) == "中國輕工業公司"
+    assert tl.translate_term("China Light", ["brand_sets"]) == "中國輕工業公司"
+    assert tl.translate_term("Brazos de Arcabuz", ["brand_sets"]) == "鉤銃軍備"
+    assert tl.translate_term("Electrique", ["brand_sets"]) == "電氣工坊"
+    assert tl.translate_term("Habsburg Guard", ["brand_sets"]) == "哈布斯堡衛隊"
 
 
 def test_effective_cache_ttl_reset_and_retry_window():
@@ -115,7 +118,7 @@ async def test_get_targeted_loot_retries_every_5_min_when_combo_unchanged(tmp_pa
     # 15:55: initial fetch gets old_html
     res1 = await tl.get_targeted_loot()
     assert res1["missions"][0]["loot_en"] == "China Light Industries"
-    assert res1["missions"][0]["loot_zh"] == "中國光工業公司"
+    assert res1["missions"][0]["loot_zh"] == "中國輕工業公司"
     assert call_count == 1
 
     # 16:01: pre-reset cache invalidated immediately, fetches again, still old_html
