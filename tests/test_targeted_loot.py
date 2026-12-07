@@ -144,3 +144,21 @@ async def test_get_targeted_loot_retries_every_5_min_when_combo_unchanged(tmp_pa
     res5 = await tl.get_targeted_loot()
     assert res5["missions"][0]["loot_en"] == "Brazos de Arcabuz"
     assert call_count == 3
+
+
+def test_targeted_loot_endpoint_sets_no_store_cache_control(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from web.routes import router
+
+    async def _fake_loot():
+        return {"date": "2026-12-07", "missions": [], "caches": []}
+
+    monkeypatch.setattr(tl, "get_targeted_loot", _fake_loot)
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+    resp = client.get("/api/targeted-loot")
+    assert resp.status_code == 200
+    assert resp.headers.get("cache-control") == "no-store, max-age=0"
+    assert resp.json()["available"] is True
