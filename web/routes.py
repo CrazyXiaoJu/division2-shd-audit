@@ -699,7 +699,7 @@ async def page_index(
         "site_name": "SHD-Audit",
         "title": "SHD-Audit｜全境封鎖 2 戰績稽核系統",
         "description": "《全境封鎖 2》非官方第三方數據稽核與異常評估工具，支援四項主要判斷標準、批次名單掃描與社群人工複核認證。",
-        "image": f"{public_base}/static/og-banner.png?v=3",
+        "image": f"{public_base}/static/og-banner.png?v=4",
         "url": f"{public_base}/",
         "theme_color": "#FF6B00",
         "twitter_card": "summary_large_image",
