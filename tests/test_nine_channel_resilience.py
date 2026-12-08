@@ -186,13 +186,29 @@ async def test_weekly_report_nine_channels_overview(tmp_path):
 
     client = UbisoftClient(cache_db=db, use_mock=False)
     summary = await build_weekly_health_summary(client)
-    assert len(summary["channels"]) == 10
+    assert len(summary["channels"]) == 11
     assert summary["channels"][0]["queries_7d"] == 1
     assert summary["channels"][1]["rate_limit_429_7d"] == 1
 
     embed = build_weekly_health_report_embed(summary, is_test=True)
     field_names = [f["name"] for f in embed["fields"]]
-    assert "📡 10 通道詳細總覽 (UTC+8)" in field_names
+    assert "📡 11 通道詳細總覽 (UTC+8)" in field_names
     overview_val = next(f["value"] for f in embed["fields"] if f["name"].startswith("📡"))
     assert "通道 1" in overview_val
-    assert "通道 9" in overview_val
+    assert "通道 11" in overview_val
+
+
+@pytest.mark.asyncio
+async def test_eleven_channel_acc11_us_loading_and_health(monkeypatch, tmp_path):
+    monkeypatch.setenv("UBI_ACC11_ENABLED", "true")
+    monkeypatch.setenv("UBI_ACC11_PROXY_URL", "socks5://127.0.0.1:10818")
+    monkeypatch.setenv("UBI_ACC11_SESSION_PATH", str(tmp_path / "local_session_acc11.json"))
+
+    db = CacheDB(db_path=str(tmp_path / "acc11.db"))
+    await db.init_db()
+    client = UbisoftClient(cache_db=db, use_mock=False)
+
+    channel_names = [p.channel_name for p in client._providers]
+    assert "acc_11_us" in channel_names
+    health = client.get_channels_health()
+    assert "acc_11_us" in health

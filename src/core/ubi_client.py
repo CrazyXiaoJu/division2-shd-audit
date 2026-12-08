@@ -45,6 +45,7 @@ EXTRA_CHANNEL_SPECS = [
     ("acc_8_jp7", "UBI_ACC8", 3.0, 8.0),
     ("acc_9_jp8", "UBI_ACC9", 3.0, 8.0),
     ("acc_10_sg", "UBI_ACC10", 3.0, 8.0),
+    ("acc_11_us", "UBI_ACC11", 3.0, 8.0),
 ]
 
 
