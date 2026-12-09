@@ -479,7 +479,7 @@
         try {
             const resp = await fetch('/api/audit', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-SHD-Client': 'web-ui' },
                 body: JSON.stringify({ username, platform, mode: 'live' })
             });
             if (resp.ok) {

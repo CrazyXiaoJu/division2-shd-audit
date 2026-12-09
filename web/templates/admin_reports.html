@@ -538,6 +538,22 @@
                 <div class="hud-inset p-3.5"><div data-i18n="admin.mon_mem" class="text-slate-400 text-xs">記憶體佔用 (RSS)</div><div id="mon-mem" class="text-lg font-black text-sky-300 mt-1">-</div></div>
                 <div class="hud-inset p-3.5"><div data-i18n="admin.mon_cred" class="text-slate-400 text-xs">憑證剩餘時間</div><div id="mon-cred" class="text-lg font-black text-amber-300 mt-1">-</div></div>
             </div>
+            <div class="pt-3 border-t border-white/10 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-slate-200 flex items-center space-x-2">
+                        <i class="fa-solid fa-chart-line text-[#FF6B00]"></i>
+                        <span>真實使用熱度（今日 ／ 近 7 天 · 不留明文 IP／個資）</span>
+                    </h3>
+                    <span id="usage-stat-date" class="text-xs font-mono text-slate-400">-</span>
+                </div>
+                <div id="owner-usage-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-3 font-mono tabular-nums text-sm">
+                    <div class="hud-inset p-3.5"><div class="text-slate-400 text-xs">真人網頁查詢</div><div id="usage-human-queries" class="text-base font-black text-emerald-300 mt-1">- / -</div></div>
+                    <div class="hud-inset p-3.5"><div class="text-slate-400 text-xs">估算不重複 UV</div><div id="usage-human-uv" class="text-base font-black text-cyan-300 mt-1">- / -</div></div>
+                    <div class="hud-inset p-3.5"><div class="text-slate-400 text-xs">PNG 戰報下載</div><div id="usage-png-exports" class="text-base font-black text-amber-300 mt-1">- / -</div></div>
+                    <div class="hud-inset p-3.5"><div class="text-slate-400 text-xs">/api/bot/ 呼叫</div><div id="usage-bot-calls" class="text-base font-black text-indigo-300 mt-1">- / -</div></div>
+                    <div class="hud-inset p-3.5"><div class="text-slate-400 text-xs">非瀏覽器／腳本</div><div id="usage-script-reqs" class="text-base font-black text-rose-300 mt-1">- / -</div></div>
+                </div>
+            </div>
         </div>
 
         <!-- 區塊四（僅站長 owner 可見）：特定金鑰發放／撤銷面板 -->
@@ -1406,6 +1422,20 @@
             document.getElementById('mon-mem').textContent = `${Number(h.memory_rss_mb || 0).toFixed(1)} MB`;
             const remMin = Math.round(Number(h.credential_remaining_seconds || 0) / 60);
             document.getElementById('mon-cred').textContent = h.credential_valid ? `${remMin} 分鐘${h.has_remember_me ? ' (自動續票)' : ''}` : '已失效';
+        } catch (_) {}
+        try {
+            const uResp = await fetch('/api/admin/usage-stats');
+            if (!uResp.ok) return;
+            const u = await uResp.json();
+            const td = u.today || {};
+            const w7 = u.last_7d || {};
+            const fmtPair = (a, b) => `${Number(a || 0).toLocaleString()} / ${Number(b || 0).toLocaleString()}`;
+            document.getElementById('usage-stat-date').textContent = `今日 (${u.today_date || '-'}) / 近 7 天`;
+            document.getElementById('usage-human-queries').textContent = fmtPair(td.human_web_queries, w7.human_web_queries);
+            document.getElementById('usage-human-uv').textContent = fmtPair(td.human_uv_count, w7.human_uv_count);
+            document.getElementById('usage-png-exports').textContent = fmtPair(td.png_exports, w7.png_exports);
+            document.getElementById('usage-bot-calls').textContent = fmtPair(td.bot_api_calls, w7.bot_api_calls);
+            document.getElementById('usage-script-reqs').textContent = fmtPair(td.script_requests, w7.script_requests);
         } catch (_) {}
     }
 

@@ -431,15 +431,22 @@ def build_weekly_health_report_embed(
         f"• SQLite 資料庫大小：{db_str}"
     )
 
+    usage_field = (
+        f"• 真人網頁查詢：**{int(db_stats.get('human_web_queries_7d', 0)):,}** 次（累計日訪客 UV：**{int(db_stats.get('human_uv_7d', 0)):,}**）\n"
+        f"• PNG 戰報下載：**{int(db_stats.get('png_exports_7d', 0)):,}** 次\n"
+        f"• 非瀏覽器／腳本請求：**{int(db_stats.get('script_requests_7d', 0)):,}** 次"
+    )
+
     return {
         "title": f"📊 {prefix}SHD-Audit 每週系統健康簡報",
         "description": f"過去 7 天系統運行與資料庫摘要 · [開啟管理後台]({admin_url})",
         "color": COLOR_WEEKLY_REPORT,
         "fields": [
-            {"name": "👥 玩家與資料庫統計", "value": player_field, "inline": False},
-            {"name": "🤖 Bot API 與通道健康", "value": bot_field, "inline": False},
+            {"name": "👥 玩家與資料庫統計", "value": player_field[:1020], "inline": False},
+            {"name": "📈 近 7 天真人使用摘要", "value": usage_field[:1020], "inline": False},
+            {"name": "🤖 Bot API 與通道健康", "value": bot_field[:1020], "inline": False},
             {"name": f"📡 {len(channels)} 通道詳細總覽 (UTC+8)", "value": ch_text[:1020], "inline": False},
-            {"name": "🖥️ 主機資源快照", "value": host_field, "inline": False},
+            {"name": "🖥️ 主機資源快照", "value": host_field[:1020], "inline": False},
         ],
         "footer": {"text": f"SHD-Audit Weekly Health Brief · {_format_tw_time(now_utc)}"},
         "timestamp": now_utc.isoformat(),

@@ -999,7 +999,7 @@
         try {
             const resp = await fetch('/api/audit', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-SHD-Client': 'web-ui' },
                 body: JSON.stringify({ username: p.username, platform: p.platform, mode: 'live', force_refresh: true })
             });
             const data = await resp.json();
@@ -1285,7 +1285,7 @@
         try {
             const resp = await fetch('/api/audit', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-SHD-Client': 'web-ui' },
                 body: JSON.stringify({ username, platform, mode: 'live' })
             });
             respStatus = resp.status;
@@ -2644,6 +2644,11 @@
             if (!blob) throw new Error('無法產出 PNG 圖片');
             const safeName = String(p.username || 'agent').replace(/[^a-zA-Z0-9._-]/g, '_');
             openReportPngModal(blob, `SHD-Audit_${safeName}_${platLabel}.png`);
+            fetch('/api/telemetry/png-export', {
+                method: 'POST',
+                headers: { 'X-SHD-Client': 'web-ui' },
+                keepalive: true
+            }).catch(() => {});
         } catch (err) {
             showToast(_tr('index.toast_png_failed', { msg: err.message || err }), 'error');
         } finally {
