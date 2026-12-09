@@ -79,6 +79,7 @@ def test_agent_card_highlights_and_zero_fallback():
         dz_playtime_hours: 0,
         skill_kills: 0,
         headshot_kills: 0,
+        npc_kills: 200,
         bounties_completed: 0,
         items_looted: 42,
         shd_level: 10,
@@ -105,9 +106,24 @@ def test_agent_card_highlights_and_zero_fallback():
 
     pz = res["partialZero"]
     assert pz[0]["value"] == "黑色獠牙"
-    # 非零項目 (items_looted=42) 必優先於零值項目被挑出
+    # 非零項目 (items_looted=42) 必優先於零值項目被挑出，且副標顯示拾取比而非 SHD Lv.
     assert pz[1]["key"] == "loot"
     assert pz[1]["isFallback"] is False
+    assert pz[1]["label"] == "拾取戰利品"
+    assert "SHD Lv." not in pz[1]["sub"]
+    assert pz[1]["sub"] == "拾取比 21.0%"
+
+    bounty_hl = _run_node_eval("""
+    console.log(JSON.stringify({
+        zh: mod.selectCareerHighlights({ bounties_completed: 883, bounties_per_hour: 1.77 }, false),
+        en: mod.selectCareerHighlights({ bounties_completed: 883, bounties_per_hour: 1.77 }, true)
+    }));
+    """)
+    assert bounty_hl["zh"][1]["label"] == "懸賞任務"
+    assert bounty_hl["zh"][1]["value"] == "883 場"
+    assert bounty_hl["zh"][1]["sub"] == "1.77 /h"
+    assert bounty_hl["en"][1]["label"] == "Bounties"
+    assert bounty_hl["en"][1]["value"] == "883 Runs"
 
 
 def test_radar_clamping_low_playtime_and_svg_no_nan():
@@ -179,11 +195,22 @@ def test_radar_clamping_low_playtime_and_svg_no_nan():
     pr_radar = res["prRadar"]
     assert pr_radar["hasPrBaseline"] is True
     assert pr_radar["isLowPlaytime"] is False
+    assert pr_radar["notice"] == "PR Benchmark (N=250)"
     assert len(pr_radar["axes"]) == 6
     for ax in pr_radar["axes"]:
         assert 0 <= ax["value"] <= 100
     assert "<svg" in res["prSvg"]
     assert "NaN" not in res["prSvg"]
+
+    kpis_zh = _run_node_eval("""
+    console.log(JSON.stringify({
+        zh: mod.buildAgentCardKpis({ total_playtime_hours: 100, critical_hit_rate: 15, real_hs_hit_rate: 11.05 }, false),
+        en: mod.buildAgentCardKpis({ total_playtime_hours: 100, critical_hit_rate: 15, real_hs_hit_rate: 11.05 }, true)
+    }));
+    """)
+    assert kpis_zh["zh"][0]["label"] == "總遊玩時數"
+    assert kpis_zh["zh"][2]["sub"] == "爆頭率 11.05%"
+    assert kpis_zh["en"][2]["sub"] == "HS Rate 11.05%"
 
 
 def test_title_priority_and_mode_normalization():
@@ -232,7 +259,7 @@ def test_avatar_proxy_and_modal_markup():
     assert home.status_code == 200
     assert "btn-png-mode-full" in home.text
     assert "btn-png-mode-card" in home.text
-    assert "/static/agent_card.js?v=" in home.text
+    assert "/static/agent_card.js?v=20261210-2" in home.text
     assert "/static/i18n.js?v=20261210-2" in home.text
 
     i18n_text = I18N_JS.read_text(encoding="utf-8")

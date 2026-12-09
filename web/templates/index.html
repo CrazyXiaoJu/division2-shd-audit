@@ -905,7 +905,7 @@
 <!-- 2x 戰報圖卡預覽彈窗（深色戰術風；支援雙模式切換／複製圖片／下載圖片／外部與 Esc 關閉） -->
 <div id="report-png-modal" onclick="if (event.target === this) closeReportPngModal()"
     class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
-    <div class="hud-panel w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden border border-[#FF6B00]/50 shadow-2xl">
+    <div class="hud-panel w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden border border-[#FF6B00]/50 shadow-2xl">
         <div class="flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-5 py-3 border-b border-white/10">
             <div class="flex items-center gap-2">
                 <i class="fa-solid fa-image text-[#FF6B00]"></i>
@@ -928,9 +928,9 @@
                 <i class="fa-solid fa-xmark text-sm"></i>
             </button>
         </div>
-        <div class="relative p-3 sm:p-5 overflow-auto flex-1 flex items-center justify-center bg-[#090C10]">
+        <div class="relative p-2 sm:p-4 overflow-auto flex-1 flex items-center justify-center bg-[#090C10]">
             <img id="report-png-preview-img" alt="SHD-Audit Report"
-                class="w-full h-auto max-h-[65vh] object-contain rounded border border-white/10">
+                class="w-full h-auto max-h-[75vh] object-contain rounded border border-white/10">
             <div id="report-png-switching" class="hidden absolute inset-0 bg-[#090C10]/75 items-center justify-center gap-2 text-sm font-bold text-slate-200">
                 <i class="fa-solid fa-spinner fa-spin text-[#FF6B00]"></i>
                 <span data-i18n="index.png_mode_switching">切換圖卡中...</span>
@@ -2787,19 +2787,19 @@
 
         // 主體兩欄配置
         const BODY_Y = 54;
-        const LEFT_W = 736;
+        const LEFT_W = 720;
         const GAP = 20;
         const RIGHT_X = PAD + LEFT_W + GAP;
         const RIGHT_W = W - PAD - RIGHT_X;
 
         // 3. 左側特工身分區
-        const ID_H = 164;
+        const ID_H = 138;
         _drawHudCard(ctx, PAD, BODY_Y, LEFT_W, ID_H, BG_CARD, BORDER_CARD, true, ACCENT_CORNER);
 
         // 頭像（同源代理 + SHD 戰術徽章優雅退回）
-        const AV_X = PAD + 20;
-        const AV_Y = BODY_Y + 22;
-        const AV_SIZE = 86;
+        const AV_X = PAD + 18;
+        const AV_Y = BODY_Y + 18;
+        const AV_SIZE = 100;
         _canvasRoundRect(ctx, AV_X, AV_Y, AV_SIZE, AV_SIZE, 10);
         ctx.fillStyle = BG_INSET;
         ctx.fill();
@@ -2821,8 +2821,8 @@
         // 特工名稱 + 平台標籤 + 短 ID
         const INFO_X = AV_X + AV_SIZE + 18;
         const agentName = String(p.username || 'Unknown');
-        ctx.font = `900 30px ${MONO}`;
-        const maxNameW = LEFT_W - (INFO_X - PAD) - 180;
+        ctx.font = `900 34px ${MONO}`;
+        const maxNameW = LEFT_W - (INFO_X - PAD) - 190;
         let displayName = agentName;
         if (ctx.measureText(displayName).width > maxNameW) {
             while (displayName.length > 3 && ctx.measureText(displayName + '…').width > maxNameW) {
@@ -2853,7 +2853,7 @@
         } else {
             ctx.fillStyle = '#FFFFFF';
         }
-        ctx.fillText(displayName, INFO_X, BODY_Y + 50);
+        ctx.fillText(displayName, INFO_X, BODY_Y + 46);
 
         const platKey = String(p.platform || 'uplay').toLowerCase();
         const platLabel = platKey.toUpperCase();
@@ -2864,22 +2864,22 @@
         };
         const pCol = platColors[platKey] || platColors.uplay;
         const platX = INFO_X + nameW + 12;
-        _canvasRoundRect(ctx, platX, BODY_Y + 27, 62, 26, 4);
+        _canvasRoundRect(ctx, platX, BODY_Y + 21, 66, 28, 4);
         ctx.fillStyle = pCol.bg;
         ctx.fill();
         ctx.strokeStyle = pCol.border;
         ctx.lineWidth = 1;
         ctx.stroke();
-        ctx.font = `700 12px ${MONO}`;
+        ctx.font = `700 13px ${MONO}`;
         ctx.fillStyle = pCol.fg;
         const plW = ctx.measureText(platLabel).width;
-        ctx.fillText(platLabel, platX + (62 - plW) / 2, BODY_Y + 44);
+        ctx.fillText(platLabel, platX + (66 - plW) / 2, BODY_Y + 40);
 
         const shortPid = p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '';
         if (shortPid) {
-            ctx.font = `600 12.5px ${MONO}`;
+            ctx.font = `600 13.5px ${MONO}`;
             ctx.fillStyle = '#94A3B8';
-            ctx.fillText(shortPid, platX + 70, BODY_Y + 44);
+            ctx.fillText(shortPid, platX + 74, BODY_Y + 40);
         }
 
         // 稱號列：優先置頂專屬自訂稱號，接續已解鎖流派稱號，超過上限以 +N 收尾避免破版
@@ -2908,20 +2908,20 @@
             rose:    { bg: 'rgba(136,19,55,0.45)',  border: 'rgba(244,63,94,0.48)',  fg: '#FDA4AF' },
             slate:   { bg: 'rgba(100,116,139,0.2)', border: 'rgba(148,163,184,0.5)', fg: '#E2E8F0' },
         };
-        ctx.font = `700 12px ${SANS}`;
+        ctx.font = `700 13px ${SANS}`;
         const pillAreaX = INFO_X;
         const pillMaxX = PAD + LEFT_W - 22;
         let pillX = pillAreaX;
-        let pillY = BODY_Y + 68;
+        let pillY = BODY_Y + 62;
         let pillRow = 1;
         const MAX_PILL_ROWS = 2;
-        const PLUS_RESERVE = 48;
+        const PLUS_RESERVE = 52;
         let renderedCount = 0;
 
         for (let i = 0; i < locTags.length; i++) {
             const tag = locTags[i];
             const lbl = String(tag.label || '');
-            const tw = ctx.measureText(lbl).width + 20;
+            const tw = ctx.measureText(lbl).width + 22;
             const hasMoreAfter = i < locTags.length - 1;
             const rowLimit = (pillRow === MAX_PILL_ROWS && hasMoreAfter) ? (pillMaxX - PLUS_RESERVE) : pillMaxX;
 
@@ -2931,7 +2931,7 @@
                 }
                 pillRow++;
                 pillX = pillAreaX;
-                pillY += 32;
+                pillY += 33;
             }
             if (pillRow === MAX_PILL_ROWS && pillX + tw > (hasMoreAfter ? pillMaxX - PLUS_RESERVE : pillMaxX)) {
                 if (renderedCount > 0) break;
@@ -2941,7 +2941,7 @@
             const bc1 = String(tag.badge_color_primary || '').trim();
             const bc2 = String(tag.badge_color_secondary || '').trim();
             const bc3 = String(tag.badge_color_tertiary || '').trim();
-            _canvasRoundRect(ctx, pillX, pillY, tw, 25, 12.5);
+            _canvasRoundRect(ctx, pillX, pillY, tw, 27, 13.5);
             if (tag.is_custom && (bStyle === 'gradient' || bStyle === 'holographic')) {
                 const c1 = _isHex(bc1) ? bc1 : '#7DD3FC';
                 const c2 = _isHex(bc2) ? bc2 : '#C084FC';
@@ -2961,7 +2961,7 @@
                 ctx.lineWidth = 1.5;
                 ctx.stroke();
                 ctx.fillStyle = grad;
-                ctx.fillText(lbl, pillX + 10, pillY + 17);
+                ctx.fillText(lbl, pillX + 11, pillY + 18);
             } else {
                 const isSolidCustom = Boolean(tag.is_custom && (bStyle === 'custom' || bStyle === 'solid') && _isHex(bc1) && window.SHD_BADGE_UTIL);
                 const pal = isSolidCustom
@@ -2973,35 +2973,35 @@
                 ctx.lineWidth = 1;
                 ctx.stroke();
                 ctx.fillStyle = pal.fg;
-                ctx.fillText(lbl, pillX + 10, pillY + 17);
+                ctx.fillText(lbl, pillX + 11, pillY + 18);
             }
-            pillX += tw + 7;
+            pillX += tw + 8;
             renderedCount++;
         }
 
         if (locTags.length > renderedCount) {
             const remTxt = `+${locTags.length - renderedCount}`;
-            ctx.font = `700 12px ${MONO}`;
-            const remW = ctx.measureText(remTxt).width + 16;
-            _canvasRoundRect(ctx, pillX, pillY, remW, 25, 12.5);
+            ctx.font = `700 13px ${MONO}`;
+            const remW = ctx.measureText(remTxt).width + 18;
+            _canvasRoundRect(ctx, pillX, pillY, remW, 27, 13.5);
             ctx.fillStyle = 'rgba(255, 107, 0, 0.16)';
             ctx.fill();
             ctx.strokeStyle = 'rgba(255, 107, 0, 0.55)';
             ctx.lineWidth = 1;
             ctx.stroke();
             ctx.fillStyle = '#FDBA74';
-            ctx.fillText(remTxt, pillX + 8, pillY + 17);
+            ctx.fillText(remTxt, pillX + 9, pillY + 18);
         } else if (locTags.length === 0) {
-            ctx.font = `600 12.5px ${SANS}`;
+            ctx.font = `600 14px ${SANS}`;
             ctx.fillStyle = '#64748B';
             ctx.fillText(_isEnPng ? 'SHD Active Agent · No Playstyle Tags Yet' : '國土戰略局現役特工 · 尚無流派稱號', pillAreaX, BODY_Y + 86);
         }
 
         // 4. 左側 4 格核心 KPI (2x2 網格)
-        const KPI_Y = BODY_Y + ID_H + 14;
+        const KPI_Y = BODY_Y + ID_H + 12;
         const KPI_GAP = 12;
         const KPI_W = (LEFT_W - KPI_GAP) / 2;
-        const KPI_H = 92;
+        const KPI_H = 108;
         const kpis = helper ? helper.buildAgentCardKpis(p, _isEnPng) : [];
         kpis.forEach((k, idx) => {
             const col = idx % 2;
@@ -3010,24 +3010,24 @@
             const ky = KPI_Y + row * (KPI_H + KPI_GAP);
             _drawHudCard(ctx, kx, ky, KPI_W, KPI_H, BG_CARD, BORDER_CARD, true, ACCENT_CORNER);
 
-            ctx.font = `700 12px ${SANS}`;
-            ctx.fillStyle = '#94A3B8';
-            ctx.fillText(String(k.label || ''), kx + 16, ky + 24);
+            ctx.font = `700 14px ${SANS}`;
+            ctx.fillStyle = '#CBD5E1';
+            ctx.fillText(String(k.label || ''), kx + 18, ky + 27);
 
-            ctx.font = `900 26px ${MONO}`;
+            ctx.font = `900 32px ${MONO}`;
             ctx.fillStyle = '#F8FAFC';
-            ctx.fillText(String(k.value || '0'), kx + 16, ky + 56);
+            ctx.fillText(String(k.value || '0'), kx + 18, ky + 66);
 
-            ctx.font = `600 12px ${MONO}`;
-            ctx.fillStyle = ACCENT_TEXT;
-            ctx.fillText(String(k.sub || ''), kx + 16, ky + 78);
+            ctx.font = `700 14px ${MONO}`;
+            ctx.fillStyle = isAnnaMode ? '#F87171' : '#FB923C';
+            ctx.fillText(String(k.sub || ''), kx + 18, ky + 92);
         });
 
         // 5. 左側 3 格智慧生涯亮點（非隨機）
-        const HL_Y = KPI_Y + KPI_H * 2 + KPI_GAP + 14;
+        const HL_Y = KPI_Y + KPI_H * 2 + KPI_GAP + 12;
         const HL_GAP = 12;
         const HL_W = (LEFT_W - HL_GAP * 2) / 3;
-        const HL_H = 104;
+        const HL_H = 118;
         const highlights = helper ? helper.selectCareerHighlights(p, _isEnPng) : [];
         highlights.forEach((hl, idx) => {
             const hx = PAD + idx * (HL_W + HL_GAP);
@@ -3035,43 +3035,43 @@
 
             // 頂部小標線
             ctx.fillStyle = idx === 0 ? ACCENT_MAIN : 'rgba(56, 189, 248, 0.75)';
-            ctx.fillRect(hx + 14, HL_Y + 14, 24, 3);
+            ctx.fillRect(hx + 16, HL_Y + 14, 28, 3);
 
-            ctx.font = `700 12px ${SANS}`;
-            ctx.fillStyle = '#94A3B8';
-            ctx.fillText(String(hl.label || ''), hx + 14, HL_Y + 36);
+            ctx.font = `700 14px ${SANS}`;
+            ctx.fillStyle = '#CBD5E1';
+            ctx.fillText(String(hl.label || ''), hx + 16, HL_Y + 38);
 
-            ctx.font = `900 21px ${SANS}`;
+            ctx.font = `900 25px ${SANS}`;
             ctx.fillStyle = hl.isFallback ? '#64748B' : '#FFFFFF';
             let valStr = String(hl.value || '');
-            const maxValW = HL_W - 28;
+            const maxValW = HL_W - 32;
             if (ctx.measureText(valStr).width > maxValW) {
                 while (valStr.length > 2 && ctx.measureText(valStr + '…').width > maxValW) {
                     valStr = valStr.slice(0, -1);
                 }
                 valStr += '…';
             }
-            ctx.fillText(valStr, hx + 14, HL_Y + 66);
+            ctx.fillText(valStr, hx + 16, HL_Y + 74);
 
-            ctx.font = `600 11.5px ${MONO}`;
-            ctx.fillStyle = hl.isFallback ? '#475569' : '#CBD5E1';
-            ctx.fillText(String(hl.sub || ''), hx + 14, HL_Y + 89);
+            ctx.font = `700 13.5px ${MONO}`;
+            ctx.fillStyle = hl.isFallback ? '#475569' : '#E2E8F0';
+            ctx.fillText(String(hl.sub || ''), hx + 16, HL_Y + 101);
         });
 
         // 6. 右側純 SVG 六邊形特工風格雷達圖
         const RADAR_H = (HL_Y + HL_H) - BODY_Y;
         _drawHudCard(ctx, RIGHT_X, BODY_Y, RIGHT_W, RADAR_H, BG_CARD, BORDER_CARD, true, ACCENT_CORNER);
 
-        ctx.font = `800 13px ${MONO}`;
+        ctx.font = `800 15px ${SANS}`;
         ctx.fillStyle = ACCENT_TEXT;
-        ctx.fillText(_isEnPng ? 'AGENT COMBAT RADAR' : '特工戰力六維雷達', RIGHT_X + 20, BODY_Y + 30);
+        ctx.fillText(_isEnPng ? 'Agent Style Radar' : '特工風格雷達', RIGHT_X + 20, BODY_Y + 32);
 
         const radarData = helper ? helper.computeRadarAxes(currentReport, _isEnPng) : { axes: [], notice: '' };
         const svgStr = helper
             ? helper.buildRadarSvg(radarData.axes, {
-                width: 360,
-                height: 330,
-                radius: 96,
+                width: 440,
+                height: 390,
+                radius: 104,
                 accent: ACCENT_MAIN,
                 fillRgba: isAnnaMode ? 'rgba(217, 43, 43, 0.25)' : 'rgba(255, 107, 0, 0.24)',
             })
@@ -3079,18 +3079,18 @@
         if (svgStr) {
             const svgImg = await _loadSvgImage(svgStr);
             if (svgImg) {
-                const drawW = RIGHT_W - 16;
-                const drawH = Math.round(drawW * (330 / 360));
-                ctx.drawImage(svgImg, RIGHT_X + 8, BODY_Y + 46, drawW, drawH);
+                const drawW = RIGHT_W - 8;
+                const drawH = Math.round(drawW * (390 / 440));
+                ctx.drawImage(svgImg, RIGHT_X + 4, BODY_Y + 56, drawW, drawH);
             }
         }
 
         // 雷達圖底部提示（PR 或低時數／缺值安全降級提示）
-        ctx.font = `600 11.5px ${SANS}`;
+        ctx.font = `700 13.5px ${SANS}`;
         ctx.fillStyle = radarData.hasPrBaseline ? '#6EE7B7' : '#FCD34D';
         const noticeStr = String(radarData.notice || '');
         const nw = ctx.measureText(noticeStr).width;
-        ctx.fillText(noticeStr, RIGHT_X + Math.max(16, (RIGHT_W - nw) / 2), BODY_Y + RADAR_H - 20);
+        ctx.fillText(noticeStr, RIGHT_X + Math.max(16, (RIGHT_W - nw) / 2), BODY_Y + RADAR_H - 22);
 
         // 7. 底部頁尾（稍微明顯化）
         const FOOT_Y = 576;

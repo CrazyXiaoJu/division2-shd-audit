@@ -88,7 +88,10 @@
         const hskRatio = npcKills > 0 ? (hsKills / npcKills) * 100 : 0;
         const bounties = Math.max(0, safeNum(p.bounties_completed, 0));
         const bountiesPh = Math.max(0, safeNum(p.bounties_per_hour, 0));
+        const totalH = Math.max(0, safeNum(p.total_playtime_hours, 0));
         const loot = Math.max(0, safeNum(p.items_looted, 0));
+        const lootRatio = npcKills > 0 ? (loot / npcKills) * 100 : 0;
+        const lootPh = totalH > 0 ? (loot / totalH) : Math.max(0, safeNum(p.items_looted_per_hour, 0));
         const shdLevel = Math.max(0, safeNum(p.shd_level, 0));
         const gearScore = Math.max(0, safeNum(p.latest_gearscore, 0));
 
@@ -150,8 +153,8 @@
             candidates.push({
                 key: 'bounties',
                 score: bScore,
-                label: en ? 'Bounties Completed' : '懸賞任務完成',
-                value: fmtInt(bounties),
+                label: en ? 'Bounties' : '懸賞任務',
+                value: en ? `${fmtInt(bounties)} Runs` : `${fmtInt(bounties)} 場`,
                 sub: `${bountiesPh.toFixed(2)} /h`,
                 isFallback: false,
             });
@@ -159,12 +162,15 @@
 
         if (loot > 0) {
             const lScore = Math.min(100, (loot / 25000) * 100);
+            const lootSub = npcKills > 0
+                ? (en ? `Loot Ratio ${lootRatio.toFixed(1)}%` : `拾取比 ${lootRatio.toFixed(1)}%`)
+                : (en ? `${lootPh.toFixed(1)} /h` : `${lootPh.toFixed(1)} 件/h`);
             candidates.push({
                 key: 'loot',
                 score: lScore,
-                label: en ? 'Items Looted' : '生涯拾取戰利品',
+                label: en ? 'Items Looted' : '拾取戰利品',
                 value: fmtInt(loot),
-                sub: `SHD Lv.${fmtInt(shdLevel)}`,
+                sub: lootSub,
                 isFallback: false,
             });
         }
@@ -222,7 +228,7 @@
         return [
             {
                 key: 'playtime',
-                label: en ? 'Total Playtime' : '全帳號總時數',
+                label: en ? 'Total Playtime' : '總遊玩時數',
                 value: `${totalH.toFixed(1)}h`,
                 sub: `PvE ${pveH.toFixed(1)}h · DZ ${dzH.toFixed(1)}h`,
             },
@@ -236,7 +242,7 @@
                 key: 'crit_rate',
                 label: en ? 'Weapon Crit Rate' : '武器暴擊率',
                 value: `${critRate.toFixed(1)}%`,
-                sub: en ? `Real HS ${realHs.toFixed(2)}%` : `真實爆頭 ${realHs.toFixed(2)}%`,
+                sub: en ? `HS Rate ${realHs.toFixed(2)}%` : `爆頭率 ${realHs.toFixed(2)}%`,
             },
             {
                 key: 'commendation',
@@ -310,16 +316,16 @@
         let notice;
         if (hasPrBaseline) {
             notice = en
-                ? `PR & Career Normalized (0–100 · N=${fmtInt(pop.sample_size)})`
-                : `PR 百分位與生涯歸一化 (0–100 · N=${fmtInt(pop.sample_size)})`;
+                ? `PR Benchmark (N=${fmtInt(pop.sample_size)})`
+                : `全服 PR 基準 (N=${fmtInt(pop.sample_size)})`;
         } else if (isLowPlaytime) {
             notice = en
-                ? 'Playtime < 30h (no PR) · Career estimate (0–100)'
-                : '低時數（<30h 無 PR）· 已安全切換生涯估算';
+                ? 'Playtime < 30h · Career Est.'
+                : '時數 < 30h · 生涯估算基準';
         } else {
             notice = en
-                ? 'No PR baseline · Career normalized (0–100)'
-                : '尚無 PR 樣本 · 已安全切換生涯歸一化';
+                ? 'No PR Sample · Career Est.'
+                : '尚無 PR 樣本 · 生涯基準';
         }
 
         return {
@@ -347,11 +353,11 @@
             { label: 'DZ', value: 0 },
         ];
         const o = opts || {};
-        const W = safeNum(o.width, 360);
-        const H = safeNum(o.height, 330);
+        const W = safeNum(o.width, 440);
+        const H = safeNum(o.height, 390);
         const cx = W / 2;
-        const cy = H / 2 + 4;
-        const maxR = safeNum(o.radius, 98);
+        const cy = H / 2 + 2;
+        const maxR = safeNum(o.radius, 104);
         const accent = o.accent || '#FF6B00';
         const fillRgba = o.fillRgba || 'rgba(255, 107, 0, 0.24)';
 
@@ -386,26 +392,26 @@
         });
         const polyPoints = dataPts.map(function (pt) { return `${pt.x},${pt.y}`; }).join(' ');
         const dots = dataPts.map(function (pt) {
-            return `<circle cx="${pt.x}" cy="${pt.y}" r="3.6" fill="${accent}" stroke="#090C10" stroke-width="1.5" />`;
+            return `<circle cx="${pt.x}" cy="${pt.y}" r="4.2" fill="${accent}" stroke="#090C10" stroke-width="1.6" />`;
         }).join('');
 
         const labels = list.map(function (ax, i) {
             const v = clamp0100(ax ? ax.value : 0);
-            const labelPt = pointAt(i, 1.24);
+            const labelPt = pointAt(i, 1.21);
             let anchor = 'middle';
             if (i === 1 || i === 2) anchor = 'start';
             else if (i === 4 || i === 5) anchor = 'end';
-            const dyTitle = i === 0 ? -6 : (i === 3 ? 6 : -2);
+            const dyTitle = i === 0 ? -10 : (i === 3 ? 8 : -2);
             const rawLbl = String(ax && ax.label ? ax.label : '');
             const safeLbl = rawLbl.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            return `<text x="${labelPt.x}" y="${labelPt.y + dyTitle}" text-anchor="${anchor}" fill="#CBD5E1" font-family="Noto Sans TC, Microsoft JhengHei, sans-serif" font-size="11.5" font-weight="700">${safeLbl}</text>`
-                + `<text x="${labelPt.x}" y="${labelPt.y + dyTitle + 14}" text-anchor="${anchor}" fill="${accent}" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="800">${v}</text>`;
+            return `<text x="${labelPt.x}" y="${labelPt.y + dyTitle}" text-anchor="${anchor}" fill="#E2E8F0" font-family="Noto Sans TC, Microsoft JhengHei, sans-serif" font-size="13.5" font-weight="700">${safeLbl}</text>`
+                + `<text x="${labelPt.x}" y="${labelPt.y + dyTitle + 18}" text-anchor="${anchor}" fill="${accent}" font-family="JetBrains Mono, Consolas, monospace" font-size="15" font-weight="800">${v}</text>`;
         }).join('');
 
         return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
             + rings
             + spokes
-            + `<polygon points="${polyPoints}" fill="${fillRgba}" stroke="${accent}" stroke-width="2.2" stroke-linejoin="round" />`
+            + `<polygon points="${polyPoints}" fill="${fillRgba}" stroke="${accent}" stroke-width="2.5" stroke-linejoin="round" />`
             + dots
             + labels
             + `</svg>`;
