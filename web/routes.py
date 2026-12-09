@@ -179,6 +179,86 @@ BOT_LIVE_RATE_LIMIT_PER_MIN = 15
 BOT_CACHE_RATE_LIMIT_PER_MIN = 60
 BOT_REPORT_RATE_LIMIT_PER_MIN = 10
 
+_AUTOMATED_UA_KEYWORDS = (
+    "curl",
+    "python-requests",
+    "python-urllib",
+    "httpx",
+    "aiohttp",
+    "go-http-client",
+    "wget",
+    "scrapy",
+    "bot",
+    "crawler",
+    "spider",
+    "headless",
+    "playwright",
+    "puppeteer",
+    "selenium",
+    "postman",
+    "insomnia",
+)
+
+
+def is_automated_user_agent(user_agent: Optional[str]) -> bool:
+    """判斷 User-Agent 是否為空值或常見爬蟲／腳本／自動化工具。"""
+    ua = (user_agent or "").strip().lower()
+    if not ua:
+        return True
+    return any(kw in ua for kw in _AUTOMATED_UA_KEYWORDS)
+
+
+def is_human_web_ui_request(request: Request, allow_dl_query: bool = False) -> bool:
+    """區分真人瀏覽器前端操作與非瀏覽器／腳本直接呼叫。"""
+    ua = request.headers.get("User-Agent")
+    if is_automated_user_agent(ua):
+        return False
+    client_hdr = (request.headers.get("X-SHD-Client") or "").strip().lower()
+    if client_hdr == "web-ui":
+        return True
+    if allow_dl_query and request.query_params.get("dl") == "1":
+        return True
+    return False
+
+
+def _schedule_daily_usage_record(
+    request: Request,
+    *,
+    kind: str,
+    allow_dl_query: bool = False,
+) -> None:
+    """以非阻塞背景 Task 記錄不留明文 IP／個資之每日使用統計，失敗絕不影響主查詢。"""
+    try:
+        client = get_ubi_client()
+        is_human = is_human_web_ui_request(request, allow_dl_query=allow_dl_query)
+        ip = _extract_client_ip(request)
+        ua = (request.headers.get("User-Agent") or "").strip()
+        uv_hash = client.cache_db.compute_daily_uv_hash(ip, ua) if is_human else None
+
+        kwargs = {"uv_hash": uv_hash}
+        if kind == "audit":
+            if is_human:
+                kwargs["human_web_queries"] = 1
+            else:
+                kwargs["script_requests"] = 1
+        elif kind == "png":
+            if is_human:
+                kwargs["png_exports"] = 1
+            else:
+                kwargs["script_requests"] = 1
+        elif kind == "png_ui_only":
+            if is_human:
+                kwargs["png_exports"] = 1
+            else:
+                kwargs["script_requests"] = 1
+        else:
+            return
+
+        loop = asyncio.get_running_loop()
+        loop.create_task(client.cache_db.record_daily_usage(**kwargs))
+    except Exception:
+        pass
+
 _batch_semaphore: Optional[asyncio.Semaphore] = None
 _batch_semaphore_loop: Optional[asyncio.AbstractEventLoop] = None
 _card_render_semaphore: Optional[asyncio.Semaphore] = None
@@ -1227,6 +1307,7 @@ async def _execute_single_audit_for_platform(
 @router.post("/api/audit")
 async def api_audit_player(request: Request, req: AuditRequest):
     """單人特工戰績與四項主要判斷標準稽核 API（支援 force_refresh 強制更新）"""
+    _schedule_daily_usage_record(request, kind="audit")
     return await _execute_single_audit(
         request,
         req.username,
@@ -1239,6 +1320,7 @@ async def api_audit_player(request: Request, req: AuditRequest):
 @router.post("/api/audit/batch")
 async def api_audit_batch(request: Request, req: BatchAuditRequest):
     """批次特工掃描 API（cloud 模式下限制單次最多 15 個 ID，含單批去重、IP 冷卻與併發控管）"""
+    _schedule_daily_usage_record(request, kind="audit")
     raw_names = [u.strip() for u in req.usernames if u and u.strip()]
     if not raw_names:
         raise HTTPException(status_code=400, detail="請提供至少一個特工 ID！")
@@ -2277,6 +2359,21 @@ async def api_admin_send_weekly_report_test(request: Request):
     }
 
 
+@router.post("/api/telemetry/png-export")
+async def api_telemetry_png_export(request: Request):
+    """輕量記錄前端匯出戰報 PNG 圖片次數（非阻塞、不存個資／明文 IP）"""
+    _schedule_daily_usage_record(request, kind="png_ui_only")
+    return {"ok": True}
+
+
+@router.get("/api/admin/usage-stats")
+async def api_admin_usage_stats(request: Request):
+    """取得今日與近 7 天真實使用熱度統計（僅限管理員／審核員檢視）"""
+    await _require_reviewer_identity(request)
+    client = get_ubi_client()
+    return await client.cache_db.get_usage_stats_summary(days=7)
+
+
 @router.get("/api/admin/reports")
 async def api_admin_list_reports(request: Request, status: Optional[str] = None):
     """取得舉報佇列與所有已認證作弊紀錄"""
@@ -3100,6 +3197,8 @@ async def api_share_card_png(request: Request, platform: str, player: str):
             detail=f"分享圖卡請求過於頻繁（每分鐘上限 {CARD_RATE_LIMIT_PER_MIN} 次），請於 {retry_after} 秒後再試。",
             headers={"Retry-After": str(retry_after)},
         )
+
+    _schedule_daily_usage_record(request, kind="png", allow_dl_query=True)
 
     clean_name = unquote(player).strip()
     plat_lower = (platform or "uplay").strip().lower()

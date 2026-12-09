@@ -3,7 +3,9 @@ SQLite 快取與資料持久化模組（基於 aiosqlite）
 管理 Ubi Session、玩家戰績快取、歷史快照與更名追蹤紀錄
 """
 
+import hashlib
 import json
+import os
 import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone, timedelta
@@ -17,6 +19,7 @@ HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 VALID_NAME_STYLES = ("none", "solid", "gradient", "holographic")
 VALID_BADGE_STYLES = ("gold", "cyan", "purple", "crimson", "custom", "preset", "solid", "gradient", "holographic")
 DEFAULT_HOLO_COLORS = ("#7DD3FC", "#C084FC", "#F472B6")
+TW_TZ = timezone(timedelta(hours=8))
 
 
 def _validate_hex_color(val: Optional[str], field_label: str) -> str:
@@ -393,6 +396,32 @@ class CacheDB:
                     value TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
+            """)
+
+            # 13. daily_usage_stats: 每日輕量真人使用統計彙總（不存任何明文 IP 或個資）
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS daily_usage_stats (
+                    stat_date TEXT PRIMARY KEY,
+                    human_web_queries INTEGER NOT NULL DEFAULT 0,
+                    human_uv_count INTEGER NOT NULL DEFAULT 0,
+                    png_exports INTEGER NOT NULL DEFAULT 0,
+                    script_requests INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+
+            # 14. daily_uv_hashes: 單日不重複訪客單向 SHA-256 雜湊暫存表（自動清除 2 天前舊資料）
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS daily_uv_hashes (
+                    stat_date TEXT NOT NULL,
+                    uv_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY (stat_date, uv_hash)
+                )
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_daily_uv_hashes_date
+                ON daily_uv_hashes(stat_date)
             """)
 
             await db.commit()
@@ -1971,6 +2000,185 @@ class CacheDB:
             "channel_errors_7d": channel_errors_7d,
             "rate_limit_429_7d": rate_limit_429_7d,
             "channel_stats_7d": channel_stats_7d,
+            **(await self._get_daily_usage_7d_fields(days=days)),
+        }
+
+    @staticmethod
+    def _get_uv_hash_salt() -> str:
+        """取得伺服器端 UV 去重雜湊鹽值（絕不寫入資料庫或日誌）。"""
+        return (
+            os.getenv("USAGE_HASH_SALT", "").strip()
+            or os.getenv("ADMIN_KEY", "").strip()
+            or os.getenv("ADMIN_SYNC_KEY", "").strip()
+            or os.getenv("BOT_API_KEYS", "").strip()
+            or "shd-audit-uv-ephemeral-salt"
+        )
+
+    @staticmethod
+    def get_today_stat_date() -> str:
+        """取得台灣時區 (UTC+8) 當日日期字串 YYYY-MM-DD。"""
+        return datetime.now(TW_TZ).strftime("%Y-%m-%d")
+
+    @classmethod
+    def compute_daily_uv_hash(
+        cls, ip: str, user_agent: str, stat_date: Optional[str] = None
+    ) -> str:
+        """計算單日不重複訪客之單向 SHA-256 雜湊（日期 + IP + User-Agent + 伺服器端鹽值）。"""
+        day_str = stat_date or cls.get_today_stat_date()
+        salt = cls._get_uv_hash_salt()
+        raw = f"{day_str}|{(ip or '').strip()}|{(user_agent or '').strip()}|{salt}"
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    async def record_daily_usage(
+        self,
+        stat_date: Optional[str] = None,
+        *,
+        human_web_queries: int = 0,
+        png_exports: int = 0,
+        script_requests: int = 0,
+        uv_hash: Optional[str] = None,
+        uv_keep_days: int = 2,
+    ) -> None:
+        """非阻塞記錄每日輕量使用統計（失敗時靜默忽略，絕不影響主查詢）。"""
+        try:
+            await self.init_db()
+            day_str = (stat_date or self.get_today_stat_date()).strip()[:10]
+            now_iso = datetime.now(timezone.utc).isoformat()
+            hq = max(0, int(human_web_queries))
+            pe = max(0, int(png_exports))
+            sr = max(0, int(script_requests))
+            async with self._connect(timeout=5.0) as db:
+                uv_inc = 0
+                if uv_hash:
+                    cur = await db.execute(
+                        "INSERT OR IGNORE INTO daily_uv_hashes (stat_date, uv_hash, created_at) VALUES (?, ?, ?)",
+                        (day_str, str(uv_hash)[:64], now_iso),
+                    )
+                    if cur.rowcount and cur.rowcount > 0:
+                        uv_inc = 1
+                        cutoff_dt = datetime.strptime(day_str, "%Y-%m-%d").date() - timedelta(days=max(1, int(uv_keep_days)))
+                        await db.execute(
+                            "DELETE FROM daily_uv_hashes WHERE stat_date < ?",
+                            (cutoff_dt.strftime("%Y-%m-%d"),),
+                        )
+
+                await db.execute(
+                    """
+                    INSERT INTO daily_usage_stats (
+                        stat_date, human_web_queries, human_uv_count, png_exports, script_requests, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(stat_date) DO UPDATE SET
+                        human_web_queries = human_web_queries + excluded.human_web_queries,
+                        human_uv_count = human_uv_count + excluded.human_uv_count,
+                        png_exports = png_exports + excluded.png_exports,
+                        script_requests = script_requests + excluded.script_requests,
+                        updated_at = excluded.updated_at
+                    """,
+                    (day_str, hq, uv_inc, pe, sr, now_iso),
+                )
+                await db.commit()
+        except Exception:
+            pass
+
+    async def cleanup_old_uv_hashes(
+        self, keep_days: int = 2, reference_date: Optional[str] = None
+    ) -> int:
+        """清理超過指定天數的舊單日 UV 雜湊，僅保留近期去重用暫存資料。"""
+        await self.init_db()
+        ref_str = reference_date or self.get_today_stat_date()
+        cutoff_dt = datetime.strptime(ref_str, "%Y-%m-%d").date() - timedelta(days=max(1, int(keep_days)))
+        async with self._connect(timeout=5.0) as db:
+            cur = await db.execute(
+                "DELETE FROM daily_uv_hashes WHERE stat_date < ?",
+                (cutoff_dt.strftime("%Y-%m-%d"),),
+            )
+            await db.commit()
+            return int(cur.rowcount or 0)
+
+    async def _get_daily_usage_7d_fields(self, days: int = 7) -> dict:
+        """內部輔助：彙整近 N 天每日使用統計供週報嵌入。"""
+        cutoff_date = (datetime.now(TW_TZ).date() - timedelta(days=max(1, int(days)) - 1)).strftime("%Y-%m-%d")
+        async with self._connect() as db:
+            async with db.execute(
+                """
+                SELECT
+                    COALESCE(SUM(human_web_queries), 0),
+                    COALESCE(SUM(human_uv_count), 0),
+                    COALESCE(SUM(png_exports), 0),
+                    COALESCE(SUM(script_requests), 0)
+                FROM daily_usage_stats
+                WHERE stat_date >= ?
+                """,
+                (cutoff_date,),
+            ) as c:
+                row = await c.fetchone()
+        return {
+            "human_web_queries_7d": int(row[0]) if row else 0,
+            "human_uv_7d": int(row[1]) if row else 0,
+            "png_exports_7d": int(row[2]) if row else 0,
+            "script_requests_7d": int(row[3]) if row else 0,
+        }
+
+    async def get_usage_stats_summary(self, days: int = 7) -> dict:
+        """取得今日與近 N 天的真人使用熱度統計（含 Bot API 呼叫與腳本請求數）。"""
+        await self.init_db()
+        now_tw = datetime.now(TW_TZ)
+        today_str = now_tw.strftime("%Y-%m-%d")
+        cutoff_date = (now_tw.date() - timedelta(days=max(1, int(days)) - 1)).strftime("%Y-%m-%d")
+        today_start_utc = now_tw.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).isoformat()
+        cutoff_7d_utc = (datetime.now(timezone.utc) - timedelta(days=max(1, int(days)))).isoformat()
+
+        async with self._connect() as db:
+            async with db.execute(
+                """
+                SELECT human_web_queries, human_uv_count, png_exports, script_requests
+                FROM daily_usage_stats WHERE stat_date = ?
+                """,
+                (today_str,),
+            ) as c:
+                t_row = await c.fetchone()
+
+            async with db.execute(
+                """
+                SELECT
+                    COALESCE(SUM(human_web_queries), 0),
+                    COALESCE(SUM(human_uv_count), 0),
+                    COALESCE(SUM(png_exports), 0),
+                    COALESCE(SUM(script_requests), 0)
+                FROM daily_usage_stats WHERE stat_date >= ?
+                """,
+                (cutoff_date,),
+            ) as c:
+                w_row = await c.fetchone()
+
+            async with db.execute(
+                "SELECT COUNT(*) FROM system_telemetry WHERE event_type = 'bot_api_call' AND created_at >= ?",
+                (today_start_utc,),
+            ) as c:
+                bot_today = int((await c.fetchone())[0])
+
+            async with db.execute(
+                "SELECT COUNT(*) FROM system_telemetry WHERE event_type = 'bot_api_call' AND created_at >= ?",
+                (cutoff_7d_utc,),
+            ) as c:
+                bot_7d = int((await c.fetchone())[0])
+
+        return {
+            "today_date": today_str,
+            "today": {
+                "human_web_queries": int(t_row[0]) if t_row else 0,
+                "human_uv_count": int(t_row[1]) if t_row else 0,
+                "png_exports": int(t_row[2]) if t_row else 0,
+                "bot_api_calls": bot_today,
+                "script_requests": int(t_row[3]) if t_row else 0,
+            },
+            "last_7d": {
+                "human_web_queries": int(w_row[0]) if w_row else 0,
+                "human_uv_count": int(w_row[1]) if w_row else 0,
+                "png_exports": int(w_row[2]) if w_row else 0,
+                "bot_api_calls": bot_7d,
+                "script_requests": int(w_row[3]) if w_row else 0,
+            },
         }
 
     async def prune_stale_player_cache(self, max_age_days: int = 30) -> int:
