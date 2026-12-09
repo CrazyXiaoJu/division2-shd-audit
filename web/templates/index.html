@@ -902,23 +902,39 @@
     </div>
 </div>
 
-<!-- 2x 戰報圖卡預覽彈窗（深色戰術風；支援複製圖片／下載圖片／外部與 Esc 關閉） -->
+<!-- 2x 戰報圖卡預覽彈窗（深色戰術風；支援雙模式切換／複製圖片／下載圖片／外部與 Esc 關閉） -->
 <div id="report-png-modal" onclick="if (event.target === this) closeReportPngModal()"
     class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
     <div class="hud-panel w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden border border-[#FF6B00]/50 shadow-2xl">
-        <div class="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-white/10">
+        <div class="flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-5 py-3 border-b border-white/10">
             <div class="flex items-center gap-2">
                 <i class="fa-solid fa-image text-[#FF6B00]"></i>
                 <h3 data-i18n="index.png_modal_title" class="text-base sm:text-lg font-black text-white">戰報圖卡預覽</h3>
+            </div>
+            <div class="flex items-center gap-1.5 bg-[#090C10] p-1 rounded border border-white/10">
+                <button type="button" id="btn-png-mode-full" onclick="switchReportPngMode('full')"
+                    data-i18n="index.png_mode_full"
+                    class="px-3 py-1.5 rounded text-xs sm:text-sm font-black transition cursor-pointer bg-[#FF6B00] text-[#090C10]">
+                    📋 完整戰報卡
+                </button>
+                <button type="button" id="btn-png-mode-card" onclick="switchReportPngMode('agent_card')"
+                    data-i18n="index.png_mode_card"
+                    class="px-3 py-1.5 rounded text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white">
+                    🪪 特工名片卡
+                </button>
             </div>
             <button type="button" onclick="closeReportPngModal()" aria-label="Close"
                 class="w-8 h-8 rounded border border-white/15 hover:border-[#FF6B00]/60 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer">
                 <i class="fa-solid fa-xmark text-sm"></i>
             </button>
         </div>
-        <div class="p-3 sm:p-5 overflow-auto flex-1 flex items-center justify-center bg-[#090C10]">
+        <div class="relative p-3 sm:p-5 overflow-auto flex-1 flex items-center justify-center bg-[#090C10]">
             <img id="report-png-preview-img" alt="SHD-Audit Report"
                 class="w-full h-auto max-h-[65vh] object-contain rounded border border-white/10">
+            <div id="report-png-switching" class="hidden absolute inset-0 bg-[#090C10]/75 items-center justify-center gap-2 text-sm font-bold text-slate-200">
+                <i class="fa-solid fa-spinner fa-spin text-[#FF6B00]"></i>
+                <span data-i18n="index.png_mode_switching">切換圖卡中...</span>
+            </div>
         </div>
         <div class="px-4 sm:px-5 py-3.5 border-t border-white/10 flex flex-wrap items-center justify-end gap-2.5 bg-[#0C1016]">
             <button type="button" id="btn-png-copy" onclick="copyPreviewReportImage()"
@@ -2256,37 +2272,26 @@
         }
     }
 
-    async function generateReportImage() {
-        if (!currentReport || !currentReport.player) {
-            showToast(_tr('index.toast_no_report_png'), 'error');
-            return;
-        }
-        const btn = document.getElementById('btn-export-png');
-        const origHtml = btn ? btn.innerHTML : '';
-        if (btn) {
-            btn.disabled = true;
-            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-[#FF6B00]"></i><span>${_tr('index.btn_generating_png')}</span>`;
-        }
-        try {
-            const p = currentReport.player;
-            const sc = currentReport.scoring || { total_score: 0, risk_level: 'CLEAN', tracks: [] };
-            const tracks = (sc.tracks || []).slice(0, 4);
-            const styleTags = Array.isArray(currentReport.playstyle_tags) ? currentReport.playstyle_tags : [];
-            const cols = buildAgentDetailColumns(p);
-            const maxRows = Math.max(cols.account.length, cols.combat.length, cols.analysis.length);
+    async function _renderFullReportPng() {
+        const p = currentReport.player;
+        const sc = currentReport.scoring || { total_score: 0, risk_level: 'CLEAN', tracks: [] };
+        const tracks = (sc.tracks || []).slice(0, 4);
+        const styleTags = Array.isArray(currentReport.playstyle_tags) ? currentReport.playstyle_tags : [];
+        const cols = buildAgentDetailColumns(p);
+        const maxRows = Math.max(cols.account.length, cols.combat.length, cols.analysis.length);
 
-            const SCALE = 2; // 2 倍高清輸出（實際 PNG 寬度 2560px，2K/4K 螢幕與 Discord 放大皆清晰）
-            const W = 1280;
-            const PAD = 34;
-            const INNER_W = W - PAD * 2;
-            const SANS = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
-            const MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
+        const SCALE = 2; // 2 倍高清輸出（實際 PNG 寬度 2560px，2K/4K 螢幕與 Discord 放大皆清晰）
+        const W = 1280;
+        const PAD = 34;
+        const INNER_W = W - PAD * 2;
+        const SANS = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
+        const MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
 
-            const _isEnPng = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
-            const _locStyleTags = styleTags.map(tag => {
-                const loc = window.SHD_I18N ? window.SHD_I18N.localizePlaystyleTag(tag) : { label: tag.label || '' };
-                return { label: loc.label || '', color: tag.color || 'cyan' };
-            });
+        const _isEnPng = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+        const _locStyleTags = styleTags.map(tag => {
+            const loc = window.SHD_I18N ? window.SHD_I18N.localizePlaystyleTag(tag) : { label: tag.label || '' };
+            return { label: loc.label || '', color: tag.color || 'cyan' };
+        });
 
             // 預先計算所有稱號的自動換行行數（依目前語系實際寬度動態折行，不截斷不重疊）
             const _tmpCanvas = document.createElement('canvas');
@@ -2639,11 +2644,568 @@
             const srcW = ctx.measureText(srcText).width;
             ctx.fillText(srcText, W - PAD - srcW, footY);
 
-            // 匯出 PNG：產生 Blob 後開啟深色戰術風預覽彈窗
-            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-            if (!blob) throw new Error('無法產出 PNG 圖片');
-            const safeName = String(p.username || 'agent').replace(/[^a-zA-Z0-9._-]/g, '_');
-            openReportPngModal(blob, `SHD-Audit_${safeName}_${platLabel}.png`);
+        // 匯出 PNG：回傳 Blob 與檔名
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('無法產出 PNG 圖片');
+        const safeName = String(p.username || 'agent').replace(/[^a-zA-Z0-9._-]/g, '_');
+        return { blob, filename: `SHD-Audit_${safeName}_${platLabel}.png` };
+    }
+
+    function _loadSameOriginAvatar(profileId) {
+        return new Promise((resolve) => {
+            const pid = String(profileId || '').trim();
+            if (!/^[0-9a-fA-F-]{8,64}$/.test(pid)) {
+                resolve(null);
+                return;
+            }
+            const img = new Image();
+            let settled = false;
+            const timer = setTimeout(() => {
+                if (!settled) {
+                    settled = true;
+                    resolve(null);
+                }
+            }, 2500);
+            img.onload = () => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve(img);
+            };
+            img.onerror = () => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve(null);
+            };
+            img.src = `/api/avatar/${encodeURIComponent(pid)}`;
+        });
+    }
+
+    function _loadSvgImage(svgText) {
+        return new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => resolve(null);
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+        });
+    }
+
+    function _drawShdTacticalBadge(ctx, x, y, size, accentColor) {
+        const cx = x + size / 2;
+        const cy = y + size / 2;
+        const r = size * 0.32;
+        ctx.save();
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+            const a = (-Math.PI / 2) + (i * Math.PI * 2) / 6;
+            const px = cx + Math.cos(a) * r;
+            const py = cy + Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255, 107, 0, 0.10)';
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.42, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        ctx.font = '900 13px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#F8FAFC';
+        const txt = 'SHD';
+        const tw = ctx.measureText(txt).width;
+        ctx.fillText(txt, cx - tw / 2, cy + 4.5);
+        ctx.restore();
+    }
+
+    async function _renderAgentCardPng() {
+        const helper = window.SHD_AGENT_CARD;
+        const p = currentReport.player;
+        const styleTags = Array.isArray(currentReport.playstyle_tags) ? currentReport.playstyle_tags : [];
+        const _isEnPng = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+
+        const SCALE = 2;
+        const W = 1200;
+        const H = 630;
+        const PAD = 28;
+        const SANS = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
+        const MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
+
+        const isAnnaMode = document.documentElement.getAttribute('data-network') === 'anna';
+        const ACCENT_MAIN = isAnnaMode ? '#D92B2B' : '#FF6B00';
+        const ACCENT_TEXT = isAnnaMode ? '#EF4444' : '#FF6B00';
+        const ACCENT_CORNER = isAnnaMode ? 'rgba(217, 43, 43, 0.85)' : 'rgba(255, 107, 0, 0.78)';
+        const BG_PAGE = isAnnaMode ? '#090B10' : '#090C10';
+        const BG_CARD = isAnnaMode ? '#11141B' : '#11161D';
+        const BG_INSET = isAnnaMode ? '#0D1016' : '#0C1016';
+        const BORDER_CARD = 'rgba(255,255,255,0.10)';
+
+        const canvas = document.createElement('canvas');
+        canvas.width = W * SCALE;
+        canvas.height = H * SCALE;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(SCALE, SCALE);
+
+        // 1. 背景與微弱戰術網格
+        ctx.fillStyle = BG_PAGE;
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(255,255,255,0.025)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 32) {
+            ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+        }
+        for (let gy = 0; gy <= H; gy += 32) {
+            ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+        }
+        ctx.fillStyle = ACCENT_MAIN;
+        ctx.fillRect(0, 0, W, 4);
+
+        // 2. 頂部列：SHD-AUDIT // DIVISION 2 AGENT DOSSIER + 資料時間
+        const topBarY = 24;
+        ctx.font = `800 13px ${MONO}`;
+        ctx.fillStyle = ACCENT_TEXT;
+        ctx.fillText('SHD-AUDIT // DIVISION 2 AGENT DOSSIER', PAD, topBarY + 12);
+
+        const queryTs = currentReport.cache_updated_at || currentReport.query_time || new Date().toISOString();
+        const dt = new Date(queryTs);
+        const tsLocale = _isEnPng ? 'en-US' : 'zh-TW';
+        const tsStr = isNaN(dt.getTime())
+            ? new Date().toLocaleString(tsLocale, { hour12: false })
+            : dt.toLocaleString(tsLocale, { hour12: false });
+        const dataTimeText = _isEnPng ? `DATA: ${tsStr}` : `資料時間：${tsStr}`;
+        ctx.font = `600 12.5px ${MONO}`;
+        ctx.fillStyle = '#94A3B8';
+        const dtW = ctx.measureText(dataTimeText).width;
+        ctx.fillText(dataTimeText, W - PAD - dtW, topBarY + 12);
+
+        // 主體兩欄配置
+        const BODY_Y = 54;
+        const LEFT_W = 736;
+        const GAP = 20;
+        const RIGHT_X = PAD + LEFT_W + GAP;
+        const RIGHT_W = W - PAD - RIGHT_X;
+
+        // 3. 左側特工身分區
+        const ID_H = 164;
+        _drawHudCard(ctx, PAD, BODY_Y, LEFT_W, ID_H, BG_CARD, BORDER_CARD, true, ACCENT_CORNER);
+
+        // 頭像（同源代理 + SHD 戰術徽章優雅退回）
+        const AV_X = PAD + 20;
+        const AV_Y = BODY_Y + 22;
+        const AV_SIZE = 86;
+        _canvasRoundRect(ctx, AV_X, AV_Y, AV_SIZE, AV_SIZE, 10);
+        ctx.fillStyle = BG_INSET;
+        ctx.fill();
+        ctx.strokeStyle = ACCENT_CORNER;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        const avatarImg = await _loadSameOriginAvatar(p.profile_id);
+        if (avatarImg) {
+            ctx.save();
+            _canvasRoundRect(ctx, AV_X + 1.5, AV_Y + 1.5, AV_SIZE - 3, AV_SIZE - 3, 8.5);
+            ctx.clip();
+            ctx.drawImage(avatarImg, AV_X + 1.5, AV_Y + 1.5, AV_SIZE - 3, AV_SIZE - 3);
+            ctx.restore();
+        } else {
+            _drawShdTacticalBadge(ctx, AV_X, AV_Y, AV_SIZE, ACCENT_TEXT);
+        }
+
+        // 特工名稱 + 平台標籤 + 短 ID
+        const INFO_X = AV_X + AV_SIZE + 18;
+        const agentName = String(p.username || 'Unknown');
+        ctx.font = `900 30px ${MONO}`;
+        const maxNameW = LEFT_W - (INFO_X - PAD) - 180;
+        let displayName = agentName;
+        if (ctx.measureText(displayName).width > maxNameW) {
+            while (displayName.length > 3 && ctx.measureText(displayName + '…').width > maxNameW) {
+                displayName = displayName.slice(0, -1);
+            }
+            displayName += '…';
+        }
+        const nameW = ctx.measureText(displayName).width;
+        const nameEff = resolvePlayerNameEffect(currentReport);
+        const _isHex = (v) => /^#[0-9A-Fa-f]{6}$/.test(String(v || '').trim());
+        if (nameEff && nameEff.style === 'solid' && _isHex(nameEff.primary)) {
+            ctx.fillStyle = nameEff.primary;
+        } else if (nameEff && (nameEff.style === 'gradient' || nameEff.style === 'holographic')) {
+            const gradW = Math.max(10, nameW);
+            const grad = ctx.createLinearGradient(INFO_X, 0, INFO_X + gradW, 0);
+            const c1 = _isHex(nameEff.primary) ? nameEff.primary : '#7DD3FC';
+            const c2 = _isHex(nameEff.secondary) ? nameEff.secondary : '#C084FC';
+            if (nameEff.style === 'gradient') {
+                grad.addColorStop(0, c1);
+                grad.addColorStop(1, c2);
+            } else {
+                const c3 = _isHex(nameEff.tertiary) ? nameEff.tertiary : '#F472B6';
+                grad.addColorStop(0, c1);
+                grad.addColorStop(0.5, c2);
+                grad.addColorStop(1, c3);
+            }
+            ctx.fillStyle = grad;
+        } else {
+            ctx.fillStyle = '#FFFFFF';
+        }
+        ctx.fillText(displayName, INFO_X, BODY_Y + 50);
+
+        const platKey = String(p.platform || 'uplay').toLowerCase();
+        const platLabel = platKey.toUpperCase();
+        const platColors = {
+            uplay: { bg: '#0C1016', border: 'rgba(255,255,255,0.22)', fg: '#E2E8F0' },
+            psn: { bg: 'rgba(14,165,233,0.16)', border: 'rgba(56,189,248,0.55)', fg: '#7DD3FC' },
+            xbl: { bg: 'rgba(16,185,129,0.16)', border: 'rgba(52,211,153,0.55)', fg: '#6EE7B7' },
+        };
+        const pCol = platColors[platKey] || platColors.uplay;
+        const platX = INFO_X + nameW + 12;
+        _canvasRoundRect(ctx, platX, BODY_Y + 27, 62, 26, 4);
+        ctx.fillStyle = pCol.bg;
+        ctx.fill();
+        ctx.strokeStyle = pCol.border;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.font = `700 12px ${MONO}`;
+        ctx.fillStyle = pCol.fg;
+        const plW = ctx.measureText(platLabel).width;
+        ctx.fillText(platLabel, platX + (62 - plW) / 2, BODY_Y + 44);
+
+        const shortPid = p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '';
+        if (shortPid) {
+            ctx.font = `600 12.5px ${MONO}`;
+            ctx.fillStyle = '#94A3B8';
+            ctx.fillText(shortPid, platX + 70, BODY_Y + 44);
+        }
+
+        // 稱號列：優先置頂專屬自訂稱號，接續已解鎖流派稱號，超過上限以 +N 收尾避免破版
+        const sortedTags = helper ? helper.sortTitlesCustomFirst(styleTags) : styleTags;
+        const locTags = sortedTags.map(tag => {
+            const loc = window.SHD_I18N ? window.SHD_I18N.localizePlaystyleTag(tag) : { label: tag.label || '' };
+            return {
+                label: loc.label || '',
+                color: tag.color || 'cyan',
+                is_custom: Boolean(tag.is_custom),
+                badge_color_primary: tag.badge_color_primary || tag.badge_custom_color || '',
+                badge_color_secondary: tag.badge_color_secondary || '',
+                badge_color_tertiary: tag.badge_color_tertiary || '',
+            };
+        });
+
+        const pillPalette = {
+            gold:    { bg: 'rgba(245,158,11,0.20)', border: 'rgba(251,191,36,0.75)', fg: '#FCD34D' },
+            purple:  { bg: 'rgba(168,85,247,0.20)', border: 'rgba(192,132,252,0.65)', fg: '#D8B4FE' },
+            crimson: { bg: 'rgba(220,38,38,0.22)',  border: 'rgba(239,68,68,0.70)',  fg: '#FCA5A5' },
+            cyan:    { bg: 'rgba(6,182,212,0.16)',  border: 'rgba(6,182,212,0.55)',  fg: '#67E8F9' },
+            sky:     { bg: 'rgba(14,165,233,0.16)', border: 'rgba(14,165,233,0.55)', fg: '#7DD3FC' },
+            indigo:  { bg: 'rgba(99,102,241,0.16)', border: 'rgba(99,102,241,0.55)', fg: '#A5B4FC' },
+            teal:    { bg: 'rgba(20,184,166,0.16)', border: 'rgba(20,184,166,0.55)', fg: '#5EEAD4' },
+            violet:  { bg: 'rgba(139,92,246,0.16)', border: 'rgba(139,92,246,0.55)', fg: '#C4B5FD' },
+            rose:    { bg: 'rgba(136,19,55,0.45)',  border: 'rgba(244,63,94,0.48)',  fg: '#FDA4AF' },
+            slate:   { bg: 'rgba(100,116,139,0.2)', border: 'rgba(148,163,184,0.5)', fg: '#E2E8F0' },
+        };
+        ctx.font = `700 12px ${SANS}`;
+        const pillAreaX = INFO_X;
+        const pillMaxX = PAD + LEFT_W - 22;
+        let pillX = pillAreaX;
+        let pillY = BODY_Y + 68;
+        let pillRow = 1;
+        const MAX_PILL_ROWS = 2;
+        const PLUS_RESERVE = 48;
+        let renderedCount = 0;
+
+        for (let i = 0; i < locTags.length; i++) {
+            const tag = locTags[i];
+            const lbl = String(tag.label || '');
+            const tw = ctx.measureText(lbl).width + 20;
+            const hasMoreAfter = i < locTags.length - 1;
+            const rowLimit = (pillRow === MAX_PILL_ROWS && hasMoreAfter) ? (pillMaxX - PLUS_RESERVE) : pillMaxX;
+
+            if (pillX > pillAreaX && pillX + tw > rowLimit) {
+                if (pillRow >= MAX_PILL_ROWS) {
+                    break;
+                }
+                pillRow++;
+                pillX = pillAreaX;
+                pillY += 32;
+            }
+            if (pillRow === MAX_PILL_ROWS && pillX + tw > (hasMoreAfter ? pillMaxX - PLUS_RESERVE : pillMaxX)) {
+                if (renderedCount > 0) break;
+            }
+
+            const bStyle = String(tag.color || 'cyan').toLowerCase();
+            const bc1 = String(tag.badge_color_primary || '').trim();
+            const bc2 = String(tag.badge_color_secondary || '').trim();
+            const bc3 = String(tag.badge_color_tertiary || '').trim();
+            _canvasRoundRect(ctx, pillX, pillY, tw, 25, 12.5);
+            if (tag.is_custom && (bStyle === 'gradient' || bStyle === 'holographic')) {
+                const c1 = _isHex(bc1) ? bc1 : '#7DD3FC';
+                const c2 = _isHex(bc2) ? bc2 : '#C084FC';
+                const grad = ctx.createLinearGradient(pillX, pillY, pillX + tw, pillY);
+                if (bStyle === 'gradient') {
+                    grad.addColorStop(0, c1);
+                    grad.addColorStop(1, c2);
+                } else {
+                    const c3 = _isHex(bc3) ? bc3 : '#F472B6';
+                    grad.addColorStop(0, c1);
+                    grad.addColorStop(0.5, c2);
+                    grad.addColorStop(1, c3);
+                }
+                ctx.fillStyle = 'rgba(13,17,23,0.92)';
+                ctx.fill();
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.fillStyle = grad;
+                ctx.fillText(lbl, pillX + 10, pillY + 17);
+            } else {
+                const isSolidCustom = Boolean(tag.is_custom && (bStyle === 'custom' || bStyle === 'solid') && _isHex(bc1) && window.SHD_BADGE_UTIL);
+                const pal = isSolidCustom
+                    ? window.SHD_BADGE_UTIL.buildCanvasPalette(bc1)
+                    : (pillPalette[tag.color] || pillPalette.cyan);
+                ctx.fillStyle = pal.bg;
+                ctx.fill();
+                ctx.strokeStyle = pal.border;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.fillStyle = pal.fg;
+                ctx.fillText(lbl, pillX + 10, pillY + 17);
+            }
+            pillX += tw + 7;
+            renderedCount++;
+        }
+
+        if (locTags.length > renderedCount) {
+            const remTxt = `+${locTags.length - renderedCount}`;
+            ctx.font = `700 12px ${MONO}`;
+            const remW = ctx.measureText(remTxt).width + 16;
+            _canvasRoundRect(ctx, pillX, pillY, remW, 25, 12.5);
+            ctx.fillStyle = 'rgba(255, 107, 0, 0.16)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 107, 0, 0.55)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.fillStyle = '#FDBA74';
+            ctx.fillText(remTxt, pillX + 8, pillY + 17);
+        } else if (locTags.length === 0) {
+            ctx.font = `600 12.5px ${SANS}`;
+            ctx.fillStyle = '#64748B';
+            ctx.fillText(_isEnPng ? 'SHD Active Agent · No Playstyle Tags Yet' : '國土戰略局現役特工 · 尚無流派稱號', pillAreaX, BODY_Y + 86);
+        }
+
+        // 4. 左側 4 格核心 KPI (2x2 網格)
+        const KPI_Y = BODY_Y + ID_H + 14;
+        const KPI_GAP = 12;
+        const KPI_W = (LEFT_W - KPI_GAP) / 2;
+        const KPI_H = 92;
+        const kpis = helper ? helper.buildAgentCardKpis(p, _isEnPng) : [];
+        kpis.forEach((k, idx) => {
+            const col = idx % 2;
+            const row = Math.floor(idx / 2);
+            const kx = PAD + col * (KPI_W + KPI_GAP);
+            const ky = KPI_Y + row * (KPI_H + KPI_GAP);
+            _drawHudCard(ctx, kx, ky, KPI_W, KPI_H, BG_CARD, BORDER_CARD, true, ACCENT_CORNER);
+
+            ctx.font = `700 12px ${SANS}`;
+            ctx.fillStyle = '#94A3B8';
+            ctx.fillText(String(k.label || ''), kx + 16, ky + 24);
+
+            ctx.font = `900 26px ${MONO}`;
+            ctx.fillStyle = '#F8FAFC';
+            ctx.fillText(String(k.value || '0'), kx + 16, ky + 56);
+
+            ctx.font = `600 12px ${MONO}`;
+            ctx.fillStyle = ACCENT_TEXT;
+            ctx.fillText(String(k.sub || ''), kx + 16, ky + 78);
+        });
+
+        // 5. 左側 3 格智慧生涯亮點（非隨機）
+        const HL_Y = KPI_Y + KPI_H * 2 + KPI_GAP + 14;
+        const HL_GAP = 12;
+        const HL_W = (LEFT_W - HL_GAP * 2) / 3;
+        const HL_H = 104;
+        const highlights = helper ? helper.selectCareerHighlights(p, _isEnPng) : [];
+        highlights.forEach((hl, idx) => {
+            const hx = PAD + idx * (HL_W + HL_GAP);
+            _drawHudCard(ctx, hx, HL_Y, HL_W, HL_H, BG_INSET, 'rgba(255,255,255,0.12)', false);
+
+            // 頂部小標線
+            ctx.fillStyle = idx === 0 ? ACCENT_MAIN : 'rgba(56, 189, 248, 0.75)';
+            ctx.fillRect(hx + 14, HL_Y + 14, 24, 3);
+
+            ctx.font = `700 12px ${SANS}`;
+            ctx.fillStyle = '#94A3B8';
+            ctx.fillText(String(hl.label || ''), hx + 14, HL_Y + 36);
+
+            ctx.font = `900 21px ${SANS}`;
+            ctx.fillStyle = hl.isFallback ? '#64748B' : '#FFFFFF';
+            let valStr = String(hl.value || '');
+            const maxValW = HL_W - 28;
+            if (ctx.measureText(valStr).width > maxValW) {
+                while (valStr.length > 2 && ctx.measureText(valStr + '…').width > maxValW) {
+                    valStr = valStr.slice(0, -1);
+                }
+                valStr += '…';
+            }
+            ctx.fillText(valStr, hx + 14, HL_Y + 66);
+
+            ctx.font = `600 11.5px ${MONO}`;
+            ctx.fillStyle = hl.isFallback ? '#475569' : '#CBD5E1';
+            ctx.fillText(String(hl.sub || ''), hx + 14, HL_Y + 89);
+        });
+
+        // 6. 右側純 SVG 六邊形特工風格雷達圖
+        const RADAR_H = (HL_Y + HL_H) - BODY_Y;
+        _drawHudCard(ctx, RIGHT_X, BODY_Y, RIGHT_W, RADAR_H, BG_CARD, BORDER_CARD, true, ACCENT_CORNER);
+
+        ctx.font = `800 13px ${MONO}`;
+        ctx.fillStyle = ACCENT_TEXT;
+        ctx.fillText(_isEnPng ? 'AGENT COMBAT RADAR' : '特工戰力六維雷達', RIGHT_X + 20, BODY_Y + 30);
+
+        const radarData = helper ? helper.computeRadarAxes(currentReport, _isEnPng) : { axes: [], notice: '' };
+        const svgStr = helper
+            ? helper.buildRadarSvg(radarData.axes, {
+                width: 360,
+                height: 330,
+                radius: 96,
+                accent: ACCENT_MAIN,
+                fillRgba: isAnnaMode ? 'rgba(217, 43, 43, 0.25)' : 'rgba(255, 107, 0, 0.24)',
+            })
+            : '';
+        if (svgStr) {
+            const svgImg = await _loadSvgImage(svgStr);
+            if (svgImg) {
+                const drawW = RIGHT_W - 16;
+                const drawH = Math.round(drawW * (330 / 360));
+                ctx.drawImage(svgImg, RIGHT_X + 8, BODY_Y + 46, drawW, drawH);
+            }
+        }
+
+        // 雷達圖底部提示（PR 或低時數／缺值安全降級提示）
+        ctx.font = `600 11.5px ${SANS}`;
+        ctx.fillStyle = radarData.hasPrBaseline ? '#6EE7B7' : '#FCD34D';
+        const noticeStr = String(radarData.notice || '');
+        const nw = ctx.measureText(noticeStr).width;
+        ctx.fillText(noticeStr, RIGHT_X + Math.max(16, (RIGHT_W - nw) / 2), BODY_Y + RADAR_H - 20);
+
+        // 7. 底部頁尾（稍微明顯化）
+        const FOOT_Y = 576;
+        ctx.fillStyle = '#0D1219';
+        ctx.fillRect(0, FOOT_Y, W, H - FOOT_Y);
+        ctx.strokeStyle = isAnnaMode ? 'rgba(217, 43, 43, 0.45)' : 'rgba(255, 107, 0, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, FOOT_Y);
+        ctx.lineTo(W, FOOT_Y);
+        ctx.stroke();
+
+        ctx.font = `700 14px ${SANS}`;
+        ctx.fillStyle = '#E2E8F0';
+        const footLeft = _isEnPng
+            ? 'shd-audit1.com · Cross-Platform Stats Tracker'
+            : 'shd-audit1.com · 跨平台戰績查詢工具';
+        ctx.fillText(footLeft, PAD, FOOT_Y + 34);
+
+        ctx.font = `900 16px ${MONO}`;
+        ctx.fillStyle = ACCENT_TEXT;
+        const footRight = 'SHD-AUDIT';
+        const frW = ctx.measureText(footRight).width;
+        ctx.fillText(footRight, W - PAD - frW, FOOT_Y + 35);
+
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('無法產出 PNG 圖片');
+        const safeName = String(p.username || 'agent').replace(/[^a-zA-Z0-9._-]/g, '_');
+        const platTag = String(p.platform || 'uplay').toUpperCase();
+        return { blob, filename: `SHD-Audit_Card_${safeName}_${platTag}.png` };
+    }
+
+    let _currentPngMode = 'full';
+    let _pngModeCache = {};
+    let _pngModeCacheKey = '';
+
+    function _getReportPngCacheKey() {
+        if (!currentReport || !currentReport.player) return '';
+        const p = currentReport.player;
+        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+        const isAnna = document.documentElement.getAttribute('data-network') === 'anna';
+        return `${p.profile_id || p.username}|${currentReport.cache_updated_at || ''}|${isEn ? 'en' : 'zh'}|${isAnna ? 'anna' : 'shd'}`;
+    }
+
+    function _updatePngModeButtonsUI(mode) {
+        const isCard = mode === 'agent_card';
+        const btnFull = document.getElementById('btn-png-mode-full');
+        const btnCard = document.getElementById('btn-png-mode-card');
+        const activeCls = 'px-3 py-1.5 rounded text-xs sm:text-sm font-black transition cursor-pointer bg-[#FF6B00] text-[#090C10]';
+        const idleCls = 'px-3 py-1.5 rounded text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white';
+        if (btnFull) btnFull.className = isCard ? idleCls : activeCls;
+        if (btnCard) btnCard.className = isCard ? activeCls : idleCls;
+    }
+
+    async function switchReportPngMode(mode) {
+        if (!currentReport || !currentReport.player) return;
+        const nextMode = window.SHD_AGENT_CARD ? window.SHD_AGENT_CARD.normalizeReportMode(mode) : (mode === 'agent_card' ? 'agent_card' : 'full');
+        _currentPngMode = nextMode;
+        _updatePngModeButtonsUI(nextMode);
+
+        const cacheKey = _getReportPngCacheKey();
+        if (cacheKey !== _pngModeCacheKey) {
+            _pngModeCache = {};
+            _pngModeCacheKey = cacheKey;
+        }
+
+        const overlay = document.getElementById('report-png-switching');
+        try {
+            if (_pngModeCache[nextMode]) {
+                openReportPngModal(_pngModeCache[nextMode].blob, _pngModeCache[nextMode].filename);
+                return;
+            }
+            if (overlay) {
+                overlay.classList.remove('hidden');
+                overlay.classList.add('flex');
+            }
+            const res = nextMode === 'agent_card'
+                ? await _renderAgentCardPng()
+                : await _renderFullReportPng();
+            _pngModeCache[nextMode] = res;
+            if (_currentPngMode === nextMode) {
+                openReportPngModal(res.blob, res.filename);
+            }
+        } catch (err) {
+            showToast(_tr('index.toast_png_failed', { msg: err.message || err }), 'error');
+        } finally {
+            if (overlay) {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+        }
+    }
+
+    async function generateReportImage() {
+        if (!currentReport || !currentReport.player) {
+            showToast(_tr('index.toast_no_report_png'), 'error');
+            return;
+        }
+        const btn = document.getElementById('btn-export-png');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-[#FF6B00]"></i><span>${_tr('index.btn_generating_png')}</span>`;
+        }
+        try {
+            const cacheKey = _getReportPngCacheKey();
+            if (cacheKey !== _pngModeCacheKey) {
+                _pngModeCache = {};
+                _pngModeCacheKey = cacheKey;
+            }
+            _currentPngMode = 'full';
+            _updatePngModeButtonsUI('full');
+            const res = _pngModeCache.full || await _renderFullReportPng();
+            _pngModeCache.full = res;
+            openReportPngModal(res.blob, res.filename);
             fetch('/api/telemetry/png-export', {
                 method: 'POST',
                 headers: { 'X-SHD-Client': 'web-ui' },

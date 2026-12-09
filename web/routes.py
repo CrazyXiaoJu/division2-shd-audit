@@ -3326,3 +3326,23 @@ async def api_share_card_png(request: Request, platform: str, player: str):
         logger.warning("生成分享預覽圖失敗 [%s/%s]: %s", resolved_plat.value, clean_name, exc)
         png = await _render_card_png_limited(render_fallback_card_png, clean_name, resolved_plat.value)
         return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=60"})
+
+
+_AVATAR_PID_RE = re.compile(r"^[0-9a-fA-F-]{8,64}$")
+
+
+@router.get("/api/avatar/{profile_id}")
+async def api_avatar_proxy(profile_id: str):
+    """同源代理玩家 Ubisoft 頭貼，避免前端 Canvas 匯出 PNG 遭遇跨域 CORS 污染"""
+    pid = (profile_id or "").strip()
+    if not _AVATAR_PID_RE.match(pid):
+        return Response(status_code=404)
+    avatar_url = f"https://ubisoft-avatars.akamaized.net/{pid}/default_256_256.png"
+    data = await fetch_avatar_bytes(avatar_url, timeout_seconds=2.5)
+    if not data:
+        return Response(status_code=404)
+    return Response(
+        content=data,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
