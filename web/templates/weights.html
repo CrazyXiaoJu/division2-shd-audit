@@ -190,7 +190,7 @@
         <!-- 即時預覽視窗（模擬戰報抬頭） -->
         <div class="hud-inset p-5 sm:p-6 rounded-lg space-y-3 border border-white/10">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <span data-i18n="weights.cosmetic_preview_label" class="text-xs font-mono uppercase tracking-wider text-slate-400">即時預覽（模擬戰報抬頭）</span>
+                <span data-i18n="weights.cosmetic_preview_label" class="text-xs font-mono uppercase tracking-wider text-slate-400">即時預覽</span>
                 <span id="cosmetic-summary-code" class="text-xs font-mono text-slate-400"></span>
             </div>
             <div class="flex flex-wrap items-center gap-3 pt-1">
@@ -684,9 +684,37 @@
     }
 
     async function copyCosmeticConfig() {
-        const summary = document.getElementById('cosmetic-summary-code')?.textContent || '';
         const st = _getCosmeticState();
-        const payload = `Title: ${st.rawTitle} | Name: ${st.rawName} | ${summary}`;
+        const cfg = {
+            title_text: st.rawTitle.slice(0, 48),
+            name_style: st.name.mode,
+        };
+        if (st.name.mode === 'solid') {
+            cfg.name_c1 = st.name.solid;
+        } else if (st.name.mode === 'gradient') {
+            cfg.name_c1 = st.name.g1;
+            cfg.name_c2 = st.name.g2;
+        } else if (st.name.mode === 'holographic') {
+            cfg.name_c1 = st.name.h1;
+            cfg.name_c2 = st.name.h2;
+            cfg.name_c3 = st.name.h3;
+        }
+        if (st.badge.mode === 'preset') {
+            cfg.badge_style = st.badge.preset;
+        } else if (st.badge.mode === 'solid') {
+            cfg.badge_style = 'solid';
+            cfg.badge_c1 = st.badge.solid;
+        } else if (st.badge.mode === 'gradient') {
+            cfg.badge_style = 'gradient';
+            cfg.badge_c1 = st.badge.g1;
+            cfg.badge_c2 = st.badge.g2;
+        } else {
+            cfg.badge_style = 'holographic';
+            cfg.badge_c1 = st.badge.h1;
+            cfg.badge_c2 = st.badge.h2;
+            cfg.badge_c3 = st.badge.h3;
+        }
+        const payload = `SHD-STYLE:${JSON.stringify(cfg)}`;
         try {
             await navigator.clipboard.writeText(payload);
         } catch (_) {
@@ -718,6 +746,10 @@
                 btn.className = 'weights-subtab-btn shrink-0 px-4 py-2.5 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]';
             } else {
                 btn.className = 'weights-subtab-btn shrink-0 px-4 py-2.5 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 text-slate-300 hover:text-white hover:bg-white/5';
+            }
+            const icon = btn.querySelector('i');
+            if (icon) {
+                icon.style.color = active ? '#090C10' : '';
             }
         });
         if (updateHash && window.history && window.history.replaceState) {
