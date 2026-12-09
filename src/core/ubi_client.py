@@ -5,6 +5,7 @@ Ubisoft API 認證與查詢客戶端 (core/ubi_client.py)
 """
 
 import asyncio
+from collections import OrderedDict
 import json
 import logging
 import os
@@ -32,6 +33,8 @@ TOKEN_CACHE_FILE = Path("data/token_cache.json")
 DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 CHANNEL_DEGRADED_ALERT_THRESHOLD = 2
 MAX_UPSTREAM_CONCURRENCY = 11
+NEGATIVE_CACHE_TTL_SECONDS = 300
+NEGATIVE_CACHE_MAX_SIZE = 2000
 
 EXTRA_CHANNEL_SPECS = [
     ("acc_2_tw", "UBI_ACC2", 2.5, 6.0),
@@ -104,6 +107,9 @@ class UbisoftClient:
         self._upstream_semaphore: Optional[asyncio.Semaphore] = None
         self._upstream_semaphore_loop: Optional[asyncio.AbstractEventLoop] = None
         self._inflight_queries: Dict[Tuple[str, str], asyncio.Task] = {}
+        self._negative_cache: OrderedDict[Tuple[str, str], Tuple[float, str]] = OrderedDict()
+        self._negative_cache_ttl_seconds: float = float(NEGATIVE_CACHE_TTL_SECONDS)
+        self._negative_cache_max_size: int = int(NEGATIVE_CACHE_MAX_SIZE)
 
     def _init_extra_provider(
         self,
@@ -325,6 +331,48 @@ class UbisoftClient:
             self._upstream_semaphore_loop = loop
         return self._upstream_semaphore
 
+    def get_negative_cached_error(self, platform: Platform, username: str) -> Optional[str]:
+        """查詢記憶體 Negative Cache（僅存放上游明確確認查無此人之短時效紀錄）。"""
+        key = self._normalize_single_flight_key(platform, username)
+        entry = self._negative_cache.get(key)
+        if entry is None:
+            return None
+        expires_at, message = entry
+        if time.monotonic() >= expires_at:
+            self._negative_cache.pop(key, None)
+            return None
+        self._negative_cache.move_to_end(key)
+        return message
+
+    def set_negative_cache(self, platform: Platform, username: str, message: str) -> None:
+        """寫入有界容量（LRU）的短時效 Negative Cache；容量達上限時自動淘汰最舊項目。"""
+        if self._negative_cache_max_size <= 0 or self._negative_cache_ttl_seconds <= 0:
+            return
+        key = self._normalize_single_flight_key(platform, username)
+        now_mono = time.monotonic()
+        # 先清理已過期的前端項目，減少不必要的有效條目淘汰
+        while self._negative_cache:
+            oldest_key, (oldest_exp, _) = next(iter(self._negative_cache.items()))
+            if now_mono >= oldest_exp:
+                self._negative_cache.pop(oldest_key, None)
+            else:
+                break
+        if key in self._negative_cache:
+            self._negative_cache.move_to_end(key)
+        self._negative_cache[key] = (now_mono + self._negative_cache_ttl_seconds, message)
+        while len(self._negative_cache) > self._negative_cache_max_size:
+            self._negative_cache.popitem(last=False)
+
+    def clear_negative_cache(
+        self, platform: Optional[Platform] = None, username: Optional[str] = None
+    ) -> None:
+        """清除指定或全部 Negative Cache 項目。"""
+        if platform is not None and username is not None:
+            key = self._normalize_single_flight_key(platform, username)
+            self._negative_cache.pop(key, None)
+        else:
+            self._negative_cache.clear()
+
     async def get_player_stats(
         self,
         username: str,
@@ -354,6 +402,11 @@ class UbisoftClient:
                 player_stats, updated_at = cached_result
                 logger.info("命中特工 [%s (%s)] 本地快取 (更新於: %s)", username, platform.value, updated_at.isoformat())
                 return player_stats
+
+            neg_msg = self.get_negative_cached_error(platform, username)
+            if neg_msg is not None:
+                logger.debug("命中 Negative Cache [%s (%s)]，略過上游查詢", username, platform.value)
+                raise PlayerNotFoundError(neg_msg)
 
         # 3. Single-Flight（進行中請求合併）：相同 (platform, player_name) 併發未命中快取時共用同一個 Task
         sf_key = self._normalize_single_flight_key(platform, username)
@@ -434,11 +487,13 @@ class UbisoftClient:
                         ticket, session_id, exp_dt = session_row
                         self._sync_token_file(ticket, session_id, exp_dt.isoformat())
 
+                self.clear_negative_cache(platform, username)
                 return stats
 
-            except PlayerNotFoundError:
-                # 404 屬官方正常回應，不計入通道異常亦不切換備援
+            except PlayerNotFoundError as not_found_err:
+                # 404 屬官方正常回應，不計入通道異常亦不切換備援，僅此明確查無此人時寫入短時效 Negative Cache
                 self._consecutive_failures[ch_name] = 0
+                self.set_negative_cache(platform, username, str(not_found_err))
                 raise
 
             except (
