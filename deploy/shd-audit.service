@@ -10,10 +10,10 @@ Group=ubuntu
 WorkingDirectory=/opt/shd-audit/shd-audit
 EnvironmentFile=/opt/shd-audit/shd-audit/.env
 Environment="PYTHONUNBUFFERED=1"
-ExecStart=/opt/shd-audit/shd-audit/.venv/bin/uvicorn web.app:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 30 --proxy-headers --forwarded-allow-ips='127.0.0.1'
+ExecStart=/opt/shd-audit/shd-audit/.venv/bin/uvicorn web.app:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 200 --proxy-headers --forwarded-allow-ips='127.0.0.1'
 Restart=always
 RestartSec=5
-MemoryMax=450M
+MemoryMax=1536M
 TimeoutStopSec=15
 StandardOutput=journal
 StandardError=journal
