@@ -2794,7 +2794,7 @@
 
         // 3. 左側特工身分區
         const ID_H = 138;
-        _drawHudCard(ctx, PAD, BODY_Y, LEFT_W, ID_H, BG_CARD, BORDER_CARD, true, ACCENT_CORNER);
+        _drawHudCard(ctx, PAD, BODY_Y, LEFT_W, ID_H, BG_CARD, BORDER_CARD, false);
 
         // 頭像（同源代理 + SHD 戰術徽章優雅退回）
         const AV_X = PAD + 18;
@@ -3008,7 +3008,7 @@
             const row = Math.floor(idx / 2);
             const kx = PAD + col * (KPI_W + KPI_GAP);
             const ky = KPI_Y + row * (KPI_H + KPI_GAP);
-            _drawHudCard(ctx, kx, ky, KPI_W, KPI_H, BG_CARD, BORDER_CARD, true, ACCENT_CORNER);
+            _drawHudCard(ctx, kx, ky, KPI_W, KPI_H, BG_CARD, BORDER_CARD, false);
 
             ctx.font = `700 14px ${SANS}`;
             ctx.fillStyle = '#CBD5E1';
@@ -3060,7 +3060,7 @@
 
         // 6. 右側純 SVG 六邊形特工風格雷達圖
         const RADAR_H = (HL_Y + HL_H) - BODY_Y;
-        _drawHudCard(ctx, RIGHT_X, BODY_Y, RIGHT_W, RADAR_H, BG_CARD, BORDER_CARD, true, ACCENT_CORNER);
+        _drawHudCard(ctx, RIGHT_X, BODY_Y, RIGHT_W, RADAR_H, BG_CARD, BORDER_CARD, false);
 
         ctx.font = `800 15px ${SANS}`;
         ctx.fillStyle = ACCENT_TEXT;
@@ -3069,9 +3069,9 @@
         const radarData = helper ? helper.computeRadarAxes(currentReport, _isEnPng) : { axes: [], notice: '' };
         const svgStr = helper
             ? helper.buildRadarSvg(radarData.axes, {
-                width: 440,
-                height: 390,
-                radius: 104,
+                width: 500,
+                height: 450,
+                radius: 132,
                 accent: ACCENT_MAIN,
                 fillRgba: isAnnaMode ? 'rgba(217, 43, 43, 0.25)' : 'rgba(255, 107, 0, 0.24)',
             })
@@ -3079,18 +3079,12 @@
         if (svgStr) {
             const svgImg = await _loadSvgImage(svgStr);
             if (svgImg) {
-                const drawW = RIGHT_W - 8;
-                const drawH = Math.round(drawW * (390 / 440));
-                ctx.drawImage(svgImg, RIGHT_X + 4, BODY_Y + 56, drawW, drawH);
+                const drawW = RIGHT_W - 4;
+                const drawH = Math.round(drawW * (450 / 500));
+                const drawY = BODY_Y + 46 + Math.round((RADAR_H - 56 - drawH) / 2);
+                ctx.drawImage(svgImg, RIGHT_X + 2, drawY, drawW, drawH);
             }
         }
-
-        // 雷達圖底部提示（PR 或低時數／缺值安全降級提示）
-        ctx.font = `700 13.5px ${SANS}`;
-        ctx.fillStyle = radarData.hasPrBaseline ? '#6EE7B7' : '#FCD34D';
-        const noticeStr = String(radarData.notice || '');
-        const nw = ctx.measureText(noticeStr).width;
-        ctx.fillText(noticeStr, RIGHT_X + Math.max(16, (RIGHT_W - nw) / 2), BODY_Y + RADAR_H - 22);
 
         // 7. 底部頁尾（稍微明顯化）
         const FOOT_Y = 576;

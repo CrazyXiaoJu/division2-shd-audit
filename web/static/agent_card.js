@@ -353,11 +353,11 @@
             { label: 'DZ', value: 0 },
         ];
         const o = opts || {};
-        const W = safeNum(o.width, 440);
-        const H = safeNum(o.height, 390);
+        const W = safeNum(o.width, 500);
+        const H = safeNum(o.height, 450);
         const cx = W / 2;
-        const cy = H / 2 + 2;
-        const maxR = safeNum(o.radius, 104);
+        const cy = H / 2;
+        const maxR = safeNum(o.radius, 132);
         const accent = o.accent || '#FF6B00';
         const fillRgba = o.fillRgba || 'rgba(255, 107, 0, 0.24)';
 
@@ -392,26 +392,26 @@
         });
         const polyPoints = dataPts.map(function (pt) { return `${pt.x},${pt.y}`; }).join(' ');
         const dots = dataPts.map(function (pt) {
-            return `<circle cx="${pt.x}" cy="${pt.y}" r="4.2" fill="${accent}" stroke="#090C10" stroke-width="1.6" />`;
+            return `<circle cx="${pt.x}" cy="${pt.y}" r="4.6" fill="${accent}" stroke="#090C10" stroke-width="1.8" />`;
         }).join('');
 
         const labels = list.map(function (ax, i) {
             const v = clamp0100(ax ? ax.value : 0);
-            const labelPt = pointAt(i, 1.21);
+            const labelPt = pointAt(i, 1.18);
             let anchor = 'middle';
             if (i === 1 || i === 2) anchor = 'start';
             else if (i === 4 || i === 5) anchor = 'end';
-            const dyTitle = i === 0 ? -10 : (i === 3 ? 8 : -2);
+            const dyTitle = i === 0 ? -12 : (i === 3 ? 10 : -2);
             const rawLbl = String(ax && ax.label ? ax.label : '');
             const safeLbl = rawLbl.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            return `<text x="${labelPt.x}" y="${labelPt.y + dyTitle}" text-anchor="${anchor}" fill="#E2E8F0" font-family="Noto Sans TC, Microsoft JhengHei, sans-serif" font-size="13.5" font-weight="700">${safeLbl}</text>`
-                + `<text x="${labelPt.x}" y="${labelPt.y + dyTitle + 18}" text-anchor="${anchor}" fill="${accent}" font-family="JetBrains Mono, Consolas, monospace" font-size="15" font-weight="800">${v}</text>`;
+            return `<text x="${labelPt.x}" y="${labelPt.y + dyTitle}" text-anchor="${anchor}" fill="#E2E8F0" font-family="Noto Sans TC, Microsoft JhengHei, sans-serif" font-size="15.5" font-weight="700">${safeLbl}</text>`
+                + `<text x="${labelPt.x}" y="${labelPt.y + dyTitle + 20}" text-anchor="${anchor}" fill="${accent}" font-family="JetBrains Mono, Consolas, monospace" font-size="17" font-weight="800">${v}</text>`;
         }).join('');
 
         return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
             + rings
             + spokes
-            + `<polygon points="${polyPoints}" fill="${fillRgba}" stroke="${accent}" stroke-width="2.5" stroke-linejoin="round" />`
+            + `<polygon points="${polyPoints}" fill="${fillRgba}" stroke="${accent}" stroke-width="2.6" stroke-linejoin="round" />`
             + dots
             + labels
             + `</svg>`;
