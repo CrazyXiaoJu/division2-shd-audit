@@ -5,7 +5,7 @@ import pytest
 
 from src.core.ubi_client import UbisoftClient
 from src.models import Platform, PlayerStats
-from src.providers.ubi_provider import PlayerNotFoundError
+from src.providers.ubi_provider import PlayerNotFoundError, UbisoftAPIError
 from src.storage.cache_db import CacheDB
 
 
@@ -67,7 +67,7 @@ async def test_single_flight_cleans_up_key_on_exception(tmp_path):
         attempts += 1
         await asyncio.sleep(0.03)
         if attempts == 1:
-            raise PlayerNotFoundError(f"找不到玩家 {username}")
+            raise UbisoftAPIError(f"上游暫時錯誤 {username}")
         return PlayerStats(username=username, platform=platform, profile_id="pid-recovered")
 
     prov.get_player_stats = fake_provider_get  # type: ignore[method-assign]
@@ -79,7 +79,7 @@ async def test_single_flight_cleans_up_key_on_exception(tmp_path):
     )
 
     assert attempts == 1
-    assert all(isinstance(item, PlayerNotFoundError) for item in res)
+    assert all(isinstance(item, UbisoftAPIError) for item in res)
     assert client._inflight_queries == {}
 
     # 清除後再次查詢應可正常重新發起上游請求

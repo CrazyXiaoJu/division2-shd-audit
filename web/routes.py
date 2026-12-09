@@ -3,8 +3,9 @@ FastAPI 路由模組 (web/routes.py)
 支援本機 (DEPLOY_MODE=local) 與 Oracle Cloud 24/7 公開免登入 (DEPLOY_MODE=cloud) 雙模式架構
 """
 
+import asyncio
 import base64
-from collections import deque
+from collections import OrderedDict, deque
 from datetime import datetime, timezone, timedelta
 import hashlib
 import hmac
@@ -162,14 +163,84 @@ class IPRateLimiter:
 
 _ip_rate_limiter = IPRateLimiter()
 _batch_ip_rate_limiter = IPRateLimiter(window_seconds=300, max_tracked_ips=2048)
+_card_ip_rate_limiter = IPRateLimiter(window_seconds=60, max_tracked_ips=4096)
 _bot_live_rate_limiter = IPRateLimiter(window_seconds=60)
 _bot_cache_rate_limiter = IPRateLimiter(window_seconds=60)
 _bot_report_rate_limiter = IPRateLimiter(window_seconds=60)
 
 BATCH_LIVE_LIMIT_PER_5MIN = 3
+BATCH_MAX_CONCURRENT_REQUESTS = 4
+CARD_RATE_LIMIT_PER_MIN = 30
+CARD_RENDER_MAX_CONCURRENCY = 3
+CARD_PNG_CACHE_MAX_SIZE = 512
+CARD_PNG_CACHE_TTL_SECONDS = 300
+CARD_FALLBACK_CACHE_TTL_SECONDS = 120
 BOT_LIVE_RATE_LIMIT_PER_MIN = 15
 BOT_CACHE_RATE_LIMIT_PER_MIN = 60
 BOT_REPORT_RATE_LIMIT_PER_MIN = 10
+
+_batch_semaphore: Optional[asyncio.Semaphore] = None
+_batch_semaphore_loop: Optional[asyncio.AbstractEventLoop] = None
+_card_render_semaphore: Optional[asyncio.Semaphore] = None
+_card_render_semaphore_loop: Optional[asyncio.AbstractEventLoop] = None
+_card_png_cache: OrderedDict[Tuple[str, ...], Tuple[float, bytes]] = OrderedDict()
+
+
+def _get_batch_semaphore() -> asyncio.Semaphore:
+    """取得綁定於當前事件迴圈的批次掃描併發上限控制器。"""
+    global _batch_semaphore, _batch_semaphore_loop
+    loop = asyncio.get_running_loop()
+    if _batch_semaphore is None or _batch_semaphore_loop is not loop:
+        _batch_semaphore = asyncio.Semaphore(BATCH_MAX_CONCURRENT_REQUESTS)
+        _batch_semaphore_loop = loop
+    return _batch_semaphore
+
+
+def _get_card_render_semaphore() -> asyncio.Semaphore:
+    """取得綁定於當前事件迴圈的 Pillow 圖片渲染併發上限控制器。"""
+    global _card_render_semaphore, _card_render_semaphore_loop
+    loop = asyncio.get_running_loop()
+    if _card_render_semaphore is None or _card_render_semaphore_loop is not loop:
+        _card_render_semaphore = asyncio.Semaphore(CARD_RENDER_MAX_CONCURRENCY)
+        _card_render_semaphore_loop = loop
+    return _card_render_semaphore
+
+
+def _get_cached_card_png(cache_key: Tuple[str, ...]) -> Optional[bytes]:
+    """讀取有界記憶體 PNG 快取（LRU + 短時效 TTL）。"""
+    entry = _card_png_cache.get(cache_key)
+    if entry is None:
+        return None
+    expires_at, png_bytes = entry
+    if time.monotonic() >= expires_at:
+        _card_png_cache.pop(cache_key, None)
+        return None
+    _card_png_cache.move_to_end(cache_key)
+    return png_bytes
+
+
+def _set_cached_card_png(cache_key: Tuple[str, ...], png_bytes: bytes, ttl_seconds: float) -> None:
+    """寫入有界記憶體 PNG 快取，超過上限時自動淘汰最舊項目。"""
+    if CARD_PNG_CACHE_MAX_SIZE <= 0 or ttl_seconds <= 0:
+        return
+    now_mono = time.monotonic()
+    while _card_png_cache:
+        oldest_key, (oldest_exp, _) = next(iter(_card_png_cache.items()))
+        if now_mono >= oldest_exp:
+            _card_png_cache.pop(oldest_key, None)
+        else:
+            break
+    if cache_key in _card_png_cache:
+        _card_png_cache.move_to_end(cache_key)
+    _card_png_cache[cache_key] = (now_mono + ttl_seconds, png_bytes)
+    while len(_card_png_cache) > CARD_PNG_CACHE_MAX_SIZE:
+        _card_png_cache.popitem(last=False)
+
+
+async def _render_card_png_limited(render_fn, *args, **kwargs) -> bytes:
+    """在 Pillow 併發 Semaphore 保護下於背景執行緒渲染 PNG，避免阻塞事件迴圈或造成 CPU/RAM 飆升。"""
+    async with _get_card_render_semaphore():
+        return await asyncio.to_thread(render_fn, *args, **kwargs)
 
 
 def _require_bot_identity(request: Request) -> str:
@@ -1167,17 +1238,33 @@ async def api_audit_player(request: Request, req: AuditRequest):
 
 @router.post("/api/audit/batch")
 async def api_audit_batch(request: Request, req: BatchAuditRequest):
-    """批次特工掃描 API（cloud 模式下限制單次最多 15 個 ID）"""
-    names = [u.strip() for u in req.usernames if u and u.strip()]
-    if not names:
+    """批次特工掃描 API（cloud 模式下限制單次最多 15 個 ID，含單批去重、IP 冷卻與併發控管）"""
+    raw_names = [u.strip() for u in req.usernames if u and u.strip()]
+    if not raw_names:
         raise HTTPException(status_code=400, detail="請提供至少一個特工 ID！")
 
     max_allowed = get_batch_max_ids_cloud() if is_cloud_mode() else 100
-    if len(names) > max_allowed:
+    if len(raw_names) > max_allowed:
         raise HTTPException(
             status_code=400,
-            detail=f"目前模式單次批次查詢上限為 {max_allowed} 個特工 ID（本次送出 {len(names)} 個），請分批查詢。",
+            detail=f"目前模式單次批次查詢上限為 {max_allowed} 個特工 ID（本次送出 {len(raw_names)} 個），請分批查詢。",
         )
+
+    # 單次批次內自動去重（保留原順序與 Xbox/XBL ID 中間空白字元）
+    names: List[str] = []
+    seen_batch_keys: set[Tuple[str, str]] = set()
+    for raw_name in raw_names:
+        eff_plat, clean_n = parse_platform_prefix(raw_name, req.platform)
+        if not clean_n:
+            continue
+        dedup_key = (eff_plat, clean_n.lower())
+        if dedup_key in seen_batch_keys:
+            continue
+        seen_batch_keys.add(dedup_key)
+        names.append(raw_name)
+
+    if not names:
+        raise HTTPException(status_code=400, detail="請提供至少一個特工 ID！")
 
     # 針對含未命中快取目標的批次查詢套用獨立 5 分鐘單 IP 冷卻（全數命中 4 小時快取者不扣額度，亦不影響 /api/bot/）
     client = get_ubi_client()
@@ -1214,14 +1301,15 @@ async def api_audit_batch(request: Request, req: BatchAuditRequest):
                 )
 
     results = []
-    for name in names:
-        try:
-            report_data = await _execute_single_audit(request, name, req.platform, req.mode)
-            results.append({"success": True, "username": name, "data": report_data})
-        except HTTPException as exc:
-            results.append({"success": False, "username": name, "error": exc.detail})
-            if exc.status_code == 429:
-                break
+    async with _get_batch_semaphore():
+        for name in names:
+            try:
+                report_data = await _execute_single_audit(request, name, req.platform, req.mode)
+                results.append({"success": True, "username": name, "data": report_data})
+            except HTTPException as exc:
+                results.append({"success": False, "username": name, "error": exc.detail})
+                if exc.status_code == 429:
+                    break
     return {"count": len(results), "max_allowed": max_allowed, "results": results}
 
 
@@ -2997,15 +3085,30 @@ def _detect_hs_anomaly_level(sc, player_stats: PlayerStats) -> Optional[str]:
 
 
 @router.get("/api/card/{platform}/{player}.png")
-async def api_share_card_png(platform: str, player: str):
+async def api_share_card_png(request: Request, platform: str, player: str):
     """
     獨立 1200x630 Pillow 戰報分享預覽圖（供 Open Graph og:image 與外部 Bot 使用）。
-    優先讀取既有快取與資料庫，避免濫刷 Ubisoft API；查無快取或空帳號回傳乾淨預設卡（絕不回傳 500）。
+    優先讀取既有快取與資料庫，並具備單 IP 限流、有界 PNG 快取與 Pillow 併發上限（絕不回傳 500）。
     """
+    client_ip = _extract_client_ip(request)
+    allowed, retry_after = _card_ip_rate_limiter.check_and_consume(
+        client_ip, CARD_RATE_LIMIT_PER_MIN
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"分享圖卡請求過於頻繁（每分鐘上限 {CARD_RATE_LIMIT_PER_MIN} 次），請於 {retry_after} 秒後再試。",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     clean_name = unquote(player).strip()
     plat_lower = (platform or "uplay").strip().lower()
     if not clean_name or len(clean_name) > 64:
-        png = render_fallback_card_png("SHD Agent", "uplay", "無效的特工 ID 參數")
+        fb_key = ("invalid", "invalid", "fallback", "invalid_id", CARD_TEMPLATE_VERSION)
+        png = _get_cached_card_png(fb_key)
+        if png is None:
+            png = await _render_card_png_limited(render_fallback_card_png, "SHD Agent", "uplay", "無效的特工 ID 參數")
+            _set_cached_card_png(fb_key, png, CARD_FALLBACK_CACHE_TTL_SECONDS)
         return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=120"})
 
     client = get_ubi_client()
@@ -3018,7 +3121,11 @@ async def api_share_card_png(platform: str, player: str):
     elif plat_lower in ("uplay", "psn", "xbl"):
         resolved_plat = Platform(plat_lower)
     else:
-        png = render_fallback_card_png(clean_name, "uplay", "不支援的平台類型")
+        fb_key = ("invalid_plat", clean_name.lower(), "fallback", "unsupported_platform", CARD_TEMPLATE_VERSION)
+        png = _get_cached_card_png(fb_key)
+        if png is None:
+            png = await _render_card_png_limited(render_fallback_card_png, clean_name, "uplay", "不支援的平台類型")
+            _set_cached_card_png(fb_key, png, CARD_FALLBACK_CACHE_TTL_SECONDS)
         return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=120"})
 
     try:
@@ -3031,16 +3138,25 @@ async def api_share_card_png(platform: str, player: str):
                 )
 
         if cached is None:
-            png = render_fallback_card_png(clean_name, resolved_plat.value)
+            fb_key = (resolved_plat.value, clean_name.lower(), "fallback", "not_cached", CARD_TEMPLATE_VERSION)
+            png = _get_cached_card_png(fb_key)
+            if png is None:
+                png = await _render_card_png_limited(render_fallback_card_png, clean_name, resolved_plat.value)
+                _set_cached_card_png(fb_key, png, CARD_FALLBACK_CACHE_TTL_SECONDS)
             return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=120"})
 
         player_stats, updated_at = cached
         if float(player_stats.total_playtime_hours or 0.0) <= 0.0 and int(player_stats.npc_kills or 0) <= 0:
-            png = render_fallback_card_png(
-                player_stats.username,
-                resolved_plat.value,
-                "尚無《全境封鎖 2》有效遊玩紀錄",
-            )
+            fb_key = (resolved_plat.value, player_stats.username.lower(), "fallback", "no_history", CARD_TEMPLATE_VERSION)
+            png = _get_cached_card_png(fb_key)
+            if png is None:
+                png = await _render_card_png_limited(
+                    render_fallback_card_png,
+                    player_stats.username,
+                    resolved_plat.value,
+                    "尚無《全境封鎖 2》有效遊玩紀錄",
+                )
+                _set_cached_card_png(fb_key, png, CARD_FALLBACK_CACHE_TTL_SECONDS)
             return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=300"})
 
         report = AnalysisEngine.analyze(
@@ -3065,6 +3181,18 @@ async def api_share_card_png(platform: str, player: str):
             )
         verified_type = verified_record.get("record_type") if verified_record else None
 
+        fingerprint = hashlib.sha1(
+            f"{updated_at.isoformat() if updated_at else ''}|{score_val:.2f}|{rk_code}|{verified_type or ''}|{','.join(str(t) for t in playstyle_tags)}".encode("utf-8")
+        ).hexdigest()
+        card_key = (resolved_plat.value, player_stats.username.lower(), fingerprint, CARD_TEMPLATE_VERSION)
+        cached_png = _get_cached_card_png(card_key)
+        if cached_png is not None:
+            return Response(
+                content=cached_png,
+                media_type="image/png",
+                headers={"Cache-Control": "public, max-age=600"},
+            )
+
         avatar_url = player_stats.avatar_url or (
             f"https://ubisoft-avatars.akamaized.net/{player_stats.profile_id}/default_256_256.png"
             if player_stats.profile_id
@@ -3072,7 +3200,8 @@ async def api_share_card_png(platform: str, player: str):
         )
         avatar_bytes = await fetch_avatar_bytes(avatar_url, timeout_seconds=2.5)
 
-        png = render_share_card_png(
+        png = await _render_card_png_limited(
+            render_share_card_png,
             username=player_stats.username,
             platform=resolved_plat.value,
             total_score=score_val,
@@ -3088,6 +3217,7 @@ async def api_share_card_png(platform: str, player: str):
             updated_at=updated_at,
             avatar_bytes=avatar_bytes,
         )
+        _set_cached_card_png(card_key, png, CARD_PNG_CACHE_TTL_SECONDS)
         return Response(
             content=png,
             media_type="image/png",
@@ -3095,5 +3225,5 @@ async def api_share_card_png(platform: str, player: str):
         )
     except Exception as exc:
         logger.warning("生成分享預覽圖失敗 [%s/%s]: %s", resolved_plat.value, clean_name, exc)
-        png = render_fallback_card_png(clean_name, resolved_plat.value)
+        png = await _render_card_png_limited(render_fallback_card_png, clean_name, resolved_plat.value)
         return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=60"})
