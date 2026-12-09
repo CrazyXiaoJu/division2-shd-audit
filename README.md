@@ -47,11 +47,11 @@
 - **今日戰鬥升級目標掉落（Escalation Targeted Loot）**：於 `>= 1440px` 寬螢幕右側固定顯示（窄螢幕收合），本機快取 ProtoTrack.gg 資料與圖標，對齊每日 `16:00 UTC+8` 重置倒數並以 `data/meta_loot.json` 標記 **★ 熱門（META）** 裝備。
 - **PNG 戰報預覽彈窗與 `1200×630` 社群預覽分享卡（雙語同步）**：純前端 Canvas 一鍵生成高解析度 PNG 戰報預覽（支援剪貼簿複製／下載）與雙語 Discord Markdown 摘要；後端 Pillow（`/api/card/{platform}/{player}.png`）同步產出 `1200×630` 動態 Open Graph 分享卡，支援真實頭貼合成與異常警示欄位替換。
 - **雙款戰術讀取動畫與三種視覺主題**：支援深色／淺色模式、SHD 圓環／ISAC 長條雙款讀取動畫，以及 **A.N.N.A. 叛變終端主題**（冷炭黑＋戰術朱紅，正常評級維持翠綠防誤判，PNG 戰報亦可同步套用）。
-- **匿名化服務通道指示器與 3 狀態維護橫幅**：導覽列即時顯示節點健康狀態並自動切換「全部在線／部分離線／全部離線」橫幅（支援 `?preview_channel_status=partial|offline` 預覽）；公開 `/health` 僅輸出匿名編號與地區代碼（如 `JP`／`TW`／`SG`），絕不暴露 IP。
+- **匿名化服務通道指示器與 3 狀態維護橫幅**：導覽列即時顯示節點健康狀態並自動切換「全部在線／部分離線／全部離線」橫幅（支援 `?preview_channel_status=partial|offline` 預覽）；公開 `/health` 僅輸出匿名編號與地區代碼，絕不暴露 IP。
 
 ### 穩定性、選配擴充與安全權限
-- **4 小時快取、Single-Flight 與防風控節流**：網頁與 `/api/bot/` 共用 **4 小時（240 分鐘）** 快取，提供 3 分鐘冷卻的強制更新按鈕；內建 Single-Flight 併發合併、`Semaphore(8)` 上游限流、單 IP 限流、429/403 雙向熔斷與每日 30 天陳年快取清理（`PRAGMA optimize`）。
-- **開箱即用單通道＋選配多通道憑證池**：**預設單組 Ubisoft 憑證即可開箱運作**；高並發站點可選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2`–`UBI_ACC10` 輪詢分流、Failover、2FA TOTP 自動補登與 25 分鐘 `rm_v1` 主動續票，並支援 Discord Webhook 異常告警與每週一 09:00 (UTC+8) 健康簡報。
+- **4 小時快取、Single-Flight 與防風控節流**：網頁與 `/api/bot/` 共用 **4 小時（240 分鐘）** 快取，提供 3 分鐘冷卻的強制更新按鈕；內建 Single-Flight 併發合併、`Semaphore(11)` 上游限流、單 IP 限流、429/403 雙向熔斷與每日 30 天陳年快取清理（`PRAGMA optimize`）。
+- **開箱即用單通道＋選配多通道憑證池**：**預設單組 Ubisoft 憑證即可開箱運作**；高並發站點可選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2`–`UBI_ACC11` 輪詢分流、Failover、2FA TOTP 自動補登與 25 分鐘 `rm_v1` 主動續票，並支援 Discord Webhook 異常告警與每週一 09:00 (UTC+8) 健康簡報。
 - **外部 Bot 與自動化串接 API**：提供 `GET /api/bot/player/{username}` 與 `POST /api/bot/reports` 供 Discord Bot 或自動化工作流串接，採獨立 `X-Bot-Api-Key` 驗證與分層限流，與管理權限完全隔離（詳見 [`docs/BOT_API.md`](docs/BOT_API.md)）。
 - **社群舉報、多層權限後台與雲端收斂**：支援公開舉報（`/report`）與自動歸併；後台（`/admin/reports`）具備 `owner`、`senior_admin`、`reviewer`、`triage_viewer` 四層 RBAC、人工白名單、改名追蹤與不可竄改稽核日誌。`DEPLOY_MODE=cloud` 時自動隱藏訪客登入入口並鎖定 `/auth` 僅限站長使用。
 
@@ -140,7 +140,7 @@ division2-shd-audit/
 | `FORCE_REFRESH_COOLDOWN_SECONDS` | `180` | 單一特工手動強制更新冷卻秒數（預設 3 分鐘） |
 | `UBI_OUTBOUND_MIN_INTERVAL_SECONDS` | `3.0` | 對 Ubisoft API 出站全域最小間隔秒數 |
 | `IP_RATE_LIMIT_PER_MINUTE` | `10` | 單一 IP 每分鐘未命中快取之即時查詢上限 |
-| `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC10_*` | （空）／`false` | 選配進階擴充；主通道代理與多帳號／多代理憑證池（預設單機單憑證即可運作，非必備） |
+| `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC11_*` | （空）／`false` | 選配進階擴充；主通道代理與多帳號／多代理憑證池（預設單機單憑證即可運作，非必備） |
 
 ---
 
@@ -174,14 +174,14 @@ division2-shd-audit/
 
 ### 2. 入門單機 VPS 24/7 部署（戰隊／社群自架）
 - 專案針對低記憶體環境最佳化，**預設單機單組憑證**即可在任意入門級 **1GB RAM Linux VPS**（Ubuntu / Debian 等）穩定運行。
-- **建議架構**：`systemd` 託管 `uvicorn`（`--host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 30`）＋ SQLite WAL ＋ 反向代理（如 **Caddy** 自動 HTTPS，範本見 `deploy/`），若前方掛載 CDN／Proxy（如 Cloudflare）限流器會自動讀取 `CF-Connecting-IP`。
+- **建議架構**：`systemd` 託管 `uvicorn`（`--host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 30`）＋ SQLite WAL（每次連線皆套用 `busy_timeout=5000` 鎖表防護）＋ 反向代理（如 **Caddy** 自動 HTTPS，範本見 `deploy/`），若前方掛載 CDN／Proxy（如 Cloudflare）限流器會自動讀取 `CF-Connecting-IP`。
 - **定期備份**：可搭配 `cron` 每日執行 `deploy/backup_db.sh`，進行 SQLite WAL 線上熱備份與 `PRAGMA optimize;`。
 - **Ubisoft `rm_v1` 實務注意事項**：
   1. **地區一致性（Geo-lock）**：`rememberMeTicket`（`rm_v1`）綁定核發時的國家／地區，首次取票請確保登入出口與伺服器位於相同地區，之後即由背景排程每 25 分鐘自動滾動續票。
   2. **單一實例滾動原則**：`rm_v1` 為單次消耗滾動機制（換發新票後舊票立即作廢），**切勿讓多個環境或主機同時共用同一組帳號票券**，以免互相覆蓋失效。
 
 ### 3. 進階選配：多帳號／多代理憑證池與外部 Bot／自動化串接
-- **多通道憑證池（選配，非自架必備）**：一般個人或戰隊自架使用預設單組憑證即可；若公開站點有較高並發需求（例如線上示範站依公開流量另行擴充），可於 `.env` 選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2_*`–`UBI_ACC10_*`，為額外帳號設定獨立的 SOCKS5 代理、獨立狀態檔與選配 2FA 自動補登（`TOTP_SECRET`）。系統會自動輪詢分流、異常瞬間 Failover，並在 `/health` 僅回報匿名節點狀態與地區代碼。
+- **多通道憑證池（選配，非自架必備）**：一般個人或戰隊自架使用預設單組憑證即可；若公開站點有較高並發需求（例如線上示範站依公開流量另行擴充），可於 `.env` 選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2_*`–`UBI_ACC11_*`，為額外帳號設定獨立的 SOCKS5 代理、獨立狀態檔與選配 2FA 自動補登（`TOTP_SECRET`）。系統會自動輪詢分流、異常瞬間 Failover，並在 `/health` 僅回報匿名節點狀態與地區代碼。
 - **外部 Discord Bot／自動化工作流串接**：除內建範例 `src/bot/discord_bot.py` 外，推薦透過專屬 REST API（`GET /api/bot/player/{username}`、`POST /api/bot/reports`）整合至外部 Discord Bot 或自動化工作流（如 Webhook／n8n 等），支援查詢、舉報提交與獨立金鑰權限隔離。完整規格請參閱 [`docs/BOT_API.md`](docs/BOT_API.md)。
 
 </details>

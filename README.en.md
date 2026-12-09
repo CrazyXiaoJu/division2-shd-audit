@@ -47,11 +47,11 @@
 - **Daily Escalation Targeted Loot Sidebar (`★ META` Highlights)**: Sticky right sidebar on `>= 1440px` screens (collapsible on `< 1440px`), locally caching ProtoTrack.gg data and icons aligned to the `16:00 UTC+8` daily reset while highlighting curated **★ META** gear from `data/meta_loot.json`.
 - **Bilingual PNG Report Preview Modal & `1200×630` Social Share Card**: Client-side Canvas renders a high-resolution PNG report preview (clipboard copy/download) and bilingual Discord Markdown summary; backend Pillow (`/api/card/{platform}/{player}.png`) generates `1200×630` Open Graph cards with real avatar compositing and dynamic anomaly slot replacement.
 - **Dual Tactical Loading Animations & 3 Visual Themes**: Dark / Light mode toggle, randomized SHD Ring / ISAC Bar loading animations, and the **A.N.N.A. Rogue Terminal** theme (charcoal black + tactical crimson, keeping `CLEAN` ratings emerald green and supported in PNG report exports).
-- **Anonymized Service Channel Indicator & 3-Tier Maintenance Banner**: Displays live node health in the navbar and auto-toggles the 3-tier maintenance banner (previewable via `?preview_channel_status=partial|offline`); `/health` exposes only anonymous node numbers and region codes (`JP`, `TW`, `SG`), never IPs.
+- **Anonymized Service Channel Indicator & 3-Tier Maintenance Banner**: Displays live node health in the navbar and auto-toggles the 3-tier maintenance banner (previewable via `?preview_channel_status=partial|offline`); `/health` exposes only anonymous node numbers and region codes, never IPs.
 
 ### Reliability, Optional Scaling & Security
-- **4-Hour Cache, Single-Flight & Anti-Abuse Throttling**: Shared **4-hour (240-minute)** cache between web UI and `/api/bot/` with a 3-minute cooldown Force Refresh button, Single-Flight coalescing, `Semaphore(8)` upstream cap, per-IP rate limiting, 429/403 circuit breakers, and daily 30-day cache pruning (`PRAGMA optimize`).
-- **Out-of-the-Box Single Channel + Optional Multi-Channel Pool**: **A single Ubisoft credential works out of the box.** High-traffic sites can optionally configure `UBI_PROXY_URL` and `UBI_ACC2`–`UBI_ACC10` for round-robin balancing, failover, Layer-2 TOTP 2FA auto re-login, 25-minute `rm_v1` rotation, Discord Webhook alerts, and Monday 09:00 (UTC+8) weekly health reports.
+- **4-Hour Cache, Single-Flight & Anti-Abuse Throttling**: Shared **4-hour (240-minute)** cache between web UI and `/api/bot/` with a 3-minute cooldown Force Refresh button, Single-Flight coalescing, `Semaphore(11)` upstream cap, per-IP rate limiting, 429/403 circuit breakers, and daily 30-day cache pruning (`PRAGMA optimize`).
+- **Out-of-the-Box Single Channel + Optional Multi-Channel Pool**: **A single Ubisoft credential works out of the box.** High-traffic sites can optionally configure `UBI_PROXY_URL` and `UBI_ACC2`–`UBI_ACC11` for round-robin balancing, failover, Layer-2 TOTP 2FA auto re-login, 25-minute `rm_v1` rotation, Discord Webhook alerts, and Monday 09:00 (UTC+8) weekly health reports.
 - **External Bot & Automation API**: Exposes `GET /api/bot/player/{username}` and `POST /api/bot/reports` for Discord bots or workflows, secured with isolated `X-Bot-Api-Key` auth and tiered rate limits (see [`docs/BOT_API.md`](docs/BOT_API.md)).
 - **Community Reports, RBAC Admin Panel & Cloud Hardening**: Supports public submissions (`/report`) with same-target grouping; `/admin/reports` enforces 4-tier RBAC (`owner`, `senior_admin`, `reviewer`, `triage_viewer`), verified-clean whitelists, rename tracking, and immutable audit logs. `DEPLOY_MODE=cloud` hides visitor login entry points and restricts `/auth` to `owner`.
 
@@ -140,7 +140,7 @@ division2-shd-audit/
 | `FORCE_REFRESH_COOLDOWN_SECONDS` | `180` | Per-agent manual Force Refresh cooldown in seconds (default: 3 minutes) |
 | `UBI_OUTBOUND_MIN_INTERVAL_SECONDS` | `3.0` | Global minimum interval between outbound Ubisoft API requests (seconds) |
 | `IP_RATE_LIMIT_PER_MINUTE` | `10` | Per-IP live lookup limit per minute (cache hits are unlimited) |
-| `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC10_*` | *(empty)* / `false` | Optional scaling: primary proxy & multi-account / multi-proxy pool (not required for single-node) |
+| `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC11_*` | *(empty)* / `false` | Optional scaling: primary proxy & multi-account / multi-proxy pool (not required for single-node) |
 
 ---
 
@@ -174,14 +174,14 @@ Please read README.en.md and .env.example first, then ask me the following quest
 
 ### 2. Entry-Level Single-Node VPS 24/7 Deployment (Clan / Community Self-Hosting)
 - Optimized for low-memory environments: **a single credential runs reliably on any 1GB RAM Linux VPS** (Ubuntu, Debian, etc.).
-- **Recommended Stack**: `systemd` running `uvicorn` (`--host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 30`) + SQLite WAL + reverse proxy (e.g., **Caddy** for automatic HTTPS; templates provided in `deploy/`). When placed behind Cloudflare, the rate limiter automatically reads `CF-Connecting-IP`.
+- **Recommended Stack**: `systemd` running `uvicorn` (`--host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 30`) + SQLite WAL (with per-connection `busy_timeout=5000` lock protection) + reverse proxy (e.g., **Caddy** for automatic HTTPS; templates provided in `deploy/`). When placed behind Cloudflare, the rate limiter automatically reads `CF-Connecting-IP`.
 - **Scheduled Backups**: Pair `cron` with `deploy/backup_db.sh` for daily SQLite WAL online hot-backups and `PRAGMA optimize;`.
 - **Ubisoft `rm_v1` Operational Notes**:
   1. **Geo-Lock Consistency**: `rememberMeTicket` (`rm_v1`) is bound to the country/region where it was issued. Ensure your initial browser login egress matches your VPS region; afterward, the 25-minute background scheduler handles rolling renewal automatically.
   2. **Single-Instance Rotation Rule**: `rm_v1` is single-use rolling (issuing a new ticket immediately invalidates the previous one). **Never share the same Ubisoft account ticket across multiple running instances**, or they will invalidate each other.
 
 ### 3. Optional Scaling: Multi-Account Proxy Pool & External Bot / Automation Integration
-- **Multi-Channel Pool (Optional)**: Standard clan or personal deployments only need one credential. For high-concurrency public sites, optional `UBI_PROXY_URL` and `UBI_ACC2_*`–`UBI_ACC10_*` settings in `.env` let you attach extra accounts with dedicated SOCKS5 proxies, state files, and optional 2FA auto re-login (`TOTP_SECRET`) for round-robin balancing and instant failover while keeping `/health` limited to anonymous node numbers and region codes.
+- **Multi-Channel Pool (Optional)**: Standard clan or personal deployments only need one credential. For high-concurrency public sites, optional `UBI_PROXY_URL` and `UBI_ACC2_*`–`UBI_ACC11_*` settings in `.env` let you attach extra accounts with dedicated SOCKS5 proxies, state files, and optional 2FA auto re-login (`TOTP_SECRET`) for round-robin balancing and instant failover while keeping `/health` limited to anonymous node numbers and region codes.
 - **External Discord Bot / Automation Workflows**: Beyond the included `src/bot/discord_bot.py` example, you can integrate external Discord bots or automation tools (webhooks, n8n, etc.) via `GET /api/bot/player/{username}` and `POST /api/bot/reports` with isolated `X-Bot-Api-Key` permissions. See [`docs/BOT_API.md`](docs/BOT_API.md) for full specs.
 
 </details>
