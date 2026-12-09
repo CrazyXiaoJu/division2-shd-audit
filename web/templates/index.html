@@ -2787,8 +2787,8 @@
 
         // 主體兩欄配置
         const BODY_Y = 54;
-        const LEFT_W = 720;
-        const GAP = 20;
+        const LEFT_W = 700;
+        const GAP = 18;
         const RIGHT_X = PAD + LEFT_W + GAP;
         const RIGHT_W = W - PAD - RIGHT_X;
 
@@ -3069,9 +3069,9 @@
         const radarData = helper ? helper.computeRadarAxes(currentReport, _isEnPng) : { axes: [], notice: '' };
         const svgStr = helper
             ? helper.buildRadarSvg(radarData.axes, {
-                width: 500,
-                height: 450,
-                radius: 132,
+                width: 480,
+                height: 420,
+                radius: 142,
                 accent: ACCENT_MAIN,
                 fillRgba: isAnnaMode ? 'rgba(217, 43, 43, 0.25)' : 'rgba(255, 107, 0, 0.24)',
             })
@@ -3079,10 +3079,10 @@
         if (svgStr) {
             const svgImg = await _loadSvgImage(svgStr);
             if (svgImg) {
-                const drawW = RIGHT_W - 4;
-                const drawH = Math.round(drawW * (450 / 500));
-                const drawY = BODY_Y + 46 + Math.round((RADAR_H - 56 - drawH) / 2);
-                ctx.drawImage(svgImg, RIGHT_X + 2, drawY, drawW, drawH);
+                const drawW = RIGHT_W - 2;
+                const drawH = Math.round(drawW * (420 / 480));
+                const drawY = BODY_Y + 42 + Math.round((RADAR_H - 48 - drawH) / 2);
+                ctx.drawImage(svgImg, RIGHT_X + 1, drawY, drawW, drawH);
             }
         }
 
