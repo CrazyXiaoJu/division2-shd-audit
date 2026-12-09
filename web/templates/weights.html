@@ -149,6 +149,148 @@
         </div>
         <div id="weights-titles-grid" class="space-y-7 text-base"></div>
     </div>
+
+    <!-- 專屬稱號特效與名字顏色 — 互動式預覽面板（純前端展示，不影響風險評分） -->
+    <div id="weights-cosmetic-preview" class="hud-panel p-6 sm:p-8 space-y-6">
+        <div class="border-b border-white/10 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1.5">
+                <h2 data-i18n="weights.cosmetic_heading" class="text-xl sm:text-2xl font-black text-white tracking-wide flex items-center space-x-2.5">
+                    <span>專屬稱號特效與名字顏色預覽</span>
+                </h2>
+                <p data-i18n="weights.cosmetic_notice" class="text-sm sm:text-base text-[#FF6B00] font-medium">
+                    純視覺特效展示，不影響風險評分；如有需要申請專屬稱號或名字顏色，請聯繫管理員。
+                </p>
+            </div>
+            <button type="button" id="cosmetic-copy-btn" onclick="copyCosmeticConfig()"
+                class="shrink-0 px-4 py-2.5 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] rounded text-sm font-bold transition flex items-center space-x-2">
+                <i class="fa-solid fa-copy"></i>
+                <span id="cosmetic-copy-label" data-i18n="weights.cosmetic_copy_btn">一鍵複製配置</span>
+            </button>
+        </div>
+
+        <!-- 即時預覽視窗（模擬戰報抬頭） -->
+        <div class="hud-inset p-5 sm:p-6 rounded-lg space-y-3 border border-white/10">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span data-i18n="weights.cosmetic_preview_label" class="text-xs font-mono uppercase tracking-wider text-slate-400">即時預覽（模擬戰報抬頭）</span>
+                <span id="cosmetic-summary-code" class="text-xs font-mono text-slate-400"></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+                <span id="cosmetic-preview-name" class="font-agent-id text-2xl sm:text-3xl font-black text-white tracking-wide">SHD_Agent</span>
+                <span id="cosmetic-preview-badge" class="shd-custom-badge inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-amber-500/20 text-amber-300 border border-amber-400/70">專屬特工</span>
+            </div>
+        </div>
+
+        <!-- 名稱與稱號文字輸入（純 textContent 渲染，防 XSS） -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+                <label for="cosmetic-name-input" data-i18n="weights.cosmetic_name_input" class="block text-sm font-mono text-slate-300">預覽特工名稱</label>
+                <input type="text" id="cosmetic-name-input" value="SHD_Agent" maxlength="32"
+                    class="hud-input w-full px-3.5 py-2.5 text-sm font-mono" oninput="renderCosmeticPreview()">
+            </div>
+            <div class="space-y-1.5">
+                <label for="cosmetic-title-input" data-i18n="weights.cosmetic_title_input" class="block text-sm font-mono text-slate-300">預覽稱號文字</label>
+                <input type="text" id="cosmetic-title-input" value="專屬特工" maxlength="24"
+                    class="hud-input w-full px-3.5 py-2.5 text-sm font-mono" oninput="renderCosmeticPreview()">
+            </div>
+        </div>
+
+        <!-- 雙欄控制：名字顏色特效 / 專屬稱號徽章特效 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 1. 名字顏色與特效 -->
+            <div class="hud-inset p-5 rounded-lg space-y-4">
+                <div data-i18n="weights.cosmetic_name_section" class="text-base font-bold text-white border-b border-white/10 pb-2">名字顏色與特效</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="cosmetic-name-modes">
+                    <button type="button" data-nmode="none" onclick="setCosmeticNameMode('none')" class="cosmetic-mode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                        <div data-i18n="weights.cosmetic_mode_none" class="text-sm font-bold text-white">預設純白</div>
+                    </button>
+                    <button type="button" data-nmode="solid" onclick="setCosmeticNameMode('solid')" class="cosmetic-mode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                        <div data-i18n="weights.cosmetic_mode_solid" class="text-sm font-bold text-sky-300">純色</div>
+                    </button>
+                    <button type="button" data-nmode="gradient" onclick="setCosmeticNameMode('gradient')" class="cosmetic-mode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                        <div data-i18n="weights.cosmetic_mode_gradient" class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent">雙色漸層</div>
+                    </button>
+                    <button type="button" data-nmode="holographic" onclick="setCosmeticNameMode('holographic')" class="cosmetic-mode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                        <div data-i18n="weights.cosmetic_mode_holographic" class="text-sm font-bold shd-name-holographic" style="--shd-c1:#7DD3FC;--shd-c2:#C084FC;--shd-c3:#F472B6;">三色全息</div>
+                    </button>
+                </div>
+
+                <!-- 純色色票 -->
+                <div id="cosmetic-npanel-solid" class="hidden space-y-2.5">
+                    <div class="flex flex-wrap items-center gap-2" id="cosmetic-name-solid-swatches"></div>
+                    <div class="flex items-center gap-2">
+                        <input type="color" id="cosmetic-nsolid-picker" value="#FF6B00" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="onCosmeticNameSolidPick(this.value)">
+                        <span id="cosmetic-nsolid-hex" class="text-xs font-mono text-slate-300">#FF6B00</span>
+                    </div>
+                </div>
+                <!-- 漸層預設與自訂 -->
+                <div id="cosmetic-npanel-gradient" class="hidden space-y-2.5">
+                    <div class="flex flex-wrap gap-2" id="cosmetic-name-grad-presets"></div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <input type="color" id="cosmetic-ngrad-c1" value="#38BDF8" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="renderCosmeticPreview()">
+                        <input type="color" id="cosmetic-ngrad-c2" value="#C084FC" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="renderCosmeticPreview()">
+                    </div>
+                </div>
+                <!-- 全息預設與自訂 -->
+                <div id="cosmetic-npanel-holographic" class="hidden space-y-2.5">
+                    <div class="flex flex-wrap gap-2" id="cosmetic-name-holo-presets"></div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <input type="color" id="cosmetic-nholo-c1" value="#7DD3FC" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="renderCosmeticPreview()">
+                        <input type="color" id="cosmetic-nholo-c2" value="#C084FC" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="renderCosmeticPreview()">
+                        <input type="color" id="cosmetic-nholo-c3" value="#F472B6" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="renderCosmeticPreview()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 專屬稱號徽章特效 -->
+            <div class="hud-inset p-5 rounded-lg space-y-4">
+                <div data-i18n="weights.cosmetic_badge_section" class="text-base font-bold text-white border-b border-white/10 pb-2">專屬稱號徽章特效</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="cosmetic-badge-modes">
+                    <button type="button" data-bmode="preset" onclick="setCosmeticBadgeMode('preset')" class="cosmetic-bmode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                        <div data-i18n="weights.cosmetic_mode_preset" class="text-sm font-bold text-amber-300">經典預設</div>
+                    </button>
+                    <button type="button" data-bmode="solid" onclick="setCosmeticBadgeMode('solid')" class="cosmetic-bmode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                        <div data-i18n="weights.cosmetic_mode_solid" class="text-sm font-bold text-sky-300">純色</div>
+                    </button>
+                    <button type="button" data-bmode="gradient" onclick="setCosmeticBadgeMode('gradient')" class="cosmetic-bmode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                        <div data-i18n="weights.cosmetic_mode_gradient" class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent">雙色漸層</div>
+                    </button>
+                    <button type="button" data-bmode="holographic" onclick="setCosmeticBadgeMode('holographic')" class="cosmetic-bmode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                        <div data-i18n="weights.cosmetic_mode_holographic" class="text-sm font-bold shd-name-holographic" style="--shd-c1:#7DD3FC;--shd-c2:#C084FC;--shd-c3:#F472B6;">三色全息</div>
+                    </button>
+                </div>
+
+                <!-- 經典預設徽章 -->
+                <div id="cosmetic-bpanel-preset" class="space-y-2.5">
+                    <div class="flex flex-wrap gap-2" id="cosmetic-badge-preset-pills"></div>
+                </div>
+                <!-- 純色徽章 -->
+                <div id="cosmetic-bpanel-solid" class="hidden space-y-2.5">
+                    <div class="flex flex-wrap items-center gap-2" id="cosmetic-badge-solid-swatches"></div>
+                    <div class="flex items-center gap-2">
+                        <input type="color" id="cosmetic-bsolid-picker" value="#22D3EE" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="onCosmeticBadgeSolidPick(this.value)">
+                        <span id="cosmetic-bsolid-hex" class="text-xs font-mono text-slate-300">#22D3EE</span>
+                    </div>
+                </div>
+                <!-- 漸層徽章 -->
+                <div id="cosmetic-bpanel-gradient" class="hidden space-y-2.5">
+                    <div class="flex flex-wrap gap-2" id="cosmetic-badge-grad-presets"></div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <input type="color" id="cosmetic-bgrad-c1" value="#38BDF8" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="renderCosmeticPreview()">
+                        <input type="color" id="cosmetic-bgrad-c2" value="#C084FC" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="renderCosmeticPreview()">
+                    </div>
+                </div>
+                <!-- 全息徽章 -->
+                <div id="cosmetic-bpanel-holographic" class="hidden space-y-2.5">
+                    <div class="flex flex-wrap gap-2" id="cosmetic-badge-holo-presets"></div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <input type="color" id="cosmetic-bholo-c1" value="#7DD3FC" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="renderCosmeticPreview()">
+                        <input type="color" id="cosmetic-bholo-c2" value="#C084FC" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="renderCosmeticPreview()">
+                        <input type="color" id="cosmetic-bholo-c3" value="#F472B6" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="renderCosmeticPreview()">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
@@ -228,10 +370,316 @@
     function syncWeightsLang() {
         if (window.SHD_I18N) document.title = window.SHD_I18N.t('weights.title');
         renderWeightsTitlesCatalog();
+        renderCosmeticPreview();
     }
     window.addEventListener('shd:langchange', syncWeightsLang);
 
+    // ==========================================
+    // 專屬稱號特效與名字顏色 — 互動式預覽（純前端）
+    // ==========================================
+    const COSMETIC_SOLID_SWATCHES = ['#FF6B00', '#38BDF8', '#34D399', '#FBBF24', '#C084FC', '#F472B6', '#FB7185', '#E2E8F0'];
+    const COSMETIC_GRAD_PRESETS = [
+        { name: '極光藍紫', c1: '#38BDF8', c2: '#C084FC' },
+        { name: 'SHD 烈焰', c1: '#FF6B00', c2: '#FACC15' },
+        { name: '翡翠青綠', c1: '#2DD4BF', c2: '#38BDF8' },
+        { name: '緋紅玫瑰', c1: '#F43F5E', c2: '#FB923C' },
+        { name: '櫻花紫粉', c1: '#F472B6', c2: '#A855F7' },
+        { name: '賽博薄荷', c1: '#34D399', c2: '#A3E635' },
+        { name: '日落晚霞', c1: '#FB7185', c2: '#FBBF24' },
+    ];
+    const COSMETIC_HOLO_PRESETS = [
+        { name: '經典全息', c1: '#7DD3FC', c2: '#C084FC', c3: '#F472B6' },
+        { name: 'SHD 熔岩流光', c1: '#FF6B00', c2: '#FBBF24', c3: '#EF4444' },
+        { name: '極光青綠', c1: '#34D399', c2: '#38BDF8', c3: '#818CF8' },
+        { name: '賽博紫金', c1: '#A855F7', c2: '#EC4899', c3: '#FACC15' },
+        { name: '霓虹冰晶', c1: '#22D3EE', c2: '#E879F9', c3: '#60A5FA' },
+    ];
+    const COSMETIC_BADGE_PRESET_CLS = {
+        gold: 'bg-amber-500/20 text-amber-300 border border-amber-400/70',
+        cyan: 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/50',
+        purple: 'bg-purple-500/20 text-purple-300 border border-purple-400/60',
+        crimson: 'bg-red-600/20 text-red-300 border border-red-500/65',
+    };
+
+    let cosmeticNameMode = 'none';
+    let cosmeticBadgeMode = 'preset';
+    let cosmeticBadgePreset = 'gold';
+
+    function setCosmeticNameMode(mode) {
+        cosmeticNameMode = ['none', 'solid', 'gradient', 'holographic'].includes(mode) ? mode : 'none';
+        document.querySelectorAll('.cosmetic-mode-btn').forEach(btn => {
+            const active = btn.dataset.nmode === cosmeticNameMode;
+            btn.className = `cosmetic-mode-btn p-2.5 rounded border text-left transition cursor-pointer ${
+                active ? 'border-[#FF6B00] bg-[#FF6B00]/15' : 'border-white/15 bg-[#0C1016] hover:border-white/30'
+            }`;
+        });
+        ['solid', 'gradient', 'holographic'].forEach(p => {
+            document.getElementById(`cosmetic-npanel-${p}`)?.classList.toggle('hidden', cosmeticNameMode !== p);
+        });
+        renderCosmeticPreview();
+    }
+
+    function setCosmeticBadgeMode(mode) {
+        cosmeticBadgeMode = ['preset', 'solid', 'gradient', 'holographic'].includes(mode) ? mode : 'preset';
+        document.querySelectorAll('.cosmetic-bmode-btn').forEach(btn => {
+            const active = btn.dataset.bmode === cosmeticBadgeMode;
+            btn.className = `cosmetic-bmode-btn p-2.5 rounded border text-left transition cursor-pointer ${
+                active ? 'border-[#FF6B00] bg-[#FF6B00]/15' : 'border-white/15 bg-[#0C1016] hover:border-white/30'
+            }`;
+        });
+        ['preset', 'solid', 'gradient', 'holographic'].forEach(p => {
+            document.getElementById(`cosmetic-bpanel-${p}`)?.classList.toggle('hidden', cosmeticBadgeMode !== p);
+        });
+        renderCosmeticPreview();
+    }
+
+    function onCosmeticNameSolidPick(hex) {
+        const up = String(hex || '#FF6B00').toUpperCase();
+        const picker = document.getElementById('cosmetic-nsolid-picker');
+        const label = document.getElementById('cosmetic-nsolid-hex');
+        if (picker) picker.value = up;
+        if (label) label.textContent = up;
+        renderCosmeticPreview();
+    }
+
+    function onCosmeticBadgeSolidPick(hex) {
+        const up = String(hex || '#22D3EE').toUpperCase();
+        const picker = document.getElementById('cosmetic-bsolid-picker');
+        const label = document.getElementById('cosmetic-bsolid-hex');
+        if (picker) picker.value = up;
+        if (label) label.textContent = up;
+        renderCosmeticPreview();
+    }
+
+    function _getCosmeticState() {
+        const rawName = (document.getElementById('cosmetic-name-input')?.value || '').trim() || 'SHD_Agent';
+        const rawTitle = (document.getElementById('cosmetic-title-input')?.value || '').trim() || '專屬特工';
+        const nSolid = (document.getElementById('cosmetic-nsolid-picker')?.value || '#FF6B00').toUpperCase();
+        const nGrad1 = (document.getElementById('cosmetic-ngrad-c1')?.value || '#38BDF8').toUpperCase();
+        const nGrad2 = (document.getElementById('cosmetic-ngrad-c2')?.value || '#C084FC').toUpperCase();
+        const nHolo1 = (document.getElementById('cosmetic-nholo-c1')?.value || '#7DD3FC').toUpperCase();
+        const nHolo2 = (document.getElementById('cosmetic-nholo-c2')?.value || '#C084FC').toUpperCase();
+        const nHolo3 = (document.getElementById('cosmetic-nholo-c3')?.value || '#F472B6').toUpperCase();
+
+        const bSolid = (document.getElementById('cosmetic-bsolid-picker')?.value || '#22D3EE').toUpperCase();
+        const bGrad1 = (document.getElementById('cosmetic-bgrad-c1')?.value || '#38BDF8').toUpperCase();
+        const bGrad2 = (document.getElementById('cosmetic-bgrad-c2')?.value || '#C084FC').toUpperCase();
+        const bHolo1 = (document.getElementById('cosmetic-bholo-c1')?.value || '#7DD3FC').toUpperCase();
+        const bHolo2 = (document.getElementById('cosmetic-bholo-c2')?.value || '#C084FC').toUpperCase();
+        const bHolo3 = (document.getElementById('cosmetic-bholo-c3')?.value || '#F472B6').toUpperCase();
+
+        return {
+            rawName, rawTitle,
+            name: { mode: cosmeticNameMode, solid: nSolid, g1: nGrad1, g2: nGrad2, h1: nHolo1, h2: nHolo2, h3: nHolo3 },
+            badge: { mode: cosmeticBadgeMode, preset: cosmeticBadgePreset, solid: bSolid, g1: bGrad1, g2: bGrad2, h1: bHolo1, h2: bHolo2, h3: bHolo3 },
+        };
+    }
+
+    function renderCosmeticPreview() {
+        const st = _getCosmeticState();
+        const nameEl = document.getElementById('cosmetic-preview-name');
+        const badgeEl = document.getElementById('cosmetic-preview-badge');
+        const summaryEl = document.getElementById('cosmetic-summary-code');
+        if (!nameEl || !badgeEl) return;
+
+        nameEl.textContent = st.rawName;
+        nameEl.style.removeProperty('--shd-c1');
+        nameEl.style.removeProperty('--shd-c2');
+        nameEl.style.removeProperty('--shd-c3');
+
+        let nameDesc = 'none';
+        if (st.name.mode === 'solid') {
+            nameEl.className = 'font-agent-id text-2xl sm:text-3xl font-black tracking-wide shd-name-effect shd-name-solid';
+            nameEl.style.setProperty('--shd-c1', st.name.solid);
+            nameDesc = `solid(${st.name.solid})`;
+        } else if (st.name.mode === 'gradient') {
+            nameEl.className = 'font-agent-id text-2xl sm:text-3xl font-black tracking-wide shd-name-effect shd-name-gradient';
+            nameEl.style.setProperty('--shd-c1', st.name.g1);
+            nameEl.style.setProperty('--shd-c2', st.name.g2);
+            nameDesc = `gradient(${st.name.g1}, ${st.name.g2})`;
+        } else if (st.name.mode === 'holographic') {
+            nameEl.className = 'font-agent-id text-2xl sm:text-3xl font-black tracking-wide shd-name-effect shd-name-holographic';
+            nameEl.style.setProperty('--shd-c1', st.name.h1);
+            nameEl.style.setProperty('--shd-c2', st.name.h2);
+            nameEl.style.setProperty('--shd-c3', st.name.h3);
+            nameDesc = `holographic(${st.name.h1}, ${st.name.h2}, ${st.name.h3})`;
+        } else {
+            nameEl.className = 'font-agent-id text-2xl sm:text-3xl font-black text-white tracking-wide';
+        }
+
+        const isLight = document.documentElement.classList.contains('light');
+        let badgeDesc = st.badge.preset;
+        if (st.badge.mode === 'preset') {
+            const cls = COSMETIC_BADGE_PRESET_CLS[st.badge.preset] || COSMETIC_BADGE_PRESET_CLS.gold;
+            badgeEl.className = `shd-custom-badge inline-flex items-center px-3 py-1 rounded-full text-sm font-bold ${cls}`;
+            window.SHD_BADGE_UTIL?.applyBadgeEffect(badgeEl, st.rawTitle, st.badge.preset, '', '', '', isLight);
+            badgeDesc = `preset:${st.badge.preset}`;
+        } else if (st.badge.mode === 'solid') {
+            badgeEl.className = 'shd-custom-badge inline-flex items-center px-3 py-1 rounded-full text-sm font-bold border';
+            window.SHD_BADGE_UTIL?.applyBadgeEffect(badgeEl, st.rawTitle, 'solid', st.badge.solid, '', '', isLight);
+            badgeDesc = `solid(${st.badge.solid})`;
+        } else if (st.badge.mode === 'gradient') {
+            badgeEl.className = 'shd-custom-badge inline-flex items-center px-3 py-1 rounded-full text-sm font-bold';
+            window.SHD_BADGE_UTIL?.applyBadgeEffect(badgeEl, st.rawTitle, 'gradient', st.badge.g1, st.badge.g2, '', isLight);
+            badgeDesc = `gradient(${st.badge.g1}, ${st.badge.g2})`;
+        } else {
+            badgeEl.className = 'shd-custom-badge inline-flex items-center px-3 py-1 rounded-full text-sm font-bold';
+            window.SHD_BADGE_UTIL?.applyBadgeEffect(badgeEl, st.rawTitle, 'holographic', st.badge.h1, st.badge.h2, st.badge.h3, isLight);
+            badgeDesc = `holographic(${st.badge.h1}, ${st.badge.h2}, ${st.badge.h3})`;
+        }
+
+        if (summaryEl) {
+            summaryEl.textContent = `ID: ${nameDesc} | Badge: ${badgeDesc}`;
+        }
+    }
+
+    function initCosmeticControls() {
+        const nSwatches = document.getElementById('cosmetic-name-solid-swatches');
+        if (nSwatches && !nSwatches.hasChildNodes()) {
+            COSMETIC_SOLID_SWATCHES.forEach(hex => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'w-7 h-7 rounded-full border border-white/25 hover:scale-110 transition cursor-pointer';
+                b.style.backgroundColor = hex;
+                b.title = hex;
+                b.onclick = () => onCosmeticNameSolidPick(hex);
+                nSwatches.appendChild(b);
+            });
+        }
+        const nGrads = document.getElementById('cosmetic-name-grad-presets');
+        if (nGrads && !nGrads.hasChildNodes()) {
+            COSMETIC_GRAD_PRESETS.forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'px-2.5 py-1 rounded text-xs font-bold border border-white/15 bg-[#0C1016] hover:border-white/35 transition cursor-pointer';
+                b.style.backgroundImage = `linear-gradient(90deg, ${p.c1}, ${p.c2})`;
+                b.style.webkitBackgroundClip = 'text';
+                b.style.backgroundClip = 'text';
+                b.style.color = 'transparent';
+                b.textContent = p.name;
+                b.onclick = () => {
+                    document.getElementById('cosmetic-ngrad-c1').value = p.c1;
+                    document.getElementById('cosmetic-ngrad-c2').value = p.c2;
+                    renderCosmeticPreview();
+                };
+                nGrads.appendChild(b);
+            });
+        }
+        const nHolos = document.getElementById('cosmetic-name-holo-presets');
+        if (nHolos && !nHolos.hasChildNodes()) {
+            COSMETIC_HOLO_PRESETS.forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'px-2.5 py-1 rounded text-xs font-bold border border-white/15 bg-[#0C1016] hover:border-white/35 transition cursor-pointer shd-name-holographic';
+                b.style.setProperty('--shd-c1', p.c1);
+                b.style.setProperty('--shd-c2', p.c2);
+                b.style.setProperty('--shd-c3', p.c3);
+                b.textContent = p.name;
+                b.onclick = () => {
+                    document.getElementById('cosmetic-nholo-c1').value = p.c1;
+                    document.getElementById('cosmetic-nholo-c2').value = p.c2;
+                    document.getElementById('cosmetic-nholo-c3').value = p.c3;
+                    renderCosmeticPreview();
+                };
+                nHolos.appendChild(b);
+            });
+        }
+
+        const bPresets = document.getElementById('cosmetic-badge-preset-pills');
+        if (bPresets && !bPresets.hasChildNodes()) {
+            [
+                { id: 'gold', label: 'Gold（榮耀金）' },
+                { id: 'cyan', label: 'Cyan（戰術青）' },
+                { id: 'purple', label: 'Purple（暗區紫）' },
+                { id: 'crimson', label: 'Crimson（緋紅）' },
+            ].forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = `px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition ${COSMETIC_BADGE_PRESET_CLS[p.id]}`;
+                b.textContent = p.label;
+                b.onclick = () => {
+                    cosmeticBadgePreset = p.id;
+                    renderCosmeticPreview();
+                };
+                bPresets.appendChild(b);
+            });
+        }
+        const bSwatches = document.getElementById('cosmetic-badge-solid-swatches');
+        if (bSwatches && !bSwatches.hasChildNodes()) {
+            COSMETIC_SOLID_SWATCHES.forEach(hex => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'w-7 h-7 rounded-full border border-white/25 hover:scale-110 transition cursor-pointer';
+                b.style.backgroundColor = hex;
+                b.title = hex;
+                b.onclick = () => onCosmeticBadgeSolidPick(hex);
+                bSwatches.appendChild(b);
+            });
+        }
+        const bGrads = document.getElementById('cosmetic-badge-grad-presets');
+        if (bGrads && !bGrads.hasChildNodes()) {
+            COSMETIC_GRAD_PRESETS.forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'px-2.5 py-1 rounded-full text-xs font-bold shd-badge-gradient-box cursor-pointer';
+                b.style.backgroundImage = `linear-gradient(rgba(13,17,23,0.9), rgba(13,17,23,0.9)), linear-gradient(90deg, ${p.c1}, ${p.c2})`;
+                b.style.color = p.c1;
+                b.textContent = p.name;
+                b.onclick = () => {
+                    document.getElementById('cosmetic-bgrad-c1').value = p.c1;
+                    document.getElementById('cosmetic-bgrad-c2').value = p.c2;
+                    renderCosmeticPreview();
+                };
+                bGrads.appendChild(b);
+            });
+        }
+        const bHolos = document.getElementById('cosmetic-badge-holo-presets');
+        if (bHolos && !bHolos.hasChildNodes()) {
+            COSMETIC_HOLO_PRESETS.forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'px-2.5 py-1 rounded-full text-xs font-bold shd-badge-holo-box cursor-pointer';
+                b.style.backgroundImage = `linear-gradient(rgba(13,17,23,0.9), rgba(13,17,23,0.9)), linear-gradient(90deg, ${p.c1}, ${p.c2}, ${p.c3}, ${p.c1})`;
+                b.style.color = p.c2;
+                b.textContent = p.name;
+                b.onclick = () => {
+                    document.getElementById('cosmetic-bholo-c1').value = p.c1;
+                    document.getElementById('cosmetic-bholo-c2').value = p.c2;
+                    document.getElementById('cosmetic-bholo-c3').value = p.c3;
+                    renderCosmeticPreview();
+                };
+                bHolos.appendChild(b);
+            });
+        }
+
+        setCosmeticNameMode('none');
+        setCosmeticBadgeMode('preset');
+    }
+
+    async function copyCosmeticConfig() {
+        const summary = document.getElementById('cosmetic-summary-code')?.textContent || '';
+        const st = _getCosmeticState();
+        const payload = `Title: ${st.rawTitle} | Name: ${st.rawName} | ${summary}`;
+        try {
+            await navigator.clipboard.writeText(payload);
+        } catch (_) {
+            const ta = document.createElement('textarea');
+            ta.value = payload;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        }
+        const lbl = document.getElementById('cosmetic-copy-label');
+        if (lbl) {
+            const orig = _wtr('weights.cosmetic_copy_btn');
+            lbl.textContent = _wtr('weights.cosmetic_copied');
+            setTimeout(() => { lbl.textContent = orig; }, 1800);
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
+        initCosmeticControls();
         syncWeightsLang();
         const editor = document.getElementById('yaml-editor');
         if (editor && !editor.value.trim()) {
