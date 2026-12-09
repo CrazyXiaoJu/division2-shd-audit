@@ -142,12 +142,12 @@
     </div>
 
     <!-- 特工流派稱號與觸發條件總覽（共 18 項） -->
-    <div id="weights-titles-catalog" class="hud-panel p-6 space-y-5">
-        <div class="border-b border-white/10 pb-3 space-y-1">
-            <h2 data-i18n="index.modal_titles_heading" class="text-lg sm:text-xl font-black text-white">特工流派稱號與觸發條件總覽（共 18 項）</h2>
-            <p data-i18n="index.modal_titles_sub" class="text-xs sm:text-sm text-slate-400">所有特工玩法稱號僅供風格與成就展示，皆不列入作弊風險扣分。</p>
+    <div id="weights-titles-catalog" class="hud-panel p-6 sm:p-8 space-y-7">
+        <div class="border-b border-white/10 pb-4 space-y-1.5">
+            <h2 data-i18n="index.modal_titles_heading" class="text-xl sm:text-2xl font-black text-white tracking-wide">特工流派稱號與觸發條件總覽（共 18 項）</h2>
+            <p data-i18n="index.modal_titles_sub" class="text-sm sm:text-base text-slate-300">所有特工玩法稱號僅供風格與成就展示，皆不列入作弊風險扣分。</p>
         </div>
-        <div id="weights-titles-grid" class="space-y-5 text-sm"></div>
+        <div id="weights-titles-grid" class="space-y-7 text-base"></div>
     </div>
 </div>
 {% endblock %}
@@ -211,13 +211,13 @@
             groups.get(item.category).push(item);
         });
         grid.innerHTML = Array.from(groups.entries()).map(([cat, items]) => `
-            <div class="space-y-2.5">
-                <div class="text-xs font-mono font-bold tracking-wider uppercase text-[#FF6B00] border-b border-white/10 pb-1">${cat}</div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div class="space-y-3.5">
+                <div class="text-sm sm:text-base font-mono font-bold tracking-wider uppercase text-[#FF6B00] border-b border-white/10 pb-2">${cat}</div>
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     ${items.map(it => `
-                        <div class="hud-inset p-3.5 space-y-1">
-                            <div class="font-bold text-white">${it.label}</div>
-                            <div class="text-xs text-slate-400 leading-relaxed">${it.rule}</div>
+                        <div class="hud-inset p-4 sm:p-5 space-y-2 rounded-lg">
+                            <div class="text-base sm:text-lg font-bold text-white leading-snug">${it.label}</div>
+                            <div class="text-sm sm:text-[15px] text-slate-300 leading-relaxed">${it.rule}</div>
                         </div>
                     `).join('')}
                 </div>
