@@ -2,6 +2,11 @@
 # 滿分 100 分（判斷依據 1: 40 / 判斷依據 2: 20 / 判斷依據 3: 30 / 判斷依據 4: 10；功勳與每小時總命中僅顯示不計分）
 # 支援網頁端即時檢視與熱重載 (Hot Reload)
 
+low_playtime_protection:
+  enabled: true
+  tier1_exempt_hours: 10.0       # 第一階（< 10h）：完全豁免風險評分，呈現時數過短／樣本不足說明
+  tier2_watchlist_hours: 30.0    # 第二階（10 <= hours < 30h）：指標照常計算顯示，停用 85 分紅線並將上限壓在 WATCHLIST
+
 filters:
   toxic_dz_pve:
     enabled: true
@@ -17,7 +22,7 @@ tracks:
   track1_headshot_and_hits:
     name: "每小時爆頭數與真實爆頭率"
     max_score: 40.0
-    min_playtime_hours: 20.0
+    min_playtime_hours: 10.0
     min_weapon_hits: 10000
     headshots_per_hour:
       normal_max: 500.0
@@ -40,7 +45,7 @@ tracks:
   track2_xp_rate:
     name: "異常經驗值獲取速率"
     max_score: 20.0
-    min_playtime_hours: 20.0
+    min_playtime_hours: 10.0
     open_world_xp_per_hour_tiers:
       - min_xp_per_hour: 5000000.0
         score: 20.0
@@ -61,7 +66,7 @@ tracks:
   track3_kill_and_loot_efficiency:
     name: "擊殺與產出效率"
     max_score: 30.0
-    min_playtime_hours: 20.0
+    min_playtime_hours: 10.0
     npc_kills_per_hour_tiers:
       - min_kills_per_hour: 1000.0
         score: 20.0
@@ -97,7 +102,7 @@ risk_levels:
 
 rate_detectors:
   enabled: true
-  min_playtime_hours: 20.0
+  min_playtime_hours: 10.0
   headshots_per_hour:
     normal_max: 500.0
     borderline_min: 500.01

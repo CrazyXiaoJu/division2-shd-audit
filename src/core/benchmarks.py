@@ -1,7 +1,7 @@
 """
 玩家戰鬥風格中性標籤與正常玩家母體 PR 百分位數計算模組 (src/core/benchmarks.py)
 - 戰鬥風格標籤純作中性流派標註（如電工／氧化劑），絕不加減風險分
-- 正常母體定義：總遊玩時間 >= 20h、風險等級為 CLEAN 且非已確認作弊者／同夥，每名玩家僅取最新一筆
+- 正常母體定義：總遊玩時間 >= 30h、風險等級為 CLEAN 且非已確認作弊者／同夥，依平台（PC/PSN/Xbox）獨立統計，每名玩家僅取最新一筆
 - 使用 6 小時記憶體 TTL 快取，避免每次查詢重掃資料庫
 """
 
@@ -10,10 +10,10 @@ from datetime import datetime, timezone
 import logging
 import math
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from src.core.scoring import get_scorer
-from src.models import PlayerStats, RiskLevel, ScoringResult
+from src.models import Platform, PlayerStats, RiskLevel, ScoringResult
 from src.storage.cache_db import CacheDB
 
 logger = logging.getLogger("shd_audit.core.benchmarks")
@@ -297,15 +297,32 @@ class PopulationBenchmarkCache:
         self.ttl_seconds = ttl_seconds
         self._cache: Dict[str, Dict[str, Any]] = {}
 
+    @staticmethod
+    def _normalize_platform(platform: Optional[Union[Platform, str]]) -> Optional[str]:
+        if platform is None:
+            return None
+        val = platform.value if isinstance(platform, Platform) else str(platform)
+        val = val.strip().lower()
+        return val or None
+
     def invalidate(self, db_path: Optional[str] = None) -> None:
         if db_path is None:
             self._cache.clear()
         else:
-            self._cache.pop(str(db_path), None)
+            prefix = f"{db_path}::"
+            for k in list(self._cache.keys()):
+                if k == str(db_path) or k.startswith(prefix):
+                    self._cache.pop(k, None)
 
-    async def get_population_stats(self, cache_db: CacheDB, force: bool = False) -> Dict[str, Any]:
-        """取得或重算有效正常玩家母體分佈（P50/P75/P90/P95/P99 與排序數列）"""
-        key = str(cache_db.db_path)
+    async def get_population_stats(
+        self,
+        cache_db: CacheDB,
+        force: bool = False,
+        platform: Optional[Union[Platform, str]] = None,
+    ) -> Dict[str, Any]:
+        """取得或重算有效正常玩家母體分佈（>= 30h、CLEAN、排除黑名單；支援分平台獨立統計）"""
+        norm_plat = self._normalize_platform(platform)
+        key = f"{cache_db.db_path}::{norm_plat or 'all'}"
         now_mono = time.monotonic()
         cached = self._cache.get(key)
         if not force and cached and (now_mono - cached["built_mono"]) < self.ttl_seconds:
@@ -320,8 +337,12 @@ class PopulationBenchmarkCache:
         for stats in players:
             if stats.profile_id in blacklisted_ids:
                 continue
-            if float(stats.total_playtime_hours) < 20.0:
+            if float(stats.total_playtime_hours) < 30.0:
                 continue
+            if norm_plat is not None:
+                stats_plat = self._normalize_platform(stats.platform) or "uplay"
+                if stats_plat != norm_plat:
+                    continue
             scoring = scorer.score_player(stats)
             if scoring.risk_level != RiskLevel.CLEAN:
                 continue
@@ -347,6 +368,7 @@ class PopulationBenchmarkCache:
         entry = {
             "built_mono": now_mono,
             "updated_at": datetime.now(timezone.utc).isoformat(),
+            "platform": norm_plat or "all",
             "sample_size": sample_size,
             "distributions": distributions,
             "percentiles": percentiles,
@@ -360,8 +382,11 @@ class PopulationBenchmarkCache:
         player: PlayerStats,
         force_refresh_benchmark: bool = False,
     ) -> Dict[str, Any]:
-        """計算指定玩家於正常母體 4 項核心指標的 PR 百分位（0–99%）與相對中位數倍數"""
-        pop = await self.get_population_stats(cache_db, force=force_refresh_benchmark)
+        """計算指定玩家於同平台正常母體（>= 30h）4 項核心指標的 PR 百分位（0–99%）與相對中位數倍數"""
+        target_plat = self._normalize_platform(player.platform) or "uplay"
+        pop = await self.get_population_stats(
+            cache_db, force=force_refresh_benchmark, platform=target_plat
+        )
         sample_size = int(pop["sample_size"])
         is_small = sample_size < SMALL_SAMPLE_THRESHOLD
         notice = (
@@ -400,6 +425,7 @@ class PopulationBenchmarkCache:
             })
 
         return {
+            "platform": target_plat,
             "sample_size": sample_size,
             "is_small_sample": is_small,
             "sample_notice": notice,

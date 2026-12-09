@@ -86,6 +86,11 @@ class AuditScorer:
     def _get_fallback_weights(self) -> Dict[str, Any]:
         """預設備用客觀四軌道權重結構"""
         return {
+            "low_playtime_protection": {
+                "enabled": True,
+                "tier1_exempt_hours": 10.0,
+                "tier2_watchlist_hours": 30.0,
+            },
             "filters": {
                 "toxic_dz_pve": {
                     "enabled": True,
@@ -102,7 +107,7 @@ class AuditScorer:
                 "track1_headshot_and_hits": {
                     "name": "每小時爆頭數與真實爆頭率",
                     "max_score": 40.0,
-                    "min_playtime_hours": 20.0,
+                    "min_playtime_hours": 10.0,
                     "min_weapon_hits": 10000,
                     "headshots_per_hour": {
                         "normal_max": 500.0,
@@ -124,7 +129,7 @@ class AuditScorer:
                 "track2_xp_rate": {
                     "name": "異常經驗值獲取速率",
                     "max_score": 20.0,
-                    "min_playtime_hours": 20.0,
+                    "min_playtime_hours": 10.0,
                     "open_world_xp_per_hour_tiers": [
                         {"min_xp_per_hour": 5000000.0, "score": 20.0},
                         {"min_xp_per_hour": 2500000.0, "score": 15.0},
@@ -140,7 +145,7 @@ class AuditScorer:
                 "track3_kill_and_loot_efficiency": {
                     "name": "擊殺與產出效率",
                     "max_score": 30.0,
-                    "min_playtime_hours": 20.0,
+                    "min_playtime_hours": 10.0,
                     "npc_kills_per_hour_tiers": [
                         {"min_kills_per_hour": 1000.0, "score": 20.0},
                         {"min_kills_per_hour": 500.0, "score": 10.0},
@@ -172,7 +177,7 @@ class AuditScorer:
             },
             "rate_detectors": {
                 "enabled": True,
-                "min_playtime_hours": 20.0,
+                "min_playtime_hours": 10.0,
                 "headshots_per_hour": {
                     "normal_max": 500.0,
                     "borderline_min": 500.01,
@@ -183,6 +188,26 @@ class AuditScorer:
                 "daily_kills_warn": 5000,
             },
         }
+
+    def _resolve_low_playtime_tier(self, playtime_hours: float) -> Tuple[bool, bool, float, float]:
+        """
+        解析兩階低時數保護狀態：
+        - 第一階 (< 10h): 完全豁免風險評分
+        - 第二階 (10 <= hours < 30h): 指標照常計算顯示，但停用紅線並將風險上限壓在 WATCHLIST
+        :return: (is_tier1_exempt, is_tier2_watchlist, tier1_hours, tier2_hours)
+        """
+        cfg = self._weights.get("low_playtime_protection", {})
+        enabled = bool(cfg.get("enabled", True))
+        tier1_h = float(cfg.get("tier1_exempt_hours", 10.0))
+        tier2_h = float(cfg.get("tier2_watchlist_hours", 30.0))
+        if not enabled:
+            return False, False, tier1_h, tier2_h
+        h = float(playtime_hours or 0.0)
+        if h < tier1_h:
+            return True, False, tier1_h, tier2_h
+        if h < tier2_h:
+            return False, True, tier1_h, tier2_h
+        return False, False, tier1_h, tier2_h
 
     def evaluate_filters(self, player: PlayerStats) -> Tuple[List[FilterTag], bool]:
         """
@@ -254,7 +279,11 @@ class AuditScorer:
             return []
 
         alerts: List[Dict[str, Any]] = []
-        min_hours = float(cfg.get("min_playtime_hours", 20.0))
+        min_hours = float(cfg.get("min_playtime_hours", 10.0))
+        is_tier1_exempt, is_tier2_watchlist, _, _ = self._resolve_low_playtime_tier(player.total_playtime_hours)
+
+        if is_tier1_exempt:
+            return alerts
 
         daily_warn = int(cfg.get("daily_kills_warn", 5000))
         if player.daily_kills >= daily_warn:
@@ -279,18 +308,32 @@ class AuditScorer:
         hs_ph = player.headshots_per_hour
 
         if hs_ph >= hs_cheater:
-            alerts.append({
-                "code": "HEADSHOTS_PER_HOUR_CHEATER",
-                "title": "[高嫌疑警告] 每小時爆頭次數觸發紅線",
-                "level": "CRITICAL",
-                "value": f"{hs_ph:,.1f} 次/小時",
-                "threshold": f">= {hs_cheater:,.0f} 次/小時",
-                "formula": f"爆頭次數 ({player.headshot_hits:,}) / 總時數 ({player.total_playtime_hours:,.1f}h) = {hs_ph:,.1f} 次/小時",
-                "description": (
-                    f"[高嫌疑警告] 每小時爆頭次數達 {hs_ph:,.1f} 次/小時（>= {hs_cheater:,.0f}/hr），"
-                    "風險分數保底拉至 85 分以上，列為高嫌疑作弊人員。"
-                ),
-            })
+            if is_tier2_watchlist:
+                alerts.append({
+                    "code": "HEADSHOTS_PER_HOUR_CHEATER",
+                    "title": "[觀察區提醒] 每小時爆頭次數偏高（10–30h 保護區已停用紅線）",
+                    "level": "WARNING",
+                    "value": f"{hs_ph:,.1f} 次/小時",
+                    "threshold": f">= {hs_cheater:,.0f} 次/小時（保護區不觸發紅線）",
+                    "formula": f"爆頭次數 ({player.headshot_hits:,}) / 總時數 ({player.total_playtime_hours:,.1f}h) = {hs_ph:,.1f} 次/小時",
+                    "description": (
+                        f"每小時爆頭次數達 {hs_ph:,.1f} 次/小時，但因帳號總時數介於 10–30 小時新手觀察保護區，"
+                        "已強制停用 85 分保底紅線，最高僅列為觀察 (WATCHLIST) 供人工參考。"
+                    ),
+                })
+            else:
+                alerts.append({
+                    "code": "HEADSHOTS_PER_HOUR_CHEATER",
+                    "title": "[高嫌疑警告] 每小時爆頭次數觸發紅線",
+                    "level": "CRITICAL",
+                    "value": f"{hs_ph:,.1f} 次/小時",
+                    "threshold": f">= {hs_cheater:,.0f} 次/小時",
+                    "formula": f"爆頭次數 ({player.headshot_hits:,}) / 總時數 ({player.total_playtime_hours:,.1f}h) = {hs_ph:,.1f} 次/小時",
+                    "description": (
+                        f"[高嫌疑警告] 每小時爆頭次數達 {hs_ph:,.1f} 次/小時（>= {hs_cheater:,.0f}/hr），"
+                        "風險分數保底拉至 85 分以上，列為高嫌疑作弊人員。"
+                    ),
+                })
         elif hs_ph >= hs_suspect:
             alerts.append({
                 "code": "HEADSHOTS_PER_HOUR_SUSPECT",
@@ -349,6 +392,9 @@ class AuditScorer:
         filter_tags, is_toxic_dz_filtered = self.evaluate_filters(player)
         rate_alerts = self.evaluate_rate_detectors(player)
         tracks: List[TrackScore] = []
+        is_tier1_exempt, is_tier2_watchlist, tier1_h, tier2_h = self._resolve_low_playtime_tier(
+            player.total_playtime_hours
+        )
 
         tracks_cfg = self._weights.get("tracks", {})
         is_cheater_redline = False
@@ -360,7 +406,7 @@ class AuditScorer:
         # ==========================================
         t1_cfg = tracks_cfg.get("track1_headshot_and_hits", {})
         t1_max = float(t1_cfg.get("max_score", 40.0))
-        t1_min_hours = float(t1_cfg.get("min_playtime_hours", 20.0))
+        t1_min_hours = float(t1_cfg.get("min_playtime_hours", 10.0))
         t1_min_hits = int(t1_cfg.get("min_weapon_hits", 10000))
         hs_cfg = t1_cfg.get("headshots_per_hour", {})
         hs_normal_max = float(hs_cfg.get("normal_max", 500.0))
@@ -374,25 +420,31 @@ class AuditScorer:
         t1_parts: List[str] = []
         hs_ph = player.headshots_per_hour
 
-        # 1a. 每小時爆頭數（需滿 20h）
+        # 1a. 每小時爆頭數（需滿 10h；10–30h 保護區停用 85 分保底紅線）
         if player.total_playtime_hours >= t1_min_hours:
             if hs_ph >= hs_cheater_min:
-                is_cheater_redline = True
-                t1_score = t1_max
-                hs_rule_note = f" ｜ 觸發高嫌疑紅線 ({hs_ph:.1f}/hr >= {hs_cheater_min:.0f}/hr，總分保底 {hs_redline_floor:.0f} 分)"
-                t1_parts.append(f"時均爆頭 {hs_ph:,.1f}/hr >= {hs_cheater_min:,.0f}/hr（高嫌疑警告）")
-                filter_tags.append(
-                    FilterTag(
-                        flag=FilterFlag.HEADSHOT_RATE_CHEATER,
-                        title="高嫌疑警告（每小時爆頭超標）",
-                        description=(
-                            f"每小時爆頭次數達 {hs_ph:,.1f} 次/小時（>= {hs_cheater_min:,.0f}/hr），"
-                            f"風險分數保底拉至 {hs_redline_floor:.0f} 分以上，列為高嫌疑作弊人員。"
-                        ),
-                        color="red",
-                        badge_text=f"[高嫌疑警告] 每小時爆頭次數達 {hs_ph:,.1f} 次/小時（>= {hs_cheater_min:,.0f}/hr），風險分數保底拉至 {hs_redline_floor:.0f} 分以上，列為高嫌疑作弊人員。",
+                if is_tier2_watchlist:
+                    t1_score = t1_max
+                    t1_parts.append(
+                        f"時均爆頭 {hs_ph:,.1f}/hr >= {hs_cheater_min:,.0f}/hr（10–30h 保護區已停用紅線，指標供參考）"
                     )
-                )
+                else:
+                    is_cheater_redline = True
+                    t1_score = t1_max
+                    hs_rule_note = f" ｜ 觸發高嫌疑紅線 ({hs_ph:.1f}/hr >= {hs_cheater_min:.0f}/hr，總分保底 {hs_redline_floor:.0f} 分)"
+                    t1_parts.append(f"時均爆頭 {hs_ph:,.1f}/hr >= {hs_cheater_min:,.0f}/hr（高嫌疑警告）")
+                    filter_tags.append(
+                        FilterTag(
+                            flag=FilterFlag.HEADSHOT_RATE_CHEATER,
+                            title="高嫌疑警告（每小時爆頭超標）",
+                            description=(
+                                f"每小時爆頭次數達 {hs_ph:,.1f} 次/小時（>= {hs_cheater_min:,.0f}/hr），"
+                                f"風險分數保底拉至 {hs_redline_floor:.0f} 分以上，列為高嫌疑作弊人員。"
+                            ),
+                            color="red",
+                            badge_text=f"[高嫌疑警告] 每小時爆頭次數達 {hs_ph:,.1f} 次/小時（>= {hs_cheater_min:,.0f}/hr），風險分數保底拉至 {hs_redline_floor:.0f} 分以上，列為高嫌疑作弊人員。",
+                        )
+                    )
             elif hs_ph >= hs_suspect_min:
                 t1_score += hs_suspect_score
                 t1_parts.append(f"時均爆頭 {hs_ph:,.1f}/hr (700–999 觀察區 +{hs_suspect_score:.0f}分)")
@@ -459,7 +511,7 @@ class AuditScorer:
         # ==========================================
         t2_cfg = tracks_cfg.get("track2_xp_rate", {})
         t2_max = float(t2_cfg.get("max_score", 20.0))
-        t2_min_hours = float(t2_cfg.get("min_playtime_hours", 20.0))
+        t2_min_hours = float(t2_cfg.get("min_playtime_hours", 10.0))
         t2_score = 0.0
 
         if player.total_playtime_hours < t2_min_hours:
@@ -522,7 +574,7 @@ class AuditScorer:
         # ==========================================
         t3_cfg = tracks_cfg.get("track3_kill_and_loot_efficiency", {})
         t3_max = float(t3_cfg.get("max_score", 30.0))
-        t3_min_hours = float(t3_cfg.get("min_playtime_hours", 20.0))
+        t3_min_hours = float(t3_cfg.get("min_playtime_hours", 10.0))
         t3_score = 0.0
         t3_parts: List[str] = []
 
@@ -630,28 +682,71 @@ class AuditScorer:
         )
 
         # ==========================================
-        # 綜合總分、作弊者硬紅線保底與風險分級
+        # 綜合總分、兩階低時數保護、作弊者硬紅線保底與風險分級
         # ==========================================
-        total_score = sum(t.score for t in tracks)
-        if is_cheater_redline:
-            total_score = max(total_score, hs_redline_floor)
-        total_score = round(min(max(total_score, 0.0), 100.0), 1)
-
         risk_cfg = self._weights.get("risk_levels", {})
         clean_max = float(risk_cfg.get("clean_max", 24.0))
         watchlist_max = float(risk_cfg.get("watchlist_max", 49.0))
         suspicious_max = float(risk_cfg.get("suspicious_max", 74.0))
 
-        if is_cheater_redline:
-            risk_level = RiskLevel.HIGH_RISK
-        elif total_score <= clean_max:
+        if is_tier1_exempt:
+            for trk in tracks:
+                trk.score = 0.0
+                trk.formula = (
+                    f"總遊玩時數 {player.total_playtime_hours:.1f}h 未滿 {tier1_h:.0f}h（第一階完全豁免，樣本不足不計分）"
+                )
+            total_score = 0.0
             risk_level = RiskLevel.CLEAN
-        elif total_score <= watchlist_max:
-            risk_level = RiskLevel.WATCHLIST
-        elif total_score <= suspicious_max:
-            risk_level = RiskLevel.SUSPICIOUS
+            hs_rule_note = f" ｜ 第一階低時數保護（<{tier1_h:.0f}h 完全豁免）"
+            filter_tags.append(
+                FilterTag(
+                    flag=FilterFlag.LOW_PLAYTIME_EXEMPT,
+                    title=f"低時數樣本不足（<{tier1_h:.0f}h 完全豁免）",
+                    description=(
+                        f"特工全帳號總遊玩時數僅 {player.total_playtime_hours:.1f} 小時（未滿 {tier1_h:.0f} 小時），"
+                        "因時數過短與樣本極小，已完全豁免風險評分，不列入可疑或高風險。"
+                    ),
+                    color="blue",
+                    badge_text=f"[低時數豁免] 總時數 {player.total_playtime_hours:.1f}h < {tier1_h:.0f}h，樣本不足已完全豁免風險評分",
+                )
+            )
+        elif is_tier2_watchlist:
+            raw_sum = round(min(max(sum(t.score for t in tracks), 0.0), 100.0), 1)
+            total_score = round(min(raw_sum, watchlist_max), 1)
+            risk_level = RiskLevel.CLEAN if total_score <= clean_max else RiskLevel.WATCHLIST
+            hs_rule_note = f" ｜ 10–30h 新手觀察保護區（已停用紅線，上限 {watchlist_max:.0f} 分 WATCHLIST）"
+            filter_tags.append(
+                FilterTag(
+                    flag=FilterFlag.LOW_PLAYTIME_WATCHLIST,
+                    title=f"新手觀察保護區（{tier1_h:.0f}–{tier2_h:.0f}h）",
+                    description=(
+                        f"特工全帳號總遊玩時數為 {player.total_playtime_hours:.1f} 小時（介於 {tier1_h:.0f}–{tier2_h:.0f} 小時保護區）。"
+                        f"各項指標照常計算供參考（原始加總 {raw_sum:.1f} 分），但已強制停用 85 分保底紅線，"
+                        "且最終風險等級上限壓在觀察區（WATCHLIST），不會進入可疑或高風險。"
+                    ),
+                    color="blue",
+                    badge_text=(
+                        f"[10–30h 新手觀察保護區] 時數 {player.total_playtime_hours:.1f}h，"
+                        "指標照常計算供參考，已停用紅線並將上限壓在觀察區 (WATCHLIST)"
+                    ),
+                )
+            )
         else:
-            risk_level = RiskLevel.HIGH_RISK
+            total_score = sum(t.score for t in tracks)
+            if is_cheater_redline:
+                total_score = max(total_score, hs_redline_floor)
+            total_score = round(min(max(total_score, 0.0), 100.0), 1)
+
+            if is_cheater_redline:
+                risk_level = RiskLevel.HIGH_RISK
+            elif total_score <= clean_max:
+                risk_level = RiskLevel.CLEAN
+            elif total_score <= watchlist_max:
+                risk_level = RiskLevel.WATCHLIST
+            elif total_score <= suspicious_max:
+                risk_level = RiskLevel.SUSPICIOUS
+            else:
+                risk_level = RiskLevel.HIGH_RISK
 
         calc_summary = (
             f"總風險分數: {total_score:.1f}/100 ｜ 評定分級: {risk_level.value} "
