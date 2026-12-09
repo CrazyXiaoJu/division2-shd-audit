@@ -391,3 +391,70 @@ async def test_ubi_provider_sums_npc_pve_and_parses_stats_endpoint(tmp_path, mon
     assert stats.headshot_hits == 187392
     assert stats.bodyshots == 1693722 - 187392
 
+
+def test_two_tier_low_playtime_protection_boundaries():
+    """驗證兩階低時數保護邊界：<10h 完全豁免、10-30h 觀察區停用紅線、>=30h 完整套用"""
+    from src.models import FilterFlag
+
+    # 第一階：< 10h（9.9h），即使數據極端仍完全豁免為 0 分 CLEAN
+    p_tier1 = PlayerStats(
+        username="Tier1Exempt",
+        profile_id="t1-99",
+        total_playtime_hours=9.9,
+        weapon_hits=50000,
+        headshot_hits=25000,   # 2,525 /hr, 50%
+        npc_kills=15000,       # 1,515 /hr
+        xp_ow=60000000,        # 6.06M XP/hr
+    )
+    r1 = AnalysisEngine.analyze(p_tier1).scoring
+    assert r1.total_score == 0.0
+    assert r1.risk_level == RiskLevel.CLEAN
+    assert r1.rate_alerts == []
+    assert any(t.flag == FilterFlag.LOW_PLAYTIME_EXEMPT for t in r1.filter_tags)
+    assert not any(t.flag == FilterFlag.HEADSHOT_RATE_CHEATER for t in r1.filter_tags)
+
+    # 第二階下界：10.0h，指標照常計算但停用 85 分紅線且總分上限壓在 WATCHLIST (49)
+    p_tier2_lo = PlayerStats(
+        username="Tier2Low",
+        profile_id="t2-100",
+        total_playtime_hours=10.0,
+        weapon_hits=50000,
+        headshot_hits=15000,   # 1,500 /hr (原應觸發 85 分紅線), 30% (+8)
+        npc_kills=12000,       # 1,200 /hr (+20)
+        xp_ow=60000000,        # 6.0M XP/hr (+20)
+    )
+    r2_lo = AnalysisEngine.analyze(p_tier2_lo).scoring
+    assert r2_lo.total_score == 49.0
+    assert r2_lo.risk_level == RiskLevel.WATCHLIST
+    assert any(t.flag == FilterFlag.LOW_PLAYTIME_WATCHLIST for t in r2_lo.filter_tags)
+    assert not any(t.flag == FilterFlag.HEADSHOT_RATE_CHEATER for t in r2_lo.filter_tags)
+
+    # 第二階上界：29.9h 仍受保護；同時正常低風險帳號在 10-30h 仍為 CLEAN
+    p_tier2_clean = PlayerStats(
+        username="Tier2Clean",
+        profile_id="t2-299-clean",
+        total_playtime_hours=29.9,
+        weapon_hits=30000,
+        headshot_hits=6000,    # 200.7 /hr, 20%
+        npc_kills=4000,        # 133.8 /hr
+    )
+    r2_clean = AnalysisEngine.analyze(p_tier2_clean).scoring
+    assert r2_clean.total_score == 0.0
+    assert r2_clean.risk_level == RiskLevel.CLEAN
+    assert any(t.flag == FilterFlag.LOW_PLAYTIME_WATCHLIST for t in r2_clean.filter_tags)
+
+    # 正常區間：>= 30.0h 解除保護，紅線正常觸發 HIGH_RISK (>= 85)
+    p_tier3 = PlayerStats(
+        username="Tier3Full",
+        profile_id="t3-300",
+        total_playtime_hours=30.0,
+        weapon_hits=100000,
+        headshot_hits=36000,   # 1,200 /hr -> 紅線 >= 85
+        npc_kills=10000,
+    )
+    r3 = AnalysisEngine.analyze(p_tier3).scoring
+    assert r3.total_score >= 85.0
+    assert r3.risk_level == RiskLevel.HIGH_RISK
+    assert any(t.flag == FilterFlag.HEADSHOT_RATE_CHEATER for t in r3.filter_tags)
+    assert not any(t.flag == FilterFlag.LOW_PLAYTIME_WATCHLIST for t in r3.filter_tags)
+

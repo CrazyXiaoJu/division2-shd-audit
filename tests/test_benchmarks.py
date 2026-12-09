@@ -176,15 +176,16 @@ def test_parse_platform_prefix_syntax():
 
 @pytest.mark.asyncio
 async def test_population_pr_filters_and_percentiles(tmp_path):
-    """驗證有效正常母體過濾（>=20h、CLEAN、排除黑名單）與 4 項核心指標 PR 計算"""
+    """驗證有效正常母體過濾（>=30h、CLEAN、排除黑名單、分平台獨立計算）與 4 項核心指標 PR 計算"""
     db = CacheDB(db_path=str(tmp_path / "bench.db"))
     await db.init_db()
 
-    # 寫入 10 名正常玩家（>= 20h, CLEAN）
+    # 寫入 10 名 PC (uplay) 正常玩家（>= 30h, CLEAN）
     for i in range(1, 11):
         p = PlayerStats(
             username=f"CleanPlayer_{i}",
             profile_id=f"clean-pid-{i}",
+            platform=Platform.UPLAY,
             total_playtime_hours=100.0,
             weapon_hits=100000,
             headshot_hits=i * 1000,   # 10..100 /h
@@ -193,10 +194,20 @@ async def test_population_pr_filters_and_percentiles(tmp_path):
         )
         await db.set_cached_player(p)
 
-    # 應被排除 1：未滿 20 小時
+    # 應被排除 1a：未滿 10 小時
     await db.set_cached_player(PlayerStats(
         username="Newbie", profile_id="newbie-pid", total_playtime_hours=5.0,
         weapon_hits=5000, headshot_hits=500, npc_kills=200,
+    ))
+    # 應被排除 1b：10–30h 新手觀察保護區（25h < 30h 不可納入 PR 母體）
+    await db.set_cached_player(PlayerStats(
+        username="Tier2Newbie", profile_id="tier2-pid", total_playtime_hours=25.0,
+        weapon_hits=50000, headshot_hits=20000, npc_kills=5000,
+    ))
+    # 應被隔離（不同平台）：PSN 正常玩家不可混入 PC (uplay) PR 母體
+    await db.set_cached_player(PlayerStats(
+        username="PsnClean", profile_id="psn-clean-pid", platform=Platform.PSN,
+        total_playtime_hours=120.0, weapon_hits=120000, headshot_hits=12000, npc_kills=12000,
     ))
     # 應被排除 2：高危外掛（>= 1000 hs/h -> HIGH_RISK）
     await db.set_cached_player(PlayerStats(
@@ -271,3 +282,28 @@ def test_bot_player_endpoint_includes_playstyle_and_pr_backwards_compatible(monk
         assert d["playstyle_tags"][0]["label"] == "⚡ 技能電工"
         assert "population_pr" in d
         assert len(d["population_pr"]["metrics"]) == 4
+
+
+@pytest.mark.asyncio
+async def test_weekly_health_summary_population_normal_count_nonzero(monkeypatch, tmp_path):
+    """驗證每週系統健康簡報 build_weekly_health_summary 正確統計 >=30h 正常玩家母體 (N) 且不為 0"""
+    client, cache_db = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-weekly-key")
+    await cache_db.init_db()
+
+    # 2 名 >=30h CLEAN 玩家（PC + PSN）與 1 名 <30h 玩家
+    await cache_db.set_cached_player(PlayerStats(
+        username="PcNormal", profile_id="wk-pc-1", platform=Platform.UPLAY,
+        total_playtime_hours=80.0, weapon_hits=100000, headshot_hits=10000, npc_kills=8000,
+    ))
+    await cache_db.set_cached_player(PlayerStats(
+        username="PsnNormal", profile_id="wk-psn-1", platform=Platform.PSN,
+        total_playtime_hours=45.0, weapon_hits=50000, headshot_hits=5000, npc_kills=4000,
+    ))
+    await cache_db.set_cached_player(PlayerStats(
+        username="LowHourAgent", profile_id="wk-low-1", platform=Platform.UPLAY,
+        total_playtime_hours=20.0, weapon_hits=20000, headshot_hits=2000, npc_kills=1000,
+    ))
+
+    summary = await web_routes.build_weekly_health_summary(client)
+    assert summary["population_normal_count"] == 2
+    assert summary["db_stats"]["total_players"] == 3

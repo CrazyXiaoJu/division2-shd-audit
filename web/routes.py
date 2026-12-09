@@ -1927,8 +1927,8 @@ async def build_weekly_health_summary(client) -> dict:
             )
     pop_n = 0
     try:
-        snap = await get_population_benchmark_cache().get_snapshot(client.cache_db)
-        pop_n = int(snap.sample_size) if snap else 0
+        snap = await get_population_benchmark_cache().get_population_stats(client.cache_db)
+        pop_n = int(snap.get("sample_size", 0)) if snap else 0
     except Exception:
         pop_n = 0
     host_resources = get_host_resource_snapshot(str(client.cache_db.db_path))
