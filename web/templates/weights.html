@@ -36,8 +36,27 @@
         </div>
     </div>
 
-    <!-- 兩欄佈局：左側標準說明 / 右側 YAML 檢視編輯 -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- 分頁切換（Sub-tabs）：計分標準 / 18 項流派稱號 / 專屬特效預覽 -->
+    <div id="weights-subtabs" class="hud-panel p-2 flex items-center gap-2 overflow-x-auto whitespace-nowrap no-scrollbar" role="tablist">
+        <button type="button" data-wtab="weights" onclick="switchWeightsTab('weights', true)" role="tab" aria-selected="true"
+            class="weights-subtab-btn shrink-0 px-4 py-2.5 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]">
+            <i class="fa-solid fa-scale-balanced"></i>
+            <span data-i18n="weights.tab_weights">計分標準</span>
+        </button>
+        <button type="button" data-wtab="titles" onclick="switchWeightsTab('titles', true)" role="tab" aria-selected="false"
+            class="weights-subtab-btn shrink-0 px-4 py-2.5 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 text-slate-300 hover:text-white hover:bg-white/5">
+            <i class="fa-solid fa-award text-[#FF6B00]"></i>
+            <span data-i18n="weights.tab_titles">18 項流派稱號</span>
+        </button>
+        <button type="button" data-wtab="preview" onclick="switchWeightsTab('preview', true)" role="tab" aria-selected="false"
+            class="weights-subtab-btn shrink-0 px-4 py-2.5 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 text-slate-300 hover:text-white hover:bg-white/5">
+            <i class="fa-solid fa-wand-magic-sparkles text-[#FF6B00]"></i>
+            <span data-i18n="weights.tab_preview">專屬特效預覽</span>
+        </button>
+    </div>
+
+    <!-- Tab 1：兩欄佈局（左側標準說明 / 右側 YAML 檢視編輯） -->
+    <div id="weights-tab-weights" data-wtab-panel="weights" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-6 space-y-5">
             <!-- 前置過濾 -->
             <div class="hud-panel p-6 space-y-4">
@@ -141,8 +160,8 @@
         </div>
     </div>
 
-    <!-- 特工流派稱號與觸發條件總覽（共 18 項） -->
-    <div id="weights-titles-catalog" class="hud-panel p-6 sm:p-8 space-y-7">
+    <!-- Tab 2：特工流派稱號與觸發條件總覽（共 18 項） -->
+    <div id="weights-titles-catalog" data-wtab-panel="titles" class="hidden hud-panel p-6 sm:p-8 space-y-7">
         <div class="border-b border-white/10 pb-4 space-y-1.5">
             <h2 data-i18n="index.modal_titles_heading" class="text-xl sm:text-2xl font-black text-white tracking-wide">特工流派稱號與觸發條件總覽（共 18 項）</h2>
             <p data-i18n="index.modal_titles_sub" class="text-sm sm:text-base text-slate-300">所有特工玩法稱號僅供風格與成就展示，皆不列入作弊風險扣分。</p>
@@ -150,15 +169,15 @@
         <div id="weights-titles-grid" class="space-y-7 text-base"></div>
     </div>
 
-    <!-- 專屬稱號特效與名字顏色 — 互動式預覽面板（純前端展示，不影響風險評分） -->
-    <div id="weights-cosmetic-preview" class="hud-panel p-6 sm:p-8 space-y-6">
+    <!-- Tab 3：專屬稱號特效與名字顏色 — 互動式預覽面板（純前端展示，不影響風險評分） -->
+    <div id="weights-cosmetic-preview" data-wtab-panel="preview" class="hidden hud-panel p-6 sm:p-8 space-y-6">
         <div class="border-b border-white/10 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="space-y-1.5">
                 <h2 data-i18n="weights.cosmetic_heading" class="text-xl sm:text-2xl font-black text-white tracking-wide flex items-center space-x-2.5">
                     <span>專屬稱號特效與名字顏色預覽</span>
                 </h2>
                 <p data-i18n="weights.cosmetic_notice" class="text-sm sm:text-base text-[#FF6B00] font-medium">
-                    純視覺特效展示，不影響風險評分；如有需要申請專屬稱號或名字顏色，請聯繫管理員。
+                    純視覺特效展示，不影響風險評分；如需申請，請複製配置並附遊戲大廳 ID 截圖至 Discord 聯繫管理員。
                 </p>
             </div>
             <button type="button" id="cosmetic-copy-btn" onclick="copyCosmeticConfig()"
@@ -595,12 +614,20 @@
             ].forEach(p => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = `px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition ${COSMETIC_BADGE_PRESET_CLS[p.id]}`;
+                b.dataset.bpreset = p.id;
+                b.className = `cosmetic-bpreset-btn px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition ${COSMETIC_BADGE_PRESET_CLS[p.id]}`;
                 b.textContent = p.label;
                 b.onclick = () => {
                     cosmeticBadgePreset = p.id;
+                    document.querySelectorAll('.cosmetic-bpreset-btn').forEach(btn => {
+                        btn.classList.toggle('ring-2', btn.dataset.bpreset === cosmeticBadgePreset);
+                        btn.classList.toggle('ring-[#FF6B00]', btn.dataset.bpreset === cosmeticBadgePreset);
+                    });
                     renderCosmeticPreview();
                 };
+                if (p.id === cosmeticBadgePreset) {
+                    b.classList.add('ring-2', 'ring-[#FF6B00]');
+                }
                 bPresets.appendChild(b);
             });
         }
@@ -678,9 +705,37 @@
         }
     }
 
+    function switchWeightsTab(tabName, updateHash = false) {
+        const valid = ['weights', 'titles', 'preview'];
+        const target = valid.includes(tabName) ? tabName : 'weights';
+        document.querySelectorAll('[data-wtab-panel]').forEach(panel => {
+            panel.classList.toggle('hidden', panel.dataset.wtabPanel !== target);
+        });
+        document.querySelectorAll('.weights-subtab-btn').forEach(btn => {
+            const active = btn.dataset.wtab === target;
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            if (active) {
+                btn.className = 'weights-subtab-btn shrink-0 px-4 py-2.5 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]';
+            } else {
+                btn.className = 'weights-subtab-btn shrink-0 px-4 py-2.5 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 text-slate-300 hover:text-white hover:bg-white/5';
+            }
+        });
+        if (updateHash && window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', `#${target}`);
+        }
+    }
+
+    function resolveWeightsTabFromHash() {
+        const h = (window.location.hash || '').replace(/^#/, '').toLowerCase();
+        switchWeightsTab(['weights', 'titles', 'preview'].includes(h) ? h : 'weights', false);
+    }
+
+    window.addEventListener('hashchange', resolveWeightsTabFromHash);
+
     document.addEventListener('DOMContentLoaded', async () => {
         initCosmeticControls();
         syncWeightsLang();
+        resolveWeightsTabFromHash();
         const editor = document.getElementById('yaml-editor');
         if (editor && !editor.value.trim()) {
             try {
