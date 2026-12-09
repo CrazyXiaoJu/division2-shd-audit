@@ -494,7 +494,7 @@
             <div class="flex items-center space-x-2">
                 <i class="fa-solid fa-circle-info text-[#FF6B00]/80"></i>
                 {% if is_cloud %}
-                <span data-i18n="index.cloud_hint">公開免登入查詢已啟用 · 直連 Ubisoft 官方統計並快取 4 小時（可手動更新最新戰績）。</span>
+                <span data-i18n="index.cloud_hint">公開免登入查詢已啟用，直連Ubisoft官方統計，戰績每4小時自動更新（亦可手動刷新）。</span>
                 {% else %}
                 <span>直連 Ubisoft 官方統計與 SQLite 快取；若尚未授權請先完成本機驗證。</span>
                 {% endif %}
@@ -668,7 +668,7 @@
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-400 font-mono">
                             <span class="truncate">ID: <span id="agent-profile-id" class="text-slate-300 font-agent-id"></span></span>
                             <span id="agent-history-box" class="hidden"><span data-i18n="index.prev_names">曾用名:</span> <span id="agent-history" class="text-amber-400 font-agent-id"></span></span>
-                            <span><span data-i18n="index.status_label">狀態:</span> <span id="agent-cache" class="text-slate-300"></span></span>
+                            <span><span data-i18n="index.status_label">資料時間：</span><span id="agent-cache" class="text-slate-300"></span></span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-1.5">
                             <button type="button" id="btn-force-refresh" onclick="forceRefreshAgent()"
@@ -1702,7 +1702,9 @@
         if (report.is_cached) {
             const staleTag = (p.raw_data && p.raw_data._stale_fallback) ? ` · ${_tr('index.status_stale')}` : '';
             const ts = report.cache_updated_at ? new Date(report.cache_updated_at).toLocaleString(_isEn ? 'en-US' : 'zh-TW', { hour12: false }) : '';
-            cacheEl.textContent = ts ? `${_tr('index.status_cached')} (${ts})${staleTag}` : `${_tr('index.status_cached')}${staleTag}`;
+            cacheEl.textContent = ts
+                ? (_isEn ? `${ts} (${_tr('index.status_cached')})${staleTag}` : `${ts}（${_tr('index.status_cached')}）${staleTag}`)
+                : `${_tr('index.status_cached')}${staleTag}`;
         } else {
             cacheEl.textContent = _tr('index.status_live');
         }
