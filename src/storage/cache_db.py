@@ -5,6 +5,7 @@ SQLite 快取與資料持久化模組（基於 aiosqlite）
 
 import json
 import re
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Optional, Tuple
 import aiosqlite
@@ -106,14 +107,20 @@ class CacheDB:
         self.db_path = db_path
         self._wal_configured = False
 
+    @asynccontextmanager
+    async def _connect(self, timeout: float = 10.0):
+        """開啟 SQLite 連線並確保每次連線皆套用 busy_timeout=5000ms，降低高併發鎖表風險。"""
+        async with aiosqlite.connect(self.db_path, timeout=timeout) as db:
+            await db.execute("PRAGMA busy_timeout=5000;")
+            yield db
+
     async def init_db(self) -> None:
         """初始化資料庫綱要、啟用 SQLite WAL 模式並建立資料表"""
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             if not self._wal_configured:
                 await db.execute("PRAGMA journal_mode=WAL;")
                 await db.execute("PRAGMA synchronous=NORMAL;")
                 await db.execute("PRAGMA temp_store=MEMORY;")
-                await db.execute("PRAGMA busy_timeout=5000;")
                 self._wal_configured = True
             # 1. ubi_session: 儲存登入憑證 ticket、session_id 與過期時間 (跨重啟復用)
             await db.execute("""
@@ -401,7 +408,7 @@ class CacheDB:
         :return: (ticket, session_id, expiration) 或 None
         """
         await self.init_db()
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             async with db.execute(
                 "SELECT ticket, session_id, expiration FROM ubi_session WHERE id = 1"
             ) as cursor:
@@ -428,7 +435,7 @@ class CacheDB:
         """持久化保存最新 Ubi 登入憑證"""
         await self.init_db()
         now_str = datetime.now(timezone.utc).isoformat()
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             await db.execute("""
                 INSERT OR REPLACE INTO ubi_session (id, ticket, session_id, expiration, updated_at)
                 VALUES (1, ?, ?, ?, ?)
@@ -458,7 +465,7 @@ class CacheDB:
         username_lower = username.lower()
         platform_str = platform.value if isinstance(platform, Platform) else str(platform)
 
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute("""
                 SELECT stats_json, updated_at FROM player_cache
                 WHERE username_lower = ? AND platform = ?
@@ -488,7 +495,7 @@ class CacheDB:
     async def get_cache_count(self) -> int:
         """取得目前快取資料庫中的特工總數"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute("SELECT COUNT(*) FROM player_cache") as cursor:
                 row = await cursor.fetchone()
                 return int(row[0]) if row else 0
@@ -499,7 +506,7 @@ class CacheDB:
         供正常玩家母體 PR 百分位數統計使用。
         """
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT profile_id, stats_json, updated_at
@@ -540,7 +547,7 @@ class CacheDB:
         platform_str = player.platform.value if isinstance(player.platform, Platform) else str(player.platform)
         stats_json = player.model_dump_json()
 
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             # 寫入快取表
             await db.execute("""
                 INSERT OR REPLACE INTO player_cache 
@@ -619,7 +626,7 @@ class CacheDB:
         ts_str = ts.isoformat()
         platform_str = player.platform.value if isinstance(player.platform, Platform) else str(player.platform)
         stats_json = player.model_dump_json()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             await db.execute("""
                 INSERT INTO player_snapshots (
                     profile_id, username, platform, shd_level, total_playtime_hours,
@@ -656,7 +663,7 @@ class CacheDB:
         if not profile_id:
             return None
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT playtime_hours, total_playtime_hours, headshots, npc_kills,
@@ -798,7 +805,7 @@ class CacheDB:
         if not profile_id:
             return None
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT playtime_hours, total_playtime_hours, npc_kills,
@@ -872,7 +879,7 @@ class CacheDB:
     async def get_nickname_history(self, profile_id: str) -> List[str]:
         """獲取特定 profile_id 的所有歷史暱稱清單（按時間遞減排序）"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             async with db.execute("""
                 SELECT username FROM nickname_history
                 WHERE profile_id = ?
@@ -884,7 +891,7 @@ class CacheDB:
     async def get_recent_snapshots(self, profile_id: str, limit: int = 5) -> List[dict]:
         """獲取最近幾次快照紀錄"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             async with db.execute("""
                 SELECT username, shd_level, total_playtime_hours, npc_kills, pvp_kills, recorded_at
                 FROM player_snapshots
@@ -915,7 +922,7 @@ class CacheDB:
         :return: (剩餘冷卻秒數, 熔斷原因) 或 None（未熔斷）
         """
         await self.init_db()
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             async with db.execute("""
                 SELECT locked_until, reason FROM circuit_breaker
                 WHERE target = ?
@@ -947,7 +954,7 @@ class CacheDB:
         await self.init_db()
         now_utc = datetime.now(timezone.utc)
         locked_until = now_utc + timedelta(minutes=timeout_minutes)
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             await db.execute("""
                 INSERT OR REPLACE INTO circuit_breaker (target, locked_until, reason)
                 VALUES (?, ?, ?)
@@ -957,7 +964,7 @@ class CacheDB:
     async def clear_circuit_breaker(self, target: str) -> None:
         """手動解除熔斷狀態"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             await db.execute("DELETE FROM circuit_breaker WHERE target = ?", (target,))
             await db.commit()
 
@@ -993,7 +1000,7 @@ class CacheDB:
         """計算單一 IP 雜湊在指定時間視窗內送出的舉報筆數"""
         await self.init_db()
         cutoff = (datetime.now(timezone.utc) - timedelta(seconds=window_seconds)).isoformat()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 "SELECT COUNT(*) FROM community_reports WHERE reporter_ip_hash = ? AND created_at >= ?",
                 (ip_hash, cutoff),
@@ -1015,7 +1022,7 @@ class CacheDB:
         """新增一筆訪客舉報至待審佇列"""
         await self.init_db()
         now_iso = datetime.now(timezone.utc).isoformat()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             cursor = await db.execute(
                 """
                 INSERT INTO community_reports (
@@ -1043,7 +1050,7 @@ class CacheDB:
     async def get_community_report(self, report_id: int) -> Optional[dict]:
         """依 ID 取得單筆舉報"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT id, target_username, platform, profile_id, category,
@@ -1060,7 +1067,7 @@ class CacheDB:
     async def list_community_reports(self, status: Optional[str] = None, limit: int = 200) -> List[dict]:
         """列出社群舉報佇列（可依狀態篩選）"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             if status:
                 sql = """
                     SELECT id, target_username, platform, profile_id, category,
@@ -1098,7 +1105,7 @@ class CacheDB:
         """更新舉報審核狀態（approved / rejected）並記錄審核操作者"""
         await self.init_db()
         now_iso = datetime.now(timezone.utc).isoformat()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             if profile_id is not None:
                 await db.execute(
                     """
@@ -1128,7 +1135,7 @@ class CacheDB:
     ) -> Optional[dict]:
         """更新待審舉報之初審內部備註與初審簽署人"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             await db.execute(
                 """
                 UPDATE community_reports
@@ -1151,7 +1158,7 @@ class CacheDB:
         clean_pid = (profile_id or "").strip()
         clean_name = (target_username or "").strip().lower()
         clean_plat = (platform or "").strip().lower()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT id, target_username, platform, profile_id, category,
@@ -1228,7 +1235,7 @@ class CacheDB:
         await self.init_db()
         if not profile_id:
             return None
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT id, profile_id, current_username, username_history,
@@ -1249,7 +1256,7 @@ class CacheDB:
         clean_lower = username.strip().lower()
         if not clean_lower:
             return None
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             if platform:
                 sql = """
                     SELECT id, profile_id, current_username, username_history,
@@ -1300,7 +1307,7 @@ class CacheDB:
                 merged_urls = list(dict.fromkeys(existing["evidence_urls"] + evidence_urls))
             else:
                 merged_urls = list(dict.fromkeys(evidence_urls))
-            async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with self._connect() as db:
                 await db.execute(
                     """
                     UPDATE verified_records
@@ -1327,7 +1334,7 @@ class CacheDB:
         else:
             history = [{"username": current_username.strip(), "first_seen": now_iso, "last_seen": now_iso}]
             dedup_urls = list(dict.fromkeys(evidence_urls))
-            async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+            async with self._connect() as db:
                 await db.execute(
                     """
                     INSERT INTO verified_records (
@@ -1374,7 +1381,7 @@ class CacheDB:
         renamed = existing["current_username"].lower() != clean.lower()
         new_history = self._merge_username_history(existing["username_history"], clean, now_iso)
 
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             await db.execute(
                 """
                 UPDATE verified_records
@@ -1396,7 +1403,7 @@ class CacheDB:
     async def list_verified_records(self, limit: int = 500) -> List[dict]:
         """列出所有人工認證紀錄"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT id, profile_id, current_username, username_history,
@@ -1413,7 +1420,7 @@ class CacheDB:
     async def delete_verified_record(self, profile_id: str) -> bool:
         """撤銷並刪除指定 profile_id 之人工認證紀錄"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             cursor = await db.execute(
                 "DELETE FROM verified_records WHERE profile_id = ?",
                 (profile_id.strip(),),
@@ -1452,7 +1459,7 @@ class CacheDB:
         now_iso = datetime.now(timezone.utc).isoformat()
         clean_label = label.strip()
         clean_sig = (signature_name or "").strip() or clean_label
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             cursor = await db.execute(
                 """
                 INSERT INTO admin_keys (label, signature_name, key_hash, key_prefix, role, is_active, created_at)
@@ -1467,7 +1474,7 @@ class CacheDB:
     async def get_admin_key_by_id(self, key_id: int) -> Optional[dict]:
         """依 ID 取得金鑰資訊（不含雜湊）"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT id, label, key_prefix, role, is_active, created_at, last_used_at, signature_name
@@ -1481,7 +1488,7 @@ class CacheDB:
     async def get_active_admin_key_by_hash(self, key_hash: str) -> Optional[dict]:
         """以 SHA-256 雜湊查詢啟用中的專屬金鑰"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT id, label, key_prefix, role, is_active, created_at, last_used_at, signature_name
@@ -1496,7 +1503,7 @@ class CacheDB:
         """更新金鑰最後使用時間"""
         await self.init_db()
         now_iso = datetime.now(timezone.utc).isoformat()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             await db.execute(
                 "UPDATE admin_keys SET last_used_at = ? WHERE id = ?",
                 (now_iso, key_id),
@@ -1506,7 +1513,7 @@ class CacheDB:
     async def list_admin_keys(self) -> List[dict]:
         """列出所有已發放之專屬金鑰（不回傳雜湊與明文）"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT id, label, key_prefix, role, is_active, created_at, last_used_at, signature_name
@@ -1520,7 +1527,7 @@ class CacheDB:
     async def revoke_admin_key(self, key_id: int) -> bool:
         """停用並撤銷指定 ID 的專屬金鑰"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             cursor = await db.execute(
                 "UPDATE admin_keys SET is_active = 0 WHERE id = ?",
                 (key_id,),
@@ -1543,7 +1550,7 @@ class CacheDB:
         """寫入一筆不可竄改之管理員操作稽核日誌（Append-only，絕不提供修改或刪除）"""
         await self.init_db()
         now_iso = datetime.now(timezone.utc).isoformat()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             cursor = await db.execute(
                 """
                 INSERT INTO admin_audit_logs (
@@ -1583,7 +1590,7 @@ class CacheDB:
             params.append(action.strip())
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         params.append(max(1, min(int(limit), 500)))
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 f"""
                 SELECT id, actor_signature, actor_role, action,
@@ -1670,7 +1677,7 @@ class CacheDB:
             name_style, name_color_primary, name_color_secondary, name_color_tertiary
         )
         now_iso = datetime.now(timezone.utc).isoformat()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             cursor = await db.execute(
                 """
                 INSERT INTO custom_titles
@@ -1738,7 +1745,7 @@ class CacheDB:
     ) -> Optional[dict]:
         """更新既有永久專屬稱號的文字、徽章配色或玩家名稱顏色特效"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT id, profile_id, display_name, platform, title_text,
@@ -1809,7 +1816,7 @@ class CacheDB:
         if not pid:
             return []
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT id, profile_id, display_name, platform, title_text,
@@ -1828,7 +1835,7 @@ class CacheDB:
     async def list_custom_titles(self, limit: int = 300) -> List[dict]:
         """列出所有已頒發之永久專屬稱號（最新在前）"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT id, profile_id, display_name, platform, title_text,
@@ -1847,7 +1854,7 @@ class CacheDB:
     async def delete_custom_title(self, title_id: int) -> Optional[dict]:
         """移除指定 ID 的永久專屬稱號並回傳被刪除紀錄（供寫入稽核日誌）"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute(
                 """
                 SELECT id, profile_id, display_name, platform, title_text,
@@ -1874,7 +1881,7 @@ class CacheDB:
         try:
             await self.init_db()
             now_iso = datetime.now(timezone.utc).isoformat()
-            async with aiosqlite.connect(self.db_path, timeout=5.0) as db:
+            async with self._connect(timeout=5.0) as db:
                 await db.execute(
                     "INSERT INTO system_telemetry (event_type, detail, created_at) VALUES (?, ?, ?)",
                     ((event_type or "").strip()[:40], (detail or "").strip()[:120], now_iso),
@@ -1886,7 +1893,7 @@ class CacheDB:
     async def get_kv(self, key: str) -> Optional[str]:
         """讀取 system_kv 持久化設定值"""
         await self.init_db()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute("SELECT value FROM system_kv WHERE key = ?", (key,)) as cursor:
                 row = await cursor.fetchone()
         return row[0] if row else None
@@ -1895,7 +1902,7 @@ class CacheDB:
         """寫入或更新 system_kv 持久化設定值"""
         await self.init_db()
         now_iso = datetime.now(timezone.utc).isoformat()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             await db.execute(
                 """
                 INSERT INTO system_kv (key, value, updated_at) VALUES (?, ?, ?)
@@ -1909,7 +1916,7 @@ class CacheDB:
         """彙整過去 N 天之資料庫與遙測統計，供 Discord 每週系統健康簡報使用"""
         await self.init_db()
         cutoff_iso = (datetime.now(timezone.utc) - timedelta(days=max(1, int(days)))).isoformat()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             async with db.execute("SELECT COUNT(*) FROM player_cache") as c:
                 total_players = int((await c.fetchone())[0])
             async with db.execute(
@@ -1973,7 +1980,7 @@ class CacheDB:
         """
         await self.init_db()
         cutoff_iso = (datetime.now(timezone.utc) - timedelta(days=max(1, int(max_age_days)))).isoformat()
-        async with aiosqlite.connect(self.db_path, timeout=10.0) as db:
+        async with self._connect() as db:
             cur = await db.execute(
                 "DELETE FROM player_cache WHERE updated_at < ?",
                 (cutoff_iso,),

@@ -92,8 +92,8 @@ async def test_single_flight_cleans_up_key_on_exception(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_upstream_semaphore_limits_concurrency_to_8_and_cache_hits_bypass(tmp_path):
-    """不同新玩家高併發查詢時上游同時最多 8 個；已命中 4 小時 SQLite 快取的請求絕不受 Semaphore 阻擋"""
+async def test_upstream_semaphore_limits_concurrency_to_11_and_cache_hits_bypass(tmp_path):
+    """不同新玩家高併發查詢時上游同時最多 11 個；已命中 4 小時 SQLite 快取的請求絕不受 Semaphore 阻擋"""
     db = CacheDB(db_path=str(tmp_path / "sf_sem.db"))
     await db.init_db()
 
@@ -106,34 +106,34 @@ async def test_upstream_semaphore_limits_concurrency_to_8_and_cache_hits_bypass(
 
     active_upstream = 0
     peak_upstream = 0
-    all_8_entered = asyncio.Event()
+    all_11_entered = asyncio.Event()
     release_upstream = asyncio.Event()
 
     async def fake_provider_get(username, platform=Platform.UPLAY, debug_raw=False, force_refresh=False):
         nonlocal active_upstream, peak_upstream
         active_upstream += 1
         peak_upstream = max(peak_upstream, active_upstream)
-        if active_upstream >= 8:
-            all_8_entered.set()
+        if active_upstream >= 11:
+            all_11_entered.set()
         await release_upstream.wait()
         active_upstream -= 1
         return PlayerStats(username=username, platform=platform, profile_id=f"pid-{username}")
 
     prov.get_player_stats = fake_provider_get  # type: ignore[method-assign]
 
-    # 同時發出 16 個不同未快取玩家的查詢
+    # 同時發出 22 個不同未快取玩家的查詢
     uncached_tasks = [
         asyncio.create_task(client.get_player_stats(f"NewAgent_{i}", Platform.UPLAY, mode="live"))
-        for i in range(16)
+        for i in range(22)
     ]
 
-    # 等待 8 個上游許可被佔滿
-    await asyncio.wait_for(all_8_entered.wait(), timeout=2.0)
+    # 等待 11 個上游許可被佔滿
+    await asyncio.wait_for(all_11_entered.wait(), timeout=2.0)
     await asyncio.sleep(0.02)
-    assert active_upstream == 8
-    assert peak_upstream == 8
+    assert active_upstream == 11
+    assert peak_upstream == 11
 
-    # 在 8 個上游許可全滿的當下，已快取玩家必須立即命中回傳，不被 Semaphore 卡住
+    # 在 11 個上游許可全滿的當下，已快取玩家必須立即命中回傳，不被 Semaphore 卡住
     vip_result = await asyncio.wait_for(
         client.get_player_stats("CachedVIP", Platform.UPLAY, mode="live"),
         timeout=0.5,
@@ -144,9 +144,25 @@ async def test_upstream_semaphore_limits_concurrency_to_8_and_cache_hits_bypass(
     release_upstream.set()
     uncached_results = await asyncio.gather(*uncached_tasks)
 
-    assert len(uncached_results) == 16
-    assert peak_upstream == 8
+    assert len(uncached_results) == 22
+    assert peak_upstream == 11
     assert active_upstream == 0
     assert client._inflight_queries == {}
 
     await client.close()
+
+
+@pytest.mark.asyncio
+async def test_cache_db_sets_wal_and_per_connection_busy_timeout(tmp_path):
+    """每次透過 CacheDB._connect() 開啟新連線時，皆須啟用 WAL 模式與 busy_timeout >= 5000ms"""
+    db = CacheDB(db_path=str(tmp_path / "wal_timeout.db"))
+    await db.init_db()
+
+    async with db._connect() as conn:
+        async with conn.execute("PRAGMA journal_mode;") as cur:
+            journal_mode = (await cur.fetchone())[0]
+        async with conn.execute("PRAGMA busy_timeout;") as cur:
+            busy_timeout = int((await cur.fetchone())[0])
+
+    assert str(journal_mode).lower() == "wal"
+    assert busy_timeout >= 5000

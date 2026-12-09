@@ -30,10 +30,8 @@ from src.storage.cache_db import CacheDB
 logger = logging.getLogger("shd_audit.core.ubi_client")
 TOKEN_CACHE_FILE = Path("data/token_cache.json")
 DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
-DEFAULT_ACC2_SESSION_FILE = DATA_DIR / "local_session_acc2.json"
-DEFAULT_ACC3_SESSION_FILE = DATA_DIR / "local_session_acc3.json"
 CHANNEL_DEGRADED_ALERT_THRESHOLD = 2
-MAX_UPSTREAM_CONCURRENCY = 8
+MAX_UPSTREAM_CONCURRENCY = 11
 
 EXTRA_CHANNEL_SPECS = [
     ("acc_2_tw", "UBI_ACC2", 2.5, 6.0),
@@ -50,7 +48,7 @@ EXTRA_CHANNEL_SPECS = [
 
 
 class UbisoftClient:
-    """Ubisoft Connect API 客戶端（支援多 IP 多帳號憑證池：acc_1_jp + acc_2_tw + acc_3_jp2 輪詢分流與自動無縫 Failover）"""
+    """Ubisoft Connect API 客戶端（支援多 IP 多帳號憑證池：acc_1_jp + acc_2_tw ~ acc_11_us 動態輪詢分流與自動無縫 Failover）"""
 
     def __init__(
         self,
@@ -320,7 +318,7 @@ class UbisoftClient:
         return (plat_str, normalized_name)
 
     def _get_upstream_semaphore(self) -> asyncio.Semaphore:
-        """取得綁定於當前事件迴圈的上游併發限制器 asyncio.Semaphore(8)。"""
+        """取得綁定於當前事件迴圈的上游併發限制器 asyncio.Semaphore(11)。"""
         loop = asyncio.get_running_loop()
         if self._upstream_semaphore is None or self._upstream_semaphore_loop is not loop:
             self._upstream_semaphore = asyncio.Semaphore(self._max_upstream_concurrency)
@@ -387,7 +385,7 @@ class UbisoftClient:
         platform: Platform = Platform.UPLAY,
         debug_raw: bool = True,
     ) -> PlayerStats:
-        """實際打代理池／Ubisoft API 的上游查詢流程（受 Single-Flight 與 Semaphore(8) 保護）"""
+        """實際打代理池／Ubisoft API 的上游查詢流程（受 Single-Flight 與 Semaphore(11) 保護）"""
         # 3. 多通道輪詢分流 + 429/超時自動隔離退避 + 異常立即無縫 Failover
         all_providers = self.get_channel_providers()
         providers = [
