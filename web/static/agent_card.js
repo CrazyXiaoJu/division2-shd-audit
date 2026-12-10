@@ -257,88 +257,67 @@
         const rep = report || {};
         const p = rep.player || {};
         const en = Boolean(isEn);
-        const pop = rep.population_pr || null;
         const playtime = Math.max(0, safeNum(p.total_playtime_hours, 0));
+        const npcKills = Math.max(0, safeNum(p.npc_kills, 0));
 
-        const prMap = {};
-        if (pop && Array.isArray(pop.metrics)) {
-            for (let i = 0; i < pop.metrics.length; i++) {
-                const m = pop.metrics[i];
-                if (m && m.key) {
-                    prMap[m.key] = clamp0100(m.pr);
-                }
-            }
-        }
-        const hasPrBaseline = Boolean(
-            pop && Number(pop.sample_size || 0) > 0 && Object.keys(prMap).length > 0 && playtime >= 30
-        );
-        const isLowPlaytime = playtime < 30;
+        // 1. 暴擊輸出：真實暴擊率對照遊戲上限 60%（0–60% -> 0–100，例如 45.5% ≈ 76）
+        const critRate = Math.max(0, safeNum(p.critical_hit_rate, 0));
+        const critVal = clamp0100((critRate / 60) * 100);
 
-        // 1. 暴擊輸出
-        const critVal = clamp0100((Math.max(0, safeNum(p.critical_hit_rate, 0)) / 30) * 100);
+        // 2. 爆頭精準：結合真實爆頭命中率（38% 滿分）與爆頭擊殺佔比（45% 滿分）
+        const realHs = Math.max(0, safeNum(p.real_hs_hit_rate, 0));
+        const hsKills = Math.max(0, safeNum(p.headshot_kills, 0));
+        const hskRatio = npcKills > 0 ? (hsKills / npcKills) * 100 : 0;
+        const hsHitScore = Math.min(100, (realHs / 38) * 100);
+        const hsKillScore = Math.min(100, (hskRatio / 45) * 100);
+        const hsVal = npcKills > 0
+            ? clamp0100((hsHitScore * 0.65) + (hsKillScore * 0.35))
+            : clamp0100(hsHitScore);
 
-        // 2. 爆頭準度 (優先 PR, 否則歸一化)
-        const hsVal = (hasPrBaseline && prMap.real_hs_hit_rate !== undefined)
-            ? prMap.real_hs_hit_rate
-            : clamp0100((Math.max(0, safeNum(p.real_hs_hit_rate, 0)) / 45) * 100);
+        // 3. 技能異常：(技能擊殺 + 燃燒/流血/電擊/禁錮等異常擊殺) ÷ NPC 總擊殺（50% 佔比滿分）
+        const skillKills = Math.max(0, safeNum(p.skill_kills, 0));
+        const statusKills = Math.max(0, safeNum(p.burn_kills, 0))
+            + Math.max(0, safeNum(p.bleed_kills, 0))
+            + Math.max(0, safeNum(p.shock_kills, 0))
+            + Math.max(0, safeNum(p.ensnare_kills, 0));
+        const techTotal = skillKills + statusKills;
+        const techShare = npcKills > 0 ? (techTotal / npcKills) : 0;
+        const skillStatusVal = clamp0100((techShare / 0.50) * 100);
 
-        // 3. 清圖效率 (優先 kills_per_hour / xp_per_hour PR, 否則歸一化)
-        let clearVal;
-        if (hasPrBaseline && prMap.kills_per_hour !== undefined) {
-            clearVal = prMap.xp_per_hour !== undefined
-                ? clamp0100((prMap.kills_per_hour * 0.65) + (prMap.xp_per_hour * 0.35))
-                : prMap.kills_per_hour;
-        } else {
-            clearVal = clamp0100((Math.max(0, safeNum(p.kills_per_hour, 0)) / 220) * 100);
-        }
+        // 4. 清圖效率：每小時 NPC 擊殺數（250/h 以上滿分，例如 151.1/h ≈ 60）
+        const kph = Math.max(0, safeNum(p.kills_per_hour, 0));
+        const clearVal = clamp0100((kph / 250) * 100);
 
-        // 4. 資歷時數
-        const hoursVal = playtime > 0
-            ? clamp0100((Math.log10(1 + playtime) / Math.log10(1 + 2500)) * 100)
-            : 0;
-
-        // 5. 拾取懸賞
+        // 5. 拾取懸賞：結合「拾取 / NPC 擊殺比」（30% 滿分）與「每小時懸賞完成數」（2.0/h 滿分）
         const loot = Math.max(0, safeNum(p.items_looted, 0));
+        const lootRatio = npcKills > 0 ? (loot / npcKills) * 100 : 0;
         const bounties = Math.max(0, safeNum(p.bounties_completed, 0));
-        const lootPart = loot > 0 ? (Math.log10(1 + loot) / Math.log10(1 + 40000)) * 60 : 0;
-        const bountyPart = bounties > 0 ? (Math.log10(1 + bounties) / Math.log10(1 + 1000)) * 40 : 0;
-        const lootBountyVal = clamp0100(lootPart + bountyPart);
+        const rawBountiesPh = Math.max(0, safeNum(p.bounties_per_hour, 0));
+        const bountiesPh = rawBountiesPh > 0 ? rawBountiesPh : (playtime > 0 ? (bounties / playtime) : 0);
+        const lootScore = Math.min(100, (lootRatio / 30) * 100);
+        const bountyScore = Math.min(100, (bountiesPh / 2.0) * 100);
+        const lootBountyVal = clamp0100((lootScore * 0.60) + (bountyScore * 0.40));
 
-        // 6. 暗區經歷
+        // 6. 暗區歷練：暗區時數 + PvP 擊殺 + 叛變特工擊殺活躍度
         const dzH = Math.max(0, safeNum(p.dz_playtime_hours, 0));
-        const dzLv = Math.max(0, safeNum(p.dz_level, 0));
+        const pvpKills = Math.max(0, safeNum(p.pvp_kills, 0));
         const rogueKills = Math.max(0, safeNum(p.rogue_kills, 0));
-        const dzPart = dzH > 0 ? (Math.log10(1 + dzH) / Math.log10(1 + 300)) * 65 : 0;
-        const dzLvPart = dzLv > 0 ? (Math.min(50, dzLv) / 50) * 20 : 0;
-        const roguePart = rogueKills > 0 ? (Math.log10(1 + rogueKills) / Math.log10(1 + 300)) * 15 : 0;
-        const dzVal = clamp0100(dzPart + dzLvPart + roguePart);
-
-        let notice;
-        if (hasPrBaseline) {
-            notice = en
-                ? `PR Benchmark (N=${fmtInt(pop.sample_size)})`
-                : `全服 PR 基準 (N=${fmtInt(pop.sample_size)})`;
-        } else if (isLowPlaytime) {
-            notice = en
-                ? 'Playtime < 30h · Career Est.'
-                : '時數 < 30h · 生涯估算基準';
-        } else {
-            notice = en
-                ? 'No PR Sample · Career Est.'
-                : '尚無 PR 樣本 · 生涯基準';
-        }
+        const dzPart = dzH > 0 ? (Math.log10(1 + dzH) / Math.log10(1 + 250)) * 45 : 0;
+        const pvpPart = pvpKills > 0 ? (Math.log10(1 + pvpKills) / Math.log10(1 + 300)) * 30 : 0;
+        const roguePart = rogueKills > 0 ? (Math.log10(1 + rogueKills) / Math.log10(1 + 150)) * 25 : 0;
+        const dzVal = clamp0100(dzPart + pvpPart + roguePart);
 
         return {
-            hasPrBaseline: hasPrBaseline,
-            isLowPlaytime: isLowPlaytime,
-            notice: notice,
+            hasPrBaseline: false,
+            isLowPlaytime: playtime < 30,
+            notice: '',
             axes: [
                 { key: 'crit', label: en ? 'CRIT OUTPUT' : '暴擊輸出', value: critVal },
-                { key: 'headshot', label: en ? 'HS ACCURACY' : '爆頭準度', value: hsVal },
+                { key: 'headshot', label: en ? 'HS PRECISION' : '爆頭精準', value: hsVal },
+                { key: 'skill_status', label: en ? 'SKILL & STATUS' : '技能異常', value: skillStatusVal },
                 { key: 'clear', label: en ? 'CLEAR SPEED' : '清圖效率', value: clearVal },
-                { key: 'hours', label: en ? 'VETERAN HRS' : '資歷時數', value: hoursVal },
                 { key: 'loot_bounty', label: en ? 'LOOT / BOUNTY' : '拾取懸賞', value: lootBountyVal },
-                { key: 'dz', label: en ? 'DARK ZONE' : '暗區經歷', value: dzVal },
+                { key: 'dz', label: en ? 'DARK ZONE' : '暗區歷練', value: dzVal },
             ],
         };
     }
@@ -347,17 +326,17 @@
         const list = Array.isArray(axes) && axes.length === 6 ? axes : [
             { label: 'CRIT', value: 0 },
             { label: 'HS', value: 0 },
+            { label: 'SKILL', value: 0 },
             { label: 'CLEAR', value: 0 },
-            { label: 'HOURS', value: 0 },
             { label: 'LOOT', value: 0 },
             { label: 'DZ', value: 0 },
         ];
         const o = opts || {};
-        const W = safeNum(o.width, 480);
-        const H = safeNum(o.height, 420);
+        const W = safeNum(o.width, 500);
+        const H = safeNum(o.height, 440);
         const cx = W / 2;
         const cy = H / 2;
-        const maxR = safeNum(o.radius, 142);
+        const maxR = safeNum(o.radius, 160);
         const accent = o.accent || '#FF6B00';
         const fillRgba = o.fillRgba || 'rgba(255, 107, 0, 0.24)';
 
@@ -397,19 +376,29 @@
 
         const labels = list.map(function (ax, i) {
             const v = clamp0100(ax ? ax.value : 0);
-            const labelDist = (i === 0 || i === 3) ? 1.14 : 1.08;
-            const labelPt = pointAt(i, labelDist);
+            let lx;
+            let ly;
             let anchor = 'middle';
-            if (i === 1 || i === 2) anchor = 'start';
-            else if (i === 4 || i === 5) anchor = 'end';
-            const dyTitle = i === 0 ? -16 : (i === 3 ? 8 : -2);
+            if (i === 0) {
+                lx = cx;
+                ly = cy - maxR - 34;
+            } else if (i === 3) {
+                lx = cx;
+                ly = cy + maxR + 22;
+            } else {
+                const pt = pointAt(i, 1.0);
+                const xPad = 8;
+                lx = (i === 1 || i === 2) ? Number((pt.x + xPad).toFixed(2)) : Number((pt.x - xPad).toFixed(2));
+                ly = Number((pt.y - 4).toFixed(2));
+                anchor = (i === 1 || i === 2) ? 'start' : 'end';
+            }
             const rawLbl = String(ax && ax.label ? ax.label : '');
             const safeLbl = rawLbl.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            return `<text x="${labelPt.x}" y="${labelPt.y + dyTitle}" text-anchor="${anchor}" fill="#E2E8F0" font-family="Noto Sans TC, Microsoft JhengHei, sans-serif" font-size="15.5" font-weight="700">${safeLbl}</text>`
-                + `<text x="${labelPt.x}" y="${labelPt.y + dyTitle + 20}" text-anchor="${anchor}" fill="${accent}" font-family="JetBrains Mono, Consolas, monospace" font-size="17.5" font-weight="800">${v}</text>`;
+            return `<text x="${lx}" y="${ly}" text-anchor="${anchor}" fill="#E2E8F0" font-family="Noto Sans TC, Microsoft JhengHei, sans-serif" font-size="15" font-weight="700">${safeLbl}</text>`
+                + `<text x="${lx}" y="${ly + 20}" text-anchor="${anchor}" fill="${accent}" font-family="JetBrains Mono, Consolas, monospace" font-size="18" font-weight="800">${v}</text>`;
         }).join('');
 
-        return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-width:none;display:block;">`
             + rings
             + spokes
             + `<polygon points="${polyPoints}" fill="${fillRgba}" stroke="${accent}" stroke-width="2.6" stroke-linejoin="round" />`
