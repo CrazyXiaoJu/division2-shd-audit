@@ -1,0 +1,192 @@
+{
+  "version": "3.4",
+  "spriteSize": {
+    "width": 720,
+    "height": 960
+  },
+  "layers": [
+    "neutral",
+    "talk",
+    "blink",
+    "happy",
+    "rogue",
+    "rogue_mask"
+  ],
+  "animation": {
+    "breathBands": 18,
+    "breathSpeed": 1.65,
+    "breathAmpY": 2.6,
+    "breathAmpScaleX": 0.0055,
+    "lipSyncIntervalMs": [
+      110,
+      170
+    ],
+    "blinkIntervalMs": [
+      2800,
+      5600
+    ],
+    "blinkDurationMs": 135,
+    "lipSyncOnlyInNeutral": true
+  },
+  "auditStateMap": {
+    "IDLE": {
+      "expression": "neutral",
+      "watchMode": "shd"
+    },
+    "SCANNING": {
+      "expression": "neutral",
+      "watchMode": "scan"
+    },
+    "CLEAN": {
+      "expression": "happy",
+      "watchMode": "shd"
+    },
+    "WATCH": {
+      "expression": "neutral",
+      "watchMode": "shd"
+    },
+    "SUSP": {
+      "expression": "rogue",
+      "watchMode": "rogue"
+    },
+    "ANNA_ALERT": {
+      "expression": "rogue_mask",
+      "watchMode": "rogue"
+    }
+  },
+  "agents": {
+    "female_plain": {
+      "label": "紅隼（便衣）",
+      "default": true,
+      "watchUV": {
+        "u": 0.8231,
+        "v": 0.5528
+      },
+      "basePath": "assets/guide/female_plain/",
+      "codename": "Kestrel",
+      "codenameZh": "紅隼",
+      "outfitZh": "便衣",
+      "outfitEn": "Plainclothes",
+      "labelEn": "Kestrel (Plainclothes)",
+      "voiceGroup": "kestrel",
+      "framing": {
+        "zoom": 1.0,
+        "offsetY": 0.02
+      }
+    },
+    "female_assault": {
+      "label": "紅隼（突擊）",
+      "default": false,
+      "watchUV": {
+        "u": 0.6875,
+        "v": 0.299
+      },
+      "basePath": "assets/guide/female_assault/",
+      "codename": "Kestrel",
+      "codenameZh": "紅隼",
+      "outfitZh": "突擊",
+      "outfitEn": "Assault",
+      "labelEn": "Kestrel (Assault)",
+      "voiceGroup": "kestrel",
+      "framing": {
+        "zoom": 1.32,
+        "offsetY": 0.01
+      }
+    },
+    "male_plain": {
+      "label": "守望（便衣）",
+      "default": false,
+      "watchUV": {
+        "u": 0.6597,
+        "v": 0.5958
+      },
+      "basePath": "assets/guide/male_plain/",
+      "codename": "Warden",
+      "codenameZh": "守望",
+      "outfitZh": "便衣",
+      "outfitEn": "Plainclothes",
+      "labelEn": "Warden (Plainclothes)",
+      "voiceGroup": "warden",
+      "framing": {
+        "zoom": 1.24,
+        "offsetY": 0.01
+      }
+    },
+    "male_assault": {
+      "label": "守望（突擊）",
+      "default": false,
+      "watchUV": {
+        "u": 0.7806,
+        "v": 0.7177
+      },
+      "basePath": "assets/guide/male_assault/",
+      "codename": "Warden",
+      "codenameZh": "守望",
+      "outfitZh": "突擊",
+      "outfitEn": "Assault",
+      "labelEn": "Warden (Assault)",
+      "voiceGroup": "warden",
+      "framing": {
+        "zoom": 1.22,
+        "offsetY": 0.01
+      }
+    }
+  },
+  "dialogueStyle": {
+    "rule": "Concise, grounded SHD field comms only. Max ~18 CJK chars / ~9 English words. No exclamation-mark fluff, no anime/chuuni tropes, no robotic filler."
+  },
+  "dialogues": {
+    "kestrel": {
+      "IDLE": {
+        "zh": "輸入特工 ID 即可開始查核。",
+        "en": "Enter an Agent ID to begin."
+      },
+      "SCANNING": {
+        "zh": "正在讀取 Ubisoft 戰績資料…",
+        "en": "Pulling Ubisoft service records..."
+      },
+      "CLEAN": {
+        "zh": "數據正常，未發現異常項目。",
+        "en": "Records clear. No anomalies found."
+      },
+      "WATCH": {
+        "zh": "有幾項指標偏高，建議展開明細。",
+        "en": "A few metrics stand out. Worth checking."
+      },
+      "SUSP": {
+        "zh": "多項數據異常，已標記高風險。",
+        "en": "Multiple anomalies flagged. High risk."
+      },
+      "ANNA_ALERT": {
+        "zh": "高風險目標，進入隔離警戒狀態。",
+        "en": "High-risk profile. Alert protocols active."
+      }
+    },
+    "warden": {
+      "IDLE": {
+        "zh": "稽核終端待命中。",
+        "en": "Audit terminal on standby."
+      },
+      "SCANNING": {
+        "zh": "比對帳號總時數與戰績中…",
+        "en": "Cross-checking playtime and stats..."
+      },
+      "CLEAN": {
+        "zh": "核對完畢，各項數據吻合。",
+        "en": "Verified. Stats look consistent."
+      },
+      "WATCH": {
+        "zh": "部分數值偏離基準，請留意明細。",
+        "en": "Some figures deviate from baseline."
+      },
+      "SUSP": {
+        "zh": "偵測到明顯異常波動。",
+        "en": "Significant stat anomalies detected."
+      },
+      "ANNA_ALERT": {
+        "zh": "確認高風險標記，維持警戒。",
+        "en": "High-risk flag confirmed. Stay alert."
+      }
+    }
+  }
+}
