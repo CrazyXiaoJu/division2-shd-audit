@@ -193,14 +193,71 @@ def test_radar_clamping_low_playtime_and_svg_no_nan():
     assert "NaN" not in res["lowSvg"]
 
     pr_radar = res["prRadar"]
-    assert pr_radar["hasPrBaseline"] is True
     assert pr_radar["isLowPlaytime"] is False
-    assert pr_radar["notice"] == "PR Benchmark (N=250)"
     assert len(pr_radar["axes"]) == 6
+    assert [ax["key"] for ax in pr_radar["axes"]] == [
+        "crit", "headshot", "skill_status", "clear", "loot_bounty", "dz"
+    ]
     for ax in pr_radar["axes"]:
         assert 0 <= ax["value"] <= 100
     assert "<svg" in res["prSvg"]
+    assert "width:100%;height:auto;max-width:none;display:block;" in res["prSvg"]
     assert "NaN" not in res["prSvg"]
+
+    archetypes = _run_node_eval("""
+    const dps = mod.computeRadarAxes({
+        player: {
+            total_playtime_hours: 400,
+            npc_kills: 50000,
+            critical_hit_rate: 45.5,
+            real_hs_hit_rate: 11.0,
+            headshot_kills: 7000,
+            skill_kills: 2000,
+            kills_per_hour: 151.1,
+            items_looted: 7500,
+            bounties_per_hour: 1.0,
+            dz_playtime_hours: 0,
+        },
+    }, false);
+    const skill = mod.computeRadarAxes({
+        player: {
+            total_playtime_hours: 400,
+            npc_kills: 40000,
+            critical_hit_rate: 10.0,
+            real_hs_hit_rate: 6.0,
+            headshot_kills: 2000,
+            skill_kills: 15000,
+            burn_kills: 5000,
+            kills_per_hour: 140,
+            items_looted: 6000,
+            bounties_per_hour: 0.8,
+        },
+    }, true);
+    const sniper = mod.computeRadarAxes({
+        player: {
+            total_playtime_hours: 400,
+            npc_kills: 40000,
+            critical_hit_rate: 25.0,
+            real_hs_hit_rate: 38.0,
+            headshot_kills: 18000,
+            skill_kills: 1000,
+            kills_per_hour: 120,
+            items_looted: 4000,
+            bounties_per_hour: 0.5,
+        },
+    }, false);
+    console.log(JSON.stringify({ dps, skill, sniper }));
+    """)
+    dps_map = {a["key"]: a["value"] for a in archetypes["dps"]["axes"]}
+    skill_map = {a["key"]: a["value"] for a in archetypes["skill"]["axes"]}
+    sniper_map = {a["key"]: a["value"] for a in archetypes["sniper"]["axes"]}
+    assert dps_map["crit"] == 76
+    assert dps_map["clear"] == 60
+    assert 25 <= dps_map["headshot"] <= 35
+    assert skill_map["skill_status"] == 100
+    assert skill_map["skill_status"] > dps_map["skill_status"]
+    assert sniper_map["headshot"] == 100
+    assert sniper_map["headshot"] > dps_map["headshot"]
 
     kpis_zh = _run_node_eval("""
     console.log(JSON.stringify({
@@ -259,7 +316,7 @@ def test_avatar_proxy_and_modal_markup():
     assert home.status_code == 200
     assert "btn-png-mode-full" in home.text
     assert "btn-png-mode-card" in home.text
-    assert "/static/agent_card.js?v=20261210-4" in home.text
+    assert "/static/agent_card.js?v=20261210-5" in home.text
     assert "/static/i18n.js?v=20261210-2" in home.text
 
     i18n_text = I18N_JS.read_text(encoding="utf-8")

@@ -3069,9 +3069,9 @@
         const radarData = helper ? helper.computeRadarAxes(currentReport, _isEnPng) : { axes: [], notice: '' };
         const svgStr = helper
             ? helper.buildRadarSvg(radarData.axes, {
-                width: 480,
-                height: 420,
-                radius: 142,
+                width: 500,
+                height: 440,
+                radius: 160,
                 accent: ACCENT_MAIN,
                 fillRgba: isAnnaMode ? 'rgba(217, 43, 43, 0.25)' : 'rgba(255, 107, 0, 0.24)',
             })
@@ -3079,10 +3079,10 @@
         if (svgStr) {
             const svgImg = await _loadSvgImage(svgStr);
             if (svgImg) {
-                const drawW = RIGHT_W - 2;
-                const drawH = Math.round(drawW * (420 / 480));
-                const drawY = BODY_Y + 42 + Math.round((RADAR_H - 48 - drawH) / 2);
-                ctx.drawImage(svgImg, RIGHT_X + 1, drawY, drawW, drawH);
+                const drawW = RIGHT_W;
+                const drawH = Math.round(drawW * (440 / 500));
+                const drawY = BODY_Y + 38 + Math.round((RADAR_H - 42 - drawH) / 2);
+                ctx.drawImage(svgImg, RIGHT_X, drawY, drawW, drawH);
             }
         }
 
