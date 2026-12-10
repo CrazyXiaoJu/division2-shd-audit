@@ -16,7 +16,7 @@ from pathlib import Path
 import re
 import secrets
 import time
-from typing import Deque, Dict, List, Optional, Tuple
+from typing import Deque, Dict, List, Optional, Set, Tuple
 from urllib.parse import quote, unquote, urlparse
 
 import aiosqlite
@@ -221,6 +221,38 @@ def is_human_web_ui_request(request: Request, allow_dl_query: bool = False) -> b
     return False
 
 
+_usage_bg_tasks: Set[asyncio.Task] = set()
+
+
+def _build_daily_usage_kwargs(
+    request: Request,
+    *,
+    kind: str,
+    allow_dl_query: bool = False,
+) -> Optional[Tuple[object, dict]]:
+    """建構每日使用統計寫入參數，失敗或未知類型回傳 None。"""
+    client = get_ubi_client()
+    is_human = is_human_web_ui_request(request, allow_dl_query=allow_dl_query)
+    ip = _extract_client_ip(request)
+    ua = (request.headers.get("User-Agent") or "").strip()
+    uv_hash = client.cache_db.compute_daily_uv_hash(ip, ua) if is_human else None
+
+    kwargs: Dict[str, object] = {"uv_hash": uv_hash}
+    if kind == "audit":
+        if is_human:
+            kwargs["human_web_queries"] = 1
+        else:
+            kwargs["script_requests"] = 1
+    elif kind in ("png", "png_ui_only"):
+        if is_human:
+            kwargs["png_exports"] = 1
+        else:
+            kwargs["script_requests"] = 1
+    else:
+        return None
+    return client, kwargs
+
+
 def _schedule_daily_usage_record(
     request: Request,
     *,
@@ -229,33 +261,31 @@ def _schedule_daily_usage_record(
 ) -> None:
     """以非阻塞背景 Task 記錄不留明文 IP／個資之每日使用統計，失敗絕不影響主查詢。"""
     try:
-        client = get_ubi_client()
-        is_human = is_human_web_ui_request(request, allow_dl_query=allow_dl_query)
-        ip = _extract_client_ip(request)
-        ua = (request.headers.get("User-Agent") or "").strip()
-        uv_hash = client.cache_db.compute_daily_uv_hash(ip, ua) if is_human else None
-
-        kwargs = {"uv_hash": uv_hash}
-        if kind == "audit":
-            if is_human:
-                kwargs["human_web_queries"] = 1
-            else:
-                kwargs["script_requests"] = 1
-        elif kind == "png":
-            if is_human:
-                kwargs["png_exports"] = 1
-            else:
-                kwargs["script_requests"] = 1
-        elif kind == "png_ui_only":
-            if is_human:
-                kwargs["png_exports"] = 1
-            else:
-                kwargs["script_requests"] = 1
-        else:
+        built = _build_daily_usage_kwargs(request, kind=kind, allow_dl_query=allow_dl_query)
+        if not built:
             return
-
+        client, kwargs = built
         loop = asyncio.get_running_loop()
-        loop.create_task(client.cache_db.record_daily_usage(**kwargs))
+        task = loop.create_task(client.cache_db.record_daily_usage(**kwargs))
+        _usage_bg_tasks.add(task)
+        task.add_done_callback(_usage_bg_tasks.discard)
+    except Exception:
+        pass
+
+
+async def _record_daily_usage_now(
+    request: Request,
+    *,
+    kind: str,
+    allow_dl_query: bool = False,
+) -> None:
+    """直接非同步寫入每日使用統計（用於純遙測端點，確保回應前已完成寫入）。"""
+    try:
+        built = _build_daily_usage_kwargs(request, kind=kind, allow_dl_query=allow_dl_query)
+        if not built:
+            return
+        client, kwargs = built
+        await client.cache_db.record_daily_usage(**kwargs)
     except Exception:
         pass
 
@@ -2361,8 +2391,8 @@ async def api_admin_send_weekly_report_test(request: Request):
 
 @router.post("/api/telemetry/png-export")
 async def api_telemetry_png_export(request: Request):
-    """輕量記錄前端匯出戰報 PNG 圖片次數（非阻塞、不存個資／明文 IP）"""
-    _schedule_daily_usage_record(request, kind="png_ui_only")
+    """輕量記錄前端匯出戰報 PNG 圖片次數（不存個資／明文 IP）"""
+    await _record_daily_usage_now(request, kind="png_ui_only")
     return {"ok": True}
 
 
@@ -2370,6 +2400,10 @@ async def api_telemetry_png_export(request: Request):
 async def api_admin_usage_stats(request: Request):
     """取得今日與近 7 天真實使用熱度統計（僅限管理員／審核員檢視）"""
     await _require_reviewer_identity(request)
+    loop = asyncio.get_running_loop()
+    pending = [t for t in list(_usage_bg_tasks) if not t.done() and t.get_loop() is loop]
+    if pending:
+        await asyncio.gather(*pending, return_exceptions=True)
     client = get_ubi_client()
     return await client.cache_db.get_usage_stats_summary(days=7)
 
