@@ -259,53 +259,73 @@
         const en = Boolean(isEn);
         const playtime = Math.max(0, safeNum(p.total_playtime_hours, 0));
         const npcKills = Math.max(0, safeNum(p.npc_kills, 0));
+        const isActive = playtime > 0;
 
-        // 1. 暴擊輸出：真實暴擊率對照遊戲上限 60%（0–60% -> 0–100，例如 45.5% ≈ 76）
+        // 非線性平滑（平方根曲線 + 活躍特工低分視覺底線 14；僅 0h 無資料時為 0）
+        function smoothScore(ratio01) {
+            if (!isActive) return 0;
+            const r = Math.max(0, Math.min(1, Number.isFinite(ratio01) ? ratio01 : 0));
+            return clamp0100(14 + 86 * Math.sqrt(r));
+        }
+
+        // 1. 暴擊輸出：真實暴擊率對照遊戲上限 60%
         const critRate = Math.max(0, safeNum(p.critical_hit_rate, 0));
-        const critVal = clamp0100((critRate / 60) * 100);
+        const critVal = smoothScore(critRate / 60);
 
-        // 2. 爆頭精準：結合真實爆頭命中率（38% 滿分）與爆頭擊殺佔比（45% 滿分）
+        // 2. 爆頭精準：真實爆頭率（38% 滿分）與爆頭擊殺比（45% 滿分）綜合換算
         const realHs = Math.max(0, safeNum(p.real_hs_hit_rate, 0));
         const hsKills = Math.max(0, safeNum(p.headshot_kills, 0));
         const hskRatio = npcKills > 0 ? (hsKills / npcKills) * 100 : 0;
-        const hsHitScore = Math.min(100, (realHs / 38) * 100);
-        const hsKillScore = Math.min(100, (hskRatio / 45) * 100);
-        const hsVal = npcKills > 0
-            ? clamp0100((hsHitScore * 0.65) + (hsKillScore * 0.35))
-            : clamp0100(hsHitScore);
+        const hsHitRatio = Math.min(1, realHs / 38);
+        const hsKillRatio = Math.min(1, hskRatio / 45);
+        const hsCombined = npcKills > 0 ? (hsHitRatio * 0.65 + hsKillRatio * 0.35) : hsHitRatio;
+        const hsVal = smoothScore(hsCombined);
 
-        // 3. 技能異常：(技能擊殺 + 燃燒/流血/電擊/禁錮等異常擊殺) ÷ NPC 總擊殺（50% 佔比滿分）
+        // 3. 清圖效率：每小時 NPC 擊殺數（250/h 滿分）
+        const kph = Math.max(0, safeNum(p.kills_per_hour, 0));
+        const clearVal = smoothScore(kph / 250);
+
+        // 4. 實戰資歷：全帳號總時數（2000h 滿分）與功勳分數（4500 滿分）綜合換算
+        const comm = Math.max(0, safeNum(p.commendation_score, 0));
+        const hoursRatio = Math.min(1, playtime / 2000);
+        const commRatio = Math.min(1, comm / 4500);
+        const expVal = smoothScore(hoursRatio * 0.60 + commRatio * 0.40);
+
+        // 5. 戰場活躍：每小時開放世界 XP、懸賞與拾取活躍度綜合換算
+        const bounties = Math.max(0, safeNum(p.bounties_completed, 0));
+        const loot = Math.max(0, safeNum(p.items_looted, 0));
+        const rawXpPh = Math.max(0, safeNum(p.xp_per_hour, 0));
+        const xpPh = rawXpPh > 0 ? rawXpPh : (playtime > 0 ? Math.max(0, safeNum(p.xp_ow, 0)) / playtime : 0);
+        const rawBountiesPh = Math.max(0, safeNum(p.bounties_per_hour, 0));
+        const bountiesPh = rawBountiesPh > 0 ? rawBountiesPh : (playtime > 0 ? bounties / playtime : 0);
+        const rawLootPh = Math.max(0, safeNum(p.items_looted_per_hour, 0));
+        const lootPh = rawLootPh > 0 ? rawLootPh : (playtime > 0 ? loot / playtime : 0);
+        const xpRatio = Math.min(1, xpPh / 2500000);
+        const bountyRatio = Math.min(1, bountiesPh / 2.0);
+        const lootRatio = Math.min(1, lootPh / 80);
+        const activityVal = smoothScore(xpRatio * 0.45 + bountyRatio * 0.25 + lootRatio * 0.30);
+
+        // 6. 戰術專精：從技能/異常佔比、暗區/PvP 活躍度、四大派系最高擊殺數取最高分者
         const skillKills = Math.max(0, safeNum(p.skill_kills, 0));
         const statusKills = Math.max(0, safeNum(p.burn_kills, 0))
             + Math.max(0, safeNum(p.bleed_kills, 0))
             + Math.max(0, safeNum(p.shock_kills, 0))
             + Math.max(0, safeNum(p.ensnare_kills, 0));
-        const techTotal = skillKills + statusKills;
-        const techShare = npcKills > 0 ? (techTotal / npcKills) : 0;
-        const skillStatusVal = clamp0100((techShare / 0.50) * 100);
+        const techBranch = npcKills > 0 ? Math.min(1, ((skillKills + statusKills) / npcKills) / 0.45) : 0;
 
-        // 4. 清圖效率：每小時 NPC 擊殺數（250/h 以上滿分，例如 151.1/h ≈ 60）
-        const kph = Math.max(0, safeNum(p.kills_per_hour, 0));
-        const clearVal = clamp0100((kph / 250) * 100);
-
-        // 5. 拾取懸賞：結合「拾取 / NPC 擊殺比」（30% 滿分）與「每小時懸賞完成數」（2.0/h 滿分）
-        const loot = Math.max(0, safeNum(p.items_looted, 0));
-        const lootRatio = npcKills > 0 ? (loot / npcKills) * 100 : 0;
-        const bounties = Math.max(0, safeNum(p.bounties_completed, 0));
-        const rawBountiesPh = Math.max(0, safeNum(p.bounties_per_hour, 0));
-        const bountiesPh = rawBountiesPh > 0 ? rawBountiesPh : (playtime > 0 ? (bounties / playtime) : 0);
-        const lootScore = Math.min(100, (lootRatio / 30) * 100);
-        const bountyScore = Math.min(100, (bountiesPh / 2.0) * 100);
-        const lootBountyVal = clamp0100((lootScore * 0.60) + (bountyScore * 0.40));
-
-        // 6. 暗區歷練：暗區時數 + PvP 擊殺 + 叛變特工擊殺活躍度
         const dzH = Math.max(0, safeNum(p.dz_playtime_hours, 0));
         const pvpKills = Math.max(0, safeNum(p.pvp_kills, 0));
         const rogueKills = Math.max(0, safeNum(p.rogue_kills, 0));
-        const dzPart = dzH > 0 ? (Math.log10(1 + dzH) / Math.log10(1 + 250)) * 45 : 0;
-        const pvpPart = pvpKills > 0 ? (Math.log10(1 + pvpKills) / Math.log10(1 + 300)) * 30 : 0;
-        const roguePart = rogueKills > 0 ? (Math.log10(1 + rogueKills) / Math.log10(1 + 150)) * 25 : 0;
-        const dzVal = clamp0100(dzPart + pvpPart + roguePart);
+        const dzBranch = Math.min(1, (Math.min(1, dzH / 150) * 0.45) + (Math.min(1, pvpKills / 250) * 0.30) + (Math.min(1, rogueKills / 120) * 0.25));
+
+        const topFactionKills = Math.max(
+            Math.max(0, safeNum(p.black_tusk_kills, 0)),
+            Math.max(0, safeNum(p.true_sons_kills, 0)),
+            Math.max(0, safeNum(p.outcasts_kills, 0)),
+            Math.max(0, safeNum(p.hyenas_kills, 0))
+        );
+        const factionBranch = Math.min(1, topFactionKills / 50000);
+        const masteryVal = smoothScore(Math.max(techBranch, dzBranch, factionBranch));
 
         return {
             hasPrBaseline: false,
@@ -314,10 +334,10 @@
             axes: [
                 { key: 'crit', label: en ? 'CRIT OUTPUT' : '暴擊輸出', value: critVal },
                 { key: 'headshot', label: en ? 'HS PRECISION' : '爆頭精準', value: hsVal },
-                { key: 'skill_status', label: en ? 'SKILL & STATUS' : '技能異常', value: skillStatusVal },
                 { key: 'clear', label: en ? 'CLEAR SPEED' : '清圖效率', value: clearVal },
-                { key: 'loot_bounty', label: en ? 'LOOT / BOUNTY' : '拾取懸賞', value: lootBountyVal },
-                { key: 'dz', label: en ? 'DARK ZONE' : '暗區歷練', value: dzVal },
+                { key: 'experience', label: en ? 'COMBAT EXP' : '實戰資歷', value: expVal },
+                { key: 'activity', label: en ? 'FIELD OPS' : '戰場活躍', value: activityVal },
+                { key: 'mastery', label: en ? 'TAC MASTERY' : '戰術專精', value: masteryVal },
             ],
         };
     }
