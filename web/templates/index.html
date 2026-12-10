@@ -422,6 +422,199 @@
             opacity: 0 !important;
         }
     }
+
+    /* ==============================================================
+       SHD-Audit 戰術導覽角 v3.1（僅桌機 >= 1024px，左下角無外框透明融入）
+       嚴格控制總高度於左側「更新日誌 V1.0.0」頁籤下方不重疊，z-index: 30 低於所有 Modal
+       ============================================================== */
+    .shd-guide-canvas-wrap {
+        position: relative;
+        overflow: hidden;
+        pointer-events: none;
+        margin-bottom: -1px;
+    }
+    #shd-guide-canvas {
+        width: 260px;
+        height: 330px;
+        background: transparent !important;
+        border: none !important;
+        outline: none !important;
+        box-shadow: none !important;
+        pointer-events: none;
+        display: block;
+        filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.48));
+    }
+    .shd-guide-hitbox,
+    .shd-guide-hitbox:hover,
+    .shd-guide-hitbox:focus,
+    .shd-guide-hitbox:focus-visible,
+    .shd-guide-hitbox:active {
+        position: absolute;
+        left: 22%;
+        right: 22%;
+        top: 14%;
+        bottom: 0;
+        pointer-events: auto;
+        cursor: pointer;
+        background: transparent !important;
+        border: none !important;
+        outline: none !important;
+        box-shadow: none !important;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+        appearance: none;
+    }
+    html.light #shd-guide-canvas {
+        filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.22));
+    }
+    .shd-guide-bar {
+        width: 260px;
+        padding: 8px 10px;
+        background: rgba(11, 15, 21, 0.88);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-top: 2px solid #FF6B00;
+        border-radius: 5px;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+        color: #DCE2EA;
+        transition: border-color 0.2s ease, background-color 0.2s ease, width 0.16s ease;
+    }
+    @media (min-width: 1440px) {
+        #shd-guide-canvas {
+            width: 320px;
+            height: 405px;
+        }
+        .shd-guide-bar {
+            width: 320px;
+        }
+    }
+    /* 4 段整體等比縮放（S / M / L / XL） */
+    #shd-guide-panel[data-guide-size="S"] .shd-guide-bar { padding: 8px 10px; }
+    #shd-guide-panel[data-guide-size="S"] .shd-guide-prefix { font-size: 11.5px; }
+    #shd-guide-panel[data-guide-size="S"] #shd-guide-speech { font-size: 13px; }
+    #shd-guide-panel[data-guide-size="S"] .shd-guide-action-btn { font-size: 12px; padding: 4px 6px; }
+    #shd-guide-panel[data-guide-size="S"] .shd-guide-mini-btn { font-size: 10.5px; }
+
+    #shd-guide-panel[data-guide-size="M"] .shd-guide-bar { padding: 10px 12px; }
+    #shd-guide-panel[data-guide-size="M"] .shd-guide-prefix { font-size: 13px; }
+    #shd-guide-panel[data-guide-size="M"] #shd-guide-speech { font-size: 14px; }
+    #shd-guide-panel[data-guide-size="M"] .shd-guide-action-btn { font-size: 13px; padding: 5px 8px; }
+    #shd-guide-panel[data-guide-size="M"] .shd-guide-mini-btn { font-size: 11px; }
+
+    #shd-guide-panel[data-guide-size="L"] .shd-guide-bar { padding: 11px 14px; }
+    #shd-guide-panel[data-guide-size="L"] .shd-guide-prefix { font-size: 14px; }
+    #shd-guide-panel[data-guide-size="L"] #shd-guide-speech { font-size: 15px; }
+    #shd-guide-panel[data-guide-size="L"] .shd-guide-action-btn { font-size: 13.5px; padding: 6px 10px; }
+    #shd-guide-panel[data-guide-size="L"] .shd-guide-mini-btn { font-size: 11.5px; }
+
+    #shd-guide-panel[data-guide-size="XL"] .shd-guide-bar { padding: 12px 16px; }
+    #shd-guide-panel[data-guide-size="XL"] .shd-guide-prefix { font-size: 15px; }
+    #shd-guide-panel[data-guide-size="XL"] #shd-guide-speech { font-size: 16px; }
+    #shd-guide-panel[data-guide-size="XL"] .shd-guide-action-btn { font-size: 14px; padding: 7px 12px; }
+    #shd-guide-panel[data-guide-size="XL"] .shd-guide-mini-btn { font-size: 12px; }
+    .shd-guide-bar[data-guide-mode="scan"] {
+        border-top-color: #38BDF8;
+    }
+    .shd-guide-bar[data-guide-mode="rogue"],
+    html[data-network="anna"] .shd-guide-bar {
+        border-top-color: #EF4444;
+    }
+    html.light .shd-guide-bar {
+        background: rgba(255, 255, 255, 0.94);
+        border-color: rgba(15, 23, 42, 0.14);
+        color: #1E293B;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
+    }
+    .shd-guide-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 9999px;
+        background-color: #FF6B00;
+        box-shadow: 0 0 8px rgba(255, 107, 0, 0.85);
+        flex-shrink: 0;
+    }
+    .shd-guide-dot[data-guide-mode="scan"] {
+        background-color: #38BDF8;
+        box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+    }
+    .shd-guide-dot[data-guide-mode="rogue"],
+    html[data-network="anna"] .shd-guide-dot {
+        background-color: #EF4444;
+        box-shadow: 0 0 9px rgba(239, 68, 68, 0.9);
+    }
+    .shd-guide-prefix {
+        color: #FF6B00;
+    }
+    .shd-guide-bar[data-guide-mode="scan"] .shd-guide-prefix {
+        color: #38BDF8;
+    }
+    .shd-guide-bar[data-guide-mode="rogue"] .shd-guide-prefix,
+    html[data-network="anna"] .shd-guide-prefix {
+        color: #EF4444;
+    }
+    .shd-guide-mini-btn,
+    .shd-guide-action-btn {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #CBD5E1;
+        transition: all 0.15s ease;
+    }
+    .shd-guide-mini-btn:hover,
+    .shd-guide-action-btn:hover {
+        border-color: rgba(255, 107, 0, 0.72);
+        color: #FF6B00;
+        background: rgba(255, 107, 0, 0.1);
+    }
+    .shd-guide-bar[data-guide-mode="rogue"] .shd-guide-mini-btn:hover,
+    .shd-guide-bar[data-guide-mode="rogue"] .shd-guide-action-btn:hover,
+    html[data-network="anna"] .shd-guide-mini-btn:hover,
+    html[data-network="anna"] .shd-guide-action-btn:hover {
+        border-color: rgba(239, 68, 68, 0.78);
+        color: #FCA5A5;
+        background: rgba(217, 43, 43, 0.16);
+    }
+    html.light .shd-guide-mini-btn,
+    html.light .shd-guide-action-btn {
+        background: rgba(15, 23, 42, 0.04);
+        border-color: rgba(15, 23, 42, 0.14);
+        color: #334155;
+    }
+    html.light .shd-guide-mini-btn:hover,
+    html.light .shd-guide-action-btn:hover {
+        border-color: rgba(234, 88, 12, 0.75);
+        color: #C2410C;
+        background: rgba(234, 88, 12, 0.08);
+    }
+    .shd-guide-fab {
+        background: rgba(11, 15, 21, 0.92);
+        border: 2px solid #FF6B00;
+        color: #FF6B00;
+        box-shadow: 0 0 16px rgba(255, 107, 0, 0.42), 0 6px 18px rgba(0, 0, 0, 0.55);
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.2s ease;
+    }
+    .shd-guide-fab:hover {
+        transform: scale(1.06);
+        box-shadow: 0 0 22px rgba(255, 107, 0, 0.68), 0 8px 22px rgba(0, 0, 0, 0.65);
+    }
+    .shd-guide-fab[data-guide-mode="scan"] {
+        border-color: #38BDF8;
+        color: #38BDF8;
+        box-shadow: 0 0 16px rgba(56, 189, 248, 0.45), 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+    .shd-guide-fab[data-guide-mode="rogue"],
+    html[data-network="anna"] .shd-guide-fab {
+        border-color: #EF4444;
+        color: #EF4444;
+        box-shadow: 0 0 18px rgba(239, 68, 68, 0.55), 0 6px 18px rgba(0, 0, 0, 0.6);
+    }
+    html.light .shd-guide-fab {
+        background: rgba(255, 255, 255, 0.96);
+    }
+    .shd-guide-fab-ring {
+        transform-origin: 24px 24px;
+        animation: shd-spin-slow 14s linear infinite;
+    }
 </style>
 {% endblock %}
 
@@ -950,6 +1143,59 @@
         </div>
     </div>
 </div>
+
+<!-- SHD-Audit 戰術導覽角 v3.2 戰術協助面板（僅桌機 >= 1024px 掛載與載入 WebP；左下角透明無外框融入） -->
+<div id="shd-guide-root" class="hidden" aria-label="SHD Tactical Guide">
+    <!-- 展開態：透明立繪畫布（空白處 pointer-events-none，中央立繪區可點擊觸發實用提示）＋ 精簡對話條與情境快捷按鈕 -->
+    <div id="shd-guide-panel" class="fixed left-4 bottom-0 z-30 pointer-events-none select-none flex flex-col items-start">
+        <div class="shd-guide-canvas-wrap focus:outline-none focus-visible:outline-none focus:ring-0">
+            <canvas id="shd-guide-canvas" class="focus:outline-none focus-visible:outline-none focus:ring-0" aria-hidden="true"></canvas>
+            <button type="button" id="shd-guide-hitbox" class="shd-guide-hitbox focus:outline-none focus-visible:outline-none focus:ring-0" aria-label="Tactical Tip"></button>
+        </div>
+        <div id="shd-guide-bar" data-guide-mode="shd" class="shd-guide-bar pointer-events-auto mb-2 space-y-2">
+            <div class="flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span id="shd-guide-dot" data-guide-mode="shd" class="shd-guide-dot"></span>
+                    <span id="shd-guide-prefix" class="shd-guide-prefix text-[13px] font-mono font-black tracking-wider uppercase truncate">KESTREL // 紅隼</span>
+                </div>
+                <div class="flex items-center gap-1 flex-shrink-0">
+                    <button type="button" id="shd-guide-toggle-role" title="切換特工（紅隼 / 守望）"
+                        class="shd-guide-mini-btn h-5 px-1.5 rounded text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap">紅隼</button>
+                    <button type="button" id="shd-guide-toggle-outfit" title="切換服裝（便衣 / 突擊）"
+                        class="shd-guide-mini-btn h-5 px-1.5 rounded text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap">便衣</button>
+                    <button type="button" id="shd-guide-toggle-size" title="切換導覽角尺寸"
+                        class="shd-guide-mini-btn h-5 min-w-[24px] px-1.5 rounded text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap">M</button>
+                    <button type="button" id="shd-guide-collapse-btn" title="收合戰術導覽角" aria-label="收合戰術導覽角"
+                        class="w-5 h-5 rounded border border-white/15 hover:border-[#FF6B00]/70 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer flex-shrink-0">
+                        <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                    </button>
+                </div>
+            </div>
+            <p id="shd-guide-speech" class="text-[14px] leading-relaxed min-h-[2.8em]">輸入特工 ID 即可開始查核。</p>
+            <!-- 待機狀態快捷協助按鈕 -->
+            <div id="shd-guide-actions-idle" class="grid grid-cols-3 gap-1.5 pt-0.5">
+                <button type="button" id="shd-guide-btn-loot" class="shd-guide-action-btn rounded text-[13px] font-mono font-bold truncate cursor-pointer">今日熱門</button>
+                <a id="shd-guide-btn-criteria" href="/weights" class="shd-guide-action-btn rounded text-[13px] font-mono font-bold truncate text-center block">判斷標準</a>
+                <a id="shd-guide-btn-batch" href="/batch" class="shd-guide-action-btn rounded text-[13px] font-mono font-bold truncate text-center block">批次掃描</a>
+            </div>
+            <!-- 已有查核結果時快捷協助按鈕 -->
+            <div id="shd-guide-actions-result" class="hidden grid grid-cols-3 gap-1.5 pt-0.5">
+                <button type="button" id="shd-guide-btn-explain" class="shd-guide-action-btn rounded text-[13px] font-mono font-bold truncate cursor-pointer">異常解讀</button>
+                <button type="button" id="shd-guide-btn-copy" class="shd-guide-action-btn rounded text-[13px] font-mono font-bold truncate cursor-pointer">複製摘要</button>
+                <button type="button" id="shd-guide-btn-next" class="shd-guide-action-btn rounded text-[13px] font-mono font-bold truncate cursor-pointer">查下一位</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 收合態：左下角 SHD 橘環浮動按鈕 -->
+    <button type="button" id="shd-guide-fab" data-guide-mode="shd" aria-expanded="false" title="展開戰術導覽角" aria-label="展開戰術導覽角"
+        class="hidden shd-guide-fab fixed left-4 bottom-4 z-30 w-12 h-12 rounded-full flex items-center justify-center cursor-pointer">
+        <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.7" class="shd-guide-fab-ring"></circle>
+        </svg>
+        <i class="fa-solid fa-headset text-base relative z-[1]"></i>
+    </button>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -1011,6 +1257,7 @@
         if (btn) btn.disabled = true;
         if (icon) icon.classList.add('fa-spin');
         if (label) label.textContent = _tr('index.btn_refreshing');
+        if (window.SHDGuide) window.SHDGuide.setAuditStatus('SCANNING', { talkMs: 1800 });
 
         try {
             const resp = await fetch('/api/audit', {
@@ -1024,11 +1271,13 @@
                 if (retry > 0) startRefreshCooldown(retry);
                 const msg = data.detail ? (window.SHD_I18N ? window.SHD_I18N.localizeError(data.detail) : data.detail) : _tr('index.toast_cooldown_short');
                 showToast(msg, 'info');
+                syncGuideWithReport(currentReport, { talk: false });
                 return;
             }
             if (!resp.ok) {
                 const msg = data.detail ? (window.SHD_I18N ? window.SHD_I18N.localizeError(data.detail) : data.detail) : _tr('index.toast_refresh_failed');
                 showToast(msg, 'error');
+                syncGuideWithReport(currentReport, { talk: false });
                 return;
             }
             currentReport = data;
@@ -1040,6 +1289,7 @@
             }
         } catch (err) {
             showToast(_tr('index.toast_refresh_error', { msg: err.message }), 'error');
+            syncGuideWithReport(currentReport, { talk: false });
         } finally {
             if (btn) btn.disabled = false;
             if (icon) icon.classList.remove('fa-spin');
@@ -1296,6 +1546,7 @@
         document.getElementById('error-alert').classList.add('hidden');
         document.getElementById('report-container').classList.add('hidden');
         startLoadingProgress(username);
+        if (window.SHDGuide) window.SHDGuide.setAuditStatus('SCANNING', { talkMs: 2000 });
 
         let respStatus = 0;
         try {
@@ -1319,6 +1570,7 @@
         } catch (err) {
             stopLoadingProgress();
             document.getElementById('loading-state').classList.add('hidden');
+            if (window.SHDGuide) window.SHDGuide.setAuditStatus('IDLE');
 
             const isNotFound = (respStatus === 404) || (err.message && (err.message.includes('查無') || err.message.includes('找不到')));
             const rawErr = err.message || '查詢過程發生錯誤';
@@ -1456,7 +1708,16 @@
         }
     }
 
-    function renderReport(report) {
+    function syncGuideWithReport(report, opts = {}) {
+        if (!window.SHDGuide || !report) return;
+        if (typeof window.SHDGuide.setAuditReport === 'function') {
+            window.SHDGuide.setAuditReport(report, opts);
+            return;
+        }
+        window.SHDGuide.setAuditStatus('CLEAN', opts.talk !== false ? { talkMs: 2200 } : {});
+    }
+
+    function renderReport(report, renderOpts = {}) {
         const mainCol = document.getElementById('main-audit-column');
         if (mainCol) mainCol.classList.add('has-audit-activity');
         const isNoPlayHistory = Boolean(
@@ -1497,6 +1758,9 @@
             const vrCard = document.getElementById('verified-record-card');
             if (vrCard) vrCard.classList.add('hidden');
             document.getElementById('report-container').classList.remove('hidden');
+            if (window.SHDGuide) {
+                window.SHDGuide.setAuditStatus('IDLE');
+            }
             return;
         }
 
@@ -1507,17 +1771,22 @@
         const sc = report.scoring || { total_score: 0, risk_level: 'CLEAN', filter_tags: [], tracks: [], rate_alerts: [] };
 
         // 0a. A.N.N.A. 叛變終端自動觸發與單次生命週期（叛變特工 100% 觸發／一般玩家 3% 隨機觸發；下一次查一般玩家自動切回）
-        const hasRogueTitle = Array.isArray(report.playstyle_tags) && report.playstyle_tags.some(t => t.code === 'ROGUE_AGENT_REDACTED');
-        const hitRandomAnna = !hasRogueTitle && (Math.random() < 0.03);
-        if (hasRogueTitle || hitRandomAnna) {
-            if (typeof window.enterAnnaNetwork === 'function') {
-                window.enterAnnaNetwork({ animate: true });
-            }
-        } else if (typeof window.isAnnaActive === 'function' && window.isAnnaActive()) {
-            if (typeof window.exitAnnaNetwork === 'function') {
-                window.exitAnnaNetwork();
+        let annaTriggered = typeof window.isAnnaActive === 'function' && window.isAnnaActive();
+        if (!renderOpts.fromLangChange) {
+            const hasRogueTitle = Array.isArray(report.playstyle_tags) && report.playstyle_tags.some(t => t.code === 'ROGUE_AGENT_REDACTED');
+            const hitRandomAnna = !hasRogueTitle && (Math.random() < 0.03);
+            annaTriggered = hasRogueTitle || hitRandomAnna;
+            if (annaTriggered) {
+                if (typeof window.enterAnnaNetwork === 'function') {
+                    window.enterAnnaNetwork({ animate: true });
+                }
+            } else if (typeof window.isAnnaActive === 'function' && window.isAnnaActive()) {
+                if (typeof window.exitAnnaNetwork === 'function') {
+                    window.exitAnnaNetwork();
+                }
             }
         }
+        syncGuideWithReport(report, { talk: !renderOpts.fromLangChange, annaActive: annaTriggered });
 
         // 每次新查詢預設保持詳細抽屜收合，並同步手動更新按鈕冷卻狀態
         document.getElementById('details-drawer').classList.add('hidden');
@@ -3567,6 +3836,7 @@
 
     // 今日戰鬥升級目標掉落（Escalation Targeted Loot）側邊欄與手機版收合卡片
     let _targetedLootData = null;
+    window.getTargetedLootData = () => _targetedLootData;
 
     function toggleMobileLoot() {
         const body = document.getElementById('targeted-loot-mobile-body');
@@ -3791,7 +4061,7 @@
             if (el) el.textContent = lbls[id];
         });
         if (currentReport) {
-            renderReport(currentReport);
+            renderReport(currentReport, { fromLangChange: true });
         }
         renderTargetedLootWidgets();
         const modal = document.getElementById('titles-catalog-modal');
@@ -3801,6 +4071,15 @@
     }
 
     window.addEventListener('shd:langchange', syncIndexPageLang);
+    window.addEventListener('shd:annaexit', () => {
+        if (window.SHDGuide) {
+            if (currentReport) {
+                syncGuideWithReport(currentReport, { talk: false, annaActive: false });
+            } else {
+                window.SHDGuide.setAuditStatus('IDLE');
+            }
+        }
+    });
 
     // 支援 URL 參數 /?username=...&platform=... 與 /?u=...&p=... 自動填入並查詢
     document.addEventListener('DOMContentLoaded', () => {
@@ -3818,4 +4097,5 @@
         }
     });
 </script>
+<script type="module" src="/static/guide/shd_guide_controller.js?v=20261211-1"></script>
 {% endblock %}

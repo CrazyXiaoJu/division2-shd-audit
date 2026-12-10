@@ -326,6 +326,11 @@
             'index.modal_view_all': '檢視全部 18 項稱號總覽',
             'index.modal_close': '關閉',
 
+            // Tactical Guide Widget (v3.2 — dialogues strictly read from guide_config.json)
+            'guide.title': 'SHD 戰術導覽角',
+            'guide.collapse': '收合戰術導覽角',
+            'guide.expand': '展開戰術導覽角',
+
             // Batch Page
             'batch.title': '批次 ID 掃描與異常篩選 - SHD-Audit',
             'batch.heading': '批次特工名單掃描與指標比對',
@@ -786,6 +791,11 @@
             'index.modal_tag_detail': 'Title Trigger Details',
             'index.modal_view_all': 'View All 18 Titles',
             'index.modal_close': 'Close',
+
+            // Tactical Guide Widget (v3.2 — dialogues strictly read from guide_config.json)
+            'guide.title': 'SHD Tactical Guide',
+            'guide.collapse': 'Collapse Tactical Guide',
+            'guide.expand': 'Expand Tactical Guide',
 
             // Batch Page
             'batch.title': 'Batch Scan & 1v1 Compare | SHD-Audit',
