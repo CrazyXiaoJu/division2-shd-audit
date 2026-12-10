@@ -196,7 +196,7 @@ def test_radar_clamping_low_playtime_and_svg_no_nan():
     assert pr_radar["isLowPlaytime"] is False
     assert len(pr_radar["axes"]) == 6
     assert [ax["key"] for ax in pr_radar["axes"]] == [
-        "crit", "headshot", "skill_status", "clear", "loot_bounty", "dz"
+        "crit", "headshot", "clear", "experience", "activity", "mastery"
     ]
     for ax in pr_radar["axes"]:
         assert 0 <= ax["value"] <= 100
@@ -205,59 +205,66 @@ def test_radar_clamping_low_playtime_and_svg_no_nan():
     assert "NaN" not in res["prSvg"]
 
     archetypes = _run_node_eval("""
-    const dps = mod.computeRadarAxes({
+    const zeroHr = mod.computeRadarAxes({
+        player: { total_playtime_hours: 0, npc_kills: 0 },
+    }, false);
+    const novice = mod.computeRadarAxes({
         player: {
-            total_playtime_hours: 400,
-            npc_kills: 50000,
-            critical_hit_rate: 45.5,
-            real_hs_hit_rate: 11.0,
-            headshot_kills: 7000,
-            skill_kills: 2000,
-            kills_per_hour: 151.1,
-            items_looted: 7500,
-            bounties_per_hour: 1.0,
-            dz_playtime_hours: 0,
+            total_playtime_hours: 15,
+            commendation_score: 300,
+            npc_kills: 1500,
+            critical_hit_rate: 12.0,
+            real_hs_hit_rate: 8.0,
+            headshot_kills: 150,
+            kills_per_hour: 60,
+            xp_per_hour: 400000,
+            bounties_per_hour: 0.2,
+            items_looted_per_hour: 15,
         },
     }, false);
-    const skill = mod.computeRadarAxes({
+    const pureGunVeteran = mod.computeRadarAxes({
         player: {
-            total_playtime_hours: 400,
+            total_playtime_hours: 1600,
+            commendation_score: 4200,
+            npc_kills: 200000,
+            black_tusk_kills: 55000,
+            critical_hit_rate: 48.0,
+            real_hs_hit_rate: 16.0,
+            headshot_kills: 32000,
+            skill_kills: 0,
+            dz_playtime_hours: 0,
+            pvp_kills: 0,
+            kills_per_hour: 210,
+            xp_per_hour: 2100000,
+            bounties_per_hour: 1.5,
+            items_looted_per_hour: 65,
+        },
+    }, false);
+    const skillMaster = mod.computeRadarAxes({
+        player: {
+            total_playtime_hours: 500,
+            commendation_score: 2500,
             npc_kills: 40000,
-            critical_hit_rate: 10.0,
-            real_hs_hit_rate: 6.0,
-            headshot_kills: 2000,
-            skill_kills: 15000,
-            burn_kills: 5000,
-            kills_per_hour: 140,
-            items_looted: 6000,
-            bounties_per_hour: 0.8,
+            skill_kills: 16000,
+            burn_kills: 4000,
+            kills_per_hour: 150,
+            xp_per_hour: 1500000,
         },
     }, true);
-    const sniper = mod.computeRadarAxes({
-        player: {
-            total_playtime_hours: 400,
-            npc_kills: 40000,
-            critical_hit_rate: 25.0,
-            real_hs_hit_rate: 38.0,
-            headshot_kills: 18000,
-            skill_kills: 1000,
-            kills_per_hour: 120,
-            items_looted: 4000,
-            bounties_per_hour: 0.5,
-        },
-    }, false);
-    console.log(JSON.stringify({ dps, skill, sniper }));
+    console.log(JSON.stringify({ zeroHr, novice, pureGunVeteran, skillMaster }));
     """)
-    dps_map = {a["key"]: a["value"] for a in archetypes["dps"]["axes"]}
-    skill_map = {a["key"]: a["value"] for a in archetypes["skill"]["axes"]}
-    sniper_map = {a["key"]: a["value"] for a in archetypes["sniper"]["axes"]}
-    assert dps_map["crit"] == 76
-    assert dps_map["clear"] == 60
-    assert 25 <= dps_map["headshot"] <= 35
-    assert skill_map["skill_status"] == 100
-    assert skill_map["skill_status"] > dps_map["skill_status"]
-    assert sniper_map["headshot"] == 100
-    assert sniper_map["headshot"] > dps_map["headshot"]
+    assert all(a["value"] == 0 for a in archetypes["zeroHr"]["axes"])
+    novice_vals = [a["value"] for a in archetypes["novice"]["axes"]]
+    vet_map = {a["key"]: a["value"] for a in archetypes["pureGunVeteran"]["axes"]}
+    skill_map = {a["key"]: a["value"] for a in archetypes["skillMaster"]["axes"]}
+    # 活躍玩家不塌縮至 0（維持視覺底線 >= 14），且資深老手面積明顯大於新手
+    assert all(v >= 14 for v in novice_vals)
+    assert sum(vet_map.values()) > sum(novice_vals) + 150
+    # 純槍械老玩家即使 0 技能擊殺與 0 暗區，仍可憑派系擊殺在戰術專精拿滿分
+    assert vet_map["mastery"] == 100
+    assert vet_map["experience"] >= 90
+    # 電工玩家在戰術專精同樣拿滿分
+    assert skill_map["mastery"] == 100
 
     kpis_zh = _run_node_eval("""
     console.log(JSON.stringify({
@@ -316,7 +323,7 @@ def test_avatar_proxy_and_modal_markup():
     assert home.status_code == 200
     assert "btn-png-mode-full" in home.text
     assert "btn-png-mode-card" in home.text
-    assert "/static/agent_card.js?v=20261210-5" in home.text
+    assert "/static/agent_card.js?v=20261210-6" in home.text
     assert "/static/i18n.js?v=20261210-2" in home.text
 
     i18n_text = I18N_JS.read_text(encoding="utf-8")
