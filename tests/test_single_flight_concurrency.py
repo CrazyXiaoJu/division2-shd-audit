@@ -103,18 +103,19 @@ async def test_upstream_semaphore_limits_concurrency_to_11_and_cache_hits_bypass
 
     client = UbisoftClient(cache_db=db, use_mock=False)
     prov = client.get_channel_providers()[0]
+    max_conc = client._max_upstream_concurrency
 
     active_upstream = 0
     peak_upstream = 0
-    all_11_entered = asyncio.Event()
+    all_entered = asyncio.Event()
     release_upstream = asyncio.Event()
 
     async def fake_provider_get(username, platform=Platform.UPLAY, debug_raw=False, force_refresh=False):
         nonlocal active_upstream, peak_upstream
         active_upstream += 1
         peak_upstream = max(peak_upstream, active_upstream)
-        if active_upstream >= 11:
-            all_11_entered.set()
+        if active_upstream >= max_conc:
+            all_entered.set()
         await release_upstream.wait()
         active_upstream -= 1
         return PlayerStats(username=username, platform=platform, profile_id=f"pid-{username}")
@@ -127,13 +128,13 @@ async def test_upstream_semaphore_limits_concurrency_to_11_and_cache_hits_bypass
         for i in range(22)
     ]
 
-    # 等待 11 個上游許可被佔滿
-    await asyncio.wait_for(all_11_entered.wait(), timeout=2.0)
+    # 等待所有上游許可被佔滿
+    await asyncio.wait_for(all_entered.wait(), timeout=2.0)
     await asyncio.sleep(0.02)
-    assert active_upstream == 11
-    assert peak_upstream == 11
+    assert active_upstream == max_conc
+    assert peak_upstream == max_conc
 
-    # 在 11 個上游許可全滿的當下，已快取玩家必須立即命中回傳，不被 Semaphore 卡住
+    # 在上游許可全滿的當下，已快取玩家必須立即命中回傳，不被 Semaphore 卡住
     vip_result = await asyncio.wait_for(
         client.get_player_stats("CachedVIP", Platform.UPLAY, mode="live"),
         timeout=0.5,
@@ -145,7 +146,7 @@ async def test_upstream_semaphore_limits_concurrency_to_11_and_cache_hits_bypass
     uncached_results = await asyncio.gather(*uncached_tasks)
 
     assert len(uncached_results) == 22
-    assert peak_upstream == 11
+    assert peak_upstream == max_conc
     assert active_upstream == 0
     assert client._inflight_queries == {}
 

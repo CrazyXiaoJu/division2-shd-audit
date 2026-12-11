@@ -278,6 +278,8 @@
             'index.tip_hs': '以「總爆頭命中 ÷ 總武器命中」與「總爆頭數 ÷ 實際在線時數」直接計算。不同第三方查詢平台若採用不同分母（例如總擊殺數或主機總時數）換算，數值自然會有落差；本站計算方式皆公開於評分規則頁。',
             'index.tip_crit': '反映 API 紀錄的歷史實戰暴擊統計，會受未命中子彈、技能流派與早期過渡裝備影響，並非角色配裝面板當下的暴擊機率（CHC）。',
             'index.tip_hsk': '以「總爆頭擊殺數 ÷ 總 NPC 擊殺數」計算。若其他平台混用爆頭命中數或不同統計欄位換算，可能出現偏高或異常比例。',
+            'index.tip_xp': '【統計口徑與換算基準】\n• 1 個 SHD 等級 = 70萬 XP。\n• Open World XP 僅統計開放世界活動；高峰大廈（The Summit）及各類獨立副本／模式通常不計入開放世界經驗（除非玩家有加入戰隊才會反映在戰隊經驗中，且戰隊經驗為在隊期間累計，不與開放世界經驗直接相加）。因此玩家實際手錶等級可能高於換算值，也不會因此被誤判異常。\n\n【官方加倍活動上限】\n• 官方 3× / 5× SHD 經驗活動每次皆設有「單帳號最多 1,000 個 SHD 等級（7億 XP）」的加成上限，達標即停止加倍。\n• 專精 3× 與季票 2×/5× 皆不計入開放世界／SHD 經驗。\n\n【2026 年官方 SHD 加倍活動參考（持續更新）】\n• 2026年3月上旬（3/4該週）：5× SHD 經驗活動（10週年期間，上限 1,000 等 / 7億 XP）\n• 2026年4月下旬（4/23該週）：3× SHD 經驗活動（上限 1,000 等 / 7億 XP）\n• 2026年7月中旬（7/14該週）：3× SHD 經驗活動（上限 1,000 等 / 7億 XP）\n※ 排除項：2026/08/11–08/27 為季票經驗加倍、2026/11月底為專精 3× 經驗，均不計入 SHD 經驗；Y8S4 截至 2026/12/11 尚未開放 SHD 加倍活動。',
+            'index.t2_no_clan_note': '無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測',
             'loot.title': '今日戰鬥升級目標掉落',
             'loot.weekly_missions': '本週任務 & 今日掉落',
             'loot.caches': '原型箱子',
@@ -750,6 +752,8 @@
             'index.tip_hs': 'Calculated directly as (Total Headshots ÷ Total Weapon Hits) and (Total Headshots ÷ Active Playtime). Other third-party trackers may use different denominators (such as total kills or system runtime), causing differences. All formulas are transparent on the Scoring Rules page.',
             'index.tip_crit': 'Reflects lifetime combat statistics from the API rather than your current gear sheet CHC. It is naturally affected by missed shots, skill builds, and earlier leveling gear.',
             'index.tip_hsk': 'Calculated as (Total Headshot Kills ÷ Total NPC Kills). Platforms that mix headshot hits or mismatched API fields may show inflated ratios.',
+            'index.tip_xp': '[Scope & Conversion]\n• 1 SHD Level = 700,000 XP.\n• Open World XP counts open-world activities only. The Summit and standalone missions/modes are generally excluded from Open World XP (unless the player is in a clan, where they appear in Clan XP; Clan XP is cumulative during clan membership and is never added directly to Open World XP). Thus actual Watch Level may exceed the converted estimate without causing false positives.\n\n[Official Event Caps]\n• Every official 3× / 5× SHD XP event has a hard per-account cap of 1,000 SHD levels (700M XP); bonus stops once reached.\n• Expertise 3× and Season Pass 2×/5× events do NOT count toward Open World / SHD XP.\n\n[2026 Official SHD XP Events (Updated Ongoing)]\n• Early Mar 2026 (week of Mar 4): 5× SHD XP (10th Anniversary, cap 1,000 SHD / 700M XP)\n• Late Apr 2026 (week of Apr 23): 3× SHD XP (cap 1,000 SHD / 700M XP)\n• Mid Jul 2026 (week of Jul 14): 3× SHD XP (cap 1,000 SHD / 700M XP)\n※ Exclusions: Aug 11–27, 2026 was Season Pass XP; late Nov 2026 was Expertise 3× XP (neither counts toward SHD XP). As of Dec 11, 2026, Y8S4 has not yet launched an SHD XP event.',
+            'index.t2_no_clan_note': 'No clan XP recorded; The Summit and some standalone modes cannot be observed via external API',
             'loot.title': 'Daily Escalation Targeted Loot',
             'loot.weekly_missions': 'Weekly Missions & Daily Loot',
             'loot.caches': 'Prototype Caches',
@@ -1136,6 +1140,10 @@
             badge: '[Hard Redline] Extreme Headshots/hr Threshold Triggered',
             desc: 'Sustained lifetime headshots per hour significantly exceed human gameplay ceilings.',
         },
+        EXTREME_XP_ANOMALY: {
+            badge: '[Extreme XP Anomaly] High-Risk Override Triggered',
+            desc: 'Simultaneously meets long-term PvE playtime (≥ 50h), extreme XP rate (≥ 12,000,000 XP/h), and severe combat participation imbalance (NPC kills/h < 30 or XP/kill ≥ 250,000). Directly classified as HIGH_RISK regardless of Track 2\'s 20-point cap.',
+        },
     };
 
     function t(key, vars) {
@@ -1194,6 +1202,31 @@
             };
         }
         const name = TRACK_NAMES_EN[track.track_id] || track.name || '';
+        if (Number(track.track_id) === 2 && track.meta) {
+            const m = track.meta;
+            const totalH = (m.ow_xp_ph > 0 || m.clan_xp_ph > 0) ? 999 : 0;
+            let indicator = String(track.indicator_value || '')
+                .replace(/開放世界/g, 'Open World')
+                .replace(/戰隊/g, 'Clan');
+            if (track.score === 0 && String(track.formula || '').includes('未滿')) {
+                return {
+                    name,
+                    indicator,
+                    formula: `Total playtime below minimum threshold; excluded from scoring (0/${track.max_score})`,
+                };
+            }
+            const owPh = Number(m.ow_xp_ph || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+            const clPh = Number(m.clan_xp_ph || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+            let formula = `Baseline: Open World < 1,000,000 XP/h | Clan < 10,000,000 XP/h; Actual: OW ${owPh} XP/h | Clan ${clPh} XP/h (Track 2 Score: ${track.score}/${track.max_score})`;
+            if (track.score > 0) {
+                const hasLoot = m.items_looted !== null && m.items_looted !== undefined;
+                const lootStr = hasLoot
+                    ? `, Looted ${Number(m.items_looted).toLocaleString('en-US')} (${Number(m.items_looted_per_hour || 0).toFixed(1)}/h)`
+                    : '';
+                formula += `; Context: PvE ${Number(m.pve_hours || 0).toFixed(1)}h, NPC Kills ${Number(m.kills_per_hour || 0).toFixed(1)}/h, Hits ${Number(m.hits_per_hour || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}/h${lootStr}`;
+            }
+            return { name, indicator, formula };
+        }
         let indicator = String(track.indicator_value || '')
             .replace(/爆頭\/h/g, 'HS/h')
             .replace(/殺\/h/g, 'Kills/h')
@@ -1218,12 +1251,34 @@
         return { name, indicator, formula };
     }
 
-    function localizeFilterTag(tag) {
+    function localizeFilterTag(tag, report) {
         if (!tag || currentLang !== 'en') {
             return {
                 badge_text: (tag && tag.badge_text) || '',
                 description: (tag && tag.description) || '',
             };
+        }
+        if (tag.flag === 'EXTREME_XP_ANOMALY' && report && report.scoring && Array.isArray(report.scoring.tracks)) {
+            const t2 = report.scoring.tracks.find(t => Number(t.track_id) === 2);
+            if (t2 && t2.meta) {
+                const m = t2.meta;
+                const xpVal = Number(m.higher_xp || 0);
+                const xpStr = xpVal >= 1e9
+                    ? `${(xpVal / 1e9).toFixed(2)}B XP`
+                    : (xpVal >= 1e6 ? `${(xpVal / 1e6).toFixed(1)}M XP` : `${xpVal.toLocaleString('en-US')} XP`);
+                const srcLbl = m.is_clan_higher ? 'Clan cumulative ' : 'cumulative ';
+                const xpKillStr = m.xp_per_kill !== null && m.xp_per_kill !== undefined
+                    ? `~${Number(m.xp_per_kill) >= 1e6 ? (Number(m.xp_per_kill) / 1e6).toFixed(2) + 'M' : Math.round(Number(m.xp_per_kill) / 1e3) + 'K'} XP/kill`
+                    : 'no NPC kills recorded';
+                const hasLoot = m.items_looted !== null && m.items_looted !== undefined;
+                const lootStr = hasLoot
+                    ? `, looted ${Number(m.items_looted).toLocaleString('en-US')} (${Number(m.items_looted_per_hour || 0).toFixed(1)}/h)`
+                    : '';
+                return {
+                    badge_text: `[Extreme XP Anomaly] PvE ${Number(m.pve_hours || 0).toFixed(1)}h ${srcLbl}${xpStr} (~${Number(m.higher_shd_equiv || 0).toLocaleString('en-US')} SHD, avg ${(Number(m.higher_xp_ph || 0) / 1e6).toFixed(2)}M XP/h, ${xpKillStr}), yet kills only ${Number(m.kills_per_hour || 0).toFixed(1)}/h, hits ${Number(m.hits_per_hour || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}/h${lootStr} — far beyond what the 1,000 SHD (700M XP) official XP event cap can explain; suspected XP exploit / carry lobby / AFK macro`,
+                    description: FILTER_TAG_EN.EXTREME_XP_ANOMALY.desc,
+                };
+            }
         }
         const mapped = FILTER_TAG_EN[tag.flag];
         if (mapped) {

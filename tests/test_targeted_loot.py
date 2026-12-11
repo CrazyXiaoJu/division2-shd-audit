@@ -370,3 +370,84 @@ def test_parse_prototrack_html_extracts_schematics_and_appearances():
     assert schems[1]["loot_zh"] == "進階裝備設計圖"
     assert schems[1]["appearances"] == 9
     assert schems[1]["last_seen_days"] == 0
+
+
+@pytest.mark.asyncio
+async def test_reset_boundary_160030_not_triggered_and_160105_triggered(tmp_path, monkeypatch):
+    """驗證每日重置點延後至 16:01:00 (UTC+8)：16:00:30 尚未觸發失效，16:01:05 立即觸發抓取，若資料未更新則每 5 分鐘重試。"""
+    monkeypatch.setattr(tl, "CACHE_FILE_PATH", tmp_path / "targeted_loot_cache.json")
+    monkeypatch.setattr(tl, "ICON_DIR", tmp_path / "icons")
+    tl._mem_cache = None
+    tl._mem_cache_ts = 0.0
+    tl._retry_after_ts = 0.0
+    tl._consecutive_errors = 0
+
+    t_1550 = datetime(2026, 12, 7, 15, 50, 0, tzinfo=tl.TW_TZ).timestamp()
+    t_160030 = datetime(2026, 12, 7, 16, 0, 30, tzinfo=tl.TW_TZ).timestamp()
+    t_160105 = datetime(2026, 12, 7, 16, 1, 5, tzinfo=tl.TW_TZ).timestamp()
+    t_160400 = datetime(2026, 12, 7, 16, 4, 0, tzinfo=tl.TW_TZ).timestamp()
+    t_160610 = datetime(2026, 12, 7, 16, 6, 10, tzinfo=tl.TW_TZ).timestamp()
+
+    old_html = _make_html("2026-12-06", "Wall Street", "China Light Industries")
+    new_html = _make_html("2026-12-07", "Wall Street", "Brazos de Arcabuz")
+
+    responses = [
+        MagicMock(status_code=200, text=old_html),  # 15:50 initial fetch (yesterday's confirmed data? Wait: date is 2026-12-06 == yesterday's reset date)
+        MagicMock(status_code=200, text=old_html),  # 16:01:05 first trigger (still old date)
+        MagicMock(status_code=200, text=new_html),  # 16:06:10 5-min retry (new data)
+    ]
+    calls = 0
+
+    class DummyClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, **kwargs):
+            nonlocal calls
+            if url == tl.PROTOTRACK_URL:
+                resp = responses[calls]
+                calls += 1
+                return resp
+            return MagicMock(status_code=404, content=b"", headers={})
+
+    now_ts = t_1550
+    monkeypatch.setattr(tl.time, "time", lambda: now_ts)
+    monkeypatch.setattr(tl.httpx, "AsyncClient", DummyClient)
+
+    # 15:50 fetch -> cached with date 2026-12-06 (matches 12-06 16:01 reset date)
+    res1 = await tl.get_targeted_loot()
+    assert res1["date"] == "2026-12-06"
+    assert calls == 1
+
+    # 16:00:30 -> before 16:01:00 reset trigger, still within 45-min steady TTL -> NOT triggered!
+    assert tl._effective_cache_ttl(t_160030, res1) == float(tl.CACHE_TTL_SECONDS)
+    now_ts = t_160030
+    res2 = await tl.get_targeted_loot()
+    assert res2["date"] == "2026-12-06"
+    assert calls == 1
+
+    # 16:01:05 -> past 16:01:00 reset trigger -> TTL is 0.0 -> triggers fetch!
+    assert tl._effective_cache_ttl(t_160105, res1) == 0.0
+    now_ts = t_160105
+    res3 = await tl.get_targeted_loot()
+    assert res3["date"] == "2026-12-06"
+    assert calls == 2
+
+    # 16:04:00 -> within 5-min retry window (CACHE_RETRY_TTL_SECONDS = 300) -> serves cache
+    assert tl._effective_cache_ttl(t_160400, res3) == float(tl.CACHE_RETRY_TTL_SECONDS)
+    now_ts = t_160400
+    await tl.get_targeted_loot()
+    assert calls == 2
+
+    # 16:06:10 -> 5-min retry elapsed -> fetches new data
+    now_ts = t_160610
+    res4 = await tl.get_targeted_loot()
+    assert res4["date"] == "2026-12-07"
+    assert res4["missions"][0]["loot_en"] == "Brazos de Arcabuz"
+    assert calls == 3

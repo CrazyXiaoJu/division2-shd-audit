@@ -27,6 +27,18 @@ from src.models import (
 DEFAULT_WEIGHTS_PATH = os.getenv("WEIGHTS_CONFIG_PATH", "config/weights.yaml")
 
 
+def _format_zh_xp(xp: float) -> str:
+    """將經驗值格式化為繁中易讀單位（億 / 萬 / 精確數值）"""
+    if xp >= 100_000_000:
+        return f"{xp / 100_000_000:.2f}億 XP"
+    if xp >= 10_000:
+        return f"{xp / 10_000:.1f}萬 XP"
+    return f"{xp:,.0f} XP"
+
+
+SHD_XP_PER_LEVEL = 700_000
+
+
 class AuditScorer:
     """特工數據客觀四軌道評分與防誤判過濾引擎"""
 
@@ -507,21 +519,38 @@ class AuditScorer:
         )
 
         # ==========================================
-        # 軌道 2：異常經驗值獲取速率（滿分 20 分，需 >= 20h）
+        # 軌道 2：異常經驗值獲取速率（滿分 20 分，需 >= 10h；含透明度佐證與長期極端異常高風險覆寫）
         # ==========================================
         t2_cfg = tracks_cfg.get("track2_xp_rate", {})
         t2_max = float(t2_cfg.get("max_score", 20.0))
         t2_min_hours = float(t2_cfg.get("min_playtime_hours", 10.0))
         t2_score = 0.0
 
+        pve_hours = round(
+            player.pve_playtime_hours
+            if player.pve_playtime_hours > 0
+            else max(0.0, float(player.total_playtime_hours) - float(player.dz_playtime_hours)),
+            1,
+        )
+        ow_xp = int(player.xp_ow or 0)
+        clan_xp = int(player.clan_xp or 0)
+        ow_shd_equiv = round(ow_xp / SHD_XP_PER_LEVEL) if ow_xp > 0 else 0
+        clan_shd_equiv = round(clan_xp / SHD_XP_PER_LEVEL) if clan_xp > 0 else 0
+        ow_xp_ph = player.xp_per_hour
+        clan_xp_ph = player.clan_xp_per_hour
+        higher_xp_ph = max(ow_xp_ph, clan_xp_ph)
+        is_clan_higher = clan_xp_ph > ow_xp_ph
+        higher_xp = clan_xp if is_clan_higher else ow_xp
+        higher_shd_equiv = clan_shd_equiv if is_clan_higher else ow_shd_equiv
+        xp_per_kill = (higher_xp / player.npc_kills) if player.npc_kills > 0 else None
+
+        is_extreme_xp_override = False
+
         if player.total_playtime_hours < t2_min_hours:
             t2_val_str = f"{player.total_playtime_hours:.1f}h"
             t2_formula = f"總遊玩時間 ({player.total_playtime_hours:.1f}h) 未滿 {t2_min_hours:.0f}h 門檻，不予計分 (0/{t2_max:.0f})"
             t2_desc = "全帳號時數均速，已考量多倍經驗活動波動；功勳僅顯示不計分。"
         else:
-            ow_xp_ph = player.xp_per_hour
-            clan_xp_ph = player.clan_xp_per_hour
-
             ow_score = 0.0
             for tier in t2_cfg.get(
                 "open_world_xp_per_hour_tiers",
@@ -550,12 +579,93 @@ class AuditScorer:
                     break
 
             t2_score = min(max(ow_score, clan_score), t2_max)
-            t2_val_str = f"開放世界 {ow_xp_ph:,.0f} XP/h"
-            t2_formula = (
-                f"開放世界經驗 {ow_xp_ph:,.0f} XP/h ({ow_score:.0f}分) ｜ "
-                f"戰隊經驗 {clan_xp_ph:,.0f} XP/h ({clan_score:.0f}分)，取較高分: {t2_score:.0f}/{t2_max:.0f}"
+            t2_val_str = (
+                f"戰隊 {clan_xp_ph:,.0f} XP/h" if is_clan_higher and clan_score > ow_score
+                else f"開放世界 {ow_xp_ph:,.0f} XP/h"
             )
-            t2_desc = "全帳號時數均速，已考量多倍經驗活動波動；功勳僅顯示不計分。"
+            t2_formula = (
+                f"正常基準：開放世界 < 1,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；"
+                f"實測：開放世界 {ow_xp_ph:,.0f} XP/h ({ow_score:.0f}分) ｜ "
+                f"戰隊 {clan_xp_ph:,.0f} XP/h ({clan_score:.0f}分)，取較高分: {t2_score:.0f}/{t2_max:.0f}"
+            )
+            if t2_score > 0:
+                loot_ctx = (
+                    f"、撿取 {player.items_looted:,} 件（{player.items_looted_per_hour:,.1f}/h）"
+                    if player.items_looted is not None
+                    else ""
+                )
+                t2_formula += (
+                    f"；行為脈絡：總 PvE {pve_hours:.1f}h、時均 NPC 擊殺 {player.kills_per_hour:,.1f}/h、"
+                    f"時均命中 {player.hits_per_hour:,.0f}/h{loot_ctx}"
+                )
+
+            t2_desc = "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。"
+            if clan_xp == 0:
+                t2_desc += "\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。"
+
+            # 長期極端經驗異常高風險覆寫規則（須同時滿足 3 項，且不在 <30h 新手保護區）
+            if (
+                not is_tier1_exempt
+                and not is_tier2_watchlist
+                and pve_hours >= 50.0
+                and higher_xp_ph >= 12_000_000.0
+                and (player.kills_per_hour < 30.0 or (xp_per_kill is not None and xp_per_kill >= 250_000.0))
+            ):
+                is_extreme_xp_override = True
+                xp_src_label = "戰隊累計" if is_clan_higher else "累計"
+                xp_fmt = _format_zh_xp(higher_xp)
+                xp_kill_str = (
+                    f"平均約{_format_zh_xp(xp_per_kill).replace(' XP', '')} XP/擊殺"
+                    if xp_per_kill is not None
+                    else "無 NPC 擊殺紀錄"
+                )
+                loot_badge_str = (
+                    f"、撿取 {player.items_looted:,}件（{player.items_looted_per_hour:.1f}/h）"
+                    if player.items_looted is not None
+                    else ""
+                )
+                extreme_badge = (
+                    f"[極端經驗異常] PvE {pve_hours:.1f}h {xp_src_label}{xp_fmt}"
+                    f"（約{higher_shd_equiv:,}等 SHD，均 {higher_xp_ph / 1_000_000:.2f}M XP/h，{xp_kill_str}），"
+                    f"但時均擊殺僅 {player.kills_per_hour:.1f}/h、時均命中 {player.hits_per_hour:,.0f}/h{loot_badge_str}"
+                    " — 已遠超官方 SHD 加倍活動1,000等（7億 XP）上限所能解釋的長期極限，疑似 XP 漏洞／異常帶刷車隊／腳本掛機"
+                )
+                filter_tags.append(
+                    FilterTag(
+                        flag=FilterFlag.EXTREME_XP_ANOMALY,
+                        title="極端經驗異常（高風險覆寫）",
+                        description=(
+                            f"同時符合長期遊玩（PvE {pve_hours:.1f}h ≥ 50h）、極高經驗速率"
+                            f"（{higher_xp_ph:,.0f} XP/h ≥ 12,000,000 XP/h）與戰鬥參與嚴重失衡"
+                            f"（時均擊殺 {player.kills_per_hour:.1f}/h 或單殺經驗過高），"
+                            "依規則無視依據 2 原本 20 分權重上限，直接列為高風險。"
+                        ),
+                        color="red",
+                        badge_text=extreme_badge,
+                    )
+                )
+
+        t2_meta = {
+            "pve_hours": pve_hours,
+            "ow_xp": ow_xp,
+            "ow_shd_equiv": ow_shd_equiv,
+            "ow_xp_ph": round(ow_xp_ph, 1),
+            "clan_xp": clan_xp,
+            "clan_shd_equiv": clan_shd_equiv,
+            "clan_xp_ph": round(clan_xp_ph, 1),
+            "is_clan_higher": is_clan_higher,
+            "higher_xp": higher_xp,
+            "higher_shd_equiv": higher_shd_equiv,
+            "higher_xp_ph": round(higher_xp_ph, 1),
+            "npc_kills": player.npc_kills,
+            "xp_per_kill": round(xp_per_kill, 1) if xp_per_kill is not None else None,
+            "kills_per_hour": round(player.kills_per_hour, 1),
+            "hits_per_hour": round(player.hits_per_hour, 1),
+            "items_looted": player.items_looted,
+            "items_looted_per_hour": round(player.items_looted_per_hour, 1),
+            "no_clan_xp": clan_xp == 0,
+            "is_extreme_xp_override": is_extreme_xp_override,
+        }
 
         tracks.append(
             TrackScore(
@@ -566,6 +676,7 @@ class AuditScorer:
                 indicator_value=t2_val_str,
                 formula=t2_formula,
                 description=t2_desc,
+                meta=t2_meta,
             )
         )
 
@@ -602,7 +713,7 @@ class AuditScorer:
         min_npc_loot = int(t3_cfg.get("min_npc_kills_for_loot_check", 100000))
         loot_thresh = float(t3_cfg.get("loot_ratio_threshold", 0.05))
         loot_penalty = float(t3_cfg.get("loot_ratio_penalty", 5.0))
-        if player.npc_kills >= min_npc_loot and player.items_looted >= 0:
+        if player.npc_kills >= min_npc_loot and player.items_looted is not None and player.items_looted >= 0:
             loot_ratio = player.items_looted / player.npc_kills if player.npc_kills > 0 else 1.0
             if loot_ratio < loot_thresh:
                 t3_score += loot_penalty
@@ -737,8 +848,10 @@ class AuditScorer:
                 total_score = max(total_score, hs_redline_floor)
             total_score = round(min(max(total_score, 0.0), 100.0), 1)
 
-            if is_cheater_redline:
+            if is_cheater_redline or is_extreme_xp_override:
                 risk_level = RiskLevel.HIGH_RISK
+                if is_extreme_xp_override:
+                    hs_rule_note += " ｜ 觸發長期極端經驗異常覆寫（直判 HIGH_RISK）"
             elif total_score <= clean_max:
                 risk_level = RiskLevel.CLEAN
             elif total_score <= watchlist_max:
