@@ -30,6 +30,25 @@
 ![A.N.N.A. 叛變終端主題](docs/screenshots/anna-mode.png)
 <sub>註：示範截圖取自公開示範站（依公開流量另行擴充為多通道）；一般單機自架預設即為單組憑證開箱運作。</sub>
 
+### 戰術引導助手（選用功能，預設關閉）
+
+本專案內建選用之桌面端左下角互動式戰術引導助手（僅於 `>= 1024px` 桌面寬螢幕掛載），支援 **Kestrel（紅隼）** 與 **Warden（守望）** 雙角色切換、**突擊／便衣**雙套裝切換、**S / M / L / XL** 四段縮放，並會依據特工查核結果即時切換戰術台詞與快捷操作按鈕（判讀戰報、複製 Discord 報告等）。
+
+> **預設為關閉狀態**：開源版預設維持純淨版面（`ENABLE_TACTICAL_GUIDE=false`）。若需於自架環境啟用，請於 `.env` 加入以下設定後重啟服務：
+> ```dotenv
+> ENABLE_TACTICAL_GUIDE=true
+> ```
+
+| Kestrel（紅隼）突擊套裝與待機卡片 | Kestrel（紅隼）便衣套裝與 S/M/L/XL 縮放 |
+| :---: | :---: |
+| ![紅隼突擊套裝](docs/screenshots/guide-kestrel-tactical.png) | ![紅隼便衣與縮放](docs/screenshots/guide-kestrel-casual.png) |
+| 紅隼突擊戰術服裝搭配首頁待機互動引導卡片。 | 即時切換便衣造型與 S / M / L / XL 四段顯示尺寸。 |
+
+| Warden（守望）角色切換 | 查核結果情境台詞與快捷操作 |
+| :---: | :---: |
+| ![守望角色切換](docs/screenshots/guide-warden.png) | ![查核結果情境台詞](docs/screenshots/guide-audit-action.png) |
+| 一鍵切換為男性特工守望（Warden）與終端待機台詞。 | 依查核風險結果觸發對應台詞，並提供複製 Discord 報告等快捷鍵。 |
+
 ---
 
 ## 核心功能
@@ -141,6 +160,7 @@ division2-shd-audit/
 | `UBI_OUTBOUND_MIN_INTERVAL_SECONDS` | `3.0` | 對 Ubisoft API 出站全域最小間隔秒數 |
 | `IP_RATE_LIMIT_PER_MINUTE` | `10` | 單一 IP 每分鐘未命中快取之即時查詢上限 |
 | `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC11_*` | （空）／`false` | 選配進階擴充；主通道代理與多帳號／多代理憑證池（預設單機單憑證即可運作，非必備） |
+| `ENABLE_TACTICAL_GUIDE` | `false` | 選填；是否啟用桌面端左下角戰術引導助手（Kestrel / Warden），預設關閉 |
 
 ---
 

@@ -68,6 +68,13 @@ router = APIRouter()
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+def _is_tactical_guide_enabled() -> bool:
+    return os.getenv("ENABLE_TACTICAL_GUIDE", "false").strip().lower() in ("1", "true", "yes", "on")
+
+
+templates.env.globals["is_tactical_guide_enabled"] = _is_tactical_guide_enabled
 _PROCESS_START_MONOTONIC = time.monotonic()
 
 

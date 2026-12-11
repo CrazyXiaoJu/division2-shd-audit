@@ -1,5 +1,5 @@
 {
-  "version": "3.4",
+  "version": "4.1",
   "spriteSize": {
     "width": 720,
     "height": 960
@@ -72,6 +72,24 @@
       "framing": {
         "zoom": 1.0,
         "offsetY": 0.02
+      },
+      "fullbody": "assets/guide/female_plain/fullbody.webp",
+      "headRig": {
+        "mode": "split",
+        "pivotUV": {
+          "u": 0.5,
+          "v": 0.355
+        },
+        "faceCenterUV": {
+          "u": 0.5,
+          "v": 0.245
+        },
+        "hairStartV": 0.3,
+        "hairEndV": 0.43,
+        "hasLongHair": true,
+        "maxYawRad": 0.08,
+        "maxPitchRad": 0.085,
+        "maxRollRad": 0.075
       }
     },
     "female_assault": {
@@ -91,6 +109,22 @@
       "framing": {
         "zoom": 1.32,
         "offsetY": 0.01
+      },
+      "fullbody": "assets/guide/female_assault/fullbody.webp",
+      "headRig": {
+        "mode": "unified",
+        "pivotUV": {
+          "u": 0.5,
+          "v": 0.62
+        },
+        "faceCenterUV": {
+          "u": 0.5,
+          "v": 0.195
+        },
+        "hasLongHair": false,
+        "maxYawRad": 0.0,
+        "maxPitchRad": 0.0,
+        "maxRollRad": 0.032
       }
     },
     "male_plain": {
@@ -110,6 +144,24 @@
       "framing": {
         "zoom": 1.24,
         "offsetY": 0.01
+      },
+      "fullbody": "assets/guide/male_plain/fullbody.webp",
+      "headRig": {
+        "mode": "split",
+        "pivotUV": {
+          "u": 0.5,
+          "v": 0.275
+        },
+        "faceCenterUV": {
+          "u": 0.5,
+          "v": 0.195
+        },
+        "hairStartV": 0.26,
+        "hairEndV": 0.3,
+        "hasLongHair": false,
+        "maxYawRad": 0.075,
+        "maxPitchRad": 0.08,
+        "maxRollRad": 0.07
       }
     },
     "male_assault": {
@@ -129,6 +181,24 @@
       "framing": {
         "zoom": 1.22,
         "offsetY": 0.01
+      },
+      "fullbody": "assets/guide/male_assault/fullbody.webp",
+      "headRig": {
+        "mode": "split",
+        "pivotUV": {
+          "u": 0.5,
+          "v": 0.288
+        },
+        "faceCenterUV": {
+          "u": 0.5,
+          "v": 0.205
+        },
+        "hairStartV": 0.27,
+        "hairEndV": 0.31,
+        "hasLongHair": false,
+        "maxYawRad": 0.075,
+        "maxPitchRad": 0.08,
+        "maxRollRad": 0.07
       }
     }
   },
@@ -188,5 +258,6 @@
         "en": "High-risk flag confirmed. Stay alert."
       }
     }
-  }
+  },
+  "renderMode": "live_illustration"
 }

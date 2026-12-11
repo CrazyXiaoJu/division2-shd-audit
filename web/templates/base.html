@@ -1430,6 +1430,62 @@
             </div>
         </div>
     </aside>
+    {% if is_tactical_guide_enabled() and active_page in ['single', 'batch', 'report'] %}
+    <!-- SHD-Audit 戰術導覽角 v4.1（僅桌機 >= 1024px 掛載與載入 WebP；左下角透明無外框融入） -->
+    <div id="shd-guide-root" class="hidden" data-guide-page="{{ active_page }}" aria-label="SHD Tactical Guide">
+        <div id="shd-guide-panel" class="fixed left-4 bottom-0 z-30 pointer-events-none select-none flex flex-col items-start">
+            <div class="shd-guide-canvas-wrap focus:outline-none focus-visible:outline-none focus:ring-0">
+                <canvas id="shd-guide-canvas" class="focus:outline-none focus-visible:outline-none focus:ring-0" aria-hidden="true"></canvas>
+                <button type="button" id="shd-guide-hitbox" class="shd-guide-hitbox focus:outline-none focus-visible:outline-none focus:ring-0" aria-label="Tactical Tip"></button>
+            </div>
+            <div id="shd-guide-bar" data-guide-mode="shd" class="shd-guide-bar pointer-events-auto mb-2 space-y-2">
+                <div class="flex items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span id="shd-guide-dot" data-guide-mode="shd" class="shd-guide-dot"></span>
+                        <span id="shd-guide-prefix" class="shd-guide-prefix text-[13px] font-mono font-black tracking-wider uppercase truncate">KESTREL // 紅隼</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-shrink-0">
+                        <button type="button" id="shd-guide-toggle-role" title="切換特工（紅隼 / 守望）"
+                            class="shd-guide-mini-btn rounded text-[12px] font-mono font-bold cursor-pointer whitespace-nowrap">紅隼</button>
+                        <button type="button" id="shd-guide-toggle-outfit" title="切換服裝（便衣 / 突擊）"
+                            class="shd-guide-mini-btn rounded text-[12px] font-mono font-bold cursor-pointer whitespace-nowrap">便衣</button>
+                        <button type="button" id="shd-guide-toggle-size" title="切換導覽角尺寸"
+                            class="shd-guide-mini-btn min-w-[28px] rounded text-[12px] font-mono font-bold cursor-pointer whitespace-nowrap">M</button>
+                        <button type="button" id="shd-guide-collapse-btn" title="收合戰術導覽角" aria-label="收合戰術導覽角"
+                            class="w-7 h-7 rounded border border-white/15 hover:border-[#FF6B00]/70 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer flex-shrink-0">
+                            <i class="fa-solid fa-chevron-down text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+                <p id="shd-guide-speech" class="text-[15px] leading-relaxed min-h-[52px]">輸入特工 ID 即可開始查核。</p>
+                <!-- 待機狀態快捷協助按鈕 -->
+                <div id="shd-guide-actions-idle" class="grid grid-cols-3 gap-2 pt-1">
+                    <button type="button" id="shd-guide-btn-search-help" class="shd-guide-action-btn rounded text-[13.5px] font-mono font-bold whitespace-nowrap cursor-pointer">查不到人？</button>
+                    <button type="button" id="shd-guide-btn-false-pos" class="shd-guide-action-btn rounded text-[13.5px] font-mono font-bold whitespace-nowrap cursor-pointer">怕誤判怎麼看？</button>
+                    <a id="shd-guide-btn-batch" href="/batch?focus=1" class="shd-guide-action-btn rounded text-[13.5px] font-mono font-bold whitespace-nowrap text-center">整隊批次查</a>
+                </div>
+                <!-- 已有查核結果時快捷協助按鈕 -->
+                <div id="shd-guide-actions-result" class="hidden grid grid-cols-3 gap-2 pt-1">
+                    <button type="button" id="shd-guide-btn-explain" class="shd-guide-action-btn rounded text-[13.5px] font-mono font-bold whitespace-nowrap cursor-pointer">判讀這份戰報</button>
+                    <button type="button" id="shd-guide-btn-copy" class="shd-guide-action-btn rounded text-[13.5px] font-mono font-bold whitespace-nowrap cursor-pointer">複製 Discord 報告</button>
+                    <button type="button" id="shd-guide-btn-next" class="shd-guide-action-btn rounded text-[13.5px] font-mono font-bold whitespace-nowrap cursor-pointer">查下一位</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 收合態：左下角 SHD 橘環浮動按鈕 -->
+        <button type="button" id="shd-guide-fab" data-guide-mode="shd" aria-expanded="false" title="展開戰術導覽角" aria-label="展開戰術導覽角"
+            class="hidden shd-guide-fab fixed left-4 bottom-4 z-30 w-12 h-12 rounded-full flex items-center justify-center cursor-pointer">
+            <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 48 48" aria-hidden="true">
+                <circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.7" class="shd-guide-fab-ring"></circle>
+            </svg>
+            <i class="fa-solid fa-headset text-base relative z-[1]"></i>
+        </button>
+    </div>
+    {% endif %}
     {% block scripts %}{% endblock %}
+    {% if is_tactical_guide_enabled() and active_page in ['single', 'batch', 'report'] %}
+    <script type="module" src="/static/guide/shd_guide_controller.js?v=4.1.2"></script>
+    {% endif %}
 </body>
 </html>
