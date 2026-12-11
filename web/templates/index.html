@@ -3870,24 +3870,40 @@
         return _tr('loot.days_ago', { n });
     }
 
+    function _formatLootHistoryMeta(appearances, days, isEn) {
+        const parts = [];
+        if (appearances !== null && appearances !== undefined && !Number.isNaN(Number(appearances))) {
+            const c = Number(appearances);
+            if (isEn) {
+                parts.push(_tr(c === 1 ? 'loot.appearances_one' : 'loot.appearances', { n: c }));
+            } else {
+                parts.push(_tr('loot.appearances', { n: c }));
+            }
+        }
+        if (days !== null && days !== undefined && !Number.isNaN(Number(days))) {
+            const d = Number(days);
+            if (d <= 0) {
+                parts.push(_tr('loot.today_short'));
+            } else if (isEn) {
+                parts.push(_tr(d === 1 ? 'loot.day_ago_short' : 'loot.days_ago_short', { n: d }));
+            } else {
+                parts.push(_tr('loot.days_ago_short', { n: d }));
+            }
+        }
+        return parts.join(' · ');
+    }
+
     function _buildTargetedLootInnerHtml(data, isCompactMobile) {
         const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
         const missions = Array.isArray(data.missions) ? data.missions : [];
         const caches = Array.isArray(data.caches) ? data.caches : [];
-
-        // 若來源頁目前所有項目皆回傳相同的「1 天前」（尚未累積個別歷史差異），隱藏右側天數避免誤導
-        const allDays = [...missions, ...caches]
-            .map(x => x.last_seen_days)
-            .filter(d => d !== null && d !== undefined && !Number.isNaN(Number(d)))
-            .map(Number);
-        const uniqueDays = new Set(allDays);
-        const showLastSeen = allDays.length > 0 && !(uniqueDays.size <= 1 && uniqueDays.has(1));
+        const schematicCaches = Array.isArray(data.schematic_caches) ? data.schematic_caches : [];
 
         const missionRows = missions.map(m => {
             const mName = isEn ? m.mission_en : (m.mission_zh || m.mission_en);
             const fName = isEn ? m.faction_en : (m.faction_zh || m.faction_en);
             const lName = isEn ? m.loot_en : (m.loot_zh || m.loot_en);
-            const ago = showLastSeen ? _formatLootDaysAgo(m.last_seen_days) : '';
+            const historyMeta = _formatLootHistoryMeta(m.appearances, m.last_seen_days, isEn);
             const facIcon = _renderLootIconHtml(m.faction_icon, fName, 'faction', 32);
             const lootIcon = _renderLootIconHtml(m.loot_icon, lName, 'loot', 32);
             const metaTip = isEn ? (m.meta_tip_en || '') : (m.meta_tip_zh || '');
@@ -3895,21 +3911,21 @@
                 ? `<span class="metric-tip-wrap"><button type="button" onclick="toggleMetricTip(event, this)" class="loot-meta-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold cursor-pointer leading-none whitespace-nowrap">${_tr('loot.meta_badge')}</button>${metaTip ? `<span class="metric-tip-pop">${metaTip}</span>` : ''}</span>`
                 : '';
             return `
-                <div class="hud-inset ${m.is_meta ? 'loot-meta-card' : ''} px-4 py-3.5 flex items-center justify-between gap-3">
-                    <div class="min-w-0 space-y-3 flex-1">
-                        <div class="flex items-center justify-between gap-2 min-w-0">
-                            <div class="flex items-center gap-3 min-w-0">
-                                ${facIcon}
-                                <span class="text-[15px] min-[1440px]:text-base font-bold text-slate-100 truncate leading-snug" title="${mName}">${mName}</span>
-                            </div>
-                            ${metaBadge}
+                <div class="hud-inset ${m.is_meta ? 'loot-meta-card' : ''} px-4 py-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2 min-w-0">
+                        <div class="flex items-center gap-3 min-w-0">
+                            ${facIcon}
+                            <span class="text-[15px] min-[1440px]:text-base font-bold text-slate-100 truncate leading-snug" title="${mName}">${mName}</span>
                         </div>
+                        ${metaBadge}
+                    </div>
+                    <div class="flex items-center justify-between gap-2 min-w-0">
                         <div class="flex items-center gap-3 min-w-0">
                             ${lootIcon}
                             <span class="loot-item-name text-[15px] min-[1440px]:text-base text-[#FF6B00] font-semibold truncate leading-snug" title="${lName}">${lName}</span>
                         </div>
+                        ${historyMeta ? `<span class="text-xs font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${historyMeta}</span>` : ''}
                     </div>
-                    ${ago ? `<span class="text-xs font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${ago}</span>` : ''}
                 </div>
             `;
         }).join('');
@@ -3918,27 +3934,65 @@
             const kindLbl = c.cache_kind === 'gear' ? _tr('loot.gear_cache') : (c.cache_kind === 'weapon' ? _tr('loot.weapon_cache') : '');
             const lName = isEn ? c.loot_en : (c.loot_zh || c.loot_en);
             const lootIcon = _renderLootIconHtml(c.loot_icon, lName, 'loot', 38);
-            const ago = showLastSeen ? _formatLootDaysAgo(c.last_seen_days) : '';
+            const historyMeta = _formatLootHistoryMeta(c.appearances, c.last_seen_days, isEn);
             const metaTip = isEn ? (c.meta_tip_en || '') : (c.meta_tip_zh || '');
             const metaBadge = c.is_meta
                 ? `<span class="metric-tip-wrap"><button type="button" onclick="toggleMetricTip(event, this)" class="loot-meta-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold cursor-pointer leading-none whitespace-nowrap">${_tr('loot.meta_badge')}</button>${metaTip ? `<span class="metric-tip-pop">${metaTip}</span>` : ''}</span>`
                 : '';
             return `
-                <div class="hud-inset ${c.is_meta ? 'loot-meta-card' : ''} px-4 py-3.5 flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-3 min-w-0">
-                        ${lootIcon}
-                        <div class="min-w-0 space-y-1">
-                            ${kindLbl ? `<div class="text-xs font-mono text-slate-400 uppercase leading-tight">${kindLbl}</div>` : ''}
+                <div class="hud-inset ${c.is_meta ? 'loot-meta-card' : ''} px-4 py-3.5 flex items-center gap-3">
+                    ${lootIcon}
+                    <div class="min-w-0 flex-1 space-y-1">
+                        ${kindLbl ? `<div class="text-xs font-mono text-slate-400 uppercase leading-tight">${kindLbl}</div>` : ''}
+                        <div class="flex items-center justify-between gap-2 min-w-0">
                             <div class="flex items-center gap-1.5 min-w-0">
-                                <span class="text-[15px] min-[1440px]:text-base font-bold text-slate-100 truncate leading-snug">${lName}</span>
+                                <span class="text-[15px] min-[1440px]:text-base font-bold text-slate-100 truncate leading-snug" title="${lName}">${lName}</span>
                                 ${metaBadge}
                             </div>
                         </div>
+                        ${historyMeta ? `<div class="text-xs font-mono text-slate-400 tabular-nums">${historyMeta}</div>` : ''}
                     </div>
-                    ${ago ? `<span class="text-xs font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${ago}</span>` : ''}
                 </div>
             `;
         }).join('');
+
+        const renderSchematicGroup = (items, groupLabel) => {
+            if (!items.length) return '';
+            const rows = items.map(s => {
+                const lName = isEn ? s.loot_en : (s.loot_zh || s.loot_en);
+                const lootIcon = _renderLootIconHtml(s.loot_icon, lName, 'loot', 34);
+                const historyMeta = _formatLootHistoryMeta(s.appearances, s.last_seen_days, isEn);
+                return `
+                    <div class="hud-inset px-4 py-3 flex items-center gap-3">
+                        ${lootIcon}
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <div class="text-[14px] min-[1440px]:text-[15px] font-bold text-slate-100 truncate leading-snug" title="${lName}">${lName}</div>
+                            ${historyMeta ? `<div class="text-xs font-mono text-slate-400 tabular-nums">${historyMeta}</div>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            return `
+                <div class="space-y-2">
+                    <div class="text-[11px] font-mono font-semibold text-slate-400/90 uppercase tracking-wider">${groupLabel}</div>
+                    <div class="grid ${isCompactMobile ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} gap-2">${rows}</div>
+                </div>
+            `;
+        };
+
+        const talentSchematics = schematicCaches.filter(s => s.schematic_kind === 'talent');
+        const attributeSchematics = schematicCaches.filter(s => s.schematic_kind === 'attribute');
+        const otherSchematics = schematicCaches.filter(s => s.schematic_kind !== 'talent' && s.schematic_kind !== 'attribute');
+        const schematicSectionHtml = schematicCaches.length ? `
+            <div class="space-y-2.5">
+                <div class="text-xs font-mono font-bold uppercase tracking-wider text-slate-400">${_tr('loot.schematic_caches')}</div>
+                <div class="space-y-3">
+                    ${renderSchematicGroup(talentSchematics, _tr('loot.talent_schematics'))}
+                    ${renderSchematicGroup(attributeSchematics, _tr('loot.attribute_schematics'))}
+                    ${otherSchematics.length ? renderSchematicGroup(otherSchematics, _tr('loot.schematic_caches')) : ''}
+                </div>
+            </div>
+        ` : '';
 
         let updatedDisplay = data.date || '';
         if (data.updated_at) {
@@ -3979,8 +4033,9 @@
                     <div class="grid ${isCompactMobile ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} gap-2.5">${cacheRows}</div>
                 </div>
             ` : ''}
+            ${schematicSectionHtml}
             <div class="pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-xs font-mono text-slate-500">
-                <span>${_tr('loot.source')}<a href="${data.source_url || 'https://prototrack.gg/target-loot/target-loot.php'}" target="_blank" rel="noopener noreferrer" class="text-slate-300 hover:text-[#FF6B00] underline">ProtoTrack.gg</a></span>
+                <span>${_tr('loot.source')}<a href="https://prototrack.gg/" target="_blank" rel="noopener noreferrer" class="text-slate-300 hover:text-[#FF6B00] underline">ProtoTrack.gg</a></span>
                 ${updatedDisplay ? `<span class="tabular-nums">${_tr('loot.updated')}${updatedDisplay}</span>` : ''}
             </div>
         `;
