@@ -26,9 +26,12 @@ logger = logging.getLogger("shd_audit.targeted_loot")
 
 PROTOTRACK_URL = "https://prototrack.gg/target-loot/target-loot.php"
 PROTOTRACK_BASE = "https://prototrack.gg"
-CACHE_TTL_SECONDS = 2 * 3600  # 平時快取 2 小時
-CACHE_RETRY_TTL_SECONDS = 5 * 60  # 每日 16:00 (UTC+8) 重置後若尚未偵測到新掉落，每 5 分鐘重試一次
-RESET_RETRY_WINDOW_SECONDS = 60 * 60  # 重試窗口持續最多 60 分鐘（16:00–17:00 UTC+8）
+CACHE_TTL_SECONDS = 45 * 60  # 常態穩定時段快取 45 分鐘（兼顧人工事後修正自動同步與低請求頻率）
+CACHE_RETRY_TTL_SECONDS = 5 * 60  # 重置寬容期或資料尚未完整時，每 5 分鐘重試一次
+GRACE_CONFIRMED_TTL_SECONDS = 10 * 60  # 16:00–18:00 寬容期內已取得今日完整資料時，每 10 分鐘巡檢一次補齊/修正
+RESET_RETRY_WINDOW_SECONDS = 2 * 3600  # 重置寬容期持續 2 小時（16:00–18:00 UTC+8）
+ERROR_BACKOFF_BASE_SECONDS = 5 * 60  # 抓取失敗初始退避 5 分鐘
+ERROR_BACKOFF_MAX_SECONDS = 30 * 60  # 連續失敗最大退避 30 分鐘
 TW_TZ = timezone(timedelta(hours=8))
 USER_AGENT = "SHD-Audit/1.0 (+https://shd-audit1.com)"
 
@@ -42,6 +45,7 @@ _fetch_lock = asyncio.Lock()
 _mem_cache: Optional[Dict[str, Any]] = None
 _mem_cache_ts: float = 0.0
 _retry_after_ts: float = 0.0
+_consecutive_errors: int = 0
 _dict_cache: Optional[Dict[str, Dict[str, str]]] = None
 _meta_cache: Optional[Dict[str, Dict[str, str]]] = None
 
@@ -433,34 +437,48 @@ def _last_reset_dt_tw(now_ts: float) -> datetime:
 
 def _effective_cache_ttl(now_ts: float, cached_payload: Optional[Dict[str, Any]]) -> float:
     """
-    對齊台灣時間 16:00（08:00 UTC）每日刷新窗口：
-    - 若快取是在最近一次 16:00 重置之前抓取的，立即視為過期（0 秒）以觸發抓取。
-    - 每日 16:00–17:00 (UTC+8) 期間若尚未偵測到新掉落（與重置前組合完全相同或來源日期仍停在舊日），
-      縮短檢查間隔為 5 分鐘（最多持續 60 分鐘）；
-      一旦偵測到新掉落或超過重試窗口，恢復 2 小時長快取。
+    兩段式快取 TTL 與寬容視窗策略（對齊台灣時間 16:00 / 08:00 UTC 每日重置）：
+    1. 若快取是在最近一次 16:00 重置之前抓取的，立即視為過期（0 秒）以觸發抓取。
+    2. 重置寬容期（16:00–18:00 UTC+8）或快取日期尚未更新為今日 / schematic_caches 為空：
+       - 若日期尚未更新、設計圖箱為空或尚未偵測到組合異動，使用 5 分鐘短 TTL。
+       - 寬容期內即使已取得今日完整資料，仍每 10 分鐘巡檢一次以即時補齊分批更新或修正。
+    3. 常態穩定時段（已取得今日完整資料且過了 18:00 UTC+8 寬容期）：
+       - 維持 45 分鐘溫和 TTL，兼顧人工事後修正自動同步（靠 content_hash 偵測）與低請求頻率。
     """
     if not cached_payload:
         return 0.0
 
-    last_reset_ts = _last_reset_dt_tw(now_ts).timestamp()
+    last_reset_dt = _last_reset_dt_tw(now_ts)
+    last_reset_ts = last_reset_dt.timestamp()
     fetched_ts = float(cached_payload.get("fetched_epoch") or 0.0)
     if fetched_ts < last_reset_ts:
         return 0.0
 
-    in_retry_window = now_ts <= (last_reset_ts + RESET_RETRY_WINDOW_SECONDS)
-    if not in_retry_window:
-        return float(CACHE_TTL_SECONDS)
-
+    today_reset_date_str = last_reset_dt.strftime("%Y-%m-%d")
+    cached_date = str(cached_payload.get("date") or "").strip()
+    date_is_old = bool(not cached_date or cached_date < today_reset_date_str)
+    schematics_missing = not bool(cached_payload.get("schematic_caches"))
     changed_epoch = float(cached_payload.get("content_changed_epoch") or 0.0)
-    if changed_epoch >= last_reset_ts:
-        return float(CACHE_TTL_SECONDS)
+    combo_not_updated = changed_epoch < last_reset_ts
 
-    return float(CACHE_RETRY_TTL_SECONDS)
+    if date_is_old or schematics_missing or combo_not_updated:
+        return float(CACHE_RETRY_TTL_SECONDS)
+
+    in_grace_window = now_ts <= (last_reset_ts + RESET_RETRY_WINDOW_SECONDS)
+    if in_grace_window:
+        return float(GRACE_CONFIRMED_TTL_SECONDS)
+
+    return float(CACHE_TTL_SECONDS)
+
+
+def _compute_error_backoff_seconds(error_count: int) -> float:
+    exp = max(0, min(error_count - 1, 3))
+    return float(min(ERROR_BACKOFF_MAX_SECONDS, ERROR_BACKOFF_BASE_SECONDS * (2 ** exp)))
 
 
 async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
-    """取得今日戰鬥升級目標掉落（平時 2 小時快取，每日 16:00–17:00 UTC+8 未更新時每 5 分鐘重試，異常沿用舊快取）。"""
-    global _mem_cache, _mem_cache_ts, _retry_after_ts
+    """取得今日戰鬥升級目標掉落（兩段式 TTL：寬容期／缺漏 5–10 分鐘、常態 45 分鐘；異常採指數退避並沿用舊快取）。"""
+    global _mem_cache, _mem_cache_ts, _retry_after_ts, _consecutive_errors
 
     now = time.time()
     if (
@@ -555,11 +573,19 @@ async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
                 _mem_cache = _enrich_meta_flags(payload)
                 _mem_cache_ts = now
                 _retry_after_ts = 0.0
+                _consecutive_errors = 0
                 _save_disk_cache(_mem_cache)
                 return _mem_cache
         except Exception as exc:
-            logger.warning("ProtoTrack.gg fetch failed, falling back to cache: %s", exc)
-            _retry_after_ts = now + CACHE_RETRY_TTL_SECONDS
+            _consecutive_errors += 1
+            backoff_sec = _compute_error_backoff_seconds(_consecutive_errors)
+            logger.warning(
+                "ProtoTrack.gg fetch failed (attempt #%d, backoff %.0fs), falling back to cache: %s",
+                _consecutive_errors,
+                backoff_sec,
+                exc,
+            )
+            _retry_after_ts = now + backoff_sec
             fallback = _mem_cache or _load_disk_cache()
             if fallback is not None:
                 fallback_copy = _enrich_meta_flags(dict(fallback))

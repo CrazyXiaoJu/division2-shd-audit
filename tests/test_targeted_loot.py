@@ -8,7 +8,23 @@ import pytest
 from src.core import targeted_loot as tl
 
 
-def _make_html(date_str: str, mission: str, loot: str) -> str:
+def _make_html(date_str: str, mission: str, loot: str, include_schematics: bool = True) -> str:
+    schem_html = (
+        """
+      <section class="tl-schematic-caches">
+        <div class="tl-schematic-group">
+          <h4>Talent Schematics</h4>
+          <ul class="tl-schematic-list">
+            <li class="tl-schematic-row">
+              <div class="tl-loot"><img src="/t.png"><span>Backpack Talent Schematic</span></div>
+            </li>
+          </ul>
+        </div>
+      </section>
+        """
+        if include_schematics
+        else ""
+    )
     return f"""
     <html><body>
       <div>Escalation Target Loot · {date_str}</div>
@@ -21,6 +37,7 @@ def _make_html(date_str: str, mission: str, loot: str) -> str:
           </tr>
         </tbody>
       </table>
+      {schem_html}
     </body></html>
     """
 
@@ -40,32 +57,54 @@ def test_effective_cache_ttl_reset_and_retry_window():
     t_1600 = datetime(2026, 12, 7, 16, 0, 0, tzinfo=tl.TW_TZ).timestamp()
     t_1601 = datetime(2026, 12, 7, 16, 1, 0, tzinfo=tl.TW_TZ).timestamp()
     t_1605 = datetime(2026, 12, 7, 16, 5, 0, tzinfo=tl.TW_TZ).timestamp()
-    t_1705 = datetime(2026, 12, 7, 17, 5, 0, tzinfo=tl.TW_TZ).timestamp()
+    t_1805 = datetime(2026, 12, 7, 18, 5, 0, tzinfo=tl.TW_TZ).timestamp()
     t_yesterday = datetime(2026, 12, 6, 16, 5, 0, tzinfo=tl.TW_TZ).timestamp()
 
     # 1. Pre-reset cache queried after 16:00 -> immediately expired (0.0)
     pre_reset_payload = {
+        "date": "2026-12-06",
         "fetched_epoch": t_1555,
         "content_changed_epoch": t_yesterday,
+        "schematic_caches": [{"loot_en": "Backpack Talent Schematic"}],
     }
     assert tl._effective_cache_ttl(t_1601, pre_reset_payload) == 0.0
 
     # 2. Fetched after 16:00, but still old combo (changed_epoch < 16:00) -> 5-min retry window
     unconfirmed_payload = {
+        "date": "2026-12-07",
         "fetched_epoch": t_1601,
         "content_changed_epoch": t_yesterday,
+        "schematic_caches": [{"loot_en": "Backpack Talent Schematic"}],
     }
     assert tl._effective_cache_ttl(t_1605, unconfirmed_payload) == float(tl.CACHE_RETRY_TTL_SECONDS)
 
-    # 3. Fetched after 16:00 and confirmed new combo (changed_epoch >= 16:00) -> 2-hour cache
+    # 3. Fetched after 16:00 and confirmed complete today's data during 16:00-18:00 grace window -> 10-min TTL
     confirmed_payload = {
+        "date": "2026-12-07",
         "fetched_epoch": t_1601,
         "content_changed_epoch": t_1601,
+        "schematic_caches": [{"loot_en": "Backpack Talent Schematic"}],
     }
-    assert tl._effective_cache_ttl(t_1605, confirmed_payload) == float(tl.CACHE_TTL_SECONDS)
+    assert tl._effective_cache_ttl(t_1605, confirmed_payload) == float(tl.GRACE_CONFIRMED_TTL_SECONDS)
 
-    # 4. After 60-minute retry window (17:05) -> 2-hour cache
-    assert tl._effective_cache_ttl(t_1705, unconfirmed_payload) == float(tl.CACHE_TTL_SECONDS)
+    # 4. After 18:00 grace window with complete today's data -> 45-min steady-state TTL
+    assert tl._effective_cache_ttl(t_1805, confirmed_payload) == float(tl.CACHE_TTL_SECONDS)
+
+    # 5. Missing schematic_caches or old date -> still 5-min short TTL even after 18:00
+    missing_schem_payload = {
+        "date": "2026-12-07",
+        "fetched_epoch": t_1601,
+        "content_changed_epoch": t_1601,
+        "schematic_caches": [],
+    }
+    assert tl._effective_cache_ttl(t_1805, missing_schem_payload) == float(tl.CACHE_RETRY_TTL_SECONDS)
+    old_date_payload = {
+        "date": "2026-12-06",
+        "fetched_epoch": t_1601,
+        "content_changed_epoch": t_1601,
+        "schematic_caches": [{"loot_en": "Backpack Talent Schematic"}],
+    }
+    assert tl._effective_cache_ttl(t_1805, old_date_payload) == float(tl.CACHE_RETRY_TTL_SECONDS)
     assert t_1600 <= t_1601
 
 
@@ -81,7 +120,9 @@ async def test_get_targeted_loot_retries_every_5_min_when_combo_unchanged(tmp_pa
     t_1601 = datetime(2026, 12, 7, 16, 1, 0, tzinfo=tl.TW_TZ).timestamp()
     t_1603 = datetime(2026, 12, 7, 16, 3, 0, tzinfo=tl.TW_TZ).timestamp()
     t_1606 = datetime(2026, 12, 7, 16, 6, 30, tzinfo=tl.TW_TZ).timestamp()
-    t_1620 = datetime(2026, 12, 7, 16, 20, 0, tzinfo=tl.TW_TZ).timestamp()
+    t_1612 = datetime(2026, 12, 7, 16, 12, 0, tzinfo=tl.TW_TZ).timestamp()
+    t_1810 = datetime(2026, 12, 7, 18, 10, 0, tzinfo=tl.TW_TZ).timestamp()
+    t_1830 = datetime(2026, 12, 7, 18, 30, 0, tzinfo=tl.TW_TZ).timestamp()
 
     old_html = _make_html("2026-12-06", "Wall Street", "China Light Industries")
     new_html = _make_html("2026-12-07", "Wall Street", "Brazos de Arcabuz")
@@ -90,6 +131,7 @@ async def test_get_targeted_loot_retries_every_5_min_when_combo_unchanged(tmp_pa
         MagicMock(status_code=200, text=old_html),  # 15:55 fetch
         MagicMock(status_code=200, text=old_html),  # 16:01 fetch (source not switched yet)
         MagicMock(status_code=200, text=new_html),  # 16:06:30 fetch (source switched!)
+        MagicMock(status_code=200, text=new_html),  # 18:10 fetch (after grace window)
     ]
     call_count = 0
 
@@ -133,17 +175,88 @@ async def test_get_targeted_loot_retries_every_5_min_when_combo_unchanged(tmp_pa
     assert res3["missions"][0]["loot_en"] == "China Light Industries"
     assert call_count == 2
 
-    # 16:06:30: 5-min retry window elapsed, fetches new_html and locks 2-hour cache
+    # 16:06:30: 5-min retry window elapsed, fetches new_html -> grace window 10-min TTL
     current_time = t_1606
     res4 = await tl.get_targeted_loot()
     assert res4["missions"][0]["loot_en"] == "Brazos de Arcabuz"
     assert call_count == 3
 
-    # 16:20: confirmed new combo -> stays cached for 2 hours, no extra fetch
-    current_time = t_1620
+    # 16:12: within 10-min grace confirmed TTL -> stays cached
+    current_time = t_1612
     res5 = await tl.get_targeted_loot()
     assert res5["missions"][0]["loot_en"] == "Brazos de Arcabuz"
     assert call_count == 3
+
+    # 18:10: past grace window -> fetches once, then stays cached for 45 min
+    current_time = t_1810
+    await tl.get_targeted_loot()
+    assert call_count == 4
+    current_time = t_1830
+    await tl.get_targeted_loot()
+    assert call_count == 4
+
+
+@pytest.mark.asyncio
+async def test_get_targeted_loot_stale_while_error_and_exponential_backoff(tmp_path, monkeypatch):
+    monkeypatch.setattr(tl, "CACHE_FILE_PATH", tmp_path / "targeted_loot_cache.json")
+    monkeypatch.setattr(tl, "ICON_DIR", tmp_path / "icons")
+    tl._mem_cache = None
+    tl._mem_cache_ts = 0.0
+    tl._retry_after_ts = 0.0
+    tl._consecutive_errors = 0
+
+    t0 = datetime(2026, 12, 7, 19, 0, 0, tzinfo=tl.TW_TZ).timestamp()
+    good_html = _make_html("2026-12-07", "Wall Street", "Brazos de Arcabuz")
+    fail_mode = False
+    calls = 0
+
+    class DummyClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, **kwargs):
+            nonlocal calls
+            if url == tl.PROTOTRACK_URL:
+                calls += 1
+                if fail_mode:
+                    raise RuntimeError("upstream timeout")
+                return MagicMock(status_code=200, text=good_html)
+            return MagicMock(status_code=404, content=b"", headers={})
+
+    now_ts = t0
+    monkeypatch.setattr(tl.time, "time", lambda: now_ts)
+    monkeypatch.setattr(tl.httpx, "AsyncClient", DummyClient)
+
+    res_ok = await tl.get_targeted_loot()
+    assert res_ok["stale"] is False
+    assert calls == 1
+
+    # Advance past 45-min TTL, upstream fails -> returns stale cache + 5m backoff
+    fail_mode = True
+    now_ts = t0 + 46 * 60
+    res_err1 = await tl.get_targeted_loot()
+    assert res_err1["stale"] is True
+    assert res_err1["missions"][0]["loot_en"] == "Brazos de Arcabuz"
+    assert calls == 2
+
+    # Within 5m backoff -> no upstream call
+    now_ts += 3 * 60
+    await tl.get_targeted_loot()
+    assert calls == 2
+
+    # After 5m backoff -> retries, fails again -> 10m backoff
+    now_ts += 3 * 60
+    await tl.get_targeted_loot()
+    assert calls == 3
+    now_ts += 7 * 60
+    await tl.get_targeted_loot()
+    assert calls == 3
 
 
 def test_targeted_loot_endpoint_sets_no_store_cache_control(monkeypatch):
