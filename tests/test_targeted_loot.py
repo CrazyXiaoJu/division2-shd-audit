@@ -162,3 +162,98 @@ def test_targeted_loot_endpoint_sets_no_store_cache_control(monkeypatch):
     assert resp.status_code == 200
     assert resp.headers.get("cache-control") == "no-store, max-age=0"
     assert resp.json()["available"] is True
+
+
+def test_alias_mission_and_all_14_schematic_translations():
+    tl._dict_cache = None
+    assert tl.translate_term("Alps Summit Armament", ["brand_sets"]) == "阿爾卑斯山峰軍事"
+    assert tl.translate_term("Alps Summit Armaments", ["brand_sets"]) == "阿爾卑斯山峰軍事"
+    assert tl.translate_term("Walker, Harris & Co", ["brand_sets"]) == "沃克與哈里斯企業"
+    assert tl.translate_term("Zwiadowka Sp. z o.o", ["brand_sets"]) == "茲維多弗卡有限公司"
+    assert tl.translate_term("Ceska Vyroba S.R.O.", ["brand_sets"]) == "捷克出產自律組織"
+    assert tl.translate_term("The Art Museum", ["missions"]) == "美術博物館"
+    assert tl.translate_term("Tombs", ["missions"]) == "墳墓"
+    assert tl.translate_term("The Tombs", ["missions"]) == "墳墓"
+
+    expected_schematics = {
+        "General Weapon Talent Schematic": "通用武器天賦設計圖",
+        "Assault Rifle Talent Schematic": "突擊步槍天賦設計圖",
+        "Submachine Gun Talent Schematic": "衝鋒槍天賦設計圖",
+        "Light Machine Gun Talent Schematic": "輕機槍天賦設計圖",
+        "Rifle Talent Schematic": "步槍天賦設計圖",
+        "Marksman Rifle Talent Schematic": "射手步槍天賦設計圖",
+        "Shotgun Talent Schematic": "霰彈槍天賦設計圖",
+        "Pistol Talent Schematic": "手槍天賦設計圖",
+        "Body Armor Talent Schematic": "胸甲天賦設計圖",
+        "Backpack Talent Schematic": "背包天賦設計圖",
+        "Advanced Gear Schematic": "進階裝備設計圖",
+        "Advanced Weapon Schematic": "進階武器設計圖",
+        "Experimental Group A Schematic": "實驗組 A 設計圖",
+        "Experimental Group B Schematic": "實驗組 B 設計圖",
+    }
+    for en, zh in expected_schematics.items():
+        assert tl.translate_term(en, ["schematics"]) == zh
+
+
+def test_parse_prototrack_html_extracts_schematics_and_appearances():
+    tl._dict_cache = None
+    sample_html = """
+    <html><body>
+      <div>Escalation Target Loot · 2026-12-11</div>
+      <table class="tl-overview-table">
+        <tbody>
+          <tr>
+            <td data-label="Mission"><div class="tl-mission"><img class="tl-faction-icon" src="/f.png" alt="Hyenas faction"><span>Bank Headquarters</span></div></td>
+            <td data-label="Target Loot"><div class="tl-loot"><img src="/b.png"><span>Alps Summit Armaments</span></div></td>
+            <td><div class="tl-history"><div><span>Appearances</span><strong>17 times</strong></div><div><span>Last seen</span><strong class="tl-last-seen">1 day ago</strong></div></div></td>
+          </tr>
+        </tbody>
+      </table>
+      <article class="tl-vendor-card">
+        <div><span class="tl-cache-type">Prototype Gear Cache</span><div class="tl-loot"><img src="/g.png"><span>Masks</span></div></div>
+        <div class="tl-history"><div><span>Appearances</span><strong>45 times</strong></div><div><span>Last seen</span><strong class="tl-last-seen">2 days ago</strong></div></div>
+      </article>
+      <section class="tl-schematic-caches">
+        <div class="tl-schematic-group">
+          <h4>Talent Schematics</h4>
+          <ul class="tl-schematic-list">
+            <li class="tl-schematic-row">
+              <div class="tl-loot"><img src="/t.png"><span>Backpack Talent Schematic</span></div>
+              <div class="tl-history"><div><span>Appearances</span><strong>12 times</strong></div><div><span>Last seen</span><strong class="tl-last-seen">1 day ago</strong></div></div>
+            </li>
+          </ul>
+        </div>
+        <div class="tl-schematic-group">
+          <h4>Attribute Schematics</h4>
+          <ul class="tl-schematic-list">
+            <li class="tl-schematic-row">
+              <div class="tl-loot"><img src="/a.png"><span>Advanced Gear Schematic</span></div>
+              <div class="tl-history"><div><span>Appearances</span><strong>9 times</strong></div><div><span>Last seen</span><strong class="tl-last-seen">today</strong></div></div>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </body></html>
+    """
+    parsed = tl.parse_prototrack_html(sample_html)
+    assert parsed is not None
+    assert parsed["missions"][0]["mission_zh"] == "銀行總部"
+    assert parsed["missions"][0]["loot_zh"] == "阿爾卑斯山峰軍事"
+    assert parsed["missions"][0]["appearances"] == 17
+    assert parsed["missions"][0]["last_seen_days"] == 1
+
+    assert parsed["caches"][0]["loot_zh"] == "面具"
+    assert parsed["caches"][0]["appearances"] == 45
+    assert parsed["caches"][0]["last_seen_days"] == 2
+
+    schems = parsed["schematic_caches"]
+    assert len(schems) == 2
+    assert schems[0]["schematic_kind"] == "talent"
+    assert schems[0]["loot_zh"] == "背包天賦設計圖"
+    assert schems[0]["appearances"] == 12
+    assert schems[0]["last_seen_days"] == 1
+
+    assert schems[1]["schematic_kind"] == "attribute"
+    assert schems[1]["loot_zh"] == "進階裝備設計圖"
+    assert schems[1]["appearances"] == 9
+    assert schems[1]["last_seen_days"] == 0

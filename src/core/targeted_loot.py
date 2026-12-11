@@ -167,6 +167,35 @@ def _parse_days_ago(raw: str) -> Optional[int]:
     return None
 
 
+def _parse_appearances(raw: str) -> Optional[int]:
+    m = re.search(r"(\d+)", str(raw or ""))
+    return int(m.group(1)) if m else None
+
+
+def _extract_loot_block(loot_html: str) -> tuple[str, str]:
+    loot_en = ""
+    loot_icon_src = ""
+    img_m = re.search(r'<img[^>]*src="([^"]+)"', loot_html, re.I)
+    if img_m:
+        loot_icon_src = html_lib.unescape(img_m.group(1)).strip()
+    span_m = re.search(r"<span>([^<]+)</span>", loot_html, re.I)
+    if span_m:
+        loot_en = html_lib.unescape(span_m.group(1)).strip()
+    return loot_en, loot_icon_src
+
+
+def _extract_history_metrics(block_html: str) -> tuple[Optional[int], Optional[int]]:
+    app_m = re.search(
+        r"<span>\s*Appearances\s*</span>\s*<strong[^>]*>([^<]+)</strong>",
+        block_html,
+        re.S | re.I,
+    )
+    appearances = _parse_appearances(html_lib.unescape(app_m.group(1))) if app_m else None
+    seen_m = re.search(r'<strong[^>]*class="[^"]*tl-last-seen[^"]*"[^>]*>([^<]+)</strong>', block_html, re.I)
+    last_seen_days = _parse_days_ago(html_lib.unescape(seen_m.group(1))) if seen_m else None
+    return appearances, last_seen_days
+
+
 def parse_prototrack_html(html: str) -> Optional[Dict[str, Any]]:
     """解析 ProtoTrack.gg 頁面中的日期、本週戰鬥升級任務與原型箱子。"""
     if not html:
@@ -222,19 +251,8 @@ def parse_prototrack_html(html: str) -> Optional[Dict[str, Any]]:
                 tr_body,
                 re.S | re.I,
             )
-            loot_en = ""
-            loot_icon_src = ""
-            if loot_td_m:
-                loot_block = loot_td_m.group(1)
-                img_m = re.search(r'<img[^>]*src="([^"]+)"', loot_block, re.I)
-                if img_m:
-                    loot_icon_src = html_lib.unescape(img_m.group(1)).strip()
-                span_m = re.search(r"<span>([^<]+)</span>", loot_block, re.I)
-                if span_m:
-                    loot_en = html_lib.unescape(span_m.group(1)).strip()
-
-            seen_m = re.search(r'<strong[^>]*class="[^"]*tl-last-seen[^"]*"[^>]*>([^<]+)</strong>', tr_body, re.I)
-            last_seen_days = _parse_days_ago(seen_m.group(1)) if seen_m else None
+            loot_en, loot_icon_src = _extract_loot_block(loot_td_m.group(1)) if loot_td_m else ("", "")
+            appearances, last_seen_days = _extract_history_metrics(tr_body)
 
             if mission_en and loot_en:
                 missions.append(
@@ -247,6 +265,7 @@ def parse_prototrack_html(html: str) -> Optional[Dict[str, Any]]:
                         "loot_en": loot_en,
                         "loot_zh": translate_term(loot_en, ["brand_sets", "gear_sets", "weapons", "gear_slots"]),
                         "loot_icon_src": loot_icon_src,
+                        "appearances": appearances,
                         "last_seen_days": last_seen_days,
                         "is_priority": bool(is_priority),
                     }
@@ -260,18 +279,8 @@ def parse_prototrack_html(html: str) -> Optional[Dict[str, Any]]:
         cache_kind = "gear" if "gear" in cache_label.lower() else ("weapon" if "weapon" in cache_label.lower() else "other")
 
         loot_m = re.search(r'<div class="tl-loot">(.*?)</div>', card_body, re.S | re.I)
-        loot_en = ""
-        loot_icon_src = ""
-        if loot_m:
-            img_m = re.search(r'<img[^>]*src="([^"]+)"', loot_m.group(1), re.I)
-            if img_m:
-                loot_icon_src = html_lib.unescape(img_m.group(1)).strip()
-            span_m = re.search(r"<span>([^<]+)</span>", loot_m.group(1), re.I)
-            if span_m:
-                loot_en = html_lib.unescape(span_m.group(1)).strip()
-
-        seen_m = re.search(r'<strong[^>]*class="[^"]*tl-last-seen[^"]*"[^>]*>([^<]+)</strong>', card_body, re.I)
-        last_seen_days = _parse_days_ago(seen_m.group(1)) if seen_m else None
+        loot_en, loot_icon_src = _extract_loot_block(loot_m.group(1)) if loot_m else ("", "")
+        appearances, last_seen_days = _extract_history_metrics(card_body)
 
         if loot_en:
             caches.append(
@@ -280,17 +289,55 @@ def parse_prototrack_html(html: str) -> Optional[Dict[str, Any]]:
                     "loot_en": loot_en,
                     "loot_zh": translate_term(loot_en, ["gear_slots", "weapons", "brand_sets", "gear_sets"]),
                     "loot_icon_src": loot_icon_src,
+                    "appearances": appearances,
                     "last_seen_days": last_seen_days,
                 }
             )
 
-    if not missions and not caches:
+    schematic_caches: List[Dict[str, Any]] = []
+    schem_sec_m = re.search(
+        r'<section[^>]*class="[^"]*tl-schematic-caches[^"]*"[^>]*>(.*?)</section>',
+        html,
+        re.S | re.I,
+    )
+    if schem_sec_m:
+        for grp_title, ul_body in re.findall(
+            r'<h4>([^<]+)</h4>\s*<ul[^>]*class="[^"]*tl-schematic-list[^"]*"[^>]*>(.*?)</ul>',
+            schem_sec_m.group(1),
+            re.S | re.I,
+        ):
+            group_en = html_lib.unescape(grp_title).strip()
+            low_grp = group_en.lower()
+            schematic_kind = "talent" if "talent" in low_grp else ("attribute" if "attribute" in low_grp else "other")
+            for row_body in re.findall(
+                r'<li[^>]*class="[^"]*tl-schematic-row[^"]*"[^>]*>(.*?)</li>',
+                ul_body,
+                re.S | re.I,
+            ):
+                loot_m = re.search(r'<div class="tl-loot">(.*?)</div>', row_body, re.S | re.I)
+                loot_en, loot_icon_src = _extract_loot_block(loot_m.group(1)) if loot_m else ("", "")
+                appearances, last_seen_days = _extract_history_metrics(row_body)
+                if loot_en:
+                    schematic_caches.append(
+                        {
+                            "schematic_kind": schematic_kind,
+                            "group_en": group_en,
+                            "loot_en": loot_en,
+                            "loot_zh": translate_term(loot_en, ["schematics"]),
+                            "loot_icon_src": loot_icon_src,
+                            "appearances": appearances,
+                            "last_seen_days": last_seen_days,
+                        }
+                    )
+
+    if not missions and not caches and not schematic_caches:
         return None
 
     return {
         "date": date_str,
         "missions": missions,
         "caches": caches,
+        "schematic_caches": schematic_caches,
     }
 
 
@@ -337,7 +384,7 @@ def _load_disk_cache() -> Optional[Dict[str, Any]]:
     try:
         if CACHE_FILE_PATH.exists():
             data = json.loads(CACHE_FILE_PATH.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and (data.get("missions") or data.get("caches")):
+            if isinstance(data, dict) and (data.get("missions") or data.get("caches") or data.get("schematic_caches")):
                 return data
     except Exception:
         pass
@@ -357,6 +404,9 @@ def _compute_content_hash(parsed: Dict[str, Any]) -> str:
         "date": parsed.get("date") or "",
         "missions": [(m.get("mission_en"), m.get("loot_en")) for m in (parsed.get("missions") or [])],
         "caches": [(c.get("cache_kind"), c.get("loot_en")) for c in (parsed.get("caches") or [])],
+        "schematic_caches": [
+            (s.get("schematic_kind"), s.get("loot_en")) for s in (parsed.get("schematic_caches") or [])
+        ],
     }
     return hashlib.sha256(json.dumps(sig, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
@@ -365,6 +415,9 @@ def _compute_combo_hash(parsed: Dict[str, Any]) -> str:
     sig = {
         "missions": [(m.get("mission_en"), m.get("loot_en")) for m in (parsed.get("missions") or [])],
         "caches": [(c.get("cache_kind"), c.get("loot_en")) for c in (parsed.get("caches") or [])],
+        "schematic_caches": [
+            (s.get("schematic_kind"), s.get("loot_en")) for s in (parsed.get("schematic_caches") or [])
+        ],
     }
     return hashlib.sha256(json.dumps(sig, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
@@ -480,6 +533,10 @@ async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
                     c["loot_icon"] = await _ensure_local_icon(
                         client, c.pop("loot_icon_src", ""), "loot", c["loot_en"]
                     )
+                for s in parsed.get("schematic_caches") or []:
+                    s["loot_icon"] = await _ensure_local_icon(
+                        client, s.pop("loot_icon_src", ""), "schematic", s["loot_en"]
+                    )
 
                 payload = {
                     "source": "ProtoTrack.gg",
@@ -493,6 +550,7 @@ async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
                     "stale": False,
                     "missions": parsed["missions"],
                     "caches": parsed["caches"],
+                    "schematic_caches": parsed.get("schematic_caches") or [],
                 }
                 _mem_cache = _enrich_meta_flags(payload)
                 _mem_cache_ts = now

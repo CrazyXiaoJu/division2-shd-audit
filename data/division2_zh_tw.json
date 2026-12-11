@@ -60,6 +60,7 @@
     "Airaldi Holdings": "阿爾拉蒂企業",
     "Airaldi": "阿爾拉蒂企業",
     "Alps Summit Armament": "阿爾卑斯山峰軍事",
+    "Alps Summit Armaments": "阿爾卑斯山峰軍事",
     "Alps Summit": "阿爾卑斯山峰軍事",
     "Badger Tuff": "貝哲陶夫",
     "Belstone Armory": "貝爾斯通軍械庫",
@@ -68,6 +69,7 @@
     "Brazos": "鉤銃軍備",
     "Česká Výroba s.r.o.": "捷克出產自律組織",
     "Ceska Vyroba s.r.o.": "捷克出產自律組織",
+    "Ceska Vyroba S.R.O.": "捷克出產自律組織",
     "Ceska Vyroba": "捷克出產自律組織",
     "China Light Industries Corporation": "中國輕工業公司",
     "China Light Industries": "中國輕工業公司",
@@ -111,11 +113,13 @@
     "Urban Lookout": "城鎮瞭望",
     "Uzina Getica": "烏茲納．蓋帝卡",
     "Walker, Harris & Co.": "沃克與哈里斯企業",
+    "Walker, Harris & Co": "沃克與哈里斯企業",
     "Walker, Harris": "沃克與哈里斯企業",
     "Wyvern Wear": "飛龍護具",
     "Yaahl Gear": "耶爾裝甲",
     "Yaahl": "耶爾裝甲",
     "Zwiadowka Sp. z o.o.": "茲維多弗卡有限公司",
+    "Zwiadowka Sp. z o.o": "茲維多弗卡有限公司",
     "Zwiadowka": "茲維多弗卡有限公司"
   },
   "gear_sets": {
@@ -175,10 +179,28 @@
     "Roosevelt Island": "羅斯福島",
     "Space Administration HQ": "航太總署總部",
     "Stranded Tanker": "擱淺的油輪",
+    "The Art Museum": "美術博物館",
     "The Pentagon": "五角大廈",
     "The Tombs": "墳墓",
+    "Tombs": "墳墓",
     "Tidal Basin": "潮汐盆地",
     "ViewPoint Museum": "觀點博物館",
     "Wall Street": "華爾街"
+  },
+  "schematics": {
+    "General Weapon Talent Schematic": "通用武器天賦設計圖",
+    "Assault Rifle Talent Schematic": "突擊步槍天賦設計圖",
+    "Submachine Gun Talent Schematic": "衝鋒槍天賦設計圖",
+    "Light Machine Gun Talent Schematic": "輕機槍天賦設計圖",
+    "Rifle Talent Schematic": "步槍天賦設計圖",
+    "Marksman Rifle Talent Schematic": "射手步槍天賦設計圖",
+    "Shotgun Talent Schematic": "霰彈槍天賦設計圖",
+    "Pistol Talent Schematic": "手槍天賦設計圖",
+    "Body Armor Talent Schematic": "胸甲天賦設計圖",
+    "Backpack Talent Schematic": "背包天賦設計圖",
+    "Advanced Gear Schematic": "進階裝備設計圖",
+    "Advanced Weapon Schematic": "進階武器設計圖",
+    "Experimental Group A Schematic": "實驗組 A 設計圖",
+    "Experimental Group B Schematic": "實驗組 B 設計圖"
   }
 }
