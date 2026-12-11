@@ -1648,7 +1648,7 @@
             </div>
         </div>
     </aside>
-    {% if active_page in ['single', 'batch', 'report'] %}
+    {% if is_tactical_guide_enabled() and active_page in ['single', 'batch', 'report'] %}
     <!-- SHD-Audit 戰術導覽角 v4.1（僅桌機 >= 1024px 掛載與載入 WebP；左下角透明無外框融入） -->
     <div id="shd-guide-root" class="hidden" data-guide-page="{{ active_page }}" aria-label="SHD Tactical Guide">
         <div id="shd-guide-panel" class="fixed left-4 bottom-0 z-30 pointer-events-none select-none flex flex-col items-start">
@@ -1702,7 +1702,7 @@
     </div>
     {% endif %}
     {% block scripts %}{% endblock %}
-    {% if active_page in ['single', 'batch', 'report'] %}
+    {% if is_tactical_guide_enabled() and active_page in ['single', 'batch', 'report'] %}
     <script type="module" src="/static/guide/shd_guide_controller.js?v=4.1.2"></script>
     {% endif %}
 </body>
