@@ -854,6 +854,13 @@
     document.addEventListener('DOMContentLoaded', () => {
         clearAllSlots();
         syncBatchLang();
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('focus') === '1') {
+            const firstInput = document.querySelector('#agent-slots-grid .agent-slot-input');
+            if (firstInput) {
+                setTimeout(() => firstInput.focus(), 120);
+            }
+        }
     });
 </script>
 {% endblock %}
