@@ -3919,12 +3919,12 @@
                         </div>
                         ${metaBadge}
                     </div>
-                    <div class="flex items-center justify-between gap-2 min-w-0">
-                        <div class="flex items-center gap-3 min-w-0">
-                            ${lootIcon}
+                    <div class="flex items-start gap-3 min-w-0">
+                        ${lootIcon}
+                        <div class="flex flex-col min-w-0 flex-1 space-y-0.5">
                             <span class="loot-item-name text-[15px] min-[1440px]:text-base text-[#FF6B00] font-semibold truncate leading-snug" title="${lName}">${lName}</span>
+                            ${historyMeta ? `<span class="text-xs font-mono text-slate-400 tabular-nums leading-tight">${historyMeta}</span>` : ''}
                         </div>
-                        ${historyMeta ? `<span class="text-xs font-mono text-slate-400 whitespace-nowrap flex-shrink-0 tabular-nums">${historyMeta}</span>` : ''}
                     </div>
                 </div>
             `;
