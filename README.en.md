@@ -30,6 +30,25 @@
 ![A.N.N.A. Rogue Terminal Theme (English)](docs/screenshots/anna-mode-en.png)
 <sub>Note: Demo screenshots are captured from the public demo instance (scaled with optional multi-channel pooling for public traffic); standard self-hosted setups run out of the box with a single credential.</sub>
 
+### Tactical Guide Assistant (Optional, Disabled by Default)
+
+SHD-Audit includes an optional bottom-left interactive Tactical Guide widget on desktop viewports (`>= 1024px`), featuring **Kestrel** and **Warden** dual-agent switching, **Assault / Plainclothes** outfit toggles, **S / M / L / XL** 4-step scaling, and context-aware tactical lines with quick actions (report explanation, one-click Discord Markdown copy, etc.).
+
+> **Disabled by default**: Open-source self-hosted deployments keep the interface clean (`ENABLE_TACTICAL_GUIDE=false`). To enable it, add the following to your `.env` and restart the service:
+> ```dotenv
+> ENABLE_TACTICAL_GUIDE=true
+> ```
+
+| Kestrel (Assault Outfit & Idle Card) | Kestrel (Plainclothes & S/M/L/XL Scaling) |
+| :---: | :---: |
+| ![Kestrel Assault Outfit](docs/screenshots/guide-kestrel-tactical.png) | ![Kestrel Plainclothes & Scaling](docs/screenshots/guide-kestrel-casual.png) |
+| Kestrel in assault tactical gear with the idle guide panel. | Instant outfit switch and S / M / L / XL size control. |
+
+| Warden Agent Switch | Contextual Audit Lines & Quick Actions |
+| :---: | :---: |
+| ![Warden Agent Switch](docs/screenshots/guide-warden.png) | ![Contextual Audit Actions](docs/screenshots/guide-audit-action.png) |
+| One-click switch to Warden with terminal standby lines. | Dynamic risk-based dialogue and quick actions such as copying Discord reports. |
+
 ---
 
 ## Key Features
@@ -141,6 +160,7 @@ division2-shd-audit/
 | `UBI_OUTBOUND_MIN_INTERVAL_SECONDS` | `3.0` | Global minimum interval between outbound Ubisoft API requests (seconds) |
 | `IP_RATE_LIMIT_PER_MINUTE` | `10` | Per-IP live lookup limit per minute (cache hits are unlimited) |
 | `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC11_*` | *(empty)* / `false` | Optional scaling: primary proxy & multi-account / multi-proxy pool (not required for single-node) |
+| `ENABLE_TACTICAL_GUIDE` | `false` | Optional: enable the desktop bottom-left Tactical Guide widget (Kestrel / Warden); disabled by default |
 
 ---
 
