@@ -6,12 +6,12 @@
  * - Contextual 3-button action bar (Idle: Search Help / False-Positive Guide / Batch; Result: Read Report / Copy Discord / Report or Next)
  * - Tab micro-hints on /batch and /report pages
  */
-import { SHDGuideRenderer } from './shd_guide_widget.js?v=4.1';
+import { SHDGuideRenderer } from './shd_guide_widget.js?v=4.1.2';
 
 const STORAGE_COLLAPSED = 'shd_guide_collapsed';
 const STORAGE_AGENT = 'shd_guide_agent';
 const STORAGE_SIZE = 'shd_guide_size';
-const CONFIG_URL = '/static/guide/guide_config.json?v=4.1';
+const CONFIG_URL = '/static/guide/guide_config.json?v=4.1.2';
 const ASSET_BASE_URL = '/static/guide';
 const AGENT_ORDER = ['female_plain', 'female_assault', 'male_plain', 'male_assault'];
 const SIZE_ORDER = ['S', 'M', 'L', 'XL'];
@@ -328,7 +328,7 @@ class SHDGuideController {
 
             const renderer = new SHDGuideRenderer(this.canvas, cfg, {
                 assetBaseUrl: ASSET_BASE_URL,
-                assetVersion: '4.1',
+                assetVersion: '4.1.2',
                 agentId: this.agentId,
             });
             this.renderer = renderer;

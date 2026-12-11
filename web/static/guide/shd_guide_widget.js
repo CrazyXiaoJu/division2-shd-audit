@@ -14,7 +14,7 @@ export class SHDGuideRenderer {
     this.ctx = canvas.getContext('2d');
     this.config = config;
     this.assetBaseUrl = (options.assetBaseUrl || '').replace(/\/$/, '');
-    this.assetVersion = options.assetVersion || '4.1';
+    this.assetVersion = options.assetVersion || '4.1.2';
     this.agentId = options.agentId || 'female_plain';
     this.expression = 'neutral';
     this.watchMode = 'shd';
