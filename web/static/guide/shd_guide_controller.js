@@ -16,10 +16,10 @@ const ASSET_BASE_URL = '/static/guide';
 const AGENT_ORDER = ['female_plain', 'female_assault', 'male_plain', 'male_assault'];
 const SIZE_ORDER = ['S', 'M', 'L', 'XL'];
 const SIZE_PRESETS = {
-    S: { width: 260, height: 330 },
-    M: { width: 320, height: 405 },
-    L: { width: 370, height: 470 },
-    XL: { width: 420, height: 535 },
+    S: { width: 260, height: 330, barWidth: 290 },
+    M: { width: 320, height: 405, barWidth: 350 },
+    L: { width: 370, height: 470, barWidth: 400 },
+    XL: { width: 420, height: 535, barWidth: 450 },
 };
 const VALID_STATUSES = new Set(['IDLE', 'SCANNING', 'CLEAN', 'WATCH', 'SUSP', 'ANNA_ALERT']);
 
@@ -409,7 +409,7 @@ class SHDGuideController {
             this.canvas.style.height = `${preset.height}px`;
         }
         if (this.barEl) {
-            this.barEl.style.width = `${preset.width}px`;
+            this.barEl.style.width = `${preset.barWidth || preset.width}px`;
         }
         if (this.renderer) {
             this.renderer.resize();
@@ -898,6 +898,10 @@ class SHDGuideController {
         const en = isEnLang();
         const isIndex = this.pageType === 'single' || this.pageType === 'index';
         const hasResult = isIndex && Boolean(this.currentReport && this.currentReport.player);
+
+        if (this.panel) {
+            this.panel.setAttribute('data-guide-lang', en ? 'en' : 'zh');
+        }
 
         if (this.actionsIdleEl) {
             this.actionsIdleEl.classList.toggle('hidden', !isIndex || hasResult);
