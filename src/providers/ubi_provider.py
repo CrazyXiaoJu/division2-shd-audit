@@ -84,21 +84,26 @@ class CloudCredentialMaintenanceError(UbisoftAuthError):
 
 
 class _GlobalOutboundThrottle:
-    """全域非同步出站排隊控制器（確保對 Ubisoft API 出站每 N 秒最多 1 筆，跨 EventLoop 安全）"""
+    """單槽位獨立非同步出站排隊控制器（每個通道各自計算安全請求間隔，跨 EventLoop 安全）"""
 
     def __init__(self) -> None:
-        self._loop_states: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Dict[str, Any]]" = (
+        self._loop_states: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Dict[str, Dict[str, Any]]]" = (
             weakref.WeakKeyDictionary()
         )
 
-    async def wait_turn(self, min_interval: float) -> None:
+    async def wait_turn(self, min_interval: float, channel_name: str = "default") -> None:
         if min_interval <= 0:
             return
         loop = asyncio.get_running_loop()
-        state = self._loop_states.get(loop)
+        loop_channels = self._loop_states.get(loop)
+        if loop_channels is None:
+            loop_channels = {}
+            self._loop_states[loop] = loop_channels
+        key = str(channel_name or "default")
+        state = loop_channels.get(key)
         if state is None:
             state = {"lock": asyncio.Lock(), "last_time": 0.0}
-            self._loop_states[loop] = state
+            loop_channels[key] = state
 
         async with state["lock"]:
             now = loop.time()
@@ -216,8 +221,11 @@ class UbiServicesProvider(StatsProvider):
         return self._http_client
 
     async def _throttle(self) -> None:
-        """全域序列化出站排隊限流：對 Ubisoft API 出站每 N 秒（預設 3 秒）最多 1 筆"""
-        await _GLOBAL_OUTBOUND_THROTTLE.wait_turn(get_outbound_min_interval_seconds())
+        """單槽位獨立出站排隊限流：每個通道對 Ubisoft API 出站每 N 秒（預設 3 秒）最多 1 筆"""
+        await _GLOBAL_OUTBOUND_THROTTLE.wait_turn(
+            get_outbound_min_interval_seconds(),
+            channel_name=self.channel_name,
+        )
 
     def _get_effective_service_credentials(self) -> Tuple[str, str, str]:
         """取得服務小號憑證設定：(email, password, remember_me_ticket)"""
@@ -989,7 +997,11 @@ class UbiServicesProvider(StatsProvider):
         conflict_xp = self._resolve_stat_field(stats_dict, "conflict_xp", 0)
         conflict_rank = self._resolve_stat_field(stats_dict, "conflict_rank", 0)
         dz_xp = self._resolve_stat_field(stats_dict, "dz_xp", 0)
-        items_looted = self._resolve_stat_field(stats_dict, "items_looted", 0)
+        items_looted_raw = self._resolve_stat_field(stats_dict, "items_looted", None)
+        try:
+            items_looted = int(float(items_looted_raw)) if items_looted_raw is not None else None
+        except (ValueError, TypeError):
+            items_looted = None
 
         # Ubisoft 官方將任務/世界 NPC 擊殺拆為 SumNpcKills + SumPveKills（兩者合計為遊戲實際總 NPC 擊殺）
         if "sumnpckills" in stats_dict and "sumpvekills" in stats_dict:

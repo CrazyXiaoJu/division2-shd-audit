@@ -31,6 +31,7 @@ class FilterFlag(str, Enum):
     HEADSHOT_RATE_CHEATER = "HEADSHOT_RATE_CHEATER"
     LOW_PLAYTIME_EXEMPT = "LOW_PLAYTIME_EXEMPT"
     LOW_PLAYTIME_WATCHLIST = "LOW_PLAYTIME_WATCHLIST"
+    EXTREME_XP_ANOMALY = "EXTREME_XP_ANOMALY"
 
 
 class FilterTag(BaseModel):
@@ -51,6 +52,7 @@ class TrackScore(BaseModel):
     indicator_value: str
     formula: str
     description: str
+    meta: Optional[Dict[str, Any]] = None
 
 
 class ScoringResult(BaseModel):
@@ -102,7 +104,7 @@ class PlayerStats(BaseModel):
     conflict_xp: int = 0
     conflict_rank: int = 0
     dz_xp: int = 0            # 暗區經驗值
-    items_looted: int = 0     # 撿拾物品數
+    items_looted: Optional[int] = 0     # 撿拾物品數（None 表示 API 缺失此欄位）
 
     # 擊殺與命中統計
     npc_kills: int = 0
@@ -263,7 +265,7 @@ class PlayerStats(BaseModel):
     @property
     def items_looted_per_hour(self) -> float:
         """每小時拾取物品數 (Items Looted / Total Playtime Hours)"""
-        if self.total_playtime_hours <= 0:
+        if self.total_playtime_hours <= 0 or self.items_looted is None:
             return 0.0
         return round(self.items_looted / self.total_playtime_hours, 1)
 

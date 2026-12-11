@@ -103,6 +103,12 @@
         right: auto;
         left: -8px;
     }
+    .metric-tip-wrap.tip-wide .metric-tip-pop {
+        width: 380px;
+        max-height: 70vh;
+        overflow-y: auto;
+        white-space: pre-line;
+    }
     html[data-network="anna"] .metric-tip-pop {
         border-color: rgba(217, 43, 43, 0.55);
     }
@@ -1604,8 +1610,8 @@
         }
     });
 
-    function buildTipBadgeHtml(i18nKey, alignLeft) {
-        const cls = alignLeft ? 'metric-tip-wrap tip-left' : 'metric-tip-wrap';
+    function buildTipBadgeHtml(i18nKey, alignLeft, isWide) {
+        const cls = ['metric-tip-wrap', alignLeft ? 'tip-left' : '', isWide ? 'tip-wide' : ''].filter(Boolean).join(' ');
         return `<span class="${cls}"><button type="button" class="metric-tip-btn" aria-label="Info" onclick="toggleMetricTip(event, this)">?</button><span class="metric-tip-pop">${_tr(i18nKey)}</span></span>`;
     }
 
@@ -2022,7 +2028,7 @@
         if (sc.filter_tags && sc.filter_tags.length > 0) {
             tagsContainer.classList.remove('hidden');
             sc.filter_tags.forEach(tag => {
-                const locTag = window.SHD_I18N ? window.SHD_I18N.localizeFilterTag(tag) : { badge_text: tag.badge_text, description: tag.description };
+                const locTag = window.SHD_I18N ? window.SHD_I18N.localizeFilterTag(tag, report) : { badge_text: tag.badge_text, description: tag.description };
                 const isRed = tag.color === 'red';
                 const isBlue = tag.color === 'blue';
                 const isCheaterTag = tag.flag === 'HEADSHOT_RATE_CHEATER';
@@ -2095,7 +2101,46 @@
             const scoreColor = pct >= 75 ? 'text-red-400' : (pct >= 40 ? 'text-[#FF6B00]' : (pct > 0 ? 'text-amber-300' : 'text-emerald-400'));
             const card = document.createElement('div');
             card.className = 'hud-panel p-6 flex flex-col justify-between space-y-3.5';
-            const trackTipHtml = Number(trk.track_id) === 1 ? ` ${buildTipBadgeHtml('index.tip_hs', true)}` : '';
+            const trackTipHtml = Number(trk.track_id) === 1
+                ? ` ${buildTipBadgeHtml('index.tip_hs', true)}`
+                : (Number(trk.track_id) === 2 ? ` ${buildTipBadgeHtml('index.tip_xp', true, true)}` : '');
+            let track2SubHtml = '';
+            let track2BlindspotHtml = '';
+            if (Number(trk.track_id) === 2 && trk.meta) {
+                const m = trk.meta;
+                const owXpStr = Number(m.ow_xp || 0).toLocaleString('en-US');
+                const owShdStr = Number(m.ow_shd_equiv || 0).toLocaleString('en-US');
+                const owLine = _isEn
+                    ? `Cumulative Open World XP: ${owXpStr} XP (~${owShdStr} SHD, Open World only)`
+                    : `累計開放世界經驗 ${owXpStr} XP（約 ${owShdStr} 等 SHD，僅計開放世界）`;
+                let clanLine = '';
+                if (Number(m.clan_xp || 0) > 0) {
+                    const clXpStr = Number(m.clan_xp).toLocaleString('en-US');
+                    const clShdStr = Number(m.clan_shd_equiv || 0).toLocaleString('en-US');
+                    clanLine = _isEn
+                        ? `<div>Cumulative Clan XP: ${clXpStr} XP (~${clShdStr} SHD, clan-period cumulative, not added to OW)</div>`
+                        : `<div>累計戰隊經驗 ${clXpStr} XP（約 ${clShdStr} 等 SHD，在隊期間累計不重複相加）</div>`;
+                }
+                let killXpLine = '';
+                if (m.xp_per_kill === null || m.xp_per_kill === undefined) {
+                    killXpLine = _isEn ? 'Avg XP / NPC Kill: No NPC kills recorded' : '平均每擊殺 1 名 NPC：無擊殺紀錄';
+                } else {
+                    const v = Number(m.xp_per_kill);
+                    const fmtV = _isEn
+                        ? (v >= 1e6 ? `~${(v / 1e6).toFixed(2)}M XP / kill` : (v >= 1e3 ? `~${(v / 1e3).toFixed(1)}K XP / kill` : `${Math.round(v).toLocaleString('en-US')} XP / kill`))
+                        : (v >= 1e8 ? `約${(v / 1e8).toFixed(2)}億 XP / 擊殺` : (v >= 1e4 ? `約${(v / 1e4).toFixed(1)}萬 XP / 擊殺` : `約${Math.round(v).toLocaleString('en-US')} XP / 擊殺`));
+                    killXpLine = _isEn ? `Avg XP / NPC Kill: ${fmtV}` : `平均每擊殺 1 名 NPC：${fmtV}`;
+                }
+                track2SubHtml = `
+                    <div class="text-xs font-mono text-slate-300/90 space-y-1 text-right leading-snug">
+                        <div>${owLine}</div>
+                        ${clanLine}
+                        <div class="text-amber-300/90 font-semibold">${killXpLine}</div>
+                    </div>`;
+                if (m.no_clan_xp) {
+                    track2BlindspotHtml = `<div class="text-xs font-mono italic text-slate-400/90 mt-1">${_tr('index.t2_no_clan_note')}</div>`;
+                }
+            }
             card.innerHTML = `
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
@@ -2113,7 +2158,8 @@
                     <span class="text-sm text-slate-400">${_tr('index.key_metric')}</span>
                     <span class="text-xl sm:text-2xl text-slate-100 font-bold text-right">${locTrk.indicator}</span>
                 </div>
-                <div class="text-sm font-mono text-slate-400 leading-relaxed pt-2 border-t border-white/10">${locTrk.formula}</div>
+                ${track2SubHtml}
+                <div class="text-sm font-mono text-slate-400 leading-relaxed pt-2 border-t border-white/10">${locTrk.formula}${track2BlindspotHtml}</div>
             `;
             tracksCards.appendChild(card);
         });
@@ -3612,7 +3658,7 @@
         if (sc.filter_tags && sc.filter_tags.length > 0) {
             md += isEn ? `**Key Flags**:\n` : `**重點標籤**：\n`;
             sc.filter_tags.forEach(t => {
-                const locTag = window.SHD_I18N ? window.SHD_I18N.localizeFilterTag(t) : t;
+                const locTag = window.SHD_I18N ? window.SHD_I18N.localizeFilterTag(t, currentReport) : t;
                 const bTxt = (locTag && locTag.badge_text) || t.badge_text || '';
                 const dTxt = (locTag && locTag.description) || t.description || '';
                 if (t.flag === 'HEADSHOT_RATE_SUSPECT' && dTxt) {
@@ -3652,6 +3698,25 @@
                     md += `• **Track ${trk.track_id} | ${trkName}**: \`${trk.score.toFixed(0)}/${trk.max_score.toFixed(0)}\`${cleanFormula ? ' · ' + cleanFormula : ''}\n`;
                 } else {
                     md += `• **依據 ${trk.track_id}｜${trkName}**：\`${trk.score.toFixed(0)}/${trk.max_score.toFixed(0)} 分\`${cleanFormula ? ' · ' + cleanFormula : ''}\n`;
+                }
+                if (Number(trk.track_id) === 2 && trk.meta) {
+                    const m = trk.meta;
+                    const owXpStr = Number(m.ow_xp || 0).toLocaleString('en-US');
+                    const owShdStr = Number(m.ow_shd_equiv || 0).toLocaleString('en-US');
+                    let killStr;
+                    if (m.xp_per_kill === null || m.xp_per_kill === undefined) {
+                        killStr = isEn ? 'No NPC kills recorded' : '無擊殺紀錄';
+                    } else {
+                        const v = Number(m.xp_per_kill);
+                        killStr = isEn
+                            ? (v >= 1e6 ? `~${(v / 1e6).toFixed(2)}M XP/kill` : `${Math.round(v).toLocaleString('en-US')} XP/kill`)
+                            : (v >= 1e4 ? `約${(v / 1e4).toFixed(1)}萬 XP/擊殺` : `約${Math.round(v).toLocaleString('en-US')} XP/擊殺`);
+                    }
+                    if (isEn) {
+                        md += `  OW Total: \`${owXpStr} XP\` (~${owShdStr} SHD) | Avg/Kill: \`${killStr}\`${m.no_clan_xp ? ' | *No clan XP recorded; Summit/standalone modes unobserved*' : ''}\n`;
+                    } else {
+                        md += `  累計開放世界：\`${owXpStr} XP\`（約 ${owShdStr} 等 SHD）｜平均單殺：\`${killStr}\`${m.no_clan_xp ? '｜*無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測*' : ''}\n`;
+                    }
                 }
             });
             md += `\n`;

@@ -802,8 +802,9 @@ async def health_check():
         is_online = bool(ch_info.get("ready"))
         region_code = None
         for token in reversed(str(ch_name or "").upper().split("_")):
-            if token in _KNOWN_REGIONS:
-                region_code = token
+            normalized_token = token.rstrip("0123456789")
+            if normalized_token in _KNOWN_REGIONS:
+                region_code = normalized_token
                 break
         if region_code is None and 3 <= idx <= 9:
             region_code = "JP"
@@ -3053,6 +3054,10 @@ async def _execute_bot_query_for_platform(
                 "kills_per_hour": round(float(player_stats.kills_per_hour), 1),
                 "xp_per_hour": round(float(player_stats.xp_per_hour), 1),
                 "clan_xp_per_hour": round(float(player_stats.clan_xp_per_hour), 1),
+                "xp_ow": player_stats.xp_ow,
+                "clan_xp": player_stats.clan_xp,
+                "items_looted": player_stats.items_looted if player_stats.items_looted is not None else 0,
+                "items_looted_per_hour": round(float(player_stats.items_looted_per_hour), 1),
             },
             "risk": {
                 "total_score": sc.total_score if sc else 0.0,
@@ -3072,6 +3077,7 @@ async def _execute_bot_query_for_platform(
                 "triggers": triggers,
                 "toxic_dz_filtered": "TOXIC_DZ_PVE_FILTERED" in flags_set,
                 "data_integrity_anomaly": "DATA_INTEGRITY_ANOMALY" in flags_set,
+                "extreme_xp_anomaly": "EXTREME_XP_ANOMALY" in flags_set,
                 "filter_tags": [
                     {
                         "flag": t.flag.value,

@@ -28,8 +28,8 @@ PROTOTRACK_URL = "https://prototrack.gg/target-loot/target-loot.php"
 PROTOTRACK_BASE = "https://prototrack.gg"
 CACHE_TTL_SECONDS = 45 * 60  # 常態穩定時段快取 45 分鐘（兼顧人工事後修正自動同步與低請求頻率）
 CACHE_RETRY_TTL_SECONDS = 5 * 60  # 重置寬容期或資料尚未完整時，每 5 分鐘重試一次
-GRACE_CONFIRMED_TTL_SECONDS = 10 * 60  # 16:00–18:00 寬容期內已取得今日完整資料時，每 10 分鐘巡檢一次補齊/修正
-RESET_RETRY_WINDOW_SECONDS = 2 * 3600  # 重置寬容期持續 2 小時（16:00–18:00 UTC+8）
+GRACE_CONFIRMED_TTL_SECONDS = 10 * 60  # 16:01–18:01 寬容期內已取得今日完整資料時，每 10 分鐘巡檢一次補齊/修正
+RESET_RETRY_WINDOW_SECONDS = 2 * 3600  # 重置寬容期持續 2 小時（16:01–18:01 UTC+8）
 ERROR_BACKOFF_BASE_SECONDS = 5 * 60  # 抓取失敗初始退避 5 分鐘
 ERROR_BACKOFF_MAX_SECONDS = 30 * 60  # 連續失敗最大退避 30 分鐘
 TW_TZ = timezone(timedelta(hours=8))
@@ -427,9 +427,9 @@ def _compute_combo_hash(parsed: Dict[str, Any]) -> str:
 
 
 def _last_reset_dt_tw(now_ts: float) -> datetime:
-    """回傳最近一次每日 16:00:00 (UTC+8) 重置時間點。"""
+    """回傳最近一次每日 16:01:00 (UTC+8) 重置時間點（對應 08:01 UTC）。"""
     tw_now = datetime.fromtimestamp(now_ts, tz=TW_TZ)
-    reset_today = tw_now.replace(hour=16, minute=0, second=0, microsecond=0)
+    reset_today = tw_now.replace(hour=16, minute=1, second=0, microsecond=0)
     if tw_now >= reset_today:
         return reset_today
     return reset_today - timedelta(days=1)
@@ -437,12 +437,12 @@ def _last_reset_dt_tw(now_ts: float) -> datetime:
 
 def _effective_cache_ttl(now_ts: float, cached_payload: Optional[Dict[str, Any]]) -> float:
     """
-    兩段式快取 TTL 與寬容視窗策略（對齊台灣時間 16:00 / 08:00 UTC 每日重置）：
-    1. 若快取是在最近一次 16:00 重置之前抓取的，立即視為過期（0 秒）以觸發抓取。
-    2. 重置寬容期（16:00–18:00 UTC+8）或快取日期尚未更新為今日 / schematic_caches 為空：
+    兩段式快取 TTL 與寬容視窗策略（對齊台灣時間 16:01 / 08:01 UTC 每日重置）：
+    1. 若快取是在最近一次 16:01 重置之前抓取的，立即視為過期（0 秒）以觸發抓取。
+    2. 重置寬容期（16:01–18:01 UTC+8）或快取日期尚未更新為今日 / schematic_caches 為空：
        - 若日期尚未更新、設計圖箱為空或尚未偵測到組合異動，使用 5 分鐘短 TTL。
        - 寬容期內即使已取得今日完整資料，仍每 10 分鐘巡檢一次以即時補齊分批更新或修正。
-    3. 常態穩定時段（已取得今日完整資料且過了 18:00 UTC+8 寬容期）：
+    3. 常態穩定時段（已取得今日完整資料且過了 18:01 UTC+8 寬容期）：
        - 維持 45 分鐘溫和 TTL，兼顧人工事後修正自動同步（靠 content_hash 偵測）與低請求頻率。
     """
     if not cached_payload:

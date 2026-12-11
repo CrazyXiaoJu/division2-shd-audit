@@ -32,12 +32,12 @@ logger = logging.getLogger("shd_audit.core.ubi_client")
 TOKEN_CACHE_FILE = Path("data/token_cache.json")
 DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 CHANNEL_DEGRADED_ALERT_THRESHOLD = 2
-MAX_UPSTREAM_CONCURRENCY = 11
+MAX_UPSTREAM_CONCURRENCY = 12
 NEGATIVE_CACHE_TTL_SECONDS = 300
 NEGATIVE_CACHE_MAX_SIZE = 2000
 
 EXTRA_CHANNEL_SPECS = [
-    ("acc_2_tw", "UBI_ACC2", 2.5, 6.0),
+    ("acc_2_tw", "UBI_ACC2", 4.0, 10.0),
     ("acc_3_jp2", "UBI_ACC3", 3.0, 8.0),
     ("acc_4_jp3", "UBI_ACC4", 3.0, 8.0),
     ("acc_5_jp4", "UBI_ACC5", 3.0, 8.0),
@@ -47,6 +47,7 @@ EXTRA_CHANNEL_SPECS = [
     ("acc_9_jp8", "UBI_ACC9", 3.0, 8.0),
     ("acc_10_sg", "UBI_ACC10", 3.0, 8.0),
     ("acc_11_us", "UBI_ACC11", 3.0, 8.0),
+    ("acc_12_tw2", "UBI_ACC12", 4.0, 10.0),
 ]
 
 
@@ -103,7 +104,11 @@ class UbisoftClient:
         self._paused_channels: Set[str] = set()
         self._query_cooldown_until: Dict[str, float] = {}
         self._query_backoff_level: Dict[str, int] = {}
-        self._max_upstream_concurrency: int = MAX_UPSTREAM_CONCURRENCY
+        try:
+            env_conc = int(os.getenv("MAX_UPSTREAM_CONCURRENCY", str(MAX_UPSTREAM_CONCURRENCY)).strip())
+        except ValueError:
+            env_conc = MAX_UPSTREAM_CONCURRENCY
+        self._max_upstream_concurrency: int = max(1, env_conc)
         self._upstream_semaphore: Optional[asyncio.Semaphore] = None
         self._upstream_semaphore_loop: Optional[asyncio.AbstractEventLoop] = None
         self._inflight_queries: Dict[Tuple[str, str], asyncio.Task] = {}

@@ -458,3 +458,122 @@ def test_two_tier_low_playtime_protection_boundaries():
     assert any(t.flag == FilterFlag.HEADSHOT_RATE_CHEATER for t in r3.filter_tags)
     assert not any(t.flag == FilterFlag.LOW_PLAYTIME_WATCHLIST for t in r3.filter_tags)
 
+
+def test_track2_extreme_xp_override_no_false_positive_for_event_grinders():
+    """驗證正常高 XP 活動玩家（<50h 或高擊殺／低單殺經驗）絕不誤觸發長期極端經驗異常覆寫"""
+    from src.models import FilterFlag
+
+    # 1. 短期 5x/3x 活動刷滿 1,000 等（40h < 50h）-> 即使 XP/h >= 12M 且低擊殺也不觸發覆寫
+    p_short_event = PlayerStats(
+        username="ShortEventGrinder",
+        profile_id="xp-short-40",
+        total_playtime_hours=40.0,
+        xp_ow=700_000_000,   # 17.5M XP/h
+        npc_kills=800,       # 20/h (< 30/h)
+        weapon_hits=10000,
+    )
+    sc_short = AnalysisEngine.analyze(p_short_event).scoring
+    assert not any(t.flag == FilterFlag.EXTREME_XP_ANOMALY for t in sc_short.filter_tags)
+    assert sc_short.risk_level != RiskLevel.HIGH_RISK
+
+    # 2. 長期 >= 50h 且 XP/h >= 12M，但時均 NPC 擊殺 >= 30/h 且單殺經驗 < 250,000 XP（高強度實戰刷圖）-> 不觸發覆寫
+    p_high_kill = PlayerStats(
+        username="HighKillLegitGrinder",
+        profile_id="xp-legit-hk",
+        total_playtime_hours=80.0,
+        xp_ow=1_000_000_000,  # 12.5M XP/h
+        npc_kills=8000,       # 100/h (>= 30/h), 125,000 XP/kill (< 250,000)
+        weapon_hits=160000,
+    )
+    sc_hk = AnalysisEngine.analyze(p_high_kill).scoring
+    t2_hk = next(t for t in sc_hk.tracks if t.track_id == 2)
+    assert t2_hk.score == 20.0
+    assert not any(t.flag == FilterFlag.EXTREME_XP_ANOMALY for t in sc_hk.filter_tags)
+    assert sc_hk.risk_level == RiskLevel.CLEAN  # 僅依據 2 得分 20/100，不誤判高風險
+
+
+def test_track2_extreme_xp_override_clan_and_ow_with_and_without_loot():
+    """驗證長期極端 XP 覆寫規則（開放世界高撿取、零撿取、戰隊 XP 極端異常）與透明度佐證文案"""
+    from src.models import FilterFlag
+
+    # 1. 開放世界長期極端異常（PvE 135.1h, 21.24億 XP, 低擊殺 10.1/h, 低命中 193/h, 高撿取 11,222 件）
+    p_ow_exploit = PlayerStats(
+        username="ExtremeOWExploit",
+        profile_id="xp-ow-ext",
+        total_playtime_hours=135.1,
+        xp_ow=2_124_047_520,
+        clan_xp=0,
+        npc_kills=1364,       # ~10.1/h
+        weapon_hits=26074,    # ~193/h
+        headshot_hits=1351,   # ~10/h
+        items_looted=11222,   # ~83.1/h
+    )
+    sc_ow = AnalysisEngine.analyze(p_ow_exploit).scoring
+    t2_ow = next(t for t in sc_ow.tracks if t.track_id == 2)
+    assert t2_ow.score == 20.0
+    assert sc_ow.total_score == 20.0  # 保留 40/20/30/10 透明計分
+    assert sc_ow.risk_level == RiskLevel.HIGH_RISK
+    tag_ow = next(t for t in sc_ow.filter_tags if t.flag == FilterFlag.EXTREME_XP_ANOMALY)
+    assert "[極端經驗異常]" in tag_ow.badge_text
+    assert "PvE 135.1h" in tag_ow.badge_text
+    assert "21.24億 XP" in tag_ow.badge_text
+    assert "3,034等 SHD" in tag_ow.badge_text
+    assert "撿取 11,222件（83.1/h）" in tag_ow.badge_text
+    assert "無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測" in t2_ow.description
+    assert t2_ow.meta["no_clan_xp"] is True
+    assert t2_ow.meta["is_extreme_xp_override"] is True
+
+    # 2. 零撿取（items_looted=0）顯示「撿取 0件（0.0/h）」；零擊殺（npc_kills=0）安全處理
+    p_zero_loot = PlayerStats(
+        username="ExtremeZeroLootZeroKill",
+        profile_id="xp-ow-zero",
+        total_playtime_hours=60.0,
+        xp_ow=900_000_000,    # 15M XP/h
+        clan_xp=0,
+        npc_kills=0,
+        weapon_hits=0,
+        items_looted=0,
+    )
+    sc_zl = AnalysisEngine.analyze(p_zero_loot).scoring
+    t2_zl = next(t for t in sc_zl.tracks if t.track_id == 2)
+    assert sc_zl.risk_level == RiskLevel.HIGH_RISK
+    tag_zl = next(t for t in sc_zl.filter_tags if t.flag == FilterFlag.EXTREME_XP_ANOMALY)
+    assert "無 NPC 擊殺紀錄" in tag_zl.badge_text
+    assert "撿取 0件（0.0/h）" in tag_zl.badge_text
+    assert t2_zl.meta["xp_per_kill"] is None
+
+    # 2b. 缺少撿取欄位（items_looted=None）時優雅省略撿取文字
+    p_missing_loot = PlayerStats(
+        username="ExtremeMissingLoot",
+        profile_id="xp-ow-missing-loot",
+        total_playtime_hours=60.0,
+        xp_ow=900_000_000,
+        clan_xp=0,
+        npc_kills=100,
+        weapon_hits=1000,
+        items_looted=None,
+    )
+    sc_ml = AnalysisEngine.analyze(p_missing_loot).scoring
+    tag_ml = next(t for t in sc_ml.filter_tags if t.flag == FilterFlag.EXTREME_XP_ANOMALY)
+    assert "撿取" not in tag_ml.badge_text
+
+    # 3. 戰隊 XP 極端異常觸發（開放世界正常，但戰隊 18M XP/h 且單殺經驗 >= 250,000）
+    p_clan_exploit = PlayerStats(
+        username="ExtremeClanExploit",
+        profile_id="xp-clan-ext",
+        total_playtime_hours=100.0,
+        xp_ow=20_000_000,         # 0.2M/h 正常
+        clan_xp=1_800_000_000,    # 18M/h >= 12M/h
+        npc_kills=3500,           # 35/h (>= 30/h), 但 1.8B / 3500 = 514,285 XP/kill >= 250,000
+        weapon_hits=50000,
+        items_looted=500,
+    )
+    sc_cl = AnalysisEngine.analyze(p_clan_exploit).scoring
+    t2_cl = next(t for t in sc_cl.tracks if t.track_id == 2)
+    assert sc_cl.risk_level == RiskLevel.HIGH_RISK
+    tag_cl = next(t for t in sc_cl.filter_tags if t.flag == FilterFlag.EXTREME_XP_ANOMALY)
+    assert "戰隊累計18.00億 XP" in tag_cl.badge_text
+    assert t2_cl.meta["is_clan_higher"] is True
+    assert t2_cl.meta["no_clan_xp"] is False
+    assert "無戰隊經驗紀錄" not in t2_cl.description
+
