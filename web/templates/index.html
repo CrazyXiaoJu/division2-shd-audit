@@ -4260,7 +4260,7 @@
                             </button>
                         </div>
                         <div class="text-xs sm:text-sm text-sky-200 bg-sky-950/50 border border-sky-400/35 rounded-lg px-3 py-2 leading-relaxed" id="claim-console-hint">
-                            ⚠️ 若為 PlayStation / Xbox 玩家，請務必透過「Ubisoft Connect（遊戲內選單、手機 App 或網頁版）」搜尋該驗證帳號並送出好友邀請，勿使用 PSN / Xbox 主機好友系統。
+                            ⚠️ 若為 PlayStation / Xbox 玩家，請務必透過「遊戲內 Ubisoft Connect 選單或 Ubisoft Connect 網頁版」搜尋該驗證帳號並送出好友邀請，勿使用 PSN / Xbox 主機好友系統。
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                             <span class="font-mono text-sm text-amber-300">效期：10分鐘</span>
@@ -5014,8 +5014,8 @@
             const consoleHintEl = document.getElementById('claim-console-hint');
             if (consoleHintEl) {
                 consoleHintEl.textContent = isEn
-                    ? '⚠️ For PlayStation / Xbox players: please search for the verification account and send the friend request via Ubisoft Connect (in-game overlay, mobile app, or web), NOT via the PSN / Xbox console friend system.'
-                    : '⚠️ 若為 PlayStation / Xbox 玩家，請務必透過「Ubisoft Connect（遊戲內選單、手機 App 或網頁版）」搜尋該驗證帳號並送出好友邀請，勿使用 PSN / Xbox 主機好友系統。';
+                    ? '⚠️ For PlayStation / Xbox players: please search for the verification account and send the friend request via the in-game Ubisoft Connect overlay or Ubisoft Connect web, NOT via the PSN / Xbox console friend system.'
+                    : '⚠️ 若為 PlayStation / Xbox 玩家，請務必透過「遊戲內 Ubisoft Connect 選單或 Ubisoft Connect 網頁版」搜尋該驗證帳號並送出好友邀請，勿使用 PSN / Xbox 主機好友系統。';
             }
             document.getElementById('claim-challenge-box').classList.remove('hidden');
         } catch (e) {
