@@ -291,14 +291,25 @@ async def test_verify_channel_reuse_dedicate_mock_and_sanitized_errors(monkeypat
     assert (ch1, name1) == ("acc_1_jp", "ChannelOneVerifyID")
     assert (ch2, name2) == ("acc_2_tw", "ChannelTwoVerifyID")
 
-    # 2. 驗證僅查詢綁定的單一通道，不可掃描其他未綁定通道
+    # 2. 驗證僅查詢綁定的單一通道，且正確解析真實 Ubisoft API state="PendingReceivedInvite" 與 pid 欄位
     p1.client.get.reset_mock()
     p2.client.get.reset_mock()
     friends_resp = MagicMock()
     friends_resp.status_code = 200
-    friends_resp.json.return_value = {"friends": [{"profileId": "player-abc", "status": "PendingReceived"}]}
+    friends_resp.json.return_value = {
+        "groupId": "e0c1adae-4abd-41d6-8bc4-8f29e8ed52be",
+        "friends": [
+            {
+                "isFavorite": False,
+                "lastModified": "2026-12-12T07:35:09.037Z",
+                "nickname": "",
+                "pid": "34b2cfb5-d99a-490c-b1aa-61e0aa3796af",
+                "state": "PendingReceivedInvite",
+            }
+        ],
+    }
     p2.client.get = AsyncMock(return_value=friends_resp)
-    assert await vc.is_friend_request_pending("player-abc", channel_id="acc_2_tw") is True
+    assert await vc.is_friend_request_pending("34b2cfb5-d99a-490c-b1aa-61e0aa3796af", channel_id="acc_2_tw") is True
     p2.client.get.assert_awaited_once()
     p1.client.get.assert_not_awaited()
 

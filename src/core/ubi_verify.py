@@ -16,7 +16,8 @@ from src.providers.ubi_config import SDK_USER_AGENT, UBI_BASE_URL
 
 logger = logging.getLogger("shd_audit.ubi_verify")
 
-VERIFY_CACHE_TTL_SECONDS = 10.0
+VERIFY_CACHE_HIT_TTL_SECONDS = 10.0
+VERIFY_CACHE_MISS_TTL_SECONDS = 3.0
 
 
 class UbiVerifyClient:
@@ -140,18 +141,28 @@ class UbiVerifyClient:
         for item in items:
             if not isinstance(item, dict):
                 continue
-            status = str(item.get("status") or item.get("state") or "").strip().lower()
-            if status and status not in ("pendingreceived", "pending_received", "pending", "received", "incoming"):
+            status = str(item.get("state") or item.get("status") or "").strip().lower()
+            if status and status not in (
+                "pendingreceivedinvite",
+                "pending_received_invite",
+                "pendingreceived",
+                "pending_received",
+                "pending",
+                "received",
+                "incoming",
+            ):
                 continue
             pid = str(item.get("pid") or item.get("profileId") or item.get("userId") or "").strip()
             if pid:
                 ids.add(pid.lower())
         return ids
 
-    async def get_pending_incoming_requests(self, channel_id: str) -> Set[str]:
+    async def get_pending_incoming_requests(self, channel_id: str, *, target_profile_id: str = "") -> Set[str]:
         """
-        僅使用挑戰鎖定的單一通道查詢待處理好友邀請清單（Pending Incoming Requests）。
-        共用該通道 3.0 秒節流鎖與 WireProxy，並保留 10 秒記憶體快取防連點 429。
+        僅使用挑戰鎖定的單一通道查詢待處理好友邀請清單（PendingReceivedInvite）。
+        共用該通道 3.0 秒節流鎖與 WireProxy：
+        - 若目標已命中快取或清單非空且未滿 10 秒，直接回傳快取
+        - 若前次為空清單或尚未命中目標，最短 3 秒後即允許重試查詢，避免誤判未送出
         """
         clean_cid = (channel_id or "").strip()
         if not clean_cid:
@@ -159,8 +170,15 @@ class UbiVerifyClient:
 
         now_mono = time.monotonic()
         cached = self._pending_cache.get(clean_cid)
-        if cached and (now_mono - cached[0]) < VERIFY_CACHE_TTL_SECONDS:
-            return set(cached[1])
+        if cached:
+            cached_ts, cached_ids = cached
+            age = now_mono - cached_ts
+            target_low = (target_profile_id or "").strip().lower()
+            if target_low and target_low in cached_ids and age < VERIFY_CACHE_HIT_TTL_SECONDS:
+                return set(cached_ids)
+            ttl = VERIFY_CACHE_HIT_TTL_SECONDS if (cached_ids and not target_low) else VERIFY_CACHE_MISS_TTL_SECONDS
+            if age < ttl:
+                return set(cached_ids)
 
         client = get_ubi_client()
         prov = client.get_verify_channel_provider(channel_id=clean_cid)
@@ -172,7 +190,7 @@ class UbiVerifyClient:
         url = f"{UBI_BASE_URL}/v3/profiles/{verify_pid}/friends"
 
         await prov._throttle()
-        resp = await prov.client.get(url, params={"status": "PendingReceived"}, headers=headers)
+        resp = await prov.client.get(url, headers=headers)
         if resp.status_code != 200:
             raise RuntimeError(f"查詢待處理好友邀請失敗 (HTTP {resp.status_code})")
 
@@ -188,7 +206,7 @@ class UbiVerifyClient:
         pid = (requester_profile_id or "").strip().lower()
         if not pid:
             return False
-        pending_ids = await self.get_pending_incoming_requests(channel_id=channel_id)
+        pending_ids = await self.get_pending_incoming_requests(channel_id=channel_id, target_profile_id=pid)
         return pid in pending_ids
 
     async def decline_friend_request(self, requester_profile_id: str, *, channel_id: str, allow_dev_mock: bool = False) -> bool:
