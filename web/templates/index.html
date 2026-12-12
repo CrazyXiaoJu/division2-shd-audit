@@ -4060,9 +4060,9 @@
                             <option value="psn">PSN</option>
                             <option value="xbl">XBOX</option>
                         </select>
-                        <button type="button" onclick="startClaimChallenge()"
+                        <button type="button" onclick="startClaimChallenge()" data-i18n="claim.confirm_name"
                             class="px-5 py-2.5 rounded-lg bg-[#5865F2] hover:bg-[#4752C4] text-white text-base font-bold whitespace-nowrap cursor-pointer">
-                            鎖定檔案
+                            確認名稱
                         </button>
                     </div>
                     <div id="claim-challenge-box" class="hidden space-y-3 p-4 rounded-lg border border-amber-500/45 bg-amber-500/10 text-base text-amber-100">
@@ -4517,7 +4517,7 @@
                 body: JSON.stringify({ username, platform }),
             });
             const data = await res.json();
-            if (!res.ok) { _setClaimFeedback(data.detail || '鎖定檔案失敗', true); return; }
+            if (!res.ok) { _setClaimFeedback(data.detail || '確認名稱失敗', true); return; }
             if (data.status === 'already_claimed' && data.claimed_profile) {
                 _setClaimFeedback(data.message || '您已綁定過此檔案');
                 selectClaimedForEdit(data.claimed_profile);
@@ -4526,7 +4526,11 @@
             _activeClaimPid = data.challenge?.ubi_profile_id || '';
             _activeVerifyAccountName = data.verify_account_name || '';
             document.getElementById('claim-verify-account-display').textContent = _activeVerifyAccountName;
-            document.getElementById('claim-challenge-msg').textContent = data.message || '';
+            const isEn = window.SHD_I18N && typeof window.SHD_I18N.getLang === 'function' && window.SHD_I18N.getLang() === 'en';
+            const confirmedAgent = data.challenge?.ubi_username || username;
+            document.getElementById('claim-challenge-msg').textContent = isEn
+                ? `Agent ${confirmedAgent} confirmed! Please add "${_activeVerifyAccountName}" as a friend on Ubisoft Connect within 10 minutes, then click "Verify Now".`
+                : (data.message || '');
             document.getElementById('claim-challenge-box').classList.remove('hidden');
         } catch (e) {
             _setClaimFeedback('網路連線失敗，請稍後再試', true);
