@@ -384,15 +384,15 @@ async def test_verify_channel_reuse_dedicate_mock_and_sanitized_errors(monkeypat
 
     monkeypatch.setattr(client, "_providers", [p1, p2], raising=False)
 
-    # 1. 未設定 UBI_VERIFY_CHANNEL_INDEX -> 自動全通道 Round-Robin 派發
+    # 1. 未設定 UBI_VERIFY_CHANNEL_INDEX -> 自動從健康通道隨機派發且避開連續重複同一條
     monkeypatch.delenv("UBI_VERIFY_CHANNEL_INDEX", raising=False)
     monkeypatch.delenv("UBI_VERIFY_ACCOUNT_NAME", raising=False)
     monkeypatch.setenv("CLAIM_DEV_MOCK_VERIFY", "false")
     vc = UbiVerifyClient()
     ch1, name1 = await vc.select_verify_channel()
     ch2, name2 = await vc.select_verify_channel()
-    assert (ch1, name1) == ("acc_1_jp", "ChannelOneVerifyID")
-    assert (ch2, name2) == ("acc_2_tw", "ChannelTwoVerifyID")
+    assert ch1 != ch2
+    assert {(ch1, name1), (ch2, name2)} == {("acc_1_jp", "ChannelOneVerifyID"), ("acc_2_tw", "ChannelTwoVerifyID")}
 
     # 2. 驗證僅查詢綁定的單一通道，且正確解析真實 Ubisoft API state="PendingReceivedInvite" 與 pid 欄位
     p1.client.get.reset_mock()
