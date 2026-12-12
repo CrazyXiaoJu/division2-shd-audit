@@ -274,6 +274,26 @@ async def test_claim_profile_verify_style_allowlist_xss_and_admin_priority(monke
         assert r_unbind_cd.status_code == 429
         assert "分鐘後再試" in r_unbind_cd.json()["detail"]
 
+        # 驗證零寬字元過濾與 PNG 分享卡渲染（管理員專屬稱號優先權）
+        from src.storage.cache_db import sanitize_claimed_custom_title
+        from src.core.card_renderer import _resolve_name_effect, render_share_card_png
+
+        assert sanitize_claimed_custom_title("  \u200b\ufeff測試\u202e稱號  ") == "測試稱號"
+        assert _resolve_name_effect(audit2["playstyle_tags"])[0] == "solid"
+        png_bytes = render_share_card_png(
+            username="ClaimedAgent",
+            platform="uplay",
+            total_score=15.0,
+            risk_level="LOW",
+            total_playtime_hours=350.0,
+            real_hs_hit_rate=22.5,
+            kills_per_hour=120.0,
+            headshots_per_hour=30.0,
+            commendation_score=1500,
+            playstyle_tags=audit2["playstyle_tags"],
+        )
+        assert png_bytes[:8] == b"\x89PNG\r\n\x1a\n"
+
 
 @pytest.mark.asyncio
 async def test_verify_channel_reuse_dedicate_mock_and_sanitized_errors(monkeypatch, tmp_path):

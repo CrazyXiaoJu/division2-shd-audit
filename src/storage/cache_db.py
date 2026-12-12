@@ -25,11 +25,11 @@ DEFAULT_HOLO_COLORS = ("#7DD3FC", "#C084FC", "#F472B6")
 TW_TZ = timezone(timedelta(hours=8))
 
 _HTML_TAG_RE = re.compile(r"<[^>]*>")
-_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\ufeff]")
 
 
 def sanitize_claimed_custom_title(title_text: Optional[str], max_len: int = 24) -> str:
-    """純文字過濾與字數限制（移除 HTML 標籤、角括號與控制字元，防止 XSS）"""
+    """純文字過濾與字數限制（移除 HTML 標籤、角括號、零寬與控制字元，防止 XSS 與空白濫用）"""
     raw = str(title_text or "")
     cleaned = _HTML_TAG_RE.sub("", raw)
     cleaned = cleaned.replace("<", "").replace(">", "")
@@ -2428,8 +2428,8 @@ class CacheDB:
         exp_iso = (now_dt + timedelta(minutes=max(1, int(ttl_minutes)))).isoformat()
         async with self._connect() as db:
             await db.execute(
-                "DELETE FROM claim_challenges WHERE discord_user_id = ? AND ubi_profile_id = ? AND status = 'pending'",
-                (uid, pid),
+                "DELETE FROM claim_challenges WHERE expires_at < ? OR (discord_user_id = ? AND ubi_profile_id = ? AND status = 'pending')",
+                (now_iso, uid, pid),
             )
             cur = await db.execute(
                 """
