@@ -3890,7 +3890,11 @@ async def api_claim_start(request: Request, req: ClaimStartRequest):
         "status": "pending",
         "challenge": challenge,
         "verify_account_name": verify_name,
-        "message": f"已確認特工{resolved_username}！請於10分鐘內在Ubisoft Connect加驗證帳號「{verify_name}」為好友，完成後點擊「我已送出，立即驗證」。",
+        "message": (
+            f"已確認特工{resolved_username}！請於10分鐘內透過 Ubisoft Connect 加驗證帳號「{verify_name}」為好友，"
+            "完成後點擊「我已送出，立即驗證」。"
+            "（若為 PlayStation / Xbox 玩家，請務必透過 Ubisoft Connect 遊戲內選單、手機 App 或網頁版送出邀請，勿使用 PSN / Xbox 主機好友系統）"
+        ),
     }
 
 
