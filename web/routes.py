@@ -3781,7 +3781,7 @@ async def api_claim_start(request: Request, req: ClaimStartRequest):
         "status": "pending",
         "challenge": challenge,
         "verify_account_name": verify_name,
-        "message": f"已鎖定特工{resolved_username}！請於10分鐘內在Ubisoft Connect加驗證帳號「{verify_name}」為好友，完成後點擊「我已送出，立即驗證」。",
+        "message": f"已確認特工{resolved_username}！請於10分鐘內在Ubisoft Connect加驗證帳號「{verify_name}」為好友，完成後點擊「我已送出，立即驗證」。",
     }
 
 
