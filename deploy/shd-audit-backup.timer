@@ -1,0 +1,11 @@
+[Unit]
+Description=Run SHD-Audit Daily Encrypted R2 Backup (03:30 UTC+8)
+
+[Timer]
+# 19:30 UTC = 03:30 UTC+8（凌晨離峰時段）
+OnCalendar=*-*-* 19:30:00 UTC
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

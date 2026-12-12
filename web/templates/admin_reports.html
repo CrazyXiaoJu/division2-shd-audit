@@ -64,6 +64,10 @@
                 class="px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]">
                 <span data-i18n="admin.tab_reviews">⚖️ 舉報審核與名單管理</span>
             </button>
+            <button type="button" id="tab-btn-v2-overview" onclick="switchAdminTab('v2-overview')"
+                class="{% if auth_role not in ['owner', 'senior_admin', 'reviewer'] %}hidden {% endif %}px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
+                <span>📊 V2.0 綁定總覽</span>
+            </button>
             <button type="button" id="tab-btn-custom-titles" onclick="switchAdminTab('custom-titles')"
                 class="{% if auth_role not in ['owner', 'senior_admin'] %}hidden {% endif %}px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
                 <span data-i18n="admin.tab_titles">🏅 專屬稱號</span>
@@ -165,6 +169,113 @@
             <div id="verified-list" class="space-y-4 text-base"></div>
         </div>
         </div><!-- /tab-panel-reviews -->
+
+        <!-- 分頁：V2.0 綁定與營運統計總覽（唯讀，至少 reviewer 以上可見） -->
+        <div id="tab-panel-v2-overview" class="hidden space-y-6">
+            <div class="hud-panel p-6 sm:p-7 space-y-6 border-l-2 border-l-[#FF6B00]">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
+                            <i class="fa-solid fa-chart-pie text-[#FF6B00]"></i>
+                            <span>V2.0 綁定與營運統計總覽（唯讀）</span>
+                        </h2>
+                        <p class="text-sm sm:text-base text-slate-400 mt-1">即時彙整 Discord 登入、特工認領綁定、好友驗證挑戰成功率、快取活躍度與個人化功能使用分佈。</p>
+                    </div>
+                    <button type="button" onclick="loadV2Overview()"
+                        class="h-[44px] px-4 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 rounded text-sm font-mono">
+                        <i class="fa-solid fa-arrows-rotate mr-1.5 text-[#FF6B00]"></i>重新整理
+                    </button>
+                </div>
+
+                <!-- KPI 卡片 -->
+                <div id="v2-kpi-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 font-mono tabular-nums">
+                    <div class="bg-[#0C1016] border border-white/10 rounded p-4">
+                        <div class="text-xs text-slate-400">Discord 登入總人數</div>
+                        <div id="v2-kpi-users" class="text-2xl font-black text-white mt-1">--</div>
+                        <div id="v2-kpi-users-24h" class="text-xs text-sky-400 mt-1">24h +--</div>
+                    </div>
+                    <div class="bg-[#0C1016] border border-white/10 rounded p-4">
+                        <div class="text-xs text-slate-400">已綁定特工檔案</div>
+                        <div id="v2-kpi-claimed" class="text-2xl font-black text-[#FF6B00] mt-1">--</div>
+                        <div class="text-xs text-slate-500 mt-1">claimed_profiles</div>
+                    </div>
+                    <div class="bg-[#0C1016] border border-white/10 rounded p-4">
+                        <div class="text-xs text-slate-400">近 24h 新增綁定</div>
+                        <div id="v2-kpi-claimed-24h" class="text-2xl font-black text-emerald-400 mt-1">--</div>
+                        <div class="text-xs text-slate-500 mt-1">Verified 24h</div>
+                    </div>
+                    <div class="bg-[#0C1016] border border-white/10 rounded p-4">
+                        <div class="text-xs text-slate-400">好友驗證成功率 (24h)</div>
+                        <div id="v2-kpi-challenge-rate" class="text-2xl font-black text-amber-400 mt-1">--%</div>
+                        <div id="v2-kpi-challenge-detail" class="text-xs text-slate-400 mt-1">成 0 / 過 0 / 敗 0</div>
+                    </div>
+                    <div class="bg-[#0C1016] border border-white/10 rounded p-4">
+                        <div class="text-xs text-slate-400">快取玩家總數</div>
+                        <div id="v2-kpi-cached" class="text-2xl font-black text-white mt-1">--</div>
+                        <div class="text-xs text-slate-500 mt-1">cached_players</div>
+                    </div>
+                    <div class="bg-[#0C1016] border border-white/10 rounded p-4">
+                        <div class="text-xs text-slate-400">近 24h 活躍更新</div>
+                        <div id="v2-kpi-cached-24h" class="text-2xl font-black text-cyan-400 mt-1">--</div>
+                        <div class="text-xs text-slate-500 mt-1">Active Cache 24h</div>
+                    </div>
+                </div>
+
+                <!-- 個人化功能使用統計 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-[#0C1016] border border-white/10 rounded p-4 space-y-2">
+                        <div class="text-sm font-bold text-slate-200 flex items-center justify-between">
+                            <span>✨ 啟用名稱特效人數</span>
+                            <span id="v2-stat-name-effect" class="font-mono text-lg text-[#FF6B00]">0</span>
+                        </div>
+                        <div id="v2-stat-name-effect-breakdown" class="flex flex-wrap gap-1.5 text-xs font-mono text-slate-300"></div>
+                    </div>
+                    <div class="bg-[#0C1016] border border-white/10 rounded p-4 space-y-2">
+                        <div class="text-sm font-bold text-slate-200 flex items-center justify-between">
+                            <span>🏷️ 自訂稱號使用統計</span>
+                            <span id="v2-stat-custom-titles" class="font-mono text-lg text-sky-400">0</span>
+                        </div>
+                        <div id="v2-stat-custom-titles-sub" class="text-xs font-mono text-slate-400">累計稱號徽章數：0</div>
+                    </div>
+                    <div class="bg-[#0C1016] border border-white/10 rounded p-4 space-y-2">
+                        <div class="text-sm font-bold text-slate-200 flex items-center justify-between">
+                            <span>🙈 隱藏系統流派稱號人數</span>
+                            <span id="v2-stat-hide-tags" class="font-mono text-lg text-purple-400">0</span>
+                        </div>
+                        <div class="text-xs text-slate-400">異常狀態特工仍會強制公開顯示流派標籤。</div>
+                    </div>
+                </div>
+
+                <!-- 已綁定檔案清單（支援搜尋） -->
+                <div class="space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <h3 class="text-base font-bold text-white">已綁定特工檔案清單</h3>
+                        <form onsubmit="event.preventDefault(); loadV2Overview();" class="flex items-center gap-2 w-full sm:w-auto">
+                            <input type="text" id="v2-overview-search" placeholder="搜尋 Ubisoft ID / Discord 名稱"
+                                class="hud-input h-[40px] px-3 text-sm w-full sm:w-72">
+                            <button type="submit" class="h-[40px] px-4 bg-[#FF6B00] hover:bg-[#ff8533] text-[#090C10] text-sm font-bold rounded">搜尋</button>
+                        </form>
+                    </div>
+                    <div class="overflow-x-auto border border-white/10 rounded bg-[#0C1016]">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-white/5 text-xs font-mono text-slate-400 uppercase border-b border-white/10">
+                                <tr>
+                                    <th class="py-2.5 px-3">Ubisoft ID / 平台</th>
+                                    <th class="py-2.5 px-3">Discord 顯示名稱</th>
+                                    <th class="py-2.5 px-3">綁定時間</th>
+                                    <th class="py-2.5 px-3">套用特效摘要</th>
+                                    <th class="py-2.5 px-3">自訂稱號</th>
+                                    <th class="py-2.5 px-3 text-right">戰績頁</th>
+                                </tr>
+                            </thead>
+                            <tbody id="v2-overview-table-body" class="divide-y divide-white/5 text-slate-200">
+                                <tr><td colspan="6" class="py-6 text-center text-slate-500">載入中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div><!-- /tab-panel-v2-overview -->
 
         <!-- 分頁二：團隊操作稽核日誌（僅 owner 與 senior_admin 可見，不可竄改） -->
         <div id="tab-panel-audit-logs" class="hidden space-y-5">
@@ -654,12 +765,14 @@
 
     function switchAdminTab(tabName) {
         const canAudit = (currentAuthRole === 'owner' || currentAuthRole === 'senior_admin');
+        const canV2Overview = (canAudit || currentAuthRole === 'reviewer');
         const isOwner = (currentAuthRole === 'owner');
+        if (tabName === 'v2-overview' && !canV2Overview) tabName = 'reviews';
         if ((tabName === 'audit-logs' || tabName === 'custom-titles') && !canAudit) tabName = 'reviews';
         if (tabName === 'owner-keys' && !isOwner) tabName = 'reviews';
         currentAdminTab = tabName;
 
-        const tabs = ['reviews', 'custom-titles', 'audit-logs', 'owner-keys'];
+        const tabs = ['reviews', 'v2-overview', 'custom-titles', 'audit-logs', 'owner-keys'];
         tabs.forEach(t => {
             const panel = document.getElementById(`tab-panel-${t}`);
             const btn = document.getElementById(`tab-btn-${t}`);
@@ -673,6 +786,7 @@
             }
         });
         applyRolePermissionsUI(currentAuthRole);
+        if (tabName === 'v2-overview') loadV2Overview();
         if (tabName === 'custom-titles') loadCustomTitles();
         if (tabName === 'audit-logs') loadAuditLogs();
         if (tabName === 'owner-keys') { loadAdminKeys(); loadOwnerMonitor(); }
@@ -1445,6 +1559,10 @@
         const isTriage = role === 'triage_viewer';
         const canWhitelist = isOwner || isSenior;
         const canAuditLogs = isOwner || isSenior;
+        const canV2Overview = isOwner || isSenior || role === 'reviewer';
+
+        const tabV2Btn = document.getElementById('tab-btn-v2-overview');
+        if (tabV2Btn) tabV2Btn.classList.toggle('hidden', !canV2Overview);
 
         const tabCustomTitlesBtn = document.getElementById('tab-btn-custom-titles');
         if (tabCustomTitlesBtn) tabCustomTitlesBtn.classList.toggle('hidden', !canAuditLogs);
@@ -1584,6 +1702,83 @@
             }
         } catch (err) {
             showToast('載入管理資料失敗: ' + err.message, 'error');
+        }
+    }
+
+    async function loadV2Overview() {
+        const tbody = document.getElementById('v2-overview-table-body');
+        const q = (document.getElementById('v2-overview-search')?.value || '').trim();
+        try {
+            const url = q ? `/api/admin/v2-overview?q=${encodeURIComponent(q)}` : '/api/admin/v2-overview';
+            const resp = await fetch(url);
+            if (!resp.ok) {
+                const err = await resp.json().catch(() => ({}));
+                throw new Error(err.detail || '無法載入 V2.0 綁定總覽');
+            }
+            const data = await resp.json();
+            const kpi = data.kpi || {};
+            const ch = kpi.challenges_24h || {};
+            const cust = data.customization || {};
+
+            document.getElementById('v2-kpi-users').textContent = kpi.users_total ?? 0;
+            document.getElementById('v2-kpi-users-24h').textContent = `24h +${kpi.users_24h ?? 0}`;
+            document.getElementById('v2-kpi-claimed').textContent = kpi.claimed_profiles_total ?? 0;
+            document.getElementById('v2-kpi-claimed-24h').textContent = kpi.claimed_profiles_24h ?? 0;
+            document.getElementById('v2-kpi-challenge-rate').textContent = `${ch.success_rate_pct ?? 0}%`;
+            document.getElementById('v2-kpi-challenge-detail').textContent =
+                `成 ${ch.verified ?? 0} / 過 ${ch.expired ?? 0} / 敗 ${ch.failed ?? 0}`;
+            document.getElementById('v2-kpi-cached').textContent = kpi.cached_players_total ?? 0;
+            document.getElementById('v2-kpi-cached-24h').textContent = kpi.cached_players_24h ?? 0;
+
+            document.getElementById('v2-stat-name-effect').textContent = cust.name_effect_enabled_count ?? 0;
+            const breakdown = cust.name_effect_breakdown || {};
+            const breakdownEntries = Object.entries(breakdown);
+            document.getElementById('v2-stat-name-effect-breakdown').innerHTML = breakdownEntries.length
+                ? breakdownEntries.map(([k, v]) => `<span class="px-2 py-0.5 rounded bg-white/5 border border-white/10">${esc(k)}: ${Number(v)}</span>`).join('')
+                : '<span class="text-slate-500">尚無啟用紀錄</span>';
+
+            document.getElementById('v2-stat-custom-titles').textContent = cust.custom_title_profiles_count ?? 0;
+            document.getElementById('v2-stat-custom-titles-sub').textContent = `累計稱號徽章數：${cust.custom_title_total_badges ?? 0}`;
+            document.getElementById('v2-stat-hide-tags').textContent = cust.hide_system_tags_count ?? 0;
+
+            const profiles = data.profiles || [];
+            if (!profiles.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-500">查無符合條件的已綁定特工檔案。</td></tr>';
+                return;
+            }
+            tbody.innerHTML = profiles.map(p => {
+                const titles = (p.custom_titles || []).length
+                    ? p.custom_titles.map(t => `<span class="inline-block px-2 py-0.5 mr-1 mb-1 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 text-xs">${esc(t)}</span>`).join('')
+                    : '<span class="text-slate-500 text-xs">—</span>';
+                const hiddenCount = (p.hidden_system_tags || []).length;
+                const hideNote = p.hide_system_tags ? '隱藏全部流派' : (hiddenCount > 0 ? `隱藏 ${hiddenCount} 項流派` : '公開流派');
+                const effectSummary = `名稱:${esc(p.name_effect_style || 'none')} / 稱號:${esc(p.title_effect_style || 'gold')} / ${esc(hideNote)}`;
+                const verifiedAt = p.verified_at ? esc(String(p.verified_at).slice(0, 19).replace('T', ' ')) : '—';
+                const profileHref = `/?username=${encodeURIComponent(p.ubi_username || '')}&platform=${encodeURIComponent(p.platform || 'uplay')}`;
+                return `
+                    <tr class="hover:bg-white/[0.02]">
+                        <td class="py-2.5 px-3">
+                            <div class="font-bold text-white">${esc(p.ubi_username)}</div>
+                            <div class="text-xs font-mono text-slate-400">${esc(p.platform)} · ${esc((p.ubi_profile_id || '').slice(0, 8))}…</div>
+                        </td>
+                        <td class="py-2.5 px-3 text-slate-300">${esc(p.discord_display_name)}</td>
+                        <td class="py-2.5 px-3 font-mono text-xs text-slate-400">${verifiedAt}</td>
+                        <td class="py-2.5 px-3 font-mono text-xs text-slate-300">${effectSummary}</td>
+                        <td class="py-2.5 px-3">${titles}</td>
+                        <td class="py-2.5 px-3 text-right">
+                            <a href="${profileHref}" target="_blank" rel="noopener noreferrer"
+                                class="inline-flex items-center px-2.5 py-1 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold">
+                                檢視戰績 ↗
+                            </a>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        } catch (err) {
+            if (tbody) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-red-400">${esc(err.message)}</td></tr>`;
+            }
+            showToast(err.message, 'error');
         }
     }
 
