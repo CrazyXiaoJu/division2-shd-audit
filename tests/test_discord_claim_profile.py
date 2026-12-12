@@ -168,46 +168,63 @@ async def test_claim_profile_verify_style_allowlist_xss_and_admin_priority(monke
             json={"custom_title": "盜用稱號", "name_style": "solid", "name_color_primary": "#FF6B00"},
         ).status_code == 403
 
-        # 切回本人：不可套用管理員限定特效 (holographic / crimson -> 403)
+        # 本人可自由套用所有完整特效（包含 holographic 與 crimson），且最多可設定 3 個自訂稱號
         tc.cookies.set(SESSION_COOKIE_NAME, cookie_owner)
-        assert tc.put(
-            f"/api/claim/profile/{pid}/style",
-            json={"custom_title": "Test", "name_style": "holographic"},
-        ).status_code == 403
-        assert tc.put(
-            f"/api/claim/profile/{pid}/style",
-            json={"custom_title": "Test", "badge_style": "crimson"},
-        ).status_code == 403
 
-        # 本人設定合法特效 + 含 HTML 標籤的稱號 -> XSS 過濾並成功儲存
+        # 超過 3 個稱號 -> 400 拒絕並提示聯繫站長或管理員申請
+        r_over3 = tc.put(
+            f"/api/claim/profile/{pid}/style",
+            json={
+                "name_style": "holographic",
+                "custom_titles": [
+                    {"title_text": "稱號一", "badge_style": "gold"},
+                    {"title_text": "稱號二", "badge_style": "cyan"},
+                    {"title_text": "稱號三", "badge_style": "crimson"},
+                    {"title_text": "稱號四", "badge_style": "purple"},
+                ],
+            },
+        )
+        assert r_over3.status_code == 400
+        assert "每人最多可自行新增3個自訂稱號" in r_over3.json()["detail"]
+
+        # 設定 3 個稱號 + 含 HTML 標籤 XSS 過濾 + 全面開放的 crimson / holographic 特效
         r_style = tc.put(
             f"/api/claim/profile/{pid}/style",
             json={
-                "custom_title": "  <b>暗區</b>獨行俠<script>alert(1)</script>  ",
-                "name_style": "gradient",
-                "name_color_primary": "#FF6B00",
-                "name_color_secondary": "#FFD700",
-                "badge_style": "cyan",
+                "name_style": "holographic",
+                "name_color_primary": "#7DD3FC",
+                "name_color_secondary": "#C084FC",
+                "name_color_tertiary": "#F472B6",
+                "custom_titles": [
+                    {"title_text": "  <b>暗區</b>獨行俠<script>alert(1)</script>  ", "badge_style": "cyan"},
+                    {"title_text": "緋紅突擊手", "badge_style": "crimson"},
+                    {"title_text": "全息特工", "badge_style": "holographic"},
+                ],
             },
         )
         assert r_style.status_code == 200
         saved_cp = r_style.json()["claimed_profile"]
         assert "<" not in saved_cp["custom_title"]
         assert saved_cp["custom_title"] == "暗區獨行俠alert(1)"
+        assert len(saved_cp["custom_titles"]) == 3
 
         # 查詢 /api/audit 與 /api/bot/player 應即時生效且保持向下相容
         r_audit = tc.post("/api/audit", json={"username": "ClaimedAgent", "platform": "uplay"})
         assert r_audit.status_code == 200
         audit_data = r_audit.json()
-        assert audit_data["name_effect"]["style"] == "gradient"
+        assert audit_data["name_effect"]["style"] == "holographic"
         assert audit_data["playstyle_tags"][0]["label"] == "暗區獨行俠alert(1)"
         assert audit_data["playstyle_tags"][0]["color"] == "cyan"
+        assert audit_data["playstyle_tags"][1]["label"] == "緋紅突擊手"
+        assert audit_data["playstyle_tags"][1]["color"] == "crimson"
+        assert audit_data["playstyle_tags"][2]["label"] == "全息特工"
+        assert audit_data["playstyle_tags"][2]["color"] == "holographic"
 
         r_bot = tc.get("/api/bot/player/ClaimedAgent", headers={"X-Bot-Api-Key": "bot-claim-key"})
         assert r_bot.status_code == 200
         assert r_bot.json()["playstyle_tags"][0]["label"] == "暗區獨行俠alert(1)"
 
-        # 若管理員另外頒發了專屬稱號與 holographic 特效，管理員優先權必須蓋過認領者設定
+        # 若管理員另外頒發了專屬稱號，管理員專屬稱號仍安全共存且置頂
         r_admin = tc.post(
             "/api/admin/custom-titles",
             headers={"X-Admin-Key": "owner-claim-secret"},
@@ -215,7 +232,8 @@ async def test_claim_profile_verify_style_allowlist_xss_and_admin_priority(monke
                 "target": "ClaimedAgent",
                 "title_text": "站長親頒",
                 "badge_style": "crimson",
-                "name_style": "holographic",
+                "name_style": "solid",
+                "name_color_primary": "#FF0000",
             },
         )
         assert r_admin.status_code == 200
@@ -223,7 +241,7 @@ async def test_claim_profile_verify_style_allowlist_xss_and_admin_priority(monke
         r_audit2 = tc.post("/api/audit", json={"username": "ClaimedAgent", "platform": "uplay"})
         assert r_audit2.status_code == 200
         audit2 = r_audit2.json()
-        assert audit2["name_effect"]["style"] == "holographic"
+        assert audit2["name_effect"]["style"] == "solid"
         assert audit2["playstyle_tags"][0]["label"] == "站長親頒"
         assert audit2["playstyle_tags"][1]["label"] == "暗區獨行俠alert(1)"
 

@@ -487,7 +487,7 @@
             'weights.unknown_error': '未知錯誤',
             'weights.syntax_error': '語法錯誤',
             'weights.cosmetic_heading': '專屬稱號特效與名字顏色預覽',
-            'weights.cosmetic_notice': '純視覺特效展示，不影響風險評分；如需申請，請複製配置並附遊戲大廳ID截圖至Discord聯繫站長（管理員）處理，此功能目前僅對部分社群開放。',
+            'weights.cosmetic_notice': '純視覺特效展示，不影響風險評分；Discord社群成員可透過Discord登入並綁定特工檔案後，直接於戰績頁面自行設定套用。',
             'weights.tab_weights': '計分標準',
             'weights.tab_titles': '18 項流派稱號',
             'weights.tab_preview': '專屬特效預覽',

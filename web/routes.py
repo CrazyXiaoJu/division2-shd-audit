@@ -2102,28 +2102,42 @@ async def _merge_custom_and_playstyle_tags(
             }
         )
 
-    if claimed_row and (claimed_row.get("custom_title") or "").strip():
+    if claimed_row:
         ne = claimed_row.get("name_effect") or {}
-        te = claimed_row.get("title_effect") or {}
-        merged.append(
-            {
-                "code": f"CLAIMED_TITLE_{claimed_row['ubi_profile_id']}",
-                "label": claimed_row["custom_title"].strip(),
-                "description": "Discord 已認領特工自訂稱號",
-                "color": te.get("badge_style") or "gold",
-                "is_custom": True,
-                "is_claimed": True,
-                "granted_by": claimed_row.get("ubi_username") or "Discord 認領特工",
-                "name_style": ne.get("style") or "none",
-                "name_color_primary": ne.get("primary") or "",
-                "name_color_secondary": ne.get("secondary") or "",
-                "name_color_tertiary": ne.get("tertiary") or "",
+        claimed_titles = claimed_row.get("custom_titles") or []
+        if not claimed_titles and (claimed_row.get("custom_title") or "").strip():
+            te = claimed_row.get("title_effect") or {}
+            claimed_titles = [{
+                "title_text": claimed_row["custom_title"].strip(),
+                "badge_style": te.get("badge_style") or "gold",
                 "badge_custom_color": te.get("badge_custom_color") or "",
                 "badge_color_primary": te.get("badge_color_primary") or te.get("badge_custom_color") or "",
                 "badge_color_secondary": te.get("badge_color_secondary") or "",
                 "badge_color_tertiary": te.get("badge_color_tertiary") or "",
-            }
-        )
+            }]
+        for idx, t_item in enumerate(claimed_titles):
+            t_text = (t_item.get("title_text") or "").strip()
+            if not t_text:
+                continue
+            merged.append(
+                {
+                    "code": f"CLAIMED_TITLE_{claimed_row['ubi_profile_id']}_{idx}",
+                    "label": t_text,
+                    "description": "Discord 已綁定特工自訂稱號",
+                    "color": t_item.get("badge_style") or "gold",
+                    "is_custom": True,
+                    "is_claimed": True,
+                    "granted_by": claimed_row.get("ubi_username") or "Discord 綁定特工",
+                    "name_style": ne.get("style") or "none",
+                    "name_color_primary": ne.get("primary") or "",
+                    "name_color_secondary": ne.get("secondary") or "",
+                    "name_color_tertiary": ne.get("tertiary") or "",
+                    "badge_custom_color": t_item.get("badge_custom_color") or "",
+                    "badge_color_primary": t_item.get("badge_color_primary") or t_item.get("badge_custom_color") or "",
+                    "badge_color_secondary": t_item.get("badge_color_secondary") or "",
+                    "badge_color_tertiary": t_item.get("badge_color_tertiary") or "",
+                }
+            )
 
     if not merged:
         return list(base_tags or [])
@@ -3515,10 +3529,13 @@ class ClaimStyleUpdateRequest(BaseModel):
     name_style: str = "none"
     name_color_primary: str = ""
     name_color_secondary: str = ""
+    name_color_tertiary: str = ""
     badge_style: str = "gold"
     badge_custom_color: str = ""
     badge_color_primary: str = ""
     badge_color_secondary: str = ""
+    badge_color_tertiary: str = ""
+    custom_titles: Optional[List[dict]] = None
 
 
 @router.get("/auth/discord/login")
@@ -3764,7 +3781,7 @@ async def api_claim_start(request: Request, req: ClaimStartRequest):
         "status": "pending",
         "challenge": challenge,
         "verify_account_name": verify_name,
-        "message": f"已鎖定特工 {resolved_username}！請於 10 分鐘內在 Ubisoft Connect 加驗證帳號「{verify_name}」為好友，完成後點擊「我已送出，立即驗證」。",
+        "message": f"已鎖定特工{resolved_username}！請於10分鐘內在Ubisoft Connect加驗證帳號「{verify_name}」為好友，完成後點擊「我已送出，立即驗證」。",
     }
 
 
@@ -3812,7 +3829,7 @@ async def api_claim_verify(request: Request, req: ClaimVerifyRequest):
         return {
             "status": "pending",
             "verified": False,
-            "message": "尚未在驗證帳號的待處理好友邀請中偵測到您的帳號，請確認已在 Ubisoft Connect 送出邀請後再試（具 10 秒防連點快取）。",
+            "message": "尚未在驗證帳號的待處理好友邀請中偵測到您的帳號，請確認已在Ubisoft Connect送出邀請後再試。",
         }
 
     try:
@@ -3833,7 +3850,7 @@ async def api_claim_verify(request: Request, req: ClaimVerifyRequest):
         "status": "verified",
         "verified": True,
         "claimed_profile": claimed,
-        "message": f"認領驗證成功！已綁定特工檔案 {claimed['ubi_username']}。",
+        "message": f"綁定驗證成功！已綁定特工檔案{claimed['ubi_username']}。",
     }
 
 
@@ -3853,10 +3870,13 @@ async def api_claim_update_style(request: Request, ubi_profile_id: str, req: Cla
             name_style=req.name_style,
             name_color_primary=req.name_color_primary,
             name_color_secondary=req.name_color_secondary,
+            name_color_tertiary=req.name_color_tertiary,
             badge_style=req.badge_style,
             badge_custom_color=req.badge_custom_color,
             badge_color_primary=req.badge_color_primary,
             badge_color_secondary=req.badge_color_secondary,
+            badge_color_tertiary=req.badge_color_tertiary,
+            custom_titles=req.custom_titles,
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc))

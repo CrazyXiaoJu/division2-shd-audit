@@ -18,8 +18,9 @@ from src.config import CACHE_DB_PATH, get_cache_ttl_minutes
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 VALID_NAME_STYLES = ("none", "solid", "gradient", "holographic")
 VALID_BADGE_STYLES = ("gold", "cyan", "purple", "crimson", "custom", "preset", "solid", "gradient", "holographic")
-CLAIMED_ALLOWED_NAME_STYLES = ("none", "solid", "gradient")
-CLAIMED_ALLOWED_BADGE_STYLES = ("gold", "cyan", "purple", "custom", "preset", "solid", "gradient")
+CLAIMED_ALLOWED_NAME_STYLES = VALID_NAME_STYLES
+CLAIMED_ALLOWED_BADGE_STYLES = VALID_BADGE_STYLES
+MAX_CLAIMED_TITLES_PER_PROFILE = 3
 DEFAULT_HOLO_COLORS = ("#7DD3FC", "#C084FC", "#F472B6")
 TW_TZ = timezone(timedelta(hours=8))
 
@@ -465,10 +466,15 @@ class CacheDB:
                     custom_title TEXT NOT NULL DEFAULT '',
                     name_effect TEXT NOT NULL DEFAULT '{}',
                     title_effect TEXT NOT NULL DEFAULT '{}',
+                    custom_titles_json TEXT NOT NULL DEFAULT '[]',
                     verified_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
             """)
+            async with db.execute("PRAGMA table_info(claimed_profiles)") as cur:
+                cp_cols = {row[1] for row in await cur.fetchall()}
+            if "custom_titles_json" not in cp_cols:
+                await db.execute("ALTER TABLE claimed_profiles ADD COLUMN custom_titles_json TEXT NOT NULL DEFAULT '[]'")
             await db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_claimed_profiles_discord
                 ON claimed_profiles(discord_user_id)
@@ -2364,6 +2370,24 @@ class CacheDB:
                 title_eff = {}
         except Exception:
             title_eff = {}
+        custom_titles_list: List[dict] = []
+        if len(row) > 11 and row[11]:
+            try:
+                parsed = json.loads(row[11] or "[]")
+                if isinstance(parsed, list):
+                    custom_titles_list = [x for x in parsed if isinstance(x, dict) and (x.get("title_text") or "").strip()]
+            except Exception:
+                custom_titles_list = []
+        legacy_title = (row[6] or "").strip()
+        if not custom_titles_list and legacy_title:
+            custom_titles_list = [{
+                "title_text": legacy_title,
+                "badge_style": title_eff.get("badge_style") or "gold",
+                "badge_custom_color": title_eff.get("badge_custom_color") or "",
+                "badge_color_primary": title_eff.get("badge_color_primary") or title_eff.get("badge_custom_color") or "",
+                "badge_color_secondary": title_eff.get("badge_color_secondary") or "",
+                "badge_color_tertiary": title_eff.get("badge_color_tertiary") or "",
+            }]
         return {
             "id": row[0],
             "ubi_profile_id": row[1],
@@ -2371,9 +2395,10 @@ class CacheDB:
             "platform": row[3] or "uplay",
             "discord_user_id": row[4],
             "guild_id": row[5] or "",
-            "custom_title": row[6] or "",
+            "custom_title": legacy_title,
             "name_effect": name_eff,
             "title_effect": title_eff,
+            "custom_titles": custom_titles_list[:MAX_CLAIMED_TITLES_PER_PROFILE],
             "verified_at": row[9],
             "updated_at": row[10],
         }
@@ -2543,7 +2568,7 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, ubi_profile_id, ubi_username, platform, discord_user_id, guild_id,
-                       custom_title, name_effect, title_effect, verified_at, updated_at
+                       custom_title, name_effect, title_effect, verified_at, updated_at, custom_titles_json
                 FROM claimed_profiles
                 WHERE ubi_profile_id = ?
                 """,
@@ -2562,7 +2587,7 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, ubi_profile_id, ubi_username, platform, discord_user_id, guild_id,
-                       custom_title, name_effect, title_effect, verified_at, updated_at
+                       custom_title, name_effect, title_effect, verified_at, updated_at, custom_titles_json
                 FROM claimed_profiles
                 WHERE discord_user_id = ?
                 ORDER BY verified_at DESC
@@ -2581,64 +2606,116 @@ class CacheDB:
         name_style: str = "none",
         name_color_primary: str = "",
         name_color_secondary: str = "",
+        name_color_tertiary: str = "",
         badge_style: str = "gold",
         badge_custom_color: str = "",
         badge_color_primary: str = "",
         badge_color_secondary: str = "",
+        badge_color_tertiary: str = "",
+        custom_titles: Optional[List[dict]] = None,
     ) -> dict:
-        """更新已認領 Profile 的自訂稱號與名稱／稱號特效（嚴格驗證擁有權與特效白名單）"""
+        """更新已綁定 Profile 的自訂稱號（最多 3 個）與名稱／稱號特效（全面開放完整特效，嚴格驗證擁有權與 XSS 過濾）"""
         await self.init_db()
         pid = (ubi_profile_id or "").strip()
         uid = (discord_user_id or "").strip()
         existing = await self.get_claimed_profile(pid)
         if not existing:
-            raise LookupError("找不到此 Ubisoft Profile 的認領紀錄")
+            raise LookupError("找不到此 Ubisoft Profile 的綁定紀錄")
         if existing["discord_user_id"] != uid:
-            raise PermissionError("僅限認領本人修改此特工檔案設定")
-
-        clean_title = sanitize_claimed_custom_title(custom_title, max_len=24)
+            raise PermissionError("僅限綁定本人修改此特工檔案設定")
 
         raw_name_style = (name_style or "none").strip().lower()
         if raw_name_style not in CLAIMED_ALLOWED_NAME_STYLES:
-            raise PermissionError(f"特效「{raw_name_style}」為管理員／限定專屬特效，一般認領使用者無法套用")
-
-        raw_badge_style = (badge_style or "gold").strip().lower()
-        if raw_badge_style not in CLAIMED_ALLOWED_BADGE_STYLES:
-            raise PermissionError(f"稱號樣式「{raw_badge_style}」為管理員／限定專屬樣式，一般認領使用者無法套用")
+            raise ValueError("無效的名稱特效風格")
 
         n_style, nc1, nc2, nc3 = normalize_custom_name_style(
-            raw_name_style, name_color_primary, name_color_secondary, ""
+            raw_name_style, name_color_primary, name_color_secondary, name_color_tertiary
         )
-        b_style, b_custom, bc1, bc2, bc3 = normalize_custom_badge_style(
-            raw_badge_style, badge_custom_color, badge_color_primary, badge_color_secondary, ""
-        )
-
         name_effect_obj = {
             "style": n_style,
             "primary": nc1,
             "secondary": nc2,
             "tertiary": nc3,
         }
-        title_effect_obj = {
-            "badge_style": b_style,
-            "badge_custom_color": b_custom,
-            "badge_color_primary": bc1,
-            "badge_color_secondary": bc2,
-            "badge_color_tertiary": bc3,
-        }
+
+        normalized_titles: List[dict] = []
+        if custom_titles is not None:
+            if len(custom_titles) > MAX_CLAIMED_TITLES_PER_PROFILE:
+                raise ValueError(
+                    f"每人最多可自行新增{MAX_CLAIMED_TITLES_PER_PROFILE}個自訂稱號，{MAX_CLAIMED_TITLES_PER_PROFILE}個以上請聯繫站長或管理員申請"
+                )
+            for item in custom_titles:
+                if not isinstance(item, dict):
+                    continue
+                clean_t = sanitize_claimed_custom_title(item.get("title_text"), max_len=24)
+                if not clean_t:
+                    raise ValueError("稱號文字不可為空")
+                b_style, b_custom, bc1, bc2, bc3 = normalize_custom_badge_style(
+                    item.get("badge_style") or "gold",
+                    item.get("badge_custom_color") or "",
+                    item.get("badge_color_primary") or "",
+                    item.get("badge_color_secondary") or "",
+                    item.get("badge_color_tertiary") or "",
+                )
+                normalized_titles.append({
+                    "title_text": clean_t,
+                    "badge_style": b_style,
+                    "badge_custom_color": b_custom,
+                    "badge_color_primary": bc1,
+                    "badge_color_secondary": bc2,
+                    "badge_color_tertiary": bc3,
+                })
+        else:
+            clean_title = sanitize_claimed_custom_title(custom_title, max_len=24)
+            b_style, b_custom, bc1, bc2, bc3 = normalize_custom_badge_style(
+                (badge_style or "gold").strip().lower(),
+                badge_custom_color,
+                badge_color_primary,
+                badge_color_secondary,
+                badge_color_tertiary,
+            )
+            if clean_title:
+                normalized_titles.append({
+                    "title_text": clean_title,
+                    "badge_style": b_style,
+                    "badge_custom_color": b_custom,
+                    "badge_color_primary": bc1,
+                    "badge_color_secondary": bc2,
+                    "badge_color_tertiary": bc3,
+                })
+
+        primary_title_text = normalized_titles[0]["title_text"] if normalized_titles else ""
+        if normalized_titles:
+            t0 = normalized_titles[0]
+            title_effect_obj = {
+                "badge_style": t0["badge_style"],
+                "badge_custom_color": t0["badge_custom_color"],
+                "badge_color_primary": t0["badge_color_primary"],
+                "badge_color_secondary": t0["badge_color_secondary"],
+                "badge_color_tertiary": t0["badge_color_tertiary"],
+            }
+        else:
+            title_effect_obj = {
+                "badge_style": "gold",
+                "badge_custom_color": "",
+                "badge_color_primary": "",
+                "badge_color_secondary": "",
+                "badge_color_tertiary": "",
+            }
 
         now_iso = datetime.now(timezone.utc).isoformat()
         async with self._connect() as db:
             await db.execute(
                 """
                 UPDATE claimed_profiles
-                SET custom_title = ?, name_effect = ?, title_effect = ?, updated_at = ?
+                SET custom_title = ?, name_effect = ?, title_effect = ?, custom_titles_json = ?, updated_at = ?
                 WHERE ubi_profile_id = ? AND discord_user_id = ?
                 """,
                 (
-                    clean_title,
+                    primary_title_text,
                     json.dumps(name_effect_obj, ensure_ascii=False),
                     json.dumps(title_effect_obj, ensure_ascii=False),
+                    json.dumps(normalized_titles, ensure_ascii=False),
                     now_iso,
                     pid,
                     uid,
