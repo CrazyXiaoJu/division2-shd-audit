@@ -988,7 +988,7 @@
                         <button type="button" id="nav-auth-pill" onclick="toggleChannelPopover(event)" aria-haspopup="true" aria-expanded="false" title="系統狀態檢測中"
                             class="h-9 lg:h-[42px] 2xl:h-[44px] px-2.5 xl:px-3 rounded border border-white/10 bg-[#11161D] hover:border-white/25 text-slate-400 text-xs xl:text-[13.5px] font-mono flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer">
                             <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
-                            <span id="nav-auth-text" data-i18n="nav.detecting">--/--</span>
+                            <span id="nav-auth-text" data-i18n="nav.detecting">檢測中</span>
                             <i class="fa-solid fa-chevron-down text-[10px] opacity-60 hidden sm:inline"></i>
                         </button>
 
@@ -1520,22 +1520,22 @@
                         if (online === total) {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
-                            text.textContent = `${online}/${total}`;
-                            text.className = 'text-emerald-300 font-bold tabular-nums';
+                            text.textContent = tr('nav.online');
+                            text.className = 'text-emerald-300 font-bold whitespace-nowrap';
                             document.getElementById('nav-auth-pill')?.setAttribute('title', `${tr('nav.online')} (${online}/${total})`);
                             setChannelBannerState('online');
                         } else if (online > 0) {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 flex-shrink-0';
-                            text.textContent = `${online}/${total}`;
-                            text.className = 'text-amber-300 font-bold tabular-nums';
+                            text.textContent = tr('nav.degraded');
+                            text.className = 'text-amber-300 font-bold whitespace-nowrap';
                             document.getElementById('nav-auth-pill')?.setAttribute('title', `${tr('nav.degraded')} (${online}/${total})`);
                             setChannelBannerState('partial');
                         } else {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 flex-shrink-0';
-                            text.textContent = `0/${total}`;
-                            text.className = 'text-red-400 font-bold tabular-nums';
+                            text.textContent = tr('nav.offline');
+                            text.className = 'text-red-400 font-bold whitespace-nowrap';
                             document.getElementById('nav-auth-pill')?.setAttribute('title', `${tr('nav.offline')} (0/${total})`);
                             setChannelBannerState('offline');
                         }
