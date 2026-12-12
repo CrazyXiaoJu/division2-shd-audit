@@ -943,52 +943,52 @@
 <body class="min-h-screen flex flex-col justify-between antialiased overflow-x-hidden">
     <!-- 頂部 SHD 戰術導覽列（桌面等比例放大單列 / 手機漢堡精簡折疊） -->
     <nav class="border-b border-white/10 bg-[#090C10]/95 backdrop-blur sticky top-0 z-50">
-        <div class="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-2.5 xl:px-3 2xl:px-6">
-            <div class="flex items-center justify-between min-h-[64px] lg:min-h-[72px] py-2 lg:py-3 gap-1.5 2xl:gap-3">
+        <div class="max-w-[1480px] 2xl:max-w-[1680px] mx-auto px-3 xl:px-5 2xl:px-8">
+            <div class="flex items-center justify-between min-h-[68px] lg:min-h-[76px] py-2.5 lg:py-3.5 gap-2 xl:gap-4">
                 <!-- 左側品牌（正常點擊回首頁；A.N.N.A. 啟動時自動切換為 ANNA.webp 等大徽章） -->
-                <a href="/" class="flex items-center space-x-2 2xl:space-x-2.5 flex-shrink-0 group">
+                <a href="/" class="flex items-center space-x-2.5 flex-shrink-0 group">
                     <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="anna-hide w-8 h-8 lg:w-9 lg:h-9 2xl:w-10 2xl:h-10 object-contain flex-shrink-0">
                     <img src="/static/ANNA.webp" alt="A.N.N.A." class="anna-only w-8 h-8 lg:w-9 lg:h-9 2xl:w-10 2xl:h-10 object-contain flex-shrink-0">
                     <div class="leading-tight whitespace-nowrap">
-                        <span class="text-base sm:text-lg lg:text-[19px] 2xl:text-[22px] font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
+                        <span class="text-base sm:text-lg lg:text-[20px] 2xl:text-[22px] font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
                         <span data-i18n="site.subtitle" class="hidden 2xl:block text-[12px] font-semibold text-slate-400 font-mono tracking-widest uppercase">全境封鎖 2 戰績稽核</span>
                     </div>
                 </a>
 
-                <!-- 中央導覽連結（桌面版單列對齊，高度 40–42px） -->
-                <div class="hidden lg:flex items-center gap-0.5 xl:gap-1 2xl:gap-3 text-[12.5px] xl:text-[13.5px] 2xl:text-[15px] font-medium">
-                    <a href="/" class="lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-4 py-2 rounded transition whitespace-nowrap flex items-center gap-1.5 2xl:gap-2 {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-crosshairs text-[14px] xl:text-[15px] 2xl:text-[17px]"></i>
+                <!-- 中央導覽連結（桌面版單列對齊，高度 42–44px，字體間距寬敞） -->
+                <div class="hidden lg:flex items-center gap-1 xl:gap-2 2xl:gap-4 text-[14px] xl:text-[15px] 2xl:text-[16px] font-medium">
+                    <a href="/" class="lg:h-[42px] 2xl:h-[44px] px-3 xl:px-3.5 2xl:px-5 py-2 rounded transition whitespace-nowrap flex items-center gap-2 {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-crosshairs text-[15px] xl:text-[16px] 2xl:text-[17px]"></i>
                         <span data-i18n="nav.single">單人稽核</span>
                     </a>
-                    <a href="/batch" class="lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-4 py-2 rounded transition whitespace-nowrap flex items-center gap-1.5 2xl:gap-2 {% if active_page == 'batch' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-list-check text-[14px] xl:text-[15px] 2xl:text-[17px]"></i>
+                    <a href="/batch" class="lg:h-[42px] 2xl:h-[44px] px-3 xl:px-3.5 2xl:px-5 py-2 rounded transition whitespace-nowrap flex items-center gap-2 {% if active_page == 'batch' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-list-check text-[15px] xl:text-[16px] 2xl:text-[17px]"></i>
                         <span data-i18n="nav.batch">批次掃描</span>
                     </a>
-                    <a href="/report" class="lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-4 py-2 rounded transition whitespace-nowrap flex items-center gap-1.5 2xl:gap-2 {% if active_page == 'report' %}bg-red-500/15 text-red-400 border border-red-500/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-flag text-[14px] xl:text-[15px] 2xl:text-[17px] text-red-400"></i>
+                    <a href="/report" class="lg:h-[42px] 2xl:h-[44px] px-3 xl:px-3.5 2xl:px-5 py-2 rounded transition whitespace-nowrap flex items-center gap-2 {% if active_page == 'report' %}bg-red-500/15 text-red-400 border border-red-500/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-flag text-[15px] xl:text-[16px] 2xl:text-[17px] text-red-400"></i>
                         <span data-i18n="nav.report">舉報作弊者</span>
                     </a>
                     {% if not is_cloud %}
-                    <a href="/auth" id="nav-auth-link" class="lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-4 py-2 rounded transition whitespace-nowrap flex items-center gap-1.5 2xl:gap-2 {% if active_page == 'auth' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-key text-[14px] xl:text-[15px] 2xl:text-[17px] text-[#FF6B00]"></i>
+                    <a href="/auth" id="nav-auth-link" class="lg:h-[42px] 2xl:h-[44px] px-3 xl:px-3.5 2xl:px-5 py-2 rounded transition whitespace-nowrap flex items-center gap-2 {% if active_page == 'auth' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-key text-[15px] xl:text-[16px] 2xl:text-[17px] text-[#FF6B00]"></i>
                         <span data-i18n="nav.auth">本機驗證</span>
                         <span id="nav-auth-dot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
                     </a>
                     {% endif %}
-                    <a href="/weights" class="lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-4 py-2 rounded transition whitespace-nowrap flex items-center gap-1.5 2xl:gap-2 {% if active_page == 'weights' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
-                        <i class="fa-solid fa-sliders text-[14px] xl:text-[15px] 2xl:text-[17px]"></i>
+                    <a href="/weights" class="lg:h-[42px] 2xl:h-[44px] px-3 xl:px-3.5 2xl:px-5 py-2 rounded transition whitespace-nowrap flex items-center gap-2 {% if active_page == 'weights' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
+                        <i class="fa-solid fa-sliders text-[15px] xl:text-[16px] 2xl:text-[17px]"></i>
                         <span data-i18n="nav.weights">判斷標準</span>
                     </a>
                 </div>
 
-                <!-- 右側狀態與管理員入口（桌面版統一拉齊至 40–42px；不折行） -->
-                <div class="flex items-center gap-1 2xl:gap-2 flex-shrink-0">
+                <!-- 右側精簡工具列（桌面版統一拉齊至 42–44px；減少獨立方框） -->
+                <div class="flex items-center gap-1.5 xl:gap-2 flex-shrink-0">
                     <div id="nav-status-wrapper" class="relative">
-                        <button type="button" id="nav-auth-pill" onclick="toggleChannelPopover(event)" aria-haspopup="true" aria-expanded="false"
-                            class="h-9 lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-3.5 rounded border border-white/10 bg-[#11161D] hover:border-white/25 text-slate-400 text-xs xl:text-[13px] 2xl:text-[14px] font-mono flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer">
+                        <button type="button" id="nav-auth-pill" onclick="toggleChannelPopover(event)" aria-haspopup="true" aria-expanded="false" title="系統狀態檢測中"
+                            class="h-9 lg:h-[42px] 2xl:h-[44px] px-2.5 xl:px-3 rounded border border-white/10 bg-[#11161D] hover:border-white/25 text-slate-400 text-xs xl:text-[13.5px] font-mono flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer">
                             <span id="nav-auth-indicator" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-500 flex-shrink-0"></span>
-                            <span id="nav-auth-text" data-i18n="nav.detecting">檢測中</span>
+                            <span id="nav-auth-text" data-i18n="nav.detecting">--/--</span>
                             <i class="fa-solid fa-chevron-down text-[10px] opacity-60 hidden sm:inline"></i>
                         </button>
 
@@ -1016,41 +1016,49 @@
 
                     <div id="nav-discord-auth-wrap" class="hidden relative flex items-center">
                         <a id="nav-discord-login-btn" href="/auth/discord/login"
-                            class="h-9 lg:h-[40px] 2xl:h-[42px] px-2.5 xl:px-3 rounded border border-[#5865F2]/60 bg-[#5865F2]/15 hover:bg-[#5865F2] text-[#A5B4FC] hover:text-white text-xs xl:text-[13px] font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+                            class="h-9 lg:h-[42px] 2xl:h-[44px] px-3 xl:px-3.5 rounded border border-[#5865F2]/60 bg-[#5865F2]/15 hover:bg-[#5865F2] text-[#A5B4FC] hover:text-white text-xs xl:text-[13.5px] font-bold transition flex items-center gap-1.5 whitespace-nowrap">
                             <i class="fa-brands fa-discord text-sm"></i>
                             <span class="hidden sm:inline">Discord 登入</span>
                         </a>
-                        <button type="button" id="nav-discord-user-btn" onclick="window.SHD_DISCORD_AUTH?.openClaimModal?.()"
-                            class="hidden h-9 lg:h-[40px] 2xl:h-[42px] px-2.5 xl:px-3 rounded border border-[#5865F2]/70 bg-[#5865F2]/20 hover:bg-[#5865F2]/35 text-white text-xs xl:text-[13px] font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                        <button type="button" id="nav-discord-user-btn" onclick="window.SHD_DISCORD_AUTH?.toggleMenu(event)" aria-haspopup="true" aria-expanded="false"
+                            class="hidden h-9 lg:h-[42px] 2xl:h-[44px] px-3 xl:px-3.5 rounded border border-[#5865F2]/70 bg-[#5865F2]/20 hover:bg-[#5865F2]/35 text-white text-xs xl:text-[13.5px] font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
                             <i class="fa-brands fa-discord text-[#818CF8] text-sm"></i>
-                            <span id="nav-discord-username" class="max-w-[110px] truncate"></span>
-                            <span id="nav-discord-claimed-count" class="px-1.5 py-0.2 rounded bg-[#FF6B00]/20 text-[#FF6B00] text-[10px] font-mono">0</span>
+                            <span id="nav-discord-username" class="max-w-[120px] truncate"></span>
+                            <i class="fa-solid fa-chevron-down text-[10px] opacity-70"></i>
                         </button>
-                        <button type="button" id="nav-discord-logout-btn" onclick="window.SHD_DISCORD_AUTH?.logout()" title="登出 Discord"
-                            class="hidden ml-1 h-9 lg:h-[40px] 2xl:h-[42px] px-2 rounded border border-white/10 bg-[#11161D] hover:border-red-500/60 text-slate-400 hover:text-red-400 text-xs transition flex items-center justify-center cursor-pointer">
-                            <i class="fa-solid fa-right-from-bracket"></i>
-                        </button>
+                        <div id="nav-discord-dropdown"
+                            class="hidden absolute right-0 top-full mt-2 w-48 rounded-lg border border-white/15 bg-[#11161D] shadow-2xl py-1.5 z-50 text-sm">
+                            <button type="button" onclick="window.SHD_DISCORD_AUTH?.openSettingsFromMenu()"
+                                class="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-white/10 hover:text-white flex items-center gap-2.5 transition cursor-pointer">
+                                <i class="fa-solid fa-wand-magic-sparkles text-[#FF6B00] w-4 text-center"></i>
+                                <span>綁定與特效設定</span>
+                            </button>
+                            <div class="my-1 border-t border-white/10"></div>
+                            <button type="button" onclick="window.SHD_DISCORD_AUTH?.logout()"
+                                class="w-full px-3.5 py-2 text-left text-red-300 hover:bg-red-500/15 hover:text-red-200 flex items-center gap-2.5 transition cursor-pointer">
+                                <i class="fa-solid fa-right-from-bracket w-4 text-center"></i>
+                                <span>登出</span>
+                            </button>
+                        </div>
                     </div>
 
-                    <a href="/admin/reports"
-                        class="h-9 lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-3.5 rounded border text-xs xl:text-[13px] 2xl:text-[14px] font-bold transition flex items-center gap-1.5 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
-                        <i class="fa-solid fa-user-shield text-xs 2xl:text-sm"></i>
-                        <span class="sm:hidden" data-i18n="nav.admin_short">後台</span>
-                        <span class="hidden sm:inline" data-i18n="{{ 'nav.admin_logged_in' if is_admin_logged_in else 'nav.admin_entry' }}">{{ '管理員後台' if is_admin_logged_in else '管理員入口' }}</span>
+                    <a href="/admin/reports" title="{{ '管理員後台' if is_admin_logged_in else '管理員入口' }}" aria-label="{{ '管理員後台' if is_admin_logged_in else '管理員入口' }}"
+                        class="w-9 h-9 lg:w-[42px] lg:h-[42px] 2xl:w-[44px] 2xl:h-[44px] rounded border transition flex items-center justify-center flex-shrink-0 {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-white/15 bg-[#11161D] text-slate-300 hover:border-[#FF6B00] hover:text-[#FF6B00]{% endif %}">
+                        <i class="fa-solid fa-user-shield text-sm xl:text-base"></i>
                     </a>
 
                     <!-- 雙段語系切換鈕（繁中 | EN，高亮標示目前生效語系） -->
                     <div id="lang-segmented" role="group" aria-label="Language Switcher" data-i18n-title="nav.lang_switch_title" title="切換語言 (繁體中文 / English)"
-                        class="hidden lg:inline-flex h-[40px] 2xl:h-[42px] p-0.5 2xl:p-1 rounded border border-white/15 bg-[#11161D] items-center gap-0.5 text-[12px] 2xl:text-[13.5px] font-mono font-bold whitespace-nowrap flex-shrink-0">
+                        class="hidden lg:inline-flex h-[42px] 2xl:h-[44px] p-1 rounded border border-white/15 bg-[#11161D] items-center gap-0.5 text-[12.5px] xl:text-[13.5px] font-mono font-bold whitespace-nowrap flex-shrink-0">
                         <button type="button" data-lang-opt="zh-TW" onclick="SHD_I18N.setLang('zh-TW')"
-                            class="h-full px-1.5 2xl:px-2.5 rounded transition cursor-pointer bg-[#FF6B00] text-[#090C10] font-black whitespace-nowrap">繁中</button>
+                            class="h-full px-2 xl:px-2.5 rounded transition cursor-pointer bg-[#FF6B00] text-[#090C10] font-black whitespace-nowrap">繁中</button>
                         <button type="button" data-lang-opt="en" onclick="SHD_I18N.setLang('en')"
-                            class="h-full px-1.5 2xl:px-2.5 rounded transition cursor-pointer text-slate-400 hover:text-white whitespace-nowrap">EN</button>
+                            class="h-full px-2 xl:px-2.5 rounded transition cursor-pointer text-slate-400 hover:text-white whitespace-nowrap">EN</button>
                     </div>
 
                     <!-- 桌面版深色／淺色模式切換鈕（置於導覽列最右側） -->
                     <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" title="切換為淺色模式" aria-label="切換深色／淺色模式"
-                        class="hidden lg:inline-flex w-[40px] h-[40px] 2xl:w-[42px] 2xl:h-[42px] rounded border border-white/15 bg-[#11161D] hover:border-[#FF6B00] text-slate-200 hover:text-[#FF6B00] items-center justify-center transition cursor-pointer flex-shrink-0">
+                        class="hidden lg:inline-flex w-[42px] h-[42px] 2xl:w-[44px] 2xl:h-[44px] rounded border border-white/15 bg-[#11161D] hover:border-[#FF6B00] text-slate-200 hover:text-[#FF6B00] items-center justify-center transition cursor-pointer flex-shrink-0">
                         <i id="theme-toggle-icon" class="fa-solid fa-sun text-[#FF6B00] text-base 2xl:text-lg"></i>
                     </button>
 
@@ -1512,20 +1520,23 @@
                         if (online === total) {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
-                            text.textContent = `${tr('nav.online')} (${online}/${total})`;
+                            text.textContent = `${online}/${total}`;
                             text.className = 'text-emerald-300 font-bold tabular-nums';
+                            document.getElementById('nav-auth-pill')?.setAttribute('title', `${tr('nav.online')} (${online}/${total})`);
                             setChannelBannerState('online');
                         } else if (online > 0) {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 flex-shrink-0';
-                            text.textContent = `${tr('nav.degraded')} (${online}/${total})`;
+                            text.textContent = `${online}/${total}`;
                             text.className = 'text-amber-300 font-bold tabular-nums';
+                            document.getElementById('nav-auth-pill')?.setAttribute('title', `${tr('nav.degraded')} (${online}/${total})`);
                             setChannelBannerState('partial');
                         } else {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 flex-shrink-0';
-                            text.textContent = `${tr('nav.offline')} (0/${total})`;
+                            text.textContent = `0/${total}`;
                             text.className = 'text-red-400 font-bold tabular-nums';
+                            document.getElementById('nav-auth-pill')?.setAttribute('title', `${tr('nav.offline')} (0/${total})`);
                             setChannelBannerState('offline');
                         }
                         return;
@@ -1761,9 +1772,8 @@
                     const wrap = document.getElementById('nav-discord-auth-wrap');
                     const loginBtn = document.getElementById('nav-discord-login-btn');
                     const userBtn = document.getElementById('nav-discord-user-btn');
-                    const logoutBtn = document.getElementById('nav-discord-logout-btn');
+                    const dropdown = document.getElementById('nav-discord-dropdown');
                     const nameEl = document.getElementById('nav-discord-username');
-                    const countEl = document.getElementById('nav-discord-claimed-count');
                     if (wrap) {
                         if (data.oauth_configured || data.authenticated) wrap.classList.remove('hidden');
                         else wrap.classList.add('hidden');
@@ -1771,25 +1781,53 @@
                     if (data.authenticated && data.user) {
                         loginBtn?.classList.add('hidden');
                         userBtn?.classList.remove('hidden');
-                        logoutBtn?.classList.remove('hidden');
                         if (nameEl) nameEl.textContent = data.user.guild_nickname || data.user.global_name || data.user.username || 'Discord';
-                        if (countEl) countEl.textContent = String((data.claimed_profiles || []).length);
                     } else {
                         loginBtn?.classList.remove('hidden');
                         userBtn?.classList.add('hidden');
-                        logoutBtn?.classList.add('hidden');
+                        dropdown?.classList.add('hidden');
                     }
                     window.dispatchEvent(new CustomEvent('shd-discord-auth-updated', { detail: data }));
                 } catch (e) {}
             },
+            toggleMenu(evt) {
+                if (evt) evt.stopPropagation();
+                const dd = document.getElementById('nav-discord-dropdown');
+                const btn = document.getElementById('nav-discord-user-btn');
+                if (!dd) return;
+                const willOpen = dd.classList.contains('hidden');
+                dd.classList.toggle('hidden', !willOpen);
+                if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            },
+            closeMenu() {
+                const dd = document.getElementById('nav-discord-dropdown');
+                const btn = document.getElementById('nav-discord-user-btn');
+                if (dd) dd.classList.add('hidden');
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+            },
+            openSettingsFromMenu() {
+                this.closeMenu();
+                if (typeof this.openClaimModal === 'function') {
+                    this.openClaimModal();
+                } else {
+                    window.location.href = '/?open_bind=1';
+                }
+            },
             async logout() {
+                this.closeMenu();
                 try {
                     await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' });
                     await this.refresh();
-                    this.showToast('已登出 Discord 帳號');
+                    this.showToast('已登出Discord帳號');
                 } catch (e) {}
             }
         };
+        document.addEventListener('click', (evt) => {
+            const wrap = document.getElementById('nav-discord-auth-wrap');
+            if (wrap && !wrap.contains(evt.target)) {
+                window.SHD_DISCORD_AUTH?.closeMenu?.();
+            }
+        });
         document.addEventListener('DOMContentLoaded', () => {
             const params = new URLSearchParams(window.location.search);
             const authErr = params.get('discord_auth_error');
