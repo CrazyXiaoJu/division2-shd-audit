@@ -1014,6 +1014,24 @@
                         </div>
                     </div>
 
+                    <div id="nav-discord-auth-wrap" class="hidden relative flex items-center">
+                        <a id="nav-discord-login-btn" href="/auth/discord/login"
+                            class="h-9 lg:h-[40px] 2xl:h-[42px] px-2.5 xl:px-3 rounded border border-[#5865F2]/60 bg-[#5865F2]/15 hover:bg-[#5865F2] text-[#A5B4FC] hover:text-white text-xs xl:text-[13px] font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+                            <i class="fa-brands fa-discord text-sm"></i>
+                            <span class="hidden sm:inline">Discord 登入</span>
+                        </a>
+                        <button type="button" id="nav-discord-user-btn" onclick="window.SHD_DISCORD_AUTH?.openClaimModal?.()"
+                            class="hidden h-9 lg:h-[40px] 2xl:h-[42px] px-2.5 xl:px-3 rounded border border-[#5865F2]/70 bg-[#5865F2]/20 hover:bg-[#5865F2]/35 text-white text-xs xl:text-[13px] font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                            <i class="fa-brands fa-discord text-[#818CF8] text-sm"></i>
+                            <span id="nav-discord-username" class="max-w-[110px] truncate"></span>
+                            <span id="nav-discord-claimed-count" class="px-1.5 py-0.2 rounded bg-[#FF6B00]/20 text-[#FF6B00] text-[10px] font-mono">0</span>
+                        </button>
+                        <button type="button" id="nav-discord-logout-btn" onclick="window.SHD_DISCORD_AUTH?.logout()" title="登出 Discord"
+                            class="hidden ml-1 h-9 lg:h-[40px] 2xl:h-[42px] px-2 rounded border border-white/10 bg-[#11161D] hover:border-red-500/60 text-slate-400 hover:text-red-400 text-xs transition flex items-center justify-center cursor-pointer">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                        </button>
+                    </div>
+
                     <a href="/admin/reports"
                         class="h-9 lg:h-[40px] 2xl:h-[42px] px-2 xl:px-2.5 2xl:px-3.5 rounded border text-xs xl:text-[13px] 2xl:text-[14px] font-bold transition flex items-center gap-1.5 whitespace-nowrap {% if active_page == 'admin_reports' %}bg-[#FF6B00] text-[#090C10] border-[#FF6B00]{% else %}border-[#FF6B00]/70 bg-[#FF6B00]/10 text-[#FF6B00] hover:bg-[#FF6B00] hover:text-[#090C10]{% endif %}">
                         <i class="fa-solid fa-user-shield text-xs 2xl:text-sm"></i>
@@ -1701,6 +1719,102 @@
         </button>
     </div>
     {% endif %}
+    <div id="discord-auth-toast" role="alert" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[100] max-w-2xl w-[94%] px-6 py-4 rounded-lg border-2 shadow-2xl text-base sm:text-lg font-bold flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+            <i id="discord-auth-toast-icon" class="fa-brands fa-discord text-2xl sm:text-3xl flex-shrink-0"></i>
+            <span id="discord-auth-toast-msg" class="leading-snug"></span>
+        </div>
+        <button type="button" onclick="document.getElementById('discord-auth-toast').classList.add('hidden')" aria-label="關閉提示"
+            class="px-2.5 py-1 rounded border border-white/20 hover:border-white/40 text-sm font-bold opacity-85 hover:opacity-100 transition cursor-pointer flex-shrink-0">
+            <i class="fa-solid fa-xmark mr-1"></i>關閉
+        </button>
+    </div>
+    <script>
+        window.SHD_DISCORD_AUTH = {
+            state: { authenticated: false, user: null, claimed_profiles: [], oauth_configured: false, verify_account_name: '' },
+            _toastTimer: null,
+            showToast(msg, isError = false) {
+                const box = document.getElementById('discord-auth-toast');
+                const msgEl = document.getElementById('discord-auth-toast-msg');
+                if (!box || !msgEl) return;
+                if (this._toastTimer) {
+                    clearTimeout(this._toastTimer);
+                    this._toastTimer = null;
+                }
+                msgEl.textContent = msg;
+                box.className = isError
+                    ? 'fixed top-20 left-1/2 -translate-x-1/2 z-[100] max-w-2xl w-[94%] px-6 py-4 rounded-lg border-2 border-red-500/85 bg-[#241115] text-red-100 shadow-[0_12px_40px_rgba(239,68,68,0.28)] text-base sm:text-lg font-bold flex items-center justify-between gap-4'
+                    : 'fixed top-20 left-1/2 -translate-x-1/2 z-[100] max-w-2xl w-[94%] px-6 py-4 rounded-lg border-2 border-[#5865F2]/85 bg-[#12172E] text-indigo-100 shadow-[0_12px_40px_rgba(88,101,242,0.28)] text-base sm:text-lg font-bold flex items-center justify-between gap-4';
+                box.classList.remove('hidden');
+                if (!isError) {
+                    this._toastTimer = setTimeout(() => {
+                        box.classList.add('hidden');
+                    }, 6000);
+                }
+            },
+            async refresh() {
+                try {
+                    const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    this.state = data;
+                    const wrap = document.getElementById('nav-discord-auth-wrap');
+                    const loginBtn = document.getElementById('nav-discord-login-btn');
+                    const userBtn = document.getElementById('nav-discord-user-btn');
+                    const logoutBtn = document.getElementById('nav-discord-logout-btn');
+                    const nameEl = document.getElementById('nav-discord-username');
+                    const countEl = document.getElementById('nav-discord-claimed-count');
+                    if (wrap) {
+                        if (data.oauth_configured || data.authenticated) wrap.classList.remove('hidden');
+                        else wrap.classList.add('hidden');
+                    }
+                    if (data.authenticated && data.user) {
+                        loginBtn?.classList.add('hidden');
+                        userBtn?.classList.remove('hidden');
+                        logoutBtn?.classList.remove('hidden');
+                        if (nameEl) nameEl.textContent = data.user.guild_nickname || data.user.global_name || data.user.username || 'Discord';
+                        if (countEl) countEl.textContent = String((data.claimed_profiles || []).length);
+                    } else {
+                        loginBtn?.classList.remove('hidden');
+                        userBtn?.classList.add('hidden');
+                        logoutBtn?.classList.add('hidden');
+                    }
+                    window.dispatchEvent(new CustomEvent('shd-discord-auth-updated', { detail: data }));
+                } catch (e) {}
+            },
+            async logout() {
+                try {
+                    await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' });
+                    await this.refresh();
+                    this.showToast('已登出 Discord 帳號');
+                } catch (e) {}
+            }
+        };
+        document.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            const authErr = params.get('discord_auth_error');
+            const authOk = params.get('discord_auth');
+            if (authErr) {
+                const errMap = {
+                    not_guild_member: '目前僅限指定 Discord 社群成員使用綁定功能',
+                    not_configured: '尚未設定 Discord OAuth2 應用程式參數',
+                    cancelled: '已取消 Discord 登入授權',
+                    invalid_state: 'Discord 登入狀態驗證失敗，請重試',
+                    oauth_failed: 'Discord 登入驗證失敗，請稍後再試',
+                };
+                window.SHD_DISCORD_AUTH.showToast(errMap[authErr] || 'Discord 登入失敗', true);
+                params.delete('discord_auth_error');
+                const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+                window.history.replaceState({}, '', cleanUrl);
+            } else if (authOk === 'ok') {
+                window.SHD_DISCORD_AUTH.showToast('Discord 社群成員驗證成功！您現在可以綁定 Ubisoft 特工檔案與自訂稱號特效。');
+                params.delete('discord_auth');
+                const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+                window.history.replaceState({}, '', cleanUrl);
+            }
+            window.SHD_DISCORD_AUTH.refresh();
+        });
+    </script>
     {% block scripts %}{% endblock %}
     {% if is_tactical_guide_enabled() and active_page in ['single', 'batch', 'report'] %}
     <script type="module" src="/static/guide/shd_guide_controller.js?v=4.1.2"></script>
