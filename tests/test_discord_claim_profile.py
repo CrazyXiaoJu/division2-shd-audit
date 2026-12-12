@@ -245,6 +245,60 @@ async def test_claim_profile_verify_style_allowlist_xss_and_admin_priority(monke
         assert audit2["playstyle_tags"][0]["label"] == "站長親頒"
         assert audit2["playstyle_tags"][1]["label"] == "暗區獨行俠alert(1)"
 
+        # 驗證 hide_system_tags 開關（正常可隱藏、異常強制揭露、管理員稱號永遠保留）
+        # 1) 正常 CLEAN 玩家開啟 hide_system_tags=True -> 僅保留管理員稱號與玩家自訂稱號，隱藏系統流派稱號
+        r_hide = tc.put(
+            f"/api/claim/profile/{pid}/style",
+            json={
+                "name_style": "solid",
+                "name_color_primary": "#FF6B00",
+                "custom_titles": [{"title_text": "玩家自訂", "badge_style": "cyan"}],
+                "hide_system_tags": True,
+            },
+        )
+        assert r_hide.status_code == 200
+        assert r_hide.json()["claimed_profile"]["hide_system_tags"] is True
+
+        r_audit_clean = tc.post("/api/audit", json={"username": "ClaimedAgent", "platform": "uplay"})
+        assert r_audit_clean.status_code == 200
+        clean_tags = r_audit_clean.json()["playstyle_tags"]
+        assert r_audit_clean.json()["claim_status"]["is_clean_no_anomaly"] is True
+        assert [t["label"] for t in clean_tags] == ["站長親頒", "玩家自訂"]
+
+        r_bot_clean = tc.get("/api/bot/player/ClaimedAgent", headers={"X-Bot-Api-Key": "bot-claim-key"})
+        assert r_bot_clean.status_code == 200
+        assert [t["label"] for t in r_bot_clean.json()["playstyle_tags"]] == ["站長親頒", "玩家自訂"]
+
+        # 2) 同一玩家若數據異常（例如爆頭率與擊殺數異常觸發非 CLEAN）-> 強制忽略 hide_system_tags，公開所有系統標籤
+        anom_sample = PlayerStats(
+            profile_id=pid,
+            username="ClaimedAgent",
+            platform=Platform.UPLAY,
+            total_playtime_hours=1600.0,
+            npc_kills=800000,
+            headshot_kills=750000,
+            weapon_hits=1000000,
+            headshot_hits=900000,
+            shd_level=80000,
+            xp_ow=900000000,
+        )
+
+        async def fake_anom_stats(username, platform=Platform.UPLAY, mode="live", force_refresh=False):
+            return anom_sample
+
+        await cache_db.set_cached_player(anom_sample)
+        monkeypatch.setattr(client, "get_player_stats", fake_anom_stats)
+        r_audit_anom = tc.post("/api/audit", json={"username": "ClaimedAgent", "platform": "uplay"})
+        assert r_audit_anom.status_code == 200
+        anom_data = r_audit_anom.json()
+        assert anom_data["claim_status"]["is_clean_no_anomaly"] is False
+        assert any(not t.get("is_custom") for t in anom_data["playstyle_tags"])
+        assert any(t["label"] == "站長親頒" for t in anom_data["playstyle_tags"])
+
+        # 切回正常樣本供後續解綁測試
+        await cache_db.set_cached_player(sample)
+        monkeypatch.setattr(client, "get_player_stats", fake_get_stats)
+
         # 其他人不可解除綁定 (403)
         tc.cookies.set(SESSION_COOKIE_NAME, cookie_other)
         assert tc.delete(f"/api/claim/profile/{pid}").status_code == 403
