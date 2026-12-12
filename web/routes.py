@@ -1316,6 +1316,7 @@ async def _execute_single_audit_for_platform(
             report.scoring, player_stats, verified_type=verified_type_for_clean
         )
         base_tags = detect_playstyle_tags(player_stats, scoring=report.scoring)
+        report_data["system_playstyle_tags"] = base_tags
         report_data["playstyle_tags"] = await _merge_custom_and_playstyle_tags(
             client.cache_db,
             player_stats.profile_id,
@@ -1333,6 +1334,7 @@ async def _execute_single_audit_for_platform(
             "ubi_profile_id": player_stats.profile_id,
             "claimed_by_discord": claimed_row.get("discord_user_id") if claimed_row else None,
             "hide_system_tags": bool(claimed_row.get("hide_system_tags")) if claimed_row else False,
+            "hidden_system_tags": list(claimed_row.get("hidden_system_tags") or []) if claimed_row else [],
             "is_clean_no_anomaly": is_clean_no_anomaly,
         }
         report_data["no_play_history"] = False
@@ -2168,9 +2170,24 @@ async def _merge_custom_and_playstyle_tags(
                 }
             )
 
-    should_hide_system = bool(is_clean_no_anomaly and claimed_row and claimed_row.get("hide_system_tags"))
-    if should_hide_system:
-        return merged
+    if is_clean_no_anomaly and claimed_row:
+        hidden_codes = {
+            str(c).strip().upper()
+            for c in (claimed_row.get("hidden_system_tags") or [])
+            if str(c or "").strip()
+        }
+        if claimed_row.get("hide_system_tags") and not hidden_codes:
+            return merged
+        if hidden_codes:
+            visible_base = [
+                t for t in (base_tags or [])
+                if str((t or {}).get("code") or "").strip().upper() not in hidden_codes
+            ]
+            if not merged:
+                return visible_base
+            merged.extend(visible_base)
+            return merged
+
     if not merged:
         return list(base_tags or [])
     merged.extend(base_tags or [])
@@ -3449,15 +3466,22 @@ async def api_share_card_png(request: Request, platform: str, player: str):
         verified_type = verified_record.get("record_type") if verified_record else None
 
         base_tags = detect_playstyle_tags(player_stats, scoring=sc)
+        is_clean_no_anomaly = _is_clean_without_anomaly(sc, player_stats, verified_type=verified_type)
         playstyle_tags = await _merge_custom_and_playstyle_tags(
             client.cache_db,
             player_stats.profile_id,
             base_tags,
-            is_clean_no_anomaly=_is_clean_without_anomaly(sc, player_stats, verified_type=verified_type),
+            is_clean_no_anomaly=is_clean_no_anomaly,
         )
+        claimed_row = None
+        try:
+            claimed_row = await client.cache_db.get_claimed_profile(player_stats.profile_id)
+        except Exception:
+            claimed_row = None
+        card_name_effect = _resolve_player_name_effect(playstyle_tags, claimed_row=claimed_row)
 
         fingerprint = hashlib.sha1(
-            f"{updated_at.isoformat() if updated_at else ''}|{score_val:.2f}|{rk_code}|{verified_type or ''}|{','.join(str(t) for t in playstyle_tags)}".encode("utf-8")
+            f"{updated_at.isoformat() if updated_at else ''}|{score_val:.2f}|{rk_code}|{verified_type or ''}|{card_name_effect or ''}|{','.join(str(t) for t in playstyle_tags)}".encode("utf-8")
         ).hexdigest()
         card_key = (resolved_plat.value, player_stats.username.lower(), fingerprint, CARD_TEMPLATE_VERSION)
         cached_png = _get_cached_card_png(card_key)
@@ -3491,6 +3515,7 @@ async def api_share_card_png(request: Request, platform: str, player: str):
             verified_type=verified_type,
             updated_at=updated_at,
             avatar_bytes=avatar_bytes,
+            name_effect=card_name_effect,
         )
         _set_cached_card_png(card_key, png, CARD_PNG_CACHE_TTL_SECONDS)
         return Response(
@@ -3576,6 +3601,7 @@ class ClaimStyleUpdateRequest(BaseModel):
     badge_color_tertiary: str = ""
     custom_titles: Optional[List[dict]] = None
     hide_system_tags: Optional[bool] = None
+    hidden_system_tags: Optional[List[str]] = None
 
 
 @router.get("/auth/discord/login")
@@ -3922,6 +3948,7 @@ async def api_claim_update_style(request: Request, ubi_profile_id: str, req: Cla
             badge_color_tertiary=req.badge_color_tertiary,
             custom_titles=req.custom_titles,
             hide_system_tags=req.hide_system_tags,
+            hidden_system_tags=req.hidden_system_tags,
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc))

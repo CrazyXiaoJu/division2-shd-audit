@@ -468,6 +468,7 @@ class CacheDB:
                     title_effect TEXT NOT NULL DEFAULT '{}',
                     custom_titles_json TEXT NOT NULL DEFAULT '[]',
                     hide_system_tags INTEGER NOT NULL DEFAULT 0,
+                    hidden_system_tags TEXT NOT NULL DEFAULT '[]',
                     verified_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
@@ -478,6 +479,8 @@ class CacheDB:
                 await db.execute("ALTER TABLE claimed_profiles ADD COLUMN custom_titles_json TEXT NOT NULL DEFAULT '[]'")
             if "hide_system_tags" not in cp_cols:
                 await db.execute("ALTER TABLE claimed_profiles ADD COLUMN hide_system_tags INTEGER NOT NULL DEFAULT 0")
+            if "hidden_system_tags" not in cp_cols:
+                await db.execute("ALTER TABLE claimed_profiles ADD COLUMN hidden_system_tags TEXT NOT NULL DEFAULT '[]'")
             await db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_claimed_profiles_discord
                 ON claimed_profiles(discord_user_id)
@@ -2392,6 +2395,19 @@ class CacheDB:
                 "badge_color_tertiary": title_eff.get("badge_color_tertiary") or "",
             }]
         hide_sys = bool(row[12]) if len(row) > 12 else False
+        hidden_tags_list: List[str] = []
+        if len(row) > 13 and row[13]:
+            try:
+                parsed_hidden = json.loads(row[13] or "[]")
+                if isinstance(parsed_hidden, list):
+                    seen_h = set()
+                    for item in parsed_hidden:
+                        code = str(item or "").strip().upper()
+                        if code and re.match(r"^[A-Z0-9_-]{1,64}$", code) and code not in seen_h:
+                            seen_h.add(code)
+                            hidden_tags_list.append(code)
+            except Exception:
+                hidden_tags_list = []
         return {
             "id": row[0],
             "ubi_profile_id": row[1],
@@ -2404,6 +2420,7 @@ class CacheDB:
             "title_effect": title_eff,
             "custom_titles": custom_titles_list[:MAX_CLAIMED_TITLES_PER_PROFILE],
             "hide_system_tags": hide_sys,
+            "hidden_system_tags": hidden_tags_list,
             "verified_at": row[9],
             "updated_at": row[10],
         }
@@ -2627,7 +2644,7 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, ubi_profile_id, ubi_username, platform, discord_user_id, guild_id,
-                       custom_title, name_effect, title_effect, verified_at, updated_at, custom_titles_json, hide_system_tags
+                       custom_title, name_effect, title_effect, verified_at, updated_at, custom_titles_json, hide_system_tags, hidden_system_tags
                 FROM claimed_profiles
                 WHERE ubi_profile_id = ?
                 """,
@@ -2646,7 +2663,7 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, ubi_profile_id, ubi_username, platform, discord_user_id, guild_id,
-                       custom_title, name_effect, title_effect, verified_at, updated_at, custom_titles_json, hide_system_tags
+                       custom_title, name_effect, title_effect, verified_at, updated_at, custom_titles_json, hide_system_tags, hidden_system_tags
                 FROM claimed_profiles
                 WHERE discord_user_id = ?
                 ORDER BY verified_at DESC
@@ -2673,6 +2690,7 @@ class CacheDB:
         badge_color_tertiary: str = "",
         custom_titles: Optional[List[dict]] = None,
         hide_system_tags: Optional[bool] = None,
+        hidden_system_tags: Optional[List[str]] = None,
     ) -> dict:
         """更新已綁定 Profile 的自訂稱號（最多 3 個）與名稱／稱號特效（全面開放完整特效，嚴格驗證擁有權與 XSS 過濾）"""
         await self.init_db()
@@ -2764,13 +2782,25 @@ class CacheDB:
             }
 
         new_hide_sys = int(bool(hide_system_tags)) if hide_system_tags is not None else int(bool(existing.get("hide_system_tags")))
+        if hidden_system_tags is not None:
+            norm_hidden: List[str] = []
+            seen_h = set()
+            for raw_code in hidden_system_tags[:30]:
+                code = str(raw_code or "").strip().upper()
+                if code and re.match(r"^[A-Z0-9_-]{1,64}$", code) and code not in seen_h:
+                    seen_h.add(code)
+                    norm_hidden.append(code)
+            if hide_system_tags is None:
+                new_hide_sys = 0
+        else:
+            norm_hidden = list(existing.get("hidden_system_tags") or [])
 
         now_iso = datetime.now(timezone.utc).isoformat()
         async with self._connect() as db:
             await db.execute(
                 """
                 UPDATE claimed_profiles
-                SET custom_title = ?, name_effect = ?, title_effect = ?, custom_titles_json = ?, hide_system_tags = ?, updated_at = ?
+                SET custom_title = ?, name_effect = ?, title_effect = ?, custom_titles_json = ?, hide_system_tags = ?, hidden_system_tags = ?, updated_at = ?
                 WHERE ubi_profile_id = ? AND discord_user_id = ?
                 """,
                 (
@@ -2779,6 +2809,7 @@ class CacheDB:
                     json.dumps(title_effect_obj, ensure_ascii=False),
                     json.dumps(normalized_titles, ensure_ascii=False),
                     new_hide_sys,
+                    json.dumps(norm_hidden, ensure_ascii=False),
                     now_iso,
                     pid,
                     uid,

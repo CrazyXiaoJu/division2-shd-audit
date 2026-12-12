@@ -50,7 +50,10 @@ def _hex_to_rgb(hex_color: str, fallback: Tuple[int, int, int] = (255, 255, 255)
     return (int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16))
 
 
-def _resolve_name_effect(playstyle_tags: Optional[List[Dict[str, Any]]]) -> Optional[Tuple[str, str, str, str]]:
+def _resolve_name_effect(
+    playstyle_tags: Optional[List[Dict[str, Any]]],
+    fallback_name_effect: Optional[Dict[str, Any]] = None,
+) -> Optional[Tuple[str, str, str, str]]:
     """從 playstyle_tags 解析最新頒發（或第一順位）有設定 name_style != 'none' 的玩家 ID 特效（管理員專屬稱號優先於認領自訂）"""
     custom_tags = [t for t in (playstyle_tags or []) if isinstance(t, dict) and t.get("is_custom")]
     admin_tags = [t for t in custom_tags if not t.get("is_claimed")]
@@ -62,6 +65,20 @@ def _resolve_name_effect(playstyle_tags: Optional[List[Dict[str, Any]]]) -> Opti
         c1 = str(t.get("name_color_primary") or "").strip().upper()
         c2 = str(t.get("name_color_secondary") or "").strip().upper()
         c3 = str(t.get("name_color_tertiary") or "").strip().upper()
+        if st == "solid" and _HEX_RE.match(c1):
+            return ("solid", c1, "", "")
+        if st == "gradient" and _HEX_RE.match(c1) and _HEX_RE.match(c2):
+            return ("gradient", c1, c2, "")
+        if st == "holographic":
+            c1 = c1 if _HEX_RE.match(c1) else _DEFAULT_HOLO[0]
+            c2 = c2 if _HEX_RE.match(c2) else _DEFAULT_HOLO[1]
+            c3 = c3 if _HEX_RE.match(c3) else _DEFAULT_HOLO[2]
+            return ("holographic", c1, c2, c3)
+    if isinstance(fallback_name_effect, dict):
+        st = str(fallback_name_effect.get("style") or "none").strip().lower()
+        c1 = str(fallback_name_effect.get("primary") or "").strip().upper()
+        c2 = str(fallback_name_effect.get("secondary") or "").strip().upper()
+        c3 = str(fallback_name_effect.get("tertiary") or "").strip().upper()
         if st == "solid" and _HEX_RE.match(c1):
             return ("solid", c1, "", "")
         if st == "gradient" and _HEX_RE.match(c1) and _HEX_RE.match(c2):
@@ -479,6 +496,7 @@ def render_share_card_png(
     verified_type: Optional[str] = None,
     updated_at: Optional[datetime] = None,
     avatar_bytes: Optional[bytes] = None,
+    name_effect: Optional[Dict[str, Any]] = None,
 ) -> bytes:
     """
     繪製 1200x630 SHD-Audit 戰報分享預覽圖（PNG bytes）。
@@ -488,8 +506,8 @@ def render_share_card_png(
     ts_obj = updated_at or datetime.now(timezone.utc)
     ts_iso = ts_obj.isoformat()
     has_avatar = "1" if avatar_bytes else "0"
-    name_effect = _resolve_name_effect(playstyle_tags)
-    effect_key = "|".join(name_effect) if name_effect else ""
+    resolved_name_effect = _resolve_name_effect(playstyle_tags, fallback_name_effect=name_effect)
+    effect_key = "|".join(resolved_name_effect) if resolved_name_effect else ""
     cache_key = (
         _CARD_RENDER_VERSION,
         str(platform).lower(),
@@ -524,7 +542,7 @@ def render_share_card_png(
     # 頂部資訊區：玩家 ID (48px Bold) + 平台與風險膠囊 (16px SemiBold, 高 38px)
     name_size = _fit_mixed_size(draw, username, max_width=700, start_size=48, min_size=30, weight="bold")
     display_name = _truncate_mixed(draw, username, name_size, "bold", 700)
-    _draw_styled_username(overlay, draw, (228, 42), display_name, name_size, name_effect)
+    _draw_styled_username(overlay, draw, (228, 42), display_name, name_size, resolved_name_effect)
 
     plat_label = _PLATFORM_LABELS.get(str(platform).lower(), str(platform).upper())
     next_x = _draw_pill(
