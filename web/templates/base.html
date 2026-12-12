@@ -487,6 +487,8 @@
         }
         .shd-name-solid {
             color: var(--shd-c1, #FFFFFF) !important;
+            -webkit-text-fill-color: var(--shd-c1, #FFFFFF);
+            text-shadow: 0 0 14px color-mix(in srgb, var(--shd-c1, #FFFFFF) 45%, transparent);
         }
         .shd-name-gradient {
             background-image: linear-gradient(90deg, var(--shd-c1, #7DD3FC), var(--shd-c2, #C084FC));
@@ -936,7 +938,7 @@
             },
         };
     </script>
-    <script src="/static/i18n.js?v=20261212-2"></script>
+    <script src="/static/i18n.js?v=20261212-3"></script>
     <script src="/static/agent_card.js?v=20261210-6"></script>
     {% block head %}{% endblock %}
 </head>

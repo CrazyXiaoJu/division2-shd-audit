@@ -788,16 +788,23 @@
                         </div>
                     </div>
 
-                    <!-- 系統流派稱號顯示／隱藏開關（異常強制揭露） -->
-                    <div class="pt-3 border-t border-white/10 space-y-1.5">
-                        <label class="flex items-start gap-3 cursor-pointer select-none">
-                            <input id="claim-edit-hide-system-tags" type="checkbox"
-                                class="mt-1 w-4 h-4 rounded accent-[#FF6B00] cursor-pointer flex-shrink-0">
-                            <span class="text-sm sm:text-base text-slate-200 font-bold leading-snug">
-                                隱藏系統自動判定之流派稱號（數據異常時將強制公開）
-                            </span>
-                        </label>
-                        <p class="text-xs text-slate-400 pl-7">
+                    <!-- 系統流派稱號逐一顯示／隱藏設定（異常強制揭露） -->
+                    <div class="pt-3 border-t border-white/10 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-sm sm:text-base text-slate-200 font-bold">系統流派稱號顯示設定</span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="showAllSystemTags()"
+                                    class="px-2.5 py-1 rounded border border-white/15 hover:border-emerald-400/60 hover:text-emerald-300 text-xs font-bold text-slate-300 cursor-pointer transition">
+                                    全部顯示
+                                </button>
+                                <button type="button" onclick="hideAllSystemTags()"
+                                    class="px-2.5 py-1 rounded border border-white/15 hover:border-amber-400/60 hover:text-amber-300 text-xs font-bold text-slate-300 cursor-pointer transition">
+                                    全部隱藏
+                                </button>
+                            </div>
+                        </div>
+                        <div id="claim-system-tags-list" class="flex flex-wrap gap-2"></div>
+                        <p class="text-xs text-slate-400">
                             僅於戰績正常時生效，數據異常時將強制公開顯示所有判定標籤；管理員頒發之專屬稱號不受影響。
                         </p>
                     </div>
@@ -1577,21 +1584,25 @@
 
     function applyAgentUsernameEffect(el, effect) {
         if (!el) return;
-        const baseCls = 'text-2xl sm:text-4xl font-black text-white font-agent-id truncate';
+        const baseClsNoColor = 'text-2xl sm:text-4xl font-black font-agent-id truncate';
+        const baseCls = `${baseClsNoColor} text-white`;
         el.style.removeProperty('--shd-c1');
         el.style.removeProperty('--shd-c2');
         el.style.removeProperty('--shd-c3');
+        el.style.removeProperty('color');
         const isHex = (v) => /^#[0-9A-Fa-f]{6}$/.test(String(v || '').trim());
         const st = effect && effect.style ? String(effect.style).toLowerCase() : 'none';
         if (st === 'solid' && isHex(effect.primary)) {
-            el.className = `${baseCls} shd-name-effect shd-name-solid`;
-            el.style.setProperty('--shd-c1', effect.primary.trim());
+            const hex = effect.primary.trim();
+            el.className = `${baseClsNoColor} shd-name-effect shd-name-solid`;
+            el.style.setProperty('--shd-c1', hex);
+            el.style.color = hex;
         } else if (st === 'gradient' && isHex(effect.primary) && isHex(effect.secondary)) {
-            el.className = `${baseCls} shd-name-effect shd-name-gradient`;
+            el.className = `${baseClsNoColor} shd-name-effect shd-name-gradient`;
             el.style.setProperty('--shd-c1', effect.primary.trim());
             el.style.setProperty('--shd-c2', effect.secondary.trim());
         } else if (st === 'holographic') {
-            el.className = `${baseCls} shd-name-effect shd-name-holographic`;
+            el.className = `${baseClsNoColor} shd-name-effect shd-name-holographic`;
             el.style.setProperty('--shd-c1', isHex(effect.primary) ? effect.primary.trim() : '#7DD3FC');
             el.style.setProperty('--shd-c2', isHex(effect.secondary) ? effect.secondary.trim() : '#C084FC');
             el.style.setProperty('--shd-c3', isHex(effect.tertiary) ? effect.tertiary.trim() : '#F472B6');
@@ -1670,7 +1681,7 @@
         let annaTriggered = typeof window.isAnnaActive === 'function' && window.isAnnaActive();
         if (!renderOpts.fromLangChange) {
             const hasRogueTitle = Array.isArray(report.playstyle_tags) && report.playstyle_tags.some(t => t.code === 'ROGUE_AGENT_REDACTED');
-            const hitRandomAnna = !hasRogueTitle && (Math.random() < 0.03);
+            const hitRandomAnna = !hasRogueTitle && !renderOpts.fromStyleSave && (Math.random() < 0.03);
             annaTriggered = hasRogueTitle || hitRandomAnna;
             if (annaTriggered) {
                 if (typeof window.enterAnnaNetwork === 'function') {
@@ -4552,9 +4563,79 @@
         }
 
         document.getElementById('claim-preview-name').textContent = cp.ubi_username || 'Agent';
-        const hideChk = document.getElementById('claim-edit-hide-system-tags');
-        if (hideChk) hideChk.checked = Boolean(cp.hide_system_tags);
+        const sysTags = _getCurrentSystemTags();
+        if (Array.isArray(cp.hidden_system_tags) && cp.hidden_system_tags.length > 0) {
+            _hiddenSystemTagsSet = new Set(cp.hidden_system_tags.map(c => String(c || '').trim().toUpperCase()).filter(Boolean));
+        } else if (cp.hide_system_tags) {
+            _hiddenSystemTagsSet = new Set(sysTags.map(t => String(t.code || '').trim().toUpperCase()).filter(Boolean));
+        } else {
+            _hiddenSystemTagsSet = new Set();
+        }
+        renderSystemTagsToggleList();
         resetTitleSlotEditor();
+    }
+
+    let _hiddenSystemTagsSet = new Set();
+
+    function _getCurrentSystemTags() {
+        if (typeof currentReport === 'undefined' || !currentReport) return [];
+        if (Array.isArray(currentReport.system_playstyle_tags) && currentReport.system_playstyle_tags.length > 0) {
+            return currentReport.system_playstyle_tags;
+        }
+        if (Array.isArray(currentReport._cachedSystemTags) && currentReport._cachedSystemTags.length > 0) {
+            return currentReport._cachedSystemTags;
+        }
+        const tags = Array.isArray(currentReport.playstyle_tags) ? currentReport.playstyle_tags : [];
+        return tags.filter(t => t && !t.is_custom);
+    }
+
+    function renderSystemTagsToggleList() {
+        const box = document.getElementById('claim-system-tags-list');
+        if (!box) return;
+        box.textContent = '';
+        const sysTags = _getCurrentSystemTags();
+        if (sysTags.length === 0) {
+            const empty = document.createElement('span');
+            empty.className = 'text-xs text-slate-500';
+            empty.textContent = '目前尚無系統自動判定的流派稱號';
+            box.appendChild(empty);
+            return;
+        }
+        sysTags.forEach(tag => {
+            const code = String(tag.code || '').trim().toUpperCase();
+            if (!code) return;
+            const isHidden = _hiddenSystemTagsSet.has(code);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = isHidden
+                ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-[#11161D]/60 text-xs font-bold text-slate-500 line-through hover:border-white/30 cursor-pointer transition'
+                : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/10 text-xs font-bold text-emerald-200 hover:bg-emerald-500/20 cursor-pointer transition';
+            const icon = document.createElement('i');
+            icon.className = isHidden ? 'fa-solid fa-eye-slash text-slate-500' : 'fa-solid fa-eye text-emerald-400';
+            const label = document.createElement('span');
+            label.textContent = tag.label || code;
+            btn.appendChild(icon);
+            btn.appendChild(label);
+            btn.onclick = () => {
+                if (_hiddenSystemTagsSet.has(code)) _hiddenSystemTagsSet.delete(code);
+                else _hiddenSystemTagsSet.add(code);
+                renderSystemTagsToggleList();
+            };
+            box.appendChild(btn);
+        });
+    }
+
+    function showAllSystemTags() {
+        _hiddenSystemTagsSet.clear();
+        renderSystemTagsToggleList();
+    }
+
+    function hideAllSystemTags() {
+        _getCurrentSystemTags().forEach(t => {
+            const code = String(t.code || '').trim().toUpperCase();
+            if (code) _hiddenSystemTagsSet.add(code);
+        });
+        renderSystemTagsToggleList();
     }
 
     function updateClaimEditorPreview() {
@@ -4752,14 +4833,15 @@
         if (draftText && (_editingTitleIdx >= 0 || _claimedTitlesList.length < 3)) {
             addOrUpdateClaimedTitle();
         }
-        const hideSys = Boolean(document.getElementById('claim-edit-hide-system-tags')?.checked);
+        const hiddenList = Array.from(_hiddenSystemTagsSet);
         const payload = {
             name_style: document.getElementById('claim-edit-name-style').value,
             name_color_primary: document.getElementById('claim-name-c1').value,
             name_color_secondary: document.getElementById('claim-name-c2').value,
             name_color_tertiary: document.getElementById('claim-name-c3').value,
             custom_titles: _claimedTitlesList.slice(0, 3),
-            hide_system_tags: hideSys,
+            hide_system_tags: false,
+            hidden_system_tags: hiddenList,
         };
         try {
             const res = await fetch(`/api/claim/profile/${encodeURIComponent(_activeEditorPid)}/style`, {
@@ -4777,17 +4859,20 @@
                 const ne = cp.name_effect || {};
                 const prevTags = Array.isArray(currentReport.playstyle_tags) ? currentReport.playstyle_tags : [];
                 const adminTags = prevTags.filter(t => t && t.is_custom && !t.is_claimed);
-                const curBaseTags = prevTags.filter(t => !t || !t.is_custom);
-                if (curBaseTags.length > 0) currentReport._cachedSystemTags = curBaseTags;
-                const canHide = Boolean(cp.hide_system_tags && currentReport.claim_status?.is_clean_no_anomaly);
-                if (!canHide && (!currentReport._cachedSystemTags || currentReport._cachedSystemTags.length === 0)) {
-                    document.getElementById('username').value = currentReport.player.username;
-                    document.getElementById('platform').value = (currentReport.player.platform || 'uplay').toLowerCase();
-                    _autoOpenStylePanelForPid = _activeEditorPid;
-                    document.getElementById('audit-form').dispatchEvent(new Event('submit'));
-                    return;
+                const allSysTags = _getCurrentSystemTags();
+                const isClean = Boolean(currentReport.claim_status?.is_clean_no_anomaly);
+                const hiddenSet = new Set(
+                    (Array.isArray(cp.hidden_system_tags) ? cp.hidden_system_tags : hiddenList)
+                        .map(c => String(c || '').trim().toUpperCase())
+                        .filter(Boolean)
+                );
+                if (currentReport.claim_status) {
+                    currentReport.claim_status.hidden_system_tags = Array.from(hiddenSet);
+                    currentReport.claim_status.hide_system_tags = false;
                 }
-                const baseTags = canHide ? [] : (currentReport._cachedSystemTags || curBaseTags);
+                const baseTags = isClean
+                    ? allSysTags.filter(t => !hiddenSet.has(String(t.code || '').trim().toUpperCase()))
+                    : allSysTags;
                 const newTags = [...adminTags];
                 const cpTitles = Array.isArray(cp.custom_titles) ? cp.custom_titles : [];
                 cpTitles.forEach((tItem, idx) => {
@@ -4818,7 +4903,7 @@
                 if (!adminWithNameEffect) {
                     currentReport.name_effect = (ne.style && ne.style !== 'none') ? ne : null;
                 }
-                renderReport(currentReport);
+                renderReport(currentReport, { fromStyleSave: true });
             }
         } catch (e) {
             _setInlineStyleFeedback('儲存請求失敗，請稍後再試', true);
@@ -4859,9 +4944,11 @@
 
             if (typeof currentReport !== 'undefined' && currentReport && currentReport.player?.profile_id === targetPid) {
                 const prevTags = Array.isArray(currentReport.playstyle_tags) ? currentReport.playstyle_tags : [];
-                currentReport.playstyle_tags = prevTags.filter(t => !t || !t.is_claimed);
-                const adminWithNameEffect = currentReport.playstyle_tags.find(
-                    t => t && t.is_custom && !t.is_claimed && (t.name_style || 'none').toLowerCase() !== 'none'
+                const adminTags = prevTags.filter(t => t && t.is_custom && !t.is_claimed);
+                const allSysTags = _getCurrentSystemTags();
+                currentReport.playstyle_tags = [...adminTags, ...allSysTags];
+                const adminWithNameEffect = adminTags.find(
+                    t => (t.name_style || 'none').toLowerCase() !== 'none'
                 );
                 currentReport.name_effect = adminWithNameEffect ? {
                     style: adminWithNameEffect.name_style,
@@ -4874,9 +4961,10 @@
                     ubi_profile_id: targetPid,
                     claimed_by_discord: null,
                     hide_system_tags: false,
+                    hidden_system_tags: [],
                     is_clean_no_anomaly: currentReport.claim_status?.is_clean_no_anomaly ?? true,
                 };
-                renderReport(currentReport);
+                renderReport(currentReport, { fromStyleSave: true });
             }
         } catch (e) {
             const errMsg = '解除綁定請求失敗，請稍後再試';

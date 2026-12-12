@@ -269,6 +269,38 @@ async def test_claim_profile_verify_style_allowlist_xss_and_admin_priority(monke
         assert r_bot_clean.status_code == 200
         assert [t["label"] for t in r_bot_clean.json()["playstyle_tags"]] == ["站長親頒", "玩家自訂"]
 
+        # 1b) 逐一隱藏特定系統流派稱號（例如只隱藏 SHD_VETERAN）-> 其餘系統稱號保留，且 system_playstyle_tags 完整回傳
+        all_sys_codes = [t["code"] for t in r_audit_clean.json().get("system_playstyle_tags") or []]
+        if all_sys_codes:
+            target_hide = all_sys_codes[0]
+            r_partial_hide = tc.put(
+                f"/api/claim/profile/{pid}/style",
+                json={
+                    "name_style": "solid",
+                    "name_color_primary": "#FF6B00",
+                    "custom_titles": [{"title_text": "玩家自訂", "badge_style": "cyan"}],
+                    "hide_system_tags": False,
+                    "hidden_system_tags": [target_hide],
+                },
+            )
+            assert r_partial_hide.status_code == 200
+            assert r_partial_hide.json()["claimed_profile"]["hidden_system_tags"] == [target_hide]
+            r_audit_partial = tc.post("/api/audit", json={"username": "ClaimedAgent", "platform": "uplay"})
+            assert r_audit_partial.status_code == 200
+            partial_codes = [t["code"] for t in r_audit_partial.json()["playstyle_tags"]]
+            assert target_hide not in partial_codes
+            for other_code in all_sys_codes[1:]:
+                assert other_code in partial_codes
+
+        # 1c) 驗證 card_renderer 在沒有自訂稱號時也能透過 fallback_name_effect 渲染 solid 名稱特效
+        from src.core.card_renderer import _resolve_name_effect
+        assert _resolve_name_effect([], fallback_name_effect={"style": "solid", "primary": "#FF6B00"}) == (
+            "solid",
+            "#FF6B00",
+            "",
+            "",
+        )
+
         # 2) 同一玩家若數據異常（例如爆頭率與擊殺數異常觸發非 CLEAN）-> 強制忽略 hide_system_tags，公開所有系統標籤
         anom_sample = PlayerStats(
             profile_id=pid,
