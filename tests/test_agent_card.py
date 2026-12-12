@@ -324,7 +324,7 @@ def test_avatar_proxy_and_modal_markup():
     assert "btn-png-mode-full" in home.text
     assert "btn-png-mode-card" in home.text
     assert "/static/agent_card.js?v=20261210-6" in home.text
-    assert "/static/i18n.js?v=20261212-3" in home.text
+    assert "/static/i18n.js?v=20261212-4" in home.text
 
     i18n_text = I18N_JS.read_text(encoding="utf-8")
     assert "'index.png_mode_full': '📋 完整戰報卡'" in i18n_text
