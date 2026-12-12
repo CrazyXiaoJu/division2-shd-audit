@@ -746,109 +746,164 @@
             </div>
         </div>
 
-        <!-- 獨立內嵌「個人化稱號與特效設定」區塊（僅已綁定本人點擊展開，不與綁定彈窗混雜） -->
-        <div id="inline-profile-style-panel" class="hidden hud-card p-6 border-[#FF6B00]/50 space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
-                <div class="flex items-center gap-2.5">
+        <!-- 獨立內嵌「個人化稱號與特效設定」區塊（僅已綁定本人點擊展開，復用預覽區視覺元件與預設樣板） -->
+        <div id="inline-profile-style-panel" class="hidden hud-panel p-6 sm:p-8 space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                <div class="flex flex-wrap items-center gap-2.5">
                     <i class="fa-solid fa-wand-magic-sparkles text-[#FF6B00] text-lg"></i>
-                    <h3 class="text-lg sm:text-xl font-black text-white">個人化稱號與特效設定</h3>
-                    <span id="claim-editor-ubi-name" class="px-2.5 py-0.5 rounded bg-white/5 border border-white/10 text-sm font-agent-id text-slate-200"></span>
+                    <h3 class="text-lg sm:text-xl font-black text-white tracking-wide">個人化稱號與特效設定</h3>
+                    <span id="claim-editor-ubi-name" class="px-2.5 py-0.5 rounded bg-white/10 border border-white/20 text-sm font-agent-id text-slate-100"></span>
                 </div>
                 <div class="flex items-center gap-3">
                     <span id="claim-editor-pid" class="hidden sm:inline text-xs font-mono text-slate-400"></span>
                     <button type="button" onclick="closeInlineStylePanel()" aria-label="收合設定"
-                        class="px-3 py-1 rounded border border-white/15 hover:border-white/35 text-xs font-bold text-slate-300 hover:text-white cursor-pointer transition">
+                        class="px-3.5 py-1.5 rounded border border-white/30 bg-white/5 hover:border-[#FF6B00] hover:bg-[#FF6B00]/15 text-xs font-bold text-slate-100 hover:text-white cursor-pointer transition">
                         收合
                     </button>
                 </div>
             </div>
 
-            <!-- 即時預覽 -->
-            <div class="p-4 rounded-lg border border-white/10 bg-[#090C10] flex flex-wrap items-center gap-2.5">
-                <span id="claim-preview-name" class="text-2xl font-black text-white font-agent-id">AgentName</span>
-                <div id="claim-preview-badges" class="flex flex-wrap items-center gap-2"></div>
+            <!-- 即時預覽視窗（同步顯示目前特工名稱、已新增稱號與輸入中草稿） -->
+            <div class="hud-inset p-5 rounded-lg space-y-2.5 border border-white/15">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-mono uppercase tracking-wider text-slate-400">即時預覽</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 pt-0.5">
+                    <span id="claim-preview-name" class="text-2xl font-black text-white font-agent-id">AgentName</span>
+                    <div id="claim-preview-badges" class="flex flex-wrap items-center gap-2"></div>
+                </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <!-- 玩家名稱 ID 特效 -->
-                <div class="space-y-3 p-4 rounded-lg border border-white/10 bg-[#090C10]/70">
-                    <label class="block text-base text-slate-200 font-bold">名稱ID特效</label>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <select id="claim-edit-name-style" onchange="updateClaimEditorPreview()"
-                            class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white outline-none">
-                            <option value="none">無特效（預設白字）</option>
-                            <option value="solid">單色光暈 (Solid)</option>
-                            <option value="gradient">雙色漸層 (Gradient)</option>
-                            <option value="holographic">三色全息流光 (Holographic)</option>
-                        </select>
-                        <div id="claim-name-colors" class="hidden flex items-center gap-2">
-                            <input id="claim-name-c1" type="color" value="#FF6B00" oninput="updateClaimEditorPreview()" class="w-10 h-9 rounded cursor-pointer bg-transparent border-0">
-                            <input id="claim-name-c2" type="color" value="#FFD700" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
-                            <input id="claim-name-c3" type="color" value="#F472B6" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- 左欄：名稱 ID 特效 + 系統流派稱號顯示設定 -->
+                <div class="space-y-5">
+                    <div class="hud-inset p-5 rounded-lg space-y-4">
+                        <div class="text-base font-bold text-white border-b border-white/10 pb-2">名稱 ID 特效</div>
+                        <input type="hidden" id="claim-edit-name-style" value="none">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="claim-name-modes">
+                            <button type="button" data-cnmode="none" onclick="setInlineNameMode('none')" class="claim-nmode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                                <div class="text-sm font-bold text-white">預設純白</div>
+                            </button>
+                            <button type="button" data-cnmode="solid" onclick="setInlineNameMode('solid')" class="claim-nmode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                                <div class="text-sm font-bold text-sky-300">純色</div>
+                            </button>
+                            <button type="button" data-cnmode="gradient" onclick="setInlineNameMode('gradient')" class="claim-nmode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                                <div class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent">雙色漸層</div>
+                            </button>
+                            <button type="button" data-cnmode="holographic" onclick="setInlineNameMode('holographic')" class="claim-nmode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                                <div class="text-sm font-bold shd-name-holographic" style="--shd-c1:#7DD3FC;--shd-c2:#C084FC;--shd-c3:#F472B6;">三色全息</div>
+                            </button>
+                        </div>
+
+                        <!-- 預設色票／樣板按鈕 -->
+                        <div id="claim-npanel-solid" class="hidden space-y-2.5">
+                            <div class="flex flex-wrap items-center gap-2" id="claim-name-solid-swatches"></div>
+                        </div>
+                        <div id="claim-npanel-gradient" class="hidden space-y-2.5">
+                            <div class="flex flex-wrap gap-2" id="claim-name-grad-presets"></div>
+                        </div>
+                        <div id="claim-npanel-holographic" class="hidden space-y-2.5">
+                            <div class="flex flex-wrap gap-2" id="claim-name-holo-presets"></div>
+                        </div>
+
+                        <!-- 自訂選色器與 Hex 顯示 -->
+                        <div id="claim-name-colors" class="hidden flex flex-wrap items-center gap-3 pt-1">
+                            <input id="claim-name-c1" type="color" value="#FF6B00" oninput="onInlineNameColorInput()" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer">
+                            <span id="claim-nsolid-hex" class="text-xs font-mono text-slate-300">#FF6B00</span>
+                            <input id="claim-name-c2" type="color" value="#FFD700" oninput="onInlineNameColorInput()" class="hidden w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer">
+                            <input id="claim-name-c3" type="color" value="#F472B6" oninput="onInlineNameColorInput()" class="hidden w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer">
                         </div>
                     </div>
 
                     <!-- 系統流派稱號逐一顯示／隱藏設定（異常強制揭露） -->
-                    <div class="pt-3 border-t border-white/10 space-y-2.5">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-sm sm:text-base text-slate-200 font-bold">系統流派稱號顯示設定</span>
+                    <div class="hud-inset p-5 rounded-lg space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                            <div>
+                                <div class="text-base font-bold text-white">系統流派稱號顯示設定</div>
+                                <div class="text-xs text-slate-300 mt-0.5">點擊下方稱號可個別切換顯示／隱藏</div>
+                            </div>
                             <div class="flex items-center gap-2">
                                 <button type="button" onclick="showAllSystemTags()"
-                                    class="px-2.5 py-1 rounded border border-white/15 hover:border-emerald-400/60 hover:text-emerald-300 text-xs font-bold text-slate-300 cursor-pointer transition">
+                                    class="px-3 py-1 rounded border border-emerald-400/50 bg-emerald-500/10 hover:bg-emerald-500/20 hover:border-emerald-300 text-xs font-bold text-emerald-200 cursor-pointer transition">
                                     全部顯示
                                 </button>
                                 <button type="button" onclick="hideAllSystemTags()"
-                                    class="px-2.5 py-1 rounded border border-white/15 hover:border-amber-400/60 hover:text-amber-300 text-xs font-bold text-slate-300 cursor-pointer transition">
+                                    class="px-3 py-1 rounded border border-amber-400/50 bg-amber-500/10 hover:bg-amber-500/20 hover:border-amber-300 text-xs font-bold text-amber-200 cursor-pointer transition">
                                     全部隱藏
                                 </button>
                             </div>
                         </div>
-                        <div id="claim-system-tags-list" class="flex flex-wrap gap-2"></div>
+                        <div id="claim-system-tags-list" class="flex flex-wrap gap-2 pt-0.5"></div>
                         <p class="text-xs text-slate-400">
                             僅於戰績正常時生效，數據異常時將強制公開顯示所有判定標籤；管理員頒發之專屬稱號不受影響。
                         </p>
                     </div>
                 </div>
 
-                <!-- 自訂稱號清單（最多 3 個） -->
-                <div class="space-y-3 p-4 rounded-lg border border-white/10 bg-[#090C10]/70">
-                    <div class="flex items-center justify-between gap-2">
-                        <label class="text-base text-slate-200 font-bold">自訂稱號管理（最多3個）</label>
-                        <span id="claim-titles-count" class="text-sm font-mono text-slate-400">0/3</span>
+                <!-- 右欄：自訂稱號管理（最多 3 個，復用專屬稱號徽章特效樣板） -->
+                <div class="hud-inset p-5 rounded-lg space-y-4">
+                    <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                        <span class="text-base font-bold text-white">自訂稱號管理（最多3個）</span>
+                        <span id="claim-titles-count" class="text-sm font-mono text-slate-300">0/3</span>
                     </div>
                     <div id="claim-titles-list" class="space-y-2"></div>
                     <div id="claim-titles-limit-msg" class="hidden text-sm text-amber-300 bg-amber-500/10 border border-amber-500/35 rounded-lg px-3.5 py-2">
                         每人最多可自行新增3個自訂稱號，3個以上請聯繫站長或管理員申請
                     </div>
 
-                    <div class="space-y-3 pt-2 border-t border-white/10">
+                    <div class="space-y-3.5 pt-2 border-t border-white/10">
                         <input id="claim-edit-title" type="text" maxlength="24" oninput="updateClaimEditorPreview()"
                             placeholder="輸入稱號文字（最多24字元）"
-                            class="w-full px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white focus:border-[#FF6B00] outline-none">
-                        <div class="flex flex-wrap items-center gap-3">
-                            <select id="claim-edit-badge-style" onchange="updateClaimEditorPreview()"
-                                class="flex-1 min-w-[180px] px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white outline-none">
-                                <option value="gold">琥珀金 (Gold)</option>
-                                <option value="cyan">國土藍 (Cyan)</option>
-                                <option value="purple">暗區紫 (Purple)</option>
-                                <option value="crimson">緋紅 (Crimson)</option>
-                                <option value="solid">自訂純色 (Solid)</option>
-                                <option value="gradient">雙色漸層 (Gradient)</option>
-                                <option value="holographic">三色全息流光 (Holographic)</option>
-                            </select>
-                            <div id="claim-badge-colors" class="hidden flex items-center gap-2">
-                                <input id="claim-badge-c1" type="color" value="#FF6B00" oninput="updateClaimEditorPreview()" class="w-10 h-9 rounded cursor-pointer bg-transparent border-0">
-                                <input id="claim-badge-c2" type="color" value="#38BDF8" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
-                                <input id="claim-badge-c3" type="color" value="#F472B6" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                            class="w-full px-3.5 py-2.5 rounded-lg bg-[#090C10] border border-white/15 text-base text-white focus:border-[#FF6B00] outline-none">
+
+                        <input type="hidden" id="claim-edit-badge-style" value="gold">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="claim-badge-modes">
+                            <button type="button" data-cbmode="preset" onclick="setInlineBadgeMode('preset')" class="claim-bmode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                                <div class="text-sm font-bold text-amber-300">經典預設</div>
+                            </button>
+                            <button type="button" data-cbmode="solid" onclick="setInlineBadgeMode('solid')" class="claim-bmode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                                <div class="text-sm font-bold text-sky-300">純色</div>
+                            </button>
+                            <button type="button" data-cbmode="gradient" onclick="setInlineBadgeMode('gradient')" class="claim-bmode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                                <div class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent">雙色漸層</div>
+                            </button>
+                            <button type="button" data-cbmode="holographic" onclick="setInlineBadgeMode('holographic')" class="claim-bmode-btn p-2.5 rounded border text-left transition cursor-pointer">
+                                <div class="text-sm font-bold shd-name-holographic" style="--shd-c1:#7DD3FC;--shd-c2:#C084FC;--shd-c3:#F472B6;">三色全息</div>
+                            </button>
+                        </div>
+
+                        <!-- 徽章預設樣板 -->
+                        <div id="claim-bpanel-preset" class="space-y-2.5">
+                            <div class="flex flex-wrap gap-2" id="claim-badge-preset-pills"></div>
+                        </div>
+                        <div id="claim-bpanel-solid" class="hidden space-y-2.5">
+                            <div class="flex flex-wrap items-center gap-2" id="claim-badge-solid-swatches"></div>
+                        </div>
+                        <div id="claim-bpanel-gradient" class="hidden space-y-2.5">
+                            <div class="flex flex-wrap gap-2" id="claim-badge-grad-presets"></div>
+                        </div>
+                        <div id="claim-bpanel-holographic" class="hidden space-y-2.5">
+                            <div class="flex flex-wrap gap-2" id="claim-badge-holo-presets"></div>
+                        </div>
+
+                        <!-- 自訂徽章選色器 + 新增按鈕 -->
+                        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                            <div id="claim-badge-colors" class="hidden flex items-center gap-2.5">
+                                <input id="claim-badge-c1" type="color" value="#22D3EE" oninput="onInlineBadgeColorInput()" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer">
+                                <span id="claim-bsolid-hex" class="text-xs font-mono text-slate-300">#22D3EE</span>
+                                <input id="claim-badge-c2" type="color" value="#38BDF8" oninput="onInlineBadgeColorInput()" class="hidden w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer">
+                                <input id="claim-badge-c3" type="color" value="#F472B6" oninput="onInlineBadgeColorInput()" class="hidden w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer">
                             </div>
-                            <button type="button" id="btn-add-or-update-title" onclick="addOrUpdateClaimedTitle()"
-                                class="px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-base font-bold whitespace-nowrap cursor-pointer transition">
-                                + 新增稱號
-                            </button>
-                            <button type="button" id="btn-cancel-edit-title-slot" onclick="resetTitleSlotEditor()"
-                                class="hidden px-3.5 py-2.5 rounded-lg border border-white/15 text-slate-300 hover:text-white text-base font-bold cursor-pointer">
-                                取消編輯
-                            </button>
+                            <div class="flex items-center gap-2 ml-auto">
+                                <button type="button" id="btn-add-or-update-title" onclick="addOrUpdateClaimedTitle()"
+                                    class="px-4 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white text-sm font-bold whitespace-nowrap cursor-pointer transition">
+                                    + 新增稱號
+                                </button>
+                                <button type="button" id="btn-cancel-edit-title-slot" onclick="resetTitleSlotEditor()"
+                                    class="hidden px-3.5 py-2 rounded-lg border border-white/20 text-slate-200 hover:text-white text-sm font-bold cursor-pointer">
+                                    取消編輯
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -856,9 +911,9 @@
 
             <div id="inline-style-feedback" class="hidden text-base px-4 py-3 rounded-lg border font-medium"></div>
 
-            <div class="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-white/10">
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
                 <button type="button" onclick="unbindClaimedProfile(_activeEditorPid, false)"
-                    class="px-3.5 py-2 rounded-lg border border-red-500/35 hover:border-red-500/70 hover:bg-red-500/15 text-red-300/90 hover:text-red-200 text-sm font-bold cursor-pointer transition">
+                    class="px-3.5 py-2 rounded-lg border border-red-500/45 hover:border-red-500/80 hover:bg-red-500/15 text-red-300 hover:text-red-200 text-sm font-bold cursor-pointer transition">
                     解除綁定
                 </button>
                 <button type="button" onclick="saveClaimedProfileStyle()"
@@ -4374,10 +4429,227 @@
         document.getElementById('inline-profile-style-panel')?.classList.add('hidden');
     }
 
+    const INLINE_SOLID_SWATCHES = ['#FF6B00', '#38BDF8', '#34D399', '#FBBF24', '#C084FC', '#F472B6', '#FB7185', '#E2E8F0'];
+    const INLINE_GRAD_PRESETS = [
+        { name: '極光藍紫', c1: '#38BDF8', c2: '#C084FC' },
+        { name: 'SHD 烈焰', c1: '#FF6B00', c2: '#FACC15' },
+        { name: '翡翠青綠', c1: '#2DD4BF', c2: '#38BDF8' },
+        { name: '緋紅玫瑰', c1: '#F43F5E', c2: '#FB923C' },
+        { name: '櫻花紫粉', c1: '#F472B6', c2: '#A855F7' },
+        { name: '賽博薄荷', c1: '#34D399', c2: '#A3E635' },
+        { name: '日落晚霞', c1: '#FB7185', c2: '#FBBF24' },
+    ];
+    const INLINE_HOLO_PRESETS = [
+        { name: '經典全息', c1: '#7DD3FC', c2: '#C084FC', c3: '#F472B6' },
+        { name: 'SHD 熔岩流光', c1: '#FF6B00', c2: '#FBBF24', c3: '#EF4444' },
+        { name: '極光青綠', c1: '#34D399', c2: '#38BDF8', c3: '#818CF8' },
+        { name: '賽博紫金', c1: '#A855F7', c2: '#EC4899', c3: '#FACC15' },
+        { name: '霓虹冰晶', c1: '#22D3EE', c2: '#E879F9', c3: '#60A5FA' },
+    ];
+    const INLINE_BADGE_PRESET_CLS = {
+        gold: 'bg-amber-500/20 text-amber-300 border border-amber-400/70',
+        cyan: 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/50',
+        purple: 'bg-purple-500/20 text-purple-300 border border-purple-400/60',
+        crimson: 'bg-red-600/20 text-red-300 border border-red-500/65',
+    };
+
+    function _initInlinePresetControls() {
+        const nSw = document.getElementById('claim-name-solid-swatches');
+        if (nSw && !nSw.hasChildNodes()) {
+            INLINE_SOLID_SWATCHES.forEach(hex => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'w-7 h-7 rounded-full border border-white/25 hover:scale-110 transition cursor-pointer';
+                b.style.backgroundColor = hex;
+                b.title = hex;
+                b.onclick = () => {
+                    document.getElementById('claim-name-c1').value = hex;
+                    onInlineNameColorInput();
+                };
+                nSw.appendChild(b);
+            });
+        }
+        const nGr = document.getElementById('claim-name-grad-presets');
+        if (nGr && !nGr.hasChildNodes()) {
+            INLINE_GRAD_PRESETS.forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'px-2.5 py-1 rounded text-xs font-bold border border-white/15 bg-[#0C1016] hover:border-white/35 transition cursor-pointer';
+                b.style.backgroundImage = `linear-gradient(90deg, ${p.c1}, ${p.c2})`;
+                b.style.webkitBackgroundClip = 'text';
+                b.style.backgroundClip = 'text';
+                b.style.color = 'transparent';
+                b.textContent = p.name;
+                b.onclick = () => {
+                    document.getElementById('claim-name-c1').value = p.c1;
+                    document.getElementById('claim-name-c2').value = p.c2;
+                    onInlineNameColorInput();
+                };
+                nGr.appendChild(b);
+            });
+        }
+        const nHo = document.getElementById('claim-name-holo-presets');
+        if (nHo && !nHo.hasChildNodes()) {
+            INLINE_HOLO_PRESETS.forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'px-2.5 py-1 rounded text-xs font-bold border border-white/15 bg-[#0C1016] hover:border-white/35 transition cursor-pointer shd-name-holographic';
+                b.style.setProperty('--shd-c1', p.c1);
+                b.style.setProperty('--shd-c2', p.c2);
+                b.style.setProperty('--shd-c3', p.c3);
+                b.textContent = p.name;
+                b.onclick = () => {
+                    document.getElementById('claim-name-c1').value = p.c1;
+                    document.getElementById('claim-name-c2').value = p.c2;
+                    document.getElementById('claim-name-c3').value = p.c3;
+                    onInlineNameColorInput();
+                };
+                nHo.appendChild(b);
+            });
+        }
+
+        const bPr = document.getElementById('claim-badge-preset-pills');
+        if (bPr && !bPr.hasChildNodes()) {
+            [
+                { id: 'gold', label: 'Gold（榮耀金）' },
+                { id: 'cyan', label: 'Cyan（戰術青）' },
+                { id: 'purple', label: 'Purple（暗區紫）' },
+                { id: 'crimson', label: 'Crimson（緋紅）' },
+            ].forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.dataset.cbpreset = p.id;
+                b.className = `claim-bpreset-btn px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition ${INLINE_BADGE_PRESET_CLS[p.id]}`;
+                b.textContent = p.label;
+                b.onclick = () => {
+                    document.getElementById('claim-edit-badge-style').value = p.id;
+                    _syncInlineBadgePresetSelection();
+                    updateClaimEditorPreview();
+                };
+                bPr.appendChild(b);
+            });
+        }
+        const bSw = document.getElementById('claim-badge-solid-swatches');
+        if (bSw && !bSw.hasChildNodes()) {
+            INLINE_SOLID_SWATCHES.forEach(hex => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'w-7 h-7 rounded-full border border-white/25 hover:scale-110 transition cursor-pointer';
+                b.style.backgroundColor = hex;
+                b.title = hex;
+                b.onclick = () => {
+                    document.getElementById('claim-badge-c1').value = hex;
+                    onInlineBadgeColorInput();
+                };
+                bSw.appendChild(b);
+            });
+        }
+        const bGr = document.getElementById('claim-badge-grad-presets');
+        if (bGr && !bGr.hasChildNodes()) {
+            INLINE_GRAD_PRESETS.forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'px-2.5 py-1 rounded text-xs font-bold border border-white/15 bg-[#0C1016] hover:border-white/35 transition cursor-pointer';
+                b.style.backgroundImage = `linear-gradient(90deg, ${p.c1}, ${p.c2})`;
+                b.style.webkitBackgroundClip = 'text';
+                b.style.backgroundClip = 'text';
+                b.style.color = 'transparent';
+                b.textContent = p.name;
+                b.onclick = () => {
+                    document.getElementById('claim-badge-c1').value = p.c1;
+                    document.getElementById('claim-badge-c2').value = p.c2;
+                    onInlineBadgeColorInput();
+                };
+                bGr.appendChild(b);
+            });
+        }
+        const bHo = document.getElementById('claim-badge-holo-presets');
+        if (bHo && !bHo.hasChildNodes()) {
+            INLINE_HOLO_PRESETS.forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'px-2.5 py-1 rounded text-xs font-bold border border-white/15 bg-[#0C1016] hover:border-white/35 transition cursor-pointer shd-name-holographic';
+                b.style.setProperty('--shd-c1', p.c1);
+                b.style.setProperty('--shd-c2', p.c2);
+                b.style.setProperty('--shd-c3', p.c3);
+                b.textContent = p.name;
+                b.onclick = () => {
+                    document.getElementById('claim-badge-c1').value = p.c1;
+                    document.getElementById('claim-badge-c2').value = p.c2;
+                    document.getElementById('claim-badge-c3').value = p.c3;
+                    onInlineBadgeColorInput();
+                };
+                bHo.appendChild(b);
+            });
+        }
+    }
+
+    function setInlineNameMode(mode) {
+        const norm = ['none', 'solid', 'gradient', 'holographic'].includes(mode) ? mode : 'none';
+        document.getElementById('claim-edit-name-style').value = norm;
+        document.querySelectorAll('.claim-nmode-btn').forEach(btn => {
+            const active = btn.dataset.cnmode === norm;
+            btn.className = `claim-nmode-btn p-2.5 rounded border text-left transition cursor-pointer ${
+                active ? 'border-[#FF6B00] bg-[#FF6B00]/15' : 'border-white/15 bg-[#0C1016] hover:border-white/30'
+            }`;
+        });
+        ['solid', 'gradient', 'holographic'].forEach(p => {
+            document.getElementById(`claim-npanel-${p}`)?.classList.toggle('hidden', norm !== p);
+        });
+        updateClaimEditorPreview();
+    }
+
+    function _syncInlineBadgePresetSelection() {
+        const cur = document.getElementById('claim-edit-badge-style')?.value || 'gold';
+        document.querySelectorAll('.claim-bpreset-btn').forEach(btn => {
+            const active = btn.dataset.cbpreset === cur;
+            btn.classList.toggle('ring-2', active);
+            btn.classList.toggle('ring-[#FF6B00]', active);
+        });
+    }
+
+    function setInlineBadgeMode(mode) {
+        const normMode = ['preset', 'solid', 'gradient', 'holographic'].includes(mode) ? mode : 'preset';
+        const curStyle = document.getElementById('claim-edit-badge-style')?.value || 'gold';
+        if (normMode === 'preset') {
+            if (!['gold', 'cyan', 'purple', 'crimson'].includes(curStyle)) {
+                document.getElementById('claim-edit-badge-style').value = 'gold';
+            }
+        } else {
+            document.getElementById('claim-edit-badge-style').value = normMode;
+        }
+        document.querySelectorAll('.claim-bmode-btn').forEach(btn => {
+            const active = btn.dataset.cbmode === normMode;
+            btn.className = `claim-bmode-btn p-2.5 rounded border text-left transition cursor-pointer ${
+                active ? 'border-[#FF6B00] bg-[#FF6B00]/15' : 'border-white/15 bg-[#0C1016] hover:border-white/30'
+            }`;
+        });
+        ['preset', 'solid', 'gradient', 'holographic'].forEach(p => {
+            document.getElementById(`claim-bpanel-${p}`)?.classList.toggle('hidden', normMode !== p);
+        });
+        _syncInlineBadgePresetSelection();
+        updateClaimEditorPreview();
+    }
+
+    function onInlineNameColorInput() {
+        const hexEl = document.getElementById('claim-nsolid-hex');
+        const c1 = (document.getElementById('claim-name-c1')?.value || '#FF6B00').toUpperCase();
+        if (hexEl) hexEl.textContent = c1;
+        updateClaimEditorPreview();
+    }
+
+    function onInlineBadgeColorInput() {
+        const hexEl = document.getElementById('claim-bsolid-hex');
+        const c1 = (document.getElementById('claim-badge-c1')?.value || '#22D3EE').toUpperCase();
+        if (hexEl) hexEl.textContent = c1;
+        updateClaimEditorPreview();
+    }
+
     function openInlineStylePanelForProfile(cp, scrollIntoView = false) {
         if (!cp) return;
         const panel = document.getElementById('inline-profile-style-panel');
         if (!panel) return;
+        _initInlinePresetControls();
         selectClaimedForEdit(cp);
         panel.classList.remove('hidden');
         _setInlineStyleFeedback('');
@@ -4406,12 +4678,14 @@
         _editingTitleIdx = -1;
         document.getElementById('claim-edit-title').value = '';
         document.getElementById('claim-edit-badge-style').value = 'gold';
-        document.getElementById('claim-badge-c1').value = '#FF6B00';
+        document.getElementById('claim-badge-c1').value = '#22D3EE';
         document.getElementById('claim-badge-c2').value = '#38BDF8';
         document.getElementById('claim-badge-c3').value = '#F472B6';
+        const bHex = document.getElementById('claim-bsolid-hex');
+        if (bHex) bHex.textContent = '#22D3EE';
         document.getElementById('btn-cancel-edit-title-slot').classList.add('hidden');
+        setInlineBadgeMode('preset');
         renderClaimedTitlesList();
-        updateClaimEditorPreview();
     }
 
     function _renderBadgePillEl(el, titleText, style, c1, c2, c3) {
@@ -4474,13 +4748,17 @@
             editBtn.onclick = () => {
                 _editingTitleIdx = idx;
                 document.getElementById('claim-edit-title').value = t.title_text || '';
-                document.getElementById('claim-edit-badge-style').value = t.badge_style || 'gold';
-                document.getElementById('claim-badge-c1').value = t.badge_color_primary || t.badge_custom_color || '#FF6B00';
+                const bs = t.badge_style || 'gold';
+                document.getElementById('claim-edit-badge-style').value = bs;
+                const c1Val = (t.badge_color_primary || t.badge_custom_color || '#22D3EE').toUpperCase();
+                document.getElementById('claim-badge-c1').value = c1Val;
                 document.getElementById('claim-badge-c2').value = t.badge_color_secondary || '#38BDF8';
                 document.getElementById('claim-badge-c3').value = t.badge_color_tertiary || '#F472B6';
+                const bHex = document.getElementById('claim-bsolid-hex');
+                if (bHex) bHex.textContent = c1Val;
                 document.getElementById('btn-cancel-edit-title-slot').classList.remove('hidden');
+                setInlineBadgeMode(['solid', 'gradient', 'holographic'].includes(bs) ? bs : 'preset');
                 renderClaimedTitlesList();
-                updateClaimEditorPreview();
             };
 
             const delBtn = document.createElement('button');
@@ -4541,10 +4819,14 @@
 
         const ne = cp.name_effect || {};
         const nStyle = ['none', 'solid', 'gradient', 'holographic'].includes(ne.style) ? ne.style : 'none';
+        const nC1 = (ne.primary || '#FF6B00').toUpperCase();
         document.getElementById('claim-edit-name-style').value = nStyle;
-        document.getElementById('claim-name-c1').value = ne.primary || '#FF6B00';
+        document.getElementById('claim-name-c1').value = nC1;
         document.getElementById('claim-name-c2').value = ne.secondary || '#FFD700';
         document.getElementById('claim-name-c3').value = ne.tertiary || '#F472B6';
+        const nHex = document.getElementById('claim-nsolid-hex');
+        if (nHex) nHex.textContent = nC1;
+        setInlineNameMode(nStyle);
 
         if (Array.isArray(cp.custom_titles)) {
             _claimedTitlesList = cp.custom_titles.slice(0, 3).map(t => ({ ...t }));
@@ -4608,10 +4890,10 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = isHidden
-                ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-[#11161D]/60 text-xs font-bold text-slate-500 line-through hover:border-white/30 cursor-pointer transition'
-                : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/10 text-xs font-bold text-emerald-200 hover:bg-emerald-500/20 cursor-pointer transition';
+                ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-slate-500/60 bg-[#0C1016]/70 text-xs font-bold text-slate-400 opacity-65 line-through hover:opacity-95 hover:border-slate-300 cursor-pointer transition'
+                : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid border-emerald-400/60 bg-emerald-500/15 text-xs font-bold text-emerald-100 hover:bg-emerald-500/25 hover:border-emerald-300 cursor-pointer transition shadow-sm';
             const icon = document.createElement('i');
-            icon.className = isHidden ? 'fa-solid fa-eye-slash text-slate-500' : 'fa-solid fa-eye text-emerald-400';
+            icon.className = isHidden ? 'fa-solid fa-eye-slash text-slate-400' : 'fa-solid fa-eye text-emerald-300';
             const label = document.createElement('span');
             label.textContent = tag.label || code;
             btn.appendChild(icon);
@@ -4644,9 +4926,10 @@
         const nc1 = document.getElementById('claim-name-c1');
         const nc2 = document.getElementById('claim-name-c2');
         const nc3 = document.getElementById('claim-name-c3');
-        if (nStyle === 'solid') { ncWrap.classList.remove('hidden'); nc2.classList.add('hidden'); nc3.classList.add('hidden'); }
-        else if (nStyle === 'gradient') { ncWrap.classList.remove('hidden'); nc2.classList.remove('hidden'); nc3.classList.add('hidden'); }
-        else if (nStyle === 'holographic') { ncWrap.classList.remove('hidden'); nc2.classList.remove('hidden'); nc3.classList.remove('hidden'); }
+        const nHex = document.getElementById('claim-nsolid-hex');
+        if (nStyle === 'solid') { ncWrap.classList.remove('hidden'); if (nHex) nHex.classList.remove('hidden'); nc2.classList.add('hidden'); nc3.classList.add('hidden'); }
+        else if (nStyle === 'gradient') { ncWrap.classList.remove('hidden'); if (nHex) nHex.classList.add('hidden'); nc2.classList.remove('hidden'); nc3.classList.add('hidden'); }
+        else if (nStyle === 'holographic') { ncWrap.classList.remove('hidden'); if (nHex) nHex.classList.add('hidden'); nc2.classList.remove('hidden'); nc3.classList.remove('hidden'); }
         else { ncWrap.classList.add('hidden'); }
 
         const previewName = document.getElementById('claim-preview-name');
@@ -4664,9 +4947,10 @@
         const bc1 = document.getElementById('claim-badge-c1');
         const bc2 = document.getElementById('claim-badge-c2');
         const bc3 = document.getElementById('claim-badge-c3');
-        if (bStyle === 'solid') { bcWrap.classList.remove('hidden'); bc2.classList.add('hidden'); bc3.classList.add('hidden'); }
-        else if (bStyle === 'gradient') { bcWrap.classList.remove('hidden'); bc2.classList.remove('hidden'); bc3.classList.add('hidden'); }
-        else if (bStyle === 'holographic') { bcWrap.classList.remove('hidden'); bc2.classList.remove('hidden'); bc3.classList.remove('hidden'); }
+        const bHex = document.getElementById('claim-bsolid-hex');
+        if (bStyle === 'solid') { bcWrap.classList.remove('hidden'); if (bHex) bHex.classList.remove('hidden'); bc2.classList.add('hidden'); bc3.classList.add('hidden'); }
+        else if (bStyle === 'gradient') { bcWrap.classList.remove('hidden'); if (bHex) bHex.classList.add('hidden'); bc2.classList.remove('hidden'); bc3.classList.add('hidden'); }
+        else if (bStyle === 'holographic') { bcWrap.classList.remove('hidden'); if (bHex) bHex.classList.add('hidden'); bc2.classList.remove('hidden'); bc3.classList.remove('hidden'); }
         else { bcWrap.classList.add('hidden'); }
 
         const previewBadgesBox = document.getElementById('claim-preview-badges');
