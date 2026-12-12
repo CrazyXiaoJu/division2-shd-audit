@@ -7,6 +7,7 @@
 """
 
 import logging
+import random
 import time
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -24,7 +25,7 @@ class UbiVerifyClient:
     """安全複用現有通道池進行 Claim Profile 好友邀請驗證的客戶端"""
 
     def __init__(self) -> None:
-        self._verify_rr_index: int = 0
+        self._last_verify_channel: str = ""
         # 依 channel_name 分開快取 10 秒待處理好友邀請清單
         self._pending_cache: Dict[str, Tuple[float, Set[str]]] = {}
         # 快取各通道自己的 (profile_id, name_on_platform)
@@ -106,9 +107,11 @@ class UbiVerifyClient:
         if not candidates:
             raise RuntimeError("目前無健康在線的驗證通道")
 
-        start_idx = self._verify_rr_index % len(candidates)
-        self._verify_rr_index = (self._verify_rr_index + 1) % len(candidates)
-        ordered = candidates[start_idx:] + candidates[:start_idx]
+        # 隨機挑選健康通道，並儘量避開上次剛派發過的同一條（避免重啟後永遠從第 1 條開始）
+        preferred = [p for p in candidates if p.channel_name != self._last_verify_channel]
+        fallback = [p for p in candidates if p.channel_name == self._last_verify_channel]
+        random.shuffle(preferred)
+        ordered = preferred + fallback
 
         last_err: Optional[Exception] = None
         for prov in ordered:
@@ -116,10 +119,11 @@ class UbiVerifyClient:
                 _, _, _, _, name = await self._resolve_channel_identity(prov, need_name=not bool(override_name))
                 final_name = override_name or name
                 if final_name:
+                    self._last_verify_channel = prov.channel_name
                     return (prov.channel_name, final_name)
             except Exception as exc:
                 last_err = exc
-                logger.debug("輪詢跳過未就緒驗證通道 [%s]: %s", prov.channel_name, exc)
+                logger.debug("隨機派發跳過未就緒驗證通道 [%s]: %s", prov.channel_name, exc)
                 continue
 
         raise RuntimeError(f"所有在線通道皆無法取得有效驗證身份: {last_err}")
