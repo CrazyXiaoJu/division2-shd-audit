@@ -147,3 +147,38 @@ AUTH_CIRCUIT_TIMEOUT_MINUTES = int(os.getenv("AUTH_CIRCUIT_TIMEOUT_MINUTES", "60
 QUERY_CIRCUIT_TIMEOUT_MINUTES = int(os.getenv("QUERY_CIRCUIT_TIMEOUT_MINUTES", "15"))
 REQUEST_THROTTLE_SECONDS = get_outbound_min_interval_seconds()
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "")
+
+
+def get_discord_oauth_config() -> Dict[str, object]:
+    """讀取 Discord OAuth2 登入與單群驗證設定"""
+    raw_guilds = os.getenv("DISCORD_ALLOWED_GUILD_IDS", "").strip()
+    allowed_guilds = [g.strip() for g in raw_guilds.split(",") if g.strip()]
+    return {
+        "client_id": os.getenv("DISCORD_CLIENT_ID", "").strip(),
+        "client_secret": os.getenv("DISCORD_CLIENT_SECRET", "").strip(),
+        "redirect_uri": os.getenv("DISCORD_REDIRECT_URI", "").strip() or f"{get_public_base_url()}/auth/discord/callback",
+        "allowed_guild_ids": allowed_guilds,
+    }
+
+
+def get_session_secret() -> str:
+    """讀取 HttpOnly Session Cookie 簽章密鑰"""
+    return os.getenv("SESSION_SECRET", "").strip()
+
+
+def get_ubi_verify_config() -> Dict[str, object]:
+    """讀取認領驗證通道設定（未指定 UBI_VERIFY_CHANNEL_INDEX 時啟用全 12 通道自動輪詢）"""
+    raw_idx = os.getenv("UBI_VERIFY_CHANNEL_INDEX", "").strip()
+    dedicate = os.getenv("UBI_VERIFY_DEDICATE_CHANNEL", "false").strip().lower() in ("true", "1", "yes")
+    dev_mock = os.getenv("CLAIM_DEV_MOCK_VERIFY", "false").strip().lower() in ("true", "1", "yes")
+    try:
+        max_profiles = max(1, int(os.getenv("CLAIM_MAX_PROFILES_PER_USER", "1").strip() or "1"))
+    except ValueError:
+        max_profiles = 1
+    return {
+        "channel_index": raw_idx,
+        "account_name": os.getenv("UBI_VERIFY_ACCOUNT_NAME", "").strip(),
+        "dedicate_channel": dedicate,
+        "dev_mock_verify": dev_mock,
+        "max_profiles_per_user": max_profiles,
+    }
