@@ -9,7 +9,7 @@ import os
 import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone, timedelta
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import aiosqlite
 
 from src.models import PlayerStats, Platform
@@ -20,6 +20,26 @@ VALID_NAME_STYLES = ("none", "solid", "gradient", "holographic")
 VALID_BADGE_STYLES = ("gold", "cyan", "purple", "crimson", "custom", "preset", "solid", "gradient", "holographic")
 CLAIMED_ALLOWED_NAME_STYLES = VALID_NAME_STYLES
 CLAIMED_ALLOWED_BADGE_STYLES = VALID_BADGE_STYLES
+VALID_SYSTEM_PLAYSTYLE_TAG_CODES = frozenset({
+    "SKILL_BUILD_OXIDIZER",
+    "STATUS_EFFECT_ECLIPSE",
+    "HEADHUNTER_SNIPER",
+    "ALL_RED_STRIKER",
+    "ROGUE_AGENT_REDACTED",
+    "DZ_VETERAN_HUNTER",
+    "CONFLICT_VETERAN",
+    "FACTION_BLACK_TUSK",
+    "FACTION_TRUE_SONS",
+    "FACTION_OUTCASTS",
+    "FACTION_HYENAS",
+    "MILLION_NPC_SLAYER",
+    "WASHINGTON_FOSSIL",
+    "COMMENDATION_COLLECTOR",
+    "BOUNTY_HUNTER",
+    "GRENADE_MANIAC",
+    "EXOTIC_CRAFTER",
+    "LOOT_HOARDER",
+})
 MAX_CLAIMED_TITLES_PER_PROFILE = 3
 DEFAULT_HOLO_COLORS = ("#7DD3FC", "#C084FC", "#F472B6")
 TW_TZ = timezone(timedelta(hours=8))
@@ -2787,7 +2807,11 @@ class CacheDB:
             seen_h = set()
             for raw_code in hidden_system_tags[:30]:
                 code = str(raw_code or "").strip().upper()
-                if code and re.match(r"^[A-Z0-9_-]{1,64}$", code) and code not in seen_h:
+                if not code:
+                    continue
+                if code not in VALID_SYSTEM_PLAYSTYLE_TAG_CODES:
+                    raise ValueError(f"無效的系統流派稱號代碼: {code[:32]}")
+                if code not in seen_h:
                     seen_h.add(code)
                     norm_hidden.append(code)
             if hide_system_tags is None:
@@ -2871,6 +2895,174 @@ class CacheDB:
 
         await self.set_kv(kv_key, now_dt.isoformat())
         return existing
+
+    async def get_v2_overview_stats(self, search: str = "", limit: int = 200) -> Dict[str, Any]:
+        """取得 V2.0 綁定與營運統計總覽（唯讀，不含任何 OAuth Token / Secret / 敏感欄位）"""
+        await self.init_db()
+        now_dt = datetime.now(timezone.utc)
+        cutoff_dt = now_dt - timedelta(hours=24)
+        cutoff_iso = cutoff_dt.isoformat()
+        now_iso = now_dt.isoformat()
+        clean_search = (search or "").strip().lower()
+        safe_limit = max(1, min(500, int(limit or 200)))
+
+        def _is_recent(raw_ts: Optional[str]) -> bool:
+            if not raw_ts:
+                return False
+            try:
+                dt = datetime.fromisoformat(str(raw_ts).replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                return dt >= cutoff_dt
+            except Exception:
+                return str(raw_ts) >= cutoff_iso
+
+        async with self._connect() as db:
+            async with db.execute("SELECT COUNT(*) FROM users") as c:
+                users_total = int((await c.fetchone())[0] or 0)
+            async with db.execute("SELECT created_at FROM users") as c:
+                users_24h = sum(1 for (ts,) in await c.fetchall() if _is_recent(ts))
+
+            async with db.execute("SELECT COUNT(*) FROM player_cache") as c:
+                cached_players_total = int((await c.fetchone())[0] or 0)
+            async with db.execute("SELECT updated_at FROM player_cache") as c:
+                cached_players_24h = sum(1 for (ts,) in await c.fetchall() if _is_recent(ts))
+
+            async with db.execute(
+                "SELECT status, created_at, expires_at FROM claim_challenges"
+            ) as c:
+                challenge_rows = await c.fetchall()
+
+            async with db.execute(
+                """
+                SELECT cp.id, cp.ubi_profile_id, cp.ubi_username, cp.platform, cp.discord_user_id, cp.guild_id,
+                       cp.custom_title, cp.name_effect, cp.title_effect, cp.verified_at, cp.updated_at,
+                       cp.custom_titles_json, cp.hide_system_tags, cp.hidden_system_tags,
+                       u.username AS dc_username, u.global_name AS dc_global_name
+                FROM claimed_profiles cp
+                LEFT JOIN users u ON u.discord_user_id = cp.discord_user_id
+                ORDER BY cp.verified_at DESC
+                """
+            ) as c:
+                profile_rows = await c.fetchall()
+
+        # 統計近 24 小時好友驗證挑戰狀態
+        ch_24h_total = 0
+        ch_verified = 0
+        ch_expired = 0
+        ch_failed = 0
+        ch_pending = 0
+        for status_val, created_at, expires_at in challenge_rows:
+            if not _is_recent(created_at):
+                continue
+            ch_24h_total += 1
+            st = str(status_val or "").strip().lower()
+            if st in ("verified", "completed", "success"):
+                ch_verified += 1
+            elif st == "expired":
+                ch_expired += 1
+            elif st in ("failed", "rejected", "cancelled"):
+                ch_failed += 1
+            elif st == "pending":
+                if expires_at and str(expires_at) < now_iso:
+                    ch_expired += 1
+                else:
+                    ch_pending += 1
+            else:
+                ch_failed += 1
+
+        ch_success_rate = round((ch_verified / ch_24h_total) * 100.0, 1) if ch_24h_total > 0 else 0.0
+
+        # 統計 claimed_profiles 個人化功能與搜尋過濾
+        claimed_24h = 0
+        name_effect_enabled_count = 0
+        name_effect_breakdown: Dict[str, int] = {}
+        custom_title_profiles_count = 0
+        custom_title_total_badges = 0
+        hide_system_tags_count = 0
+        items: List[dict] = []
+
+        for row in profile_rows:
+            parsed = self._row_to_claimed_profile(row[:14])
+            dc_username = str(row[14] or "").strip()
+            dc_global_name = str(row[15] or "").strip()
+            dc_display = dc_global_name or dc_username or "Discord 使用者"
+
+            if _is_recent(parsed.get("verified_at")):
+                claimed_24h += 1
+
+            n_eff = parsed.get("name_effect") or {}
+            n_style = str(n_eff.get("style") or "none").strip().lower()
+            if n_style and n_style != "none":
+                name_effect_enabled_count += 1
+                name_effect_breakdown[n_style] = name_effect_breakdown.get(n_style, 0) + 1
+
+            titles_list = parsed.get("custom_titles") or []
+            title_texts = [str(t.get("text") or "").strip() for t in titles_list if str(t.get("text") or "").strip()]
+            if not title_texts and parsed.get("custom_title"):
+                title_texts = [str(parsed["custom_title"]).strip()]
+            if title_texts:
+                custom_title_profiles_count += 1
+                custom_title_total_badges += len(title_texts)
+
+            hidden_tags = parsed.get("hidden_system_tags") or []
+            is_hiding = bool(parsed.get("hide_system_tags")) or len(hidden_tags) > 0
+            if is_hiding:
+                hide_system_tags_count += 1
+
+            if clean_search:
+                haystack = " ".join([
+                    str(parsed.get("ubi_username") or ""),
+                    str(parsed.get("ubi_profile_id") or ""),
+                    dc_username,
+                    dc_global_name,
+                ]).lower()
+                if clean_search not in haystack:
+                    continue
+
+            if len(items) < safe_limit:
+                t_eff = parsed.get("title_effect") or {}
+                items.append({
+                    "ubi_profile_id": parsed["ubi_profile_id"],
+                    "ubi_username": parsed["ubi_username"],
+                    "platform": parsed["platform"],
+                    "discord_display_name": dc_display,
+                    "verified_at": parsed["verified_at"],
+                    "updated_at": parsed["updated_at"],
+                    "name_effect_style": n_style,
+                    "title_effect_style": str(t_eff.get("style") or "gold"),
+                    "custom_titles": title_texts,
+                    "hide_system_tags": bool(parsed.get("hide_system_tags")),
+                    "hidden_system_tags": hidden_tags,
+                })
+
+        return {
+            "kpi": {
+                "users_total": users_total,
+                "users_24h": users_24h,
+                "claimed_profiles_total": len(profile_rows),
+                "claimed_profiles_24h": claimed_24h,
+                "cached_players_total": cached_players_total,
+                "cached_players_24h": cached_players_24h,
+                "challenges_24h": {
+                    "total": ch_24h_total,
+                    "verified": ch_verified,
+                    "expired": ch_expired,
+                    "failed": ch_failed,
+                    "pending": ch_pending,
+                    "success_rate_pct": ch_success_rate,
+                },
+            },
+            "customization": {
+                "name_effect_enabled_count": name_effect_enabled_count,
+                "name_effect_breakdown": name_effect_breakdown,
+                "custom_title_profiles_count": custom_title_profiles_count,
+                "custom_title_total_badges": custom_title_total_badges,
+                "hide_system_tags_count": hide_system_tags_count,
+            },
+            "profiles": items,
+            "total_matched": len(items),
+        }
 
 
 

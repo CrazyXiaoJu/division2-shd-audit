@@ -1,0 +1,13 @@
+[Unit]
+Description=SHD-Audit Daily Encrypted Backup to Cloudflare R2
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/shd-audit
+EnvironmentFile=/opt/shd-audit/.env
+ExecStart=/bin/bash /opt/shd-audit/deploy/r2_backup.sh
+StandardOutput=journal
+StandardError=journal

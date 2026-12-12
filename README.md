@@ -65,14 +65,17 @@ SHD-Audit 採「核心開箱即用＋進階模組依需啟用」設計，自架�
 - 多層權限管理員後台（`/admin/reports`，含永久專屬稱號頒發）與外部 Bot API
 
 ### 2. 可選啟用模組：Discord 社群登入與特工檔案綁定（預設關閉）
-- **開關方式**：若僅需純戰績查詢站，保持 Discord 相關環境變數留空即可（預設關閉，前台不顯示登入入口）；有需要時再於 `.env` 填入 `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`DISCORD_REDIRECT_URI`、`DISCORD_ALLOWED_GUILD_IDS` 與 `SESSION_SECRET` 即可啟用。
-- **驗證帳號與查詢帳號池共用設計**：啟用綁定後，Ubisoft 好友驗證可直接與既有的單帳號或多帳號分流查詢池共用，無須額外準備專用驗證帳號：
-  - **預設自動輪詢（`UBI_VERIFY_CHANNEL_INDEX` 留空）**：自動在所有健康在線的查詢通道間輪詢派發驗證帳號，並於單次驗證挑戰期間鎖定該通道。
+- **開關方式**：若僅需純戰績查詢站，保持 Discord 相關環境變數留空即可（預設關閉，前台不顯示登入入口）；有需要時再於 `.env` 填入 `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`DISCORD_REDIRECT_URI` 與 `SESSION_SECRET` 即可啟用。
+- **全體 Discord 使用者開放或單群白名單**：`DISCORD_ALLOWED_GUILD_IDS` 留空時，開放所有通過 Discord OAuth2 驗證的使用者登入綁定（僅請求最小 `identify` 權限，不要求群組成員權限）；若填入伺服器 ID（逗號分隔），則僅限指定伺服器成員登入。
+- **隨機驗證通道派發與查詢池共用**：啟用綁定後，Ubisoft 好友驗證可直接與既有的單帳號或多帳號分流查詢池共用，無須額外準備專用驗證帳號：
+  - **預設自動隨機派發（`UBI_VERIFY_CHANNEL_INDEX` 留空）**：每次認領隨機從所有健康在線的查詢通道派發驗證帳號，並於 10 分鐘挑戰期間鎖定該通道。
   - **指定或專職模式（設定 `UBI_VERIFY_CHANNEL_INDEX`）**：可鎖定特定通道負責驗證；若搭配多帳號分流查詢池並設定 `UBI_VERIFY_DEDICATE_CHANNEL=true`，可將該通道自戰績查詢輪詢中獨立出來專職驗證。
-- **個人化設定與管理員優先權**：
-  - 通過指定 Discord 社群驗證的成員，可透過 Ubisoft Connect 好友邀請自助完成檔案綁定與解除綁定（可透過 `CLAIM_MAX_PROFILES_PER_USER` 調整單一帳號綁定上限，預設 `1`）。
-  - 已綁定玩家可直接在自己的戰績頁面設定名稱與稱號徽章特效（支援單色、雙色漸層、三色全息流光等完整樣式；預設每人最多自訂 3 組稱號，超過可由管理員頒發）。
-  - 管理員後台手動頒發的永久專屬稱號系統完整保留，不受 3 組上限限制，且優先權高於玩家自訂設定。
+- **戰績頁內嵌個人化設定與防誤判揭露**：
+  - 通過 Discord 登入並完成 Ubisoft Connect 好友邀請驗證後，即可自助綁定與解除綁定（`CLAIM_MAX_PROFILES_PER_USER` 預設 `1`，含解綁冷卻防護）。
+  - 已綁定玩家可直接在自己的戰績頁展開「個人化稱號與特效內嵌面板」，套用預設漸層／全息樣板或自訂純色／漸層／全息配色（每人最多 3 組自訂稱號），並支援**逐一勾選隱藏系統流派稱號**；若玩家戰績處於**異常狀態**，系統仍會**強制公開揭露流派稱號**並聯動 **A.N.N.A.** 叛變主題。
+  - 管理員後台（`/admin/reports`）提供「V2.0 綁定總覽」唯讀統計分頁（`reviewer` 以上權限），且管理員頒發的永久專屬稱號優先權高於玩家自訂設定。
+
+![V2.0 個人化稱號與特效內嵌面板](docs/screenshots/v2-customization-panel.png)
 
 ---
 
@@ -143,6 +146,11 @@ division2-shd-audit/
 │   ├── backup_db.sh              # SQLite WAL 熱備份與 PRAGMA optimize 腳本
 │   ├── enable_caddy_https.sh     # Caddy 安裝輔助腳本
 │   ├── oracle_setup.sh           # Ubuntu VPS 初始化部署腳本
+│   ├── r2_backup.sh              # Cloudflare R2 每日 AES-256-CBC 加密異地熱備份腳本
+│   ├── r2_restore.sh             # Cloudflare R2 加密備份一鍵下載、解密與驗證還原腳本
+│   ├── shd-audit-backup.service  # R2 每日備份 systemd 服務範本
+│   ├── shd-audit-backup.timer    # R2 每日備份定時器（UTC+8 凌晨 03:30）
+│   ├── R2_BACKUP.md              # Cloudflare R2 異地備份與還原操作手冊
 │   └── shd-audit.service         # systemd 服務設定（僅綁定 127.0.0.1:8000）
 ├── docs/
 │   ├── screenshots/              # README 介面預覽截圖（繁中／英文）
@@ -186,7 +194,7 @@ division2-shd-audit/
 | `IP_RATE_LIMIT_PER_MINUTE` | `10` | 單一 IP 每分鐘未命中快取之即時查詢上限 |
 | `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC12_*` | （空）／`false` | 選配進階擴充；主通道代理與多帳號／多代理憑證池（預設單機單憑證即可運作，非必備） |
 | `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_REDIRECT_URI` | （空） | 選填（v2.0）；Discord OAuth2 登入設定（Redirect URI 格式如 `https://your-domain.example/auth/discord/callback`） |
-| `DISCORD_ALLOWED_GUILD_IDS` | （空） | 選填（v2.0）；允許使用綁定功能的 Discord 伺服器 ID（多個以半形逗號分隔） |
+| `DISCORD_ALLOWED_GUILD_IDS` | （空） | 選填（v2.0）；留空時開放所有 Discord 使用者（僅請求 `identify`），填入伺服器 ID（逗號分隔）則限制僅該群成員可登入 |
 | `SESSION_SECRET` | （空） | 選填（v2.0）；`HttpOnly` Session Cookie 簽章隨機密鑰（建議 32 bytes hex） |
 | `UBI_VERIFY_CHANNEL_INDEX` / `UBI_VERIFY_ACCOUNT_NAME` | （空） | 選填（v2.0）；留空時自動從健康通道池輪詢並讀取 `nameOnPlatform`，亦可手動鎖定指定通道與顯示名稱 |
 | `UBI_VERIFY_DEDICATE_CHANNEL` | `false` | 選填（v2.0）；設為 `true` 時將手動指定的驗證通道自查詢輪詢排除 |

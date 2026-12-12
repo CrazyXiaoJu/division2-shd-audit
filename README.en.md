@@ -52,6 +52,24 @@ SHD-Audit includes an optional bottom-left interactive Tactical Guide widget on 
 
 ---
 
+## Modular Architecture Overview (v2.0.0)
+
+### 1. Core Out-of-the-Box Features
+Runs out of the box with a single Ubisoft credential—no Discord OAuth2 setup required:
+- Cross-platform single-agent audit (`/`), Batch Scan (`/batch`), and 1v1 side-by-side comparison.
+- 4-track transparent risk scoring, population PR benchmarks, and 18 playstyle titles.
+- Client-side PNG report modal, `1200×630` social share cards, bilingual UI (`zh-TW` / `en`), and daily targeted loot sidebar.
+
+### 2. Optional Module: Discord Login & Agent Profile Claiming (Off by Default)
+- **Open Login or Guild Allowlist**: Leave `DISCORD_ALLOWED_GUILD_IDS` empty to allow **any Discord OAuth2 user** to sign in and claim a profile (requests only the minimal `identify` scope, no `guilds.members.read`), or set comma-separated guild IDs to restrict access.
+- **Random Verify Channel Dispatch**: Leave `UBI_VERIFY_CHANNEL_INDEX` empty to randomly dispatch a verification account from the healthy channel pool per 10-minute challenge, or pin/dedicate a specific channel.
+- **Inline Profile Customization Panel**: Claimed agents can configure name/badge effects (including preset gradient and holographic templates) and up to 3 custom titles directly on their stats page, and selectively hide individual system playstyle tags—while **anomalous ratings force public reveal of system tags** and sync with the **A.N.N.A.** theme.
+- **Admin V2.0 Overview**: `/admin/reports` includes a read-only **V2.0 Binding Overview** tab (`reviewer`+) alongside permanent admin custom titles (which take precedence over user self-customization).
+
+![V2.0 Inline Profile Customization Panel](docs/screenshots/v2-customization-panel.png)
+
+---
+
 ## Key Features
 
 ### Stats Lookup & Transparent Analysis
@@ -119,6 +137,11 @@ division2-shd-audit/
 │   ├── backup_db.sh              # SQLite WAL hot-backup & PRAGMA optimize script
 │   ├── enable_caddy_https.sh     # Caddy installation helper script
 │   ├── oracle_setup.sh           # Ubuntu VPS bootstrap deployment script
+│   ├── r2_backup.sh              # Daily AES-256-CBC encrypted Cloudflare R2 hot-backup script
+│   ├── r2_restore.sh             # One-click R2 backup download, decrypt & integrity-verified restore script
+│   ├── shd-audit-backup.service  # systemd service unit for daily R2 backup
+│   ├── shd-audit-backup.timer    # systemd daily timer (03:30 UTC+8)
+│   ├── R2_BACKUP.md              # Cloudflare R2 backup & restore manual (zh-TW)
 │   └── shd-audit.service         # systemd unit file (binds 127.0.0.1:8000 only)
 ├── docs/
 │   ├── screenshots/              # README UI preview screenshots (EN & zh-TW)
@@ -161,6 +184,11 @@ division2-shd-audit/
 | `UBI_OUTBOUND_MIN_INTERVAL_SECONDS` | `3.0` | Global minimum interval between outbound Ubisoft API requests (seconds) |
 | `IP_RATE_LIMIT_PER_MINUTE` | `10` | Per-IP live lookup limit per minute (cache hits are unlimited) |
 | `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC11_*` | *(empty)* / `false` | Optional scaling: primary proxy & multi-account / multi-proxy pool (not required for single-node) |
+| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_REDIRECT_URI` | *(empty)* | Optional (v2.0): Discord OAuth2 login settings (`https://your-domain.example/auth/discord/callback`) |
+| `DISCORD_ALLOWED_GUILD_IDS` | *(empty)* | Optional (v2.0): Leave empty to allow all Discord users (`identify` scope only), or set comma-separated guild IDs |
+| `SESSION_SECRET` | *(empty)* | Optional (v2.0): `HttpOnly` session cookie HMAC secret (recommended 32-byte hex) |
+| `UBI_VERIFY_CHANNEL_INDEX` / `UBI_VERIFY_DEDICATE_CHANNEL` | *(empty)* / `false` | Optional (v2.0): Randomly dispatches from healthy channels when empty, or pins/dedicates a specific channel |
+| `CLAIM_MAX_PROFILES_PER_USER` | `1` | Optional (v2.0): Maximum Ubisoft profiles a single Discord account can claim |
 | `ENABLE_TACTICAL_GUIDE` | `false` | Optional: enable the desktop bottom-left Tactical Guide widget (Kestrel / Warden); disabled by default |
 
 ---

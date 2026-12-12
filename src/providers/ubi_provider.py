@@ -486,7 +486,7 @@ class UbiServicesProvider(StatsProvider):
         """清除已過期的短期 Ticket（保留 rememberMeTicket 供續期使用；僅操作此通道自身狀態）"""
         if self.use_sqlite_session:
             try:
-                async with aiosqlite.connect(self.cache_db.db_path) as db:
+                async with self.cache_db._connect() as db:
                     await db.execute("DELETE FROM ubi_session")
                     await db.commit()
             except Exception:

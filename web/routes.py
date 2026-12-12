@@ -190,6 +190,23 @@ _card_ip_rate_limiter = IPRateLimiter(window_seconds=60, max_tracked_ips=4096)
 _bot_live_rate_limiter = IPRateLimiter(window_seconds=60)
 _bot_cache_rate_limiter = IPRateLimiter(window_seconds=60)
 _bot_report_rate_limiter = IPRateLimiter(window_seconds=60)
+_claim_ip_rate_limiter = IPRateLimiter(window_seconds=60)
+_consumed_oauth_states: Dict[str, float] = {}
+
+
+def _consume_oauth_state_once(state: str, exp: float) -> bool:
+    """確保 Discord OAuth2 state 僅能單次消耗（防重放攻擊）"""
+    now = time.time()
+    if len(_consumed_oauth_states) > 2000:
+        expired_keys = [k for k, v in _consumed_oauth_states.items() if v <= now]
+        for k in expired_keys:
+            _consumed_oauth_states.pop(k, None)
+        if len(_consumed_oauth_states) > 2000:
+            _consumed_oauth_states.clear()
+    if state in _consumed_oauth_states and _consumed_oauth_states[state] > now:
+        return False
+    _consumed_oauth_states[state] = max(now + 60.0, float(exp or now + 600.0))
+    return True
 
 BATCH_LIVE_LIMIT_PER_5MIN = 3
 BATCH_MAX_CONCURRENT_REQUESTS = 4
@@ -2573,6 +2590,16 @@ async def api_admin_list_reports(request: Request, status: Optional[str] = None)
     }
 
 
+@router.get("/api/admin/v2-overview")
+async def api_admin_v2_overview(request: Request, q: Optional[str] = None):
+    """取得 V2.0 綁定與營運統計總覽（唯讀，至少 reviewer 以上權限）"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] not in ("owner", "senior_admin", "reviewer"):
+        raise HTTPException(status_code=403, detail="僅限審核員（reviewer）以上權限檢視 V2.0 綁定總覽。")
+    client = get_ubi_client()
+    return await client.cache_db.get_v2_overview_stats(search=(q or "").strip()[:100])
+
+
 @router.post("/api/admin/reports/{report_id}/triage")
 async def api_admin_triage_report(request: Request, report_id: int, req: ReportTriageRequest):
     """儲存待審舉報之初審內部備註（所有後台角色含 triage_viewer 皆可使用，自動帶入專屬簽名）"""
@@ -3642,7 +3669,12 @@ async def auth_discord_callback(
 
     state_cookie_raw = request.cookies.get(OAUTH_STATE_COOKIE_NAME)
     state_payload = verify_signed_payload(state_cookie_raw)
-    if not state_payload or not state or not hmac.compare_digest(str(state_payload.get("state", "")), str(state)):
+    if (
+        not state_payload
+        or not state
+        or not hmac.compare_digest(str(state_payload.get("state", "")), str(state))
+        or not _consume_oauth_state_once(str(state), float(state_payload.get("exp", 0) or 0))
+    ):
         resp = RedirectResponse(url="/?discord_auth_error=invalid_state", status_code=302)
         resp.delete_cookie(OAUTH_STATE_COOKIE_NAME, path="/")
         return resp
@@ -3771,9 +3803,16 @@ async def api_claim_start(request: Request, req: ClaimStartRequest):
     if not session:
         raise HTTPException(status_code=401, detail="請先透過 Discord 社群帳號登入後再進行認領")
 
+    client_ip = _extract_client_ip(request)
+    allowed, _retry = _claim_ip_rate_limiter.check_and_consume(f"claim_start:{client_ip}", 20)
+    if not allowed:
+        raise HTTPException(status_code=429, detail="認領請求過於頻繁，請稍後再試")
+
     clean_name = (req.username or "").strip()
     if not clean_name:
         raise HTTPException(status_code=400, detail="請輸入有效的 Ubisoft ID")
+    if len(clean_name) > 64:
+        raise HTTPException(status_code=400, detail="Ubisoft ID 長度不可超過 64 字元")
 
     plat_raw = (req.platform or "uplay").strip().lower()
     if plat_raw not in ("uplay", "psn", "xbl"):
@@ -3861,6 +3900,11 @@ async def api_claim_verify(request: Request, req: ClaimVerifyRequest):
     session = _get_discord_session(request)
     if not session:
         raise HTTPException(status_code=401, detail="請先透過 Discord 社群帳號登入")
+
+    client_ip = _extract_client_ip(request)
+    allowed, _retry = _claim_ip_rate_limiter.check_and_consume(f"claim_verify:{client_ip}", 20)
+    if not allowed:
+        raise HTTPException(status_code=429, detail="驗證請求過於頻繁，請稍後再試")
 
     pid = (req.ubi_profile_id or "").strip()
     if not pid:

@@ -1,0 +1,269 @@
+"""
+資安健檢與 V2.0 管理總覽邊界測試：
+- /api/admin/v2-overview RBAC (reviewer+ 允許, triage_viewer 拒絕) 與敏感欄位遮蔽
+- 自訂稱號 XSS / 控制字元過濾、HEX 色碼嚴格驗證、hidden_system_tags 白名單
+- IDOR 越權修改／解除他人綁定防護
+- Discord OAuth2 state 防 CSRF 過期與單次消耗防重放
+- 異常狀態強制揭露系統流派稱號
+- /api/claim/start 長度上限與 IP 限流
+"""
+
+import json
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+from starlette.testclient import TestClient
+
+from src.core.discord_auth import OAUTH_STATE_COOKIE_NAME, sign_payload
+from tests.test_community_reports import _setup_test_env
+from web.app import app
+import web.routes as web_routes
+
+
+@pytest.mark.asyncio
+async def test_admin_v2_overview_rbac_and_stats(monkeypatch, tmp_path):
+    """驗證 /api/admin/v2-overview 僅允許 reviewer 以上角色檢視，且不洩漏敏感欄位"""
+    client, cache_db = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-v2-secret")
+    await cache_db.init_db()
+    monkeypatch.setenv("TEST_REVIEW_KEY", "test-rev-key")
+
+    await cache_db.upsert_discord_user(
+        discord_user_id="dc-u1",
+        username="alpha_dc",
+        global_name="Alpha Agent",
+        avatar="",
+        guild_id="",
+        guild_nickname="",
+    )
+    await cache_db.create_claim_challenge(
+        discord_user_id="dc-u1",
+        guild_id="",
+        ubi_profile_id="pid-v2-1",
+        ubi_username="AlphaUbi",
+        platform="uplay",
+        verify_channel_id="acc_1",
+        verify_account_name="Bot1",
+        ttl_minutes=10,
+    )
+    await cache_db.complete_claim_profile(
+        ubi_profile_id="pid-v2-1",
+        ubi_username="AlphaUbi",
+        platform="uplay",
+        discord_user_id="dc-u1",
+        guild_id="",
+    )
+    await cache_db.update_claimed_profile_style(
+        ubi_profile_id="pid-v2-1",
+        discord_user_id="dc-u1",
+        name_style="gradient",
+        name_color_primary="#FF6B00",
+        name_color_secondary="#38BDF8",
+        custom_titles=[{"title_text": "暗區老兵", "badge_style": "gold"}],
+        hide_system_tags=True,
+    )
+
+    with TestClient(app) as tc:
+        # 1. 未登入 -> 403
+        assert tc.get("/api/admin/v2-overview").status_code == 403
+
+        # 2. triage_viewer -> 403
+        monkeypatch.setenv("TEST_REVIEW_KEY_ROLE", "triage_viewer")
+        assert tc.get("/api/admin/v2-overview", headers={"X-Admin-Key": "test-rev-key"}).status_code == 403
+
+        # 3. reviewer -> 200
+        monkeypatch.setenv("TEST_REVIEW_KEY_ROLE", "reviewer")
+        r_rev = tc.get("/api/admin/v2-overview", headers={"X-Admin-Key": "test-rev-key"})
+        assert r_rev.status_code == 200
+        data = r_rev.json()
+        assert data["kpi"]["users_total"] == 1
+        assert data["kpi"]["claimed_profiles_total"] == 1
+        assert data["kpi"]["challenges_24h"]["verified"] == 1
+        assert data["customization"]["name_effect_enabled_count"] == 1
+        assert data["customization"]["name_effect_breakdown"].get("gradient") == 1
+        assert data["customization"]["custom_title_profiles_count"] == 1
+        assert data["customization"]["hide_system_tags_count"] == 1
+        assert len(data["profiles"]) == 1
+        assert data["profiles"][0]["ubi_username"] == "AlphaUbi"
+
+        # 確認不洩漏 discord_user_id / token / secret
+        raw_dump = json.dumps(data)
+        assert "dc-u1" not in raw_dump
+        assert "access_token" not in raw_dump
+        assert "session_secret" not in raw_dump
+
+        # 4. 搜尋過濾
+        r_search = tc.get("/api/admin/v2-overview?q=NoMatchName", headers={"X-Admin-Key": "owner-v2-secret"})
+        assert r_search.status_code == 200
+        assert r_search.json()["profiles"] == []
+
+
+@pytest.mark.asyncio
+async def test_security_xss_hex_whitelist_and_idor(monkeypatch, tmp_path):
+    """驗證 XSS 過濾、HEX 色碼驗證、hidden_system_tags 白名單與 IDOR 越權防護"""
+    client, cache_db = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-sec-key")
+    await cache_db.init_db()
+    monkeypatch.setenv("SESSION_SECRET", "unit-test-sec-secret-9999")
+
+    await cache_db.upsert_discord_user(
+        discord_user_id="owner-uid", username="owner_dc", global_name="Owner", avatar="", guild_id="", guild_nickname=""
+    )
+    await cache_db.upsert_discord_user(
+        discord_user_id="attacker-uid", username="atk_dc", global_name="Attacker", avatar="", guild_id="", guild_nickname=""
+    )
+    await cache_db.complete_claim_profile(
+        ubi_profile_id="pid-sec-1",
+        ubi_username="TargetAgent",
+        platform="uplay",
+        discord_user_id="owner-uid",
+        guild_id="",
+    )
+
+    owner_cookie = sign_payload({"uid": "owner-uid", "gid": ""}, ttl_seconds=3600)
+    attacker_cookie = sign_payload({"uid": "attacker-uid", "gid": ""}, ttl_seconds=3600)
+
+    with TestClient(app) as tc:
+        # 1. IDOR: 攻擊者嘗試修改他人特效或解除綁定 -> 403
+        tc.cookies.set(web_routes.DISCORD_SESSION_COOKIE_NAME, attacker_cookie)
+        r_idor_put = tc.put(
+            "/api/claim/profile/pid-sec-1/style",
+            json={"name_style": "solid", "name_color_primary": "#FF6B00"},
+        )
+        assert r_idor_put.status_code == 403
+        r_idor_del = tc.delete("/api/claim/profile/pid-sec-1")
+        assert r_idor_del.status_code == 403
+
+        # 2. 非法 HEX 色碼（CSS 注入）-> 400
+        tc.cookies.set(web_routes.DISCORD_SESSION_COOKIE_NAME, owner_cookie)
+        r_bad_hex = tc.put(
+            "/api/claim/profile/pid-sec-1/style",
+            json={"name_style": "solid", "name_color_primary": "red;background:url(x)"},
+        )
+        assert r_bad_hex.status_code == 400
+
+        # 3. 非白名單 hidden_system_tags -> 400
+        r_bad_tag = tc.put(
+            "/api/claim/profile/pid-sec-1/style",
+            json={"name_style": "none", "hidden_system_tags": ["<script>alert(1)</script>"]},
+        )
+        assert r_bad_tag.status_code == 400
+
+        # 4. 自訂稱號 XSS 標籤剝除
+        r_xss = tc.put(
+            "/api/claim/profile/pid-sec-1/style",
+            json={
+                "name_style": "none",
+                "custom_titles": [{"title_text": "<script>alert(1)</script>暗區特工<img src=x>", "badge_style": "gold"}],
+            },
+        )
+        assert r_xss.status_code == 200
+        saved_title = r_xss.json()["claimed_profile"]["custom_titles"][0]["title_text"]
+        assert "<" not in saved_title and ">" not in saved_title
+        assert "暗區特工" in saved_title
+
+
+@pytest.mark.asyncio
+async def test_security_oauth_state_replay_and_expiration(monkeypatch, tmp_path):
+    """驗證 Discord OAuth2 state 不可過期使用，且單次消耗後不可重放"""
+    _setup_test_env(monkeypatch, tmp_path, admin_key="owner-oauth-sec")
+    monkeypatch.setenv("DISCORD_CLIENT_ID", "cid")
+    monkeypatch.setenv("DISCORD_CLIENT_SECRET", "csec")
+    monkeypatch.setenv("DISCORD_REDIRECT_URI", "http://localhost:8000/auth/discord/callback")
+    monkeypatch.setenv("DISCORD_ALLOWED_GUILD_IDS", "")
+    monkeypatch.setenv("SESSION_SECRET", "unit-test-oauth-replay-123")
+    web_routes._consumed_oauth_states.clear()
+
+    async def fake_exchange(code: str):
+        return {"access_token": f"tok-{code}"}
+
+    async def fake_fetch_user(access_token: str):
+        return {"id": "777666555", "username": "replay_test", "global_name": "Replay Test", "avatar": ""}
+
+    monkeypatch.setattr(web_routes, "exchange_code_for_token", fake_exchange)
+    monkeypatch.setattr(web_routes, "fetch_discord_user", fake_fetch_user)
+
+    with TestClient(app) as tc:
+        # 1. 取得合法 state 與 state cookie
+        r_login = tc.get("/auth/discord/login", follow_redirects=False)
+        state = parse_qs(urlparse(r_login.headers["location"]).query)["state"][0]
+        saved_state_cookie = tc.cookies.get(OAUTH_STATE_COOKIE_NAME)
+        assert saved_state_cookie
+
+        # 2. 首次回調成功
+        r1 = tc.get(f"/auth/discord/callback?code=c1&state={state}", follow_redirects=False)
+        assert r1.status_code == 302
+        assert "discord_auth=ok" in r1.headers["location"]
+
+        # 3. 攻擊者攜帶同一個 state cookie 與 state 參數重放 -> 必須拒絕
+        tc.cookies.set(OAUTH_STATE_COOKIE_NAME, saved_state_cookie)
+        r_replay = tc.get(f"/auth/discord/callback?code=c2&state={state}", follow_redirects=False)
+        assert r_replay.status_code == 302
+        assert "discord_auth_error=invalid_state" in r_replay.headers["location"]
+
+        # 4. 過期 state -> 拒絕
+        import time as _time
+        expired_cookie = sign_payload({"state": "expired-st"}, ttl_seconds=5)
+        future_ts = _time.time() + 60.0
+        monkeypatch.setattr("src.core.discord_auth.time.time", lambda: future_ts)
+        tc.cookies.set(OAUTH_STATE_COOKIE_NAME, expired_cookie)
+        r_exp = tc.get("/auth/discord/callback?code=c3&state=expired-st", follow_redirects=False)
+        assert r_exp.status_code == 302
+        assert "discord_auth_error=invalid_state" in r_exp.headers["location"]
+
+
+@pytest.mark.asyncio
+async def test_anomaly_forces_reveal_of_system_playstyle_tags(monkeypatch, tmp_path):
+    """驗證異常狀態（is_clean_no_anomaly=False）時，即使玩家勾選隱藏系統流派稱號仍強制公開"""
+    _, cache_db = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-anomaly-tag")
+    await cache_db.init_db()
+    await cache_db.upsert_discord_user(
+        discord_user_id="dc-anom", username="anom", global_name="Anom", avatar="", guild_id="", guild_nickname=""
+    )
+    await cache_db.complete_claim_profile(
+        ubi_profile_id="pid-anom-1",
+        ubi_username="AnomAgent",
+        platform="uplay",
+        discord_user_id="dc-anom",
+        guild_id="",
+    )
+    await cache_db.update_claimed_profile_style(
+        ubi_profile_id="pid-anom-1",
+        discord_user_id="dc-anom",
+        hide_system_tags=True,
+        hidden_system_tags=["ALL_RED_STRIKER"],
+    )
+
+    base_tags = [
+        {"code": "ALL_RED_STRIKER", "label": "全紅突襲", "is_custom": False},
+        {"code": "HEADHUNTER_SNIPER", "label": "獵頭狙擊", "is_custom": False},
+    ]
+
+    clean_merged = await web_routes._merge_custom_and_playstyle_tags(
+        cache_db, "pid-anom-1", base_tags, is_clean_no_anomaly=True
+    )
+    assert [t["code"] for t in clean_merged if not t.get("is_custom")] == ["HEADHUNTER_SNIPER"]
+
+    anom_merged = await web_routes._merge_custom_and_playstyle_tags(
+        cache_db, "pid-anom-1", base_tags, is_clean_no_anomaly=False
+    )
+    assert {t["code"] for t in anom_merged if not t.get("is_custom")} == {"ALL_RED_STRIKER", "HEADHUNTER_SNIPER"}
+
+
+@pytest.mark.asyncio
+async def test_claim_start_length_and_rate_limit(monkeypatch, tmp_path):
+    """驗證 /api/claim/start 輸入長度上限與 IP 限流防護"""
+    _setup_test_env(monkeypatch, tmp_path, admin_key="owner-rl-key")
+    monkeypatch.setenv("SESSION_SECRET", "unit-test-rl-secret-123")
+    web_routes._claim_ip_rate_limiter.reset()
+    uid_cookie = sign_payload({"uid": "rl-user", "gid": ""}, ttl_seconds=3600)
+
+    with TestClient(app) as tc:
+        tc.cookies.set(web_routes.DISCORD_SESSION_COOKIE_NAME, uid_cookie)
+        # 超過 64 字元 -> 400
+        r_long = tc.post("/api/claim/start", json={"username": "A" * 65, "platform": "uplay"})
+        assert r_long.status_code == 400
+
+        # 超過 20 次 -> 429
+        for _ in range(19):
+            tc.post("/api/claim/start", json={"username": "A" * 65, "platform": "uplay"})
+        r_rl = tc.post("/api/claim/start", json={"username": "AgentOK", "platform": "uplay"})
+        assert r_rl.status_code == 429
