@@ -4165,7 +4165,11 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center justify-end gap-3 pt-1">
+                    <div class="flex items-center justify-between gap-3 pt-1">
+                        <button type="button" onclick="unbindClaimedProfile()"
+                            class="px-3.5 py-2 rounded-lg border border-red-500/35 hover:border-red-500/70 hover:bg-red-500/15 text-red-300/90 hover:text-red-200 text-sm font-bold cursor-pointer transition">
+                            解除綁定
+                        </button>
                         <button type="button" onclick="saveClaimedProfileStyle()"
                             class="px-6 py-2.5 rounded-lg bg-[#FF6B00] hover:bg-[#e05e00] text-[#090C10] font-black text-base cursor-pointer transition">
                             儲存並套用特效
@@ -4679,6 +4683,49 @@
             }
         } catch (e) {
             _setClaimFeedback('儲存請求失敗，請稍後再試', true);
+        }
+    }
+
+    async function unbindClaimedProfile() {
+        if (!_activeEditorPid) return;
+        const ok = window.confirm('確定要解除綁定此特工檔案嗎？\n解除後您自行設定的自訂稱號與名稱特效將一併清除。');
+        if (!ok) return;
+        _setClaimFeedback('');
+        const targetPid = _activeEditorPid;
+        try {
+            const res = await fetch(`/api/claim/profile/${encodeURIComponent(targetPid)}`, {
+                method: 'DELETE',
+                credentials: 'same-origin',
+            });
+            const data = await res.json();
+            if (!res.ok) { _setClaimFeedback(data.detail || '解除綁定失敗', true); return; }
+
+            _activeEditorPid = '';
+            document.getElementById('claim-editor-section').classList.add('hidden');
+            _setClaimFeedback(data.message || '已解除綁定特工檔案，您的自訂稱號與特效已一併清除。');
+            await window.SHD_DISCORD_AUTH.refresh();
+
+            if (typeof currentReport !== 'undefined' && currentReport && currentReport.player?.profile_id === targetPid) {
+                const prevTags = Array.isArray(currentReport.playstyle_tags) ? currentReport.playstyle_tags : [];
+                currentReport.playstyle_tags = prevTags.filter(t => !t || !t.is_claimed);
+                const adminWithNameEffect = currentReport.playstyle_tags.find(
+                    t => t && t.is_custom && !t.is_claimed && (t.name_style || 'none').toLowerCase() !== 'none'
+                );
+                currentReport.name_effect = adminWithNameEffect ? {
+                    style: adminWithNameEffect.name_style,
+                    primary: adminWithNameEffect.name_color_primary || '',
+                    secondary: adminWithNameEffect.name_color_secondary || '',
+                    tertiary: adminWithNameEffect.name_color_tertiary || '',
+                } : null;
+                currentReport.claim_status = {
+                    is_claimed: false,
+                    ubi_profile_id: targetPid,
+                    claimed_by_discord: null,
+                };
+                renderReport(currentReport);
+            }
+        } catch (e) {
+            _setClaimFeedback('解除綁定請求失敗，請稍後再試', true);
         }
     }
 </script>

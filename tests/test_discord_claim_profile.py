@@ -245,6 +245,35 @@ async def test_claim_profile_verify_style_allowlist_xss_and_admin_priority(monke
         assert audit2["playstyle_tags"][0]["label"] == "站長親頒"
         assert audit2["playstyle_tags"][1]["label"] == "暗區獨行俠alert(1)"
 
+        # 其他人不可解除綁定 (403)
+        tc.cookies.set(SESSION_COOKIE_NAME, cookie_other)
+        assert tc.delete(f"/api/claim/profile/{pid}").status_code == 403
+
+        # 本人解除綁定 -> 清除自訂稱號與特效、釋放額度，且管理員後台稱號「站長親頒」完全不受影響
+        tc.cookies.set(SESSION_COOKIE_NAME, cookie_owner)
+        r_unbind = tc.delete(f"/api/claim/profile/{pid}")
+        assert r_unbind.status_code == 200
+        assert tc.get("/api/auth/me").json()["claimed_profiles"] == []
+
+        r_audit3 = tc.post("/api/audit", json={"username": "ClaimedAgent", "platform": "uplay"})
+        assert r_audit3.status_code == 200
+        audit3 = r_audit3.json()
+        assert audit3["claim_status"]["is_claimed"] is False
+        assert audit3["playstyle_tags"][0]["label"] == "站長親頒"
+        assert all(not t.get("is_claimed") for t in audit3["playstyle_tags"])
+
+        # 解綁後 10 分鐘內不可連續反覆解綁 -> 重新綁定後第二次解綁應回傳 429
+        r_re_start = tc.post("/api/claim/start", json={"username": "ClaimedAgent", "platform": "uplay"})
+        assert r_re_start.status_code == 200
+        pending_pool.add(pid.lower())
+        r_re_verify = tc.post("/api/claim/verify", json={"ubi_profile_id": pid})
+        assert r_re_verify.status_code == 200
+        assert r_re_verify.json()["verified"] is True
+
+        r_unbind_cd = tc.delete(f"/api/claim/profile/{pid}")
+        assert r_unbind_cd.status_code == 429
+        assert "分鐘後再試" in r_unbind_cd.json()["detail"]
+
 
 @pytest.mark.asyncio
 async def test_verify_channel_reuse_dedicate_mock_and_sanitized_errors(monkeypatch, tmp_path):

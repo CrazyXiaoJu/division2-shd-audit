@@ -3891,3 +3891,36 @@ async def api_claim_update_style(request: Request, ubi_profile_id: str, req: Cla
         pass
 
     return {"status": "ok", "claimed_profile": updated}
+
+
+@router.delete("/api/claim/profile/{ubi_profile_id}")
+async def api_claim_unbind_profile(request: Request, ubi_profile_id: str):
+    """已綁定本人解除綁定特工檔案（清除自訂稱號與特效、釋放綁定額度，含 10 分鐘防濫用冷卻；不動管理員稱號）"""
+    session = _get_discord_session(request)
+    if not session:
+        raise HTTPException(status_code=401, detail="請先透過 Discord 社群帳號登入")
+
+    client = get_ubi_client()
+    try:
+        removed = await client.cache_db.unbind_claimed_profile(
+            ubi_profile_id=ubi_profile_id,
+            discord_user_id=str(session["uid"]),
+            cooldown_minutes=10,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=429, detail=str(exc))
+
+    try:
+        clear_share_card_cache()
+    except Exception:
+        pass
+
+    return {
+        "status": "ok",
+        "unbound_profile_id": removed["ubi_profile_id"],
+        "message": "已解除綁定特工檔案，您自行設定的自訂稱號與特效已一併清除。",
+    }
