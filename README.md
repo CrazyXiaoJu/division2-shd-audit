@@ -5,6 +5,7 @@
 > 《全境封鎖 2》（Tom Clancy's The Division 2）跨平台戰績查詢與透明化異常數據分析工具
 
 [![CI](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/badge/Version-v2.0.0-FF6B00)](https://github.com/CrazyXiaoJu/shd-audit/releases/tag/v2.0.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -48,6 +49,15 @@
 | :---: | :---: |
 | ![守望角色切換](docs/screenshots/guide-warden.png) | ![查核結果情境台詞](docs/screenshots/guide-audit-action.png) |
 | 一鍵切換為男性特工守望（Warden）與終端待機台詞。 | 依查核風險結果觸發對應台詞，並提供複製 Discord 報告等快捷鍵。 |
+
+---
+
+## v2.0.0 重大更新亮點
+
+- **Discord 社群驗證登入與特工檔案綁定**：支援以指定 Discord 社群身分登入，並透過 Ubisoft Connect 好友邀請核對完成檔案綁定與自助解除綁定。
+- **戰績頁即時自訂稱號與特效**：已綁定玩家可在自己的戰績頁直接設定名稱顏色特效與最多 3 組自訂稱號（支援單色、漸層、全息流光等完整樣式，3 組以上可聯繫管理員申請），儲存後即時於網頁與 PNG 戰報生效。
+- **12 通道分流與自動輪詢驗證**：分流通道擴充至 12 個並支援獨立節流與自動輪詢驗證，同步整合每日／每週目標掉落資訊。
+- **導覽列與操作介面優化**：精簡頂部導覽列工具列、優化手機版與寬螢幕比例，並放大綁定與特效編輯視窗提升操作體驗。
 
 ---
 
@@ -159,7 +169,14 @@ division2-shd-audit/
 | `FORCE_REFRESH_COOLDOWN_SECONDS` | `180` | 單一特工手動強制更新冷卻秒數（預設 3 分鐘） |
 | `UBI_OUTBOUND_MIN_INTERVAL_SECONDS` | `3.0` | 對 Ubisoft API 出站全域最小間隔秒數 |
 | `IP_RATE_LIMIT_PER_MINUTE` | `10` | 單一 IP 每分鐘未命中快取之即時查詢上限 |
-| `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC11_*` | （空）／`false` | 選配進階擴充；主通道代理與多帳號／多代理憑證池（預設單機單憑證即可運作，非必備） |
+| `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC12_*` | （空）／`false` | 選配進階擴充；主通道代理與多帳號／多代理憑證池（預設單機單憑證即可運作，非必備） |
+| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_REDIRECT_URI` | （空） | 選填（v2.0）；Discord OAuth2 登入設定（Redirect URI 格式如 `https://your-domain.example/auth/discord/callback`） |
+| `DISCORD_ALLOWED_GUILD_IDS` | （空） | 選填（v2.0）；允許使用綁定功能的 Discord 伺服器 ID（多個以半形逗號分隔） |
+| `SESSION_SECRET` | （空） | 選填（v2.0）；`HttpOnly` Session Cookie 簽章隨機密鑰（建議 32 bytes hex） |
+| `UBI_VERIFY_CHANNEL_INDEX` / `UBI_VERIFY_ACCOUNT_NAME` | （空） | 選填（v2.0）；留空時自動從健康通道池輪詢並讀取 `nameOnPlatform`，亦可手動鎖定指定通道與顯示名稱 |
+| `UBI_VERIFY_DEDICATE_CHANNEL` | `false` | 選填（v2.0）；設為 `true` 時將手動指定的驗證通道自查詢輪詢排除 |
+| `CLAIM_MAX_PROFILES_PER_USER` | `1` | 選填（v2.0）；單一 Discord 帳號最多可綁定的 Ubisoft 檔案數量上限 |
+| `CLAIM_DEV_MOCK_VERIFY` | `false` | 選填（v2.0）；僅限本機 `localhost` / `127.0.0.1` 開發測試跳過真實好友 API，正式網域強制忽略 |
 | `ENABLE_TACTICAL_GUIDE` | `false` | 選填；是否啟用桌面端左下角戰術引導助手（Kestrel / Warden），預設關閉 |
 
 ---

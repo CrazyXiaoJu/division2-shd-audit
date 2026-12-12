@@ -21,7 +21,7 @@ from urllib.parse import quote, unquote, urlparse
 
 import aiosqlite
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 import yaml
@@ -31,12 +31,14 @@ from src.config import (
     get_admin_sync_key,
     get_batch_max_ids_cloud,
     get_deploy_mode,
+    get_discord_oauth_config,
     get_force_refresh_cooldown_seconds,
     get_ip_rate_limit_per_minute,
     get_owner_display_name,
     get_public_base_url,
     get_test_review_key,
     get_test_review_key_role,
+    get_ubi_verify_config,
     is_cloud_mode,
     verify_bot_api_key,
 )
@@ -50,6 +52,20 @@ from src.core.card_renderer import (
     render_fallback_card_png,
     render_share_card_png,
 )
+from src.core.discord_auth import (
+    DISCORD_SESSION_COOKIE_NAME,
+    OAUTH_STATE_COOKIE_NAME,
+    OAUTH_STATE_MAX_AGE_SECONDS,
+    SESSION_MAX_AGE_SECONDS,
+    build_discord_authorize_url,
+    check_allowed_guild_membership,
+    exchange_code_for_token,
+    fetch_discord_user,
+    is_https_public_url,
+    sign_payload,
+    verify_signed_payload,
+)
+from src.core.ubi_verify import get_ubi_verify_client
 from src.storage.cache_db import normalize_custom_badge_style, normalize_custom_name_style
 from src.core.scoring import get_scorer
 from src.core.ubi_client import get_ubi_client
@@ -1297,7 +1313,17 @@ async def _execute_single_audit_for_platform(
         report_data["playstyle_tags"] = await _merge_custom_and_playstyle_tags(
             client.cache_db, player_stats.profile_id, base_tags
         )
-        report_data["name_effect"] = _resolve_player_name_effect(report_data["playstyle_tags"])
+        claimed_row = None
+        try:
+            claimed_row = await client.cache_db.get_claimed_profile(player_stats.profile_id)
+        except Exception:
+            claimed_row = None
+        report_data["name_effect"] = _resolve_player_name_effect(report_data["playstyle_tags"], claimed_row=claimed_row)
+        report_data["claim_status"] = {
+            "is_claimed": bool(claimed_row),
+            "ubi_profile_id": player_stats.profile_id,
+            "claimed_by_discord": claimed_row.get("discord_user_id") if claimed_row else None,
+        }
         report_data["no_play_history"] = False
         report_data["platform_hint"] = None
         try:
@@ -2042,13 +2068,15 @@ async def _merge_custom_and_playstyle_tags(
     profile_id: str,
     base_tags: List[dict],
 ) -> List[dict]:
-    """將後台頒發之永久專屬稱號置頂排在 playstyle_tags 最前面（維持與 /api/bot/ 完全相容的陣列結構）"""
+    """將後台頒發之永久專屬稱號與已認領玩家自訂稱號置頂排在 playstyle_tags 最前面（維持與 /api/bot/ 完全相容的陣列結構）"""
     try:
         custom_rows = await cache_db.get_custom_titles_for_profile(profile_id)
     except Exception:
         custom_rows = []
-    if not custom_rows:
-        return list(base_tags or [])
+    try:
+        claimed_row = await cache_db.get_claimed_profile(profile_id)
+    except Exception:
+        claimed_row = None
 
     merged: List[dict] = []
     for row in custom_rows:
@@ -2073,14 +2101,76 @@ async def _merge_custom_and_playstyle_tags(
                 "badge_color_tertiary": row.get("badge_color_tertiary") or "",
             }
         )
+
+    if claimed_row:
+        ne = claimed_row.get("name_effect") or {}
+        claimed_titles = claimed_row.get("custom_titles") or []
+        if not claimed_titles and (claimed_row.get("custom_title") or "").strip():
+            te = claimed_row.get("title_effect") or {}
+            claimed_titles = [{
+                "title_text": claimed_row["custom_title"].strip(),
+                "badge_style": te.get("badge_style") or "gold",
+                "badge_custom_color": te.get("badge_custom_color") or "",
+                "badge_color_primary": te.get("badge_color_primary") or te.get("badge_custom_color") or "",
+                "badge_color_secondary": te.get("badge_color_secondary") or "",
+                "badge_color_tertiary": te.get("badge_color_tertiary") or "",
+            }]
+        for idx, t_item in enumerate(claimed_titles):
+            t_text = (t_item.get("title_text") or "").strip()
+            if not t_text:
+                continue
+            merged.append(
+                {
+                    "code": f"CLAIMED_TITLE_{claimed_row['ubi_profile_id']}_{idx}",
+                    "label": t_text,
+                    "description": "Discord 已綁定特工自訂稱號",
+                    "color": t_item.get("badge_style") or "gold",
+                    "is_custom": True,
+                    "is_claimed": True,
+                    "granted_by": claimed_row.get("ubi_username") or "Discord 綁定特工",
+                    "name_style": ne.get("style") or "none",
+                    "name_color_primary": ne.get("primary") or "",
+                    "name_color_secondary": ne.get("secondary") or "",
+                    "name_color_tertiary": ne.get("tertiary") or "",
+                    "badge_custom_color": t_item.get("badge_custom_color") or "",
+                    "badge_color_primary": t_item.get("badge_color_primary") or t_item.get("badge_custom_color") or "",
+                    "badge_color_secondary": t_item.get("badge_color_secondary") or "",
+                    "badge_color_tertiary": t_item.get("badge_color_tertiary") or "",
+                }
+            )
+
+    if not merged:
+        return list(base_tags or [])
     merged.extend(base_tags or [])
     return merged
 
 
-def _resolve_player_name_effect(tags: List[dict]) -> Optional[dict]:
-    """從 playstyle_tags 選出最新頒發（或第一順位）有設定 name_style != 'none' 的玩家 ID 特效"""
-    custom_tags = [t for t in (tags or []) if t.get("is_custom")]
-    for t in reversed(custom_tags):
+def _resolve_player_name_effect(tags: List[dict], claimed_row: Optional[dict] = None) -> Optional[dict]:
+    """從 playstyle_tags 選出最新頒發（或第一順位）有設定 name_style != 'none' 的玩家 ID 特效（管理員專屬稱號優先於認領自訂）"""
+    admin_custom_tags = [t for t in (tags or []) if t.get("is_custom") and not t.get("is_claimed")]
+    for t in reversed(admin_custom_tags):
+        st = (t.get("name_style") or "none").strip().lower()
+        if st != "none":
+            return {
+                "style": st,
+                "primary": t.get("name_color_primary") or "",
+                "secondary": t.get("name_color_secondary") or "",
+                "tertiary": t.get("name_color_tertiary") or "",
+            }
+
+    if claimed_row:
+        ne = claimed_row.get("name_effect") or {}
+        st = (ne.get("style") or "none").strip().lower()
+        if st != "none":
+            return {
+                "style": st,
+                "primary": ne.get("primary") or "",
+                "secondary": ne.get("secondary") or "",
+                "tertiary": ne.get("tertiary") or "",
+            }
+
+    claimed_tags = [t for t in (tags or []) if t.get("is_custom") and t.get("is_claimed")]
+    for t in reversed(claimed_tags):
         st = (t.get("name_style") or "none").strip().lower()
         if st != "none":
             return {
@@ -3393,3 +3483,444 @@ async def api_avatar_proxy(profile_id: str):
         media_type="image/png",
         headers={"Cache-Control": "public, max-age=3600"},
     )
+
+
+# ==========================================
+# Discord OAuth2 單群驗證登入 & Claim Profile
+# ==========================================
+def _should_use_secure_cookie(request: Request) -> bool:
+    """依請求協定（含反向代理 X-Forwarded-Proto）判斷 Cookie 是否應設為 Secure；本機 http://localhost 不強制"""
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "").split(",")[0].strip().lower()
+    if proto == "http":
+        return False
+    return proto == "https" or is_https_public_url()
+
+
+def _is_local_dev_mock_allowed(request: Request) -> bool:
+    """僅當 CLAIM_DEV_MOCK_VERIFY=true 且請求 Host 為 localhost / 127.0.0.1 時才允許開發模擬；正式網域一律強制真實驗證"""
+    verify_cfg = get_ubi_verify_config()
+    if not verify_cfg.get("dev_mock_verify"):
+        return False
+    raw_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.hostname or "").split(",")[0].strip().lower()
+    host_only = raw_host.split(":", 1)[0].strip()
+    return host_only in ("localhost", "127.0.0.1")
+
+
+def _get_discord_session(request: Request) -> Optional[dict]:
+    """從 HttpOnly 簽章 Cookie 解析目前登入的 Discord Session"""
+    raw = request.cookies.get(DISCORD_SESSION_COOKIE_NAME)
+    payload = verify_signed_payload(raw)
+    if not payload or not payload.get("uid"):
+        return None
+    return payload
+
+
+class ClaimStartRequest(BaseModel):
+    username: str
+    platform: str = "uplay"
+
+
+class ClaimVerifyRequest(BaseModel):
+    ubi_profile_id: str
+
+
+class ClaimStyleUpdateRequest(BaseModel):
+    custom_title: str = ""
+    name_style: str = "none"
+    name_color_primary: str = ""
+    name_color_secondary: str = ""
+    name_color_tertiary: str = ""
+    badge_style: str = "gold"
+    badge_custom_color: str = ""
+    badge_color_primary: str = ""
+    badge_color_secondary: str = ""
+    badge_color_tertiary: str = ""
+    custom_titles: Optional[List[dict]] = None
+
+
+@router.get("/auth/discord/login")
+async def auth_discord_login(request: Request):
+    """導向 Discord OAuth2 授權頁（scope 僅限 identify guilds.members.read）"""
+    cfg = get_discord_oauth_config()
+    if not cfg.get("client_id") or not cfg.get("client_secret"):
+        return RedirectResponse(url="/?discord_auth_error=not_configured", status_code=302)
+
+    state = secrets.token_urlsafe(24)
+    state_cookie = sign_payload({"state": state}, ttl_seconds=OAUTH_STATE_MAX_AGE_SECONDS)
+    authorize_url = build_discord_authorize_url(state)
+    resp = RedirectResponse(url=authorize_url, status_code=302)
+    resp.set_cookie(
+        key=OAUTH_STATE_COOKIE_NAME,
+        value=state_cookie,
+        max_age=OAUTH_STATE_MAX_AGE_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=_should_use_secure_cookie(request),
+        path="/",
+    )
+    return resp
+
+
+@router.get("/auth/discord/callback")
+async def auth_discord_callback(
+    request: Request,
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+):
+    """Discord OAuth2 回調：驗證 state、交換 access_token、檢查單群成員資格並核發 HttpOnly Session Cookie"""
+    if error:
+        resp = RedirectResponse(url="/?discord_auth_error=cancelled", status_code=302)
+        resp.delete_cookie(OAUTH_STATE_COOKIE_NAME, path="/")
+        return resp
+
+    state_cookie_raw = request.cookies.get(OAUTH_STATE_COOKIE_NAME)
+    state_payload = verify_signed_payload(state_cookie_raw)
+    if not state_payload or not state or not hmac.compare_digest(str(state_payload.get("state", "")), str(state)):
+        resp = RedirectResponse(url="/?discord_auth_error=invalid_state", status_code=302)
+        resp.delete_cookie(OAUTH_STATE_COOKIE_NAME, path="/")
+        return resp
+
+    if not code:
+        resp = RedirectResponse(url="/?discord_auth_error=missing_code", status_code=302)
+        resp.delete_cookie(OAUTH_STATE_COOKIE_NAME, path="/")
+        return resp
+
+    cfg = get_discord_oauth_config()
+    allowed_guilds: List[str] = list(cfg.get("allowed_guild_ids") or [])
+
+    try:
+        token_data = await exchange_code_for_token(code)
+        access_token = str(token_data.get("access_token") or "").strip()
+        if not access_token:
+            raise RuntimeError("Missing access_token")
+
+        user_info = await fetch_discord_user(access_token)
+        discord_uid = str(user_info.get("id") or "").strip()
+        if not discord_uid:
+            raise RuntimeError("Missing Discord user id")
+
+        is_member, matched_guild_id, member_info = await check_allowed_guild_membership(
+            access_token, allowed_guilds
+        )
+    except Exception as exc:
+        logger.warning("Discord OAuth2 回調驗證失敗: %s", exc)
+        resp = RedirectResponse(url="/?discord_auth_error=oauth_failed", status_code=302)
+        resp.delete_cookie(OAUTH_STATE_COOKIE_NAME, path="/")
+        return resp
+
+    if not is_member:
+        resp = RedirectResponse(url="/?discord_auth_error=not_guild_member", status_code=302)
+        resp.delete_cookie(OAUTH_STATE_COOKIE_NAME, path="/")
+        resp.delete_cookie(DISCORD_SESSION_COOKIE_NAME, path="/")
+        return resp
+
+    client = get_ubi_client()
+    await client.cache_db.upsert_discord_user(
+        discord_user_id=discord_uid,
+        username=str(user_info.get("username") or ""),
+        global_name=str(user_info.get("global_name") or ""),
+        avatar=str(user_info.get("avatar") or ""),
+        guild_id=matched_guild_id,
+        guild_nickname=str((member_info or {}).get("nick") or ""),
+    )
+
+    session_token = sign_payload(
+        {"uid": discord_uid, "gid": matched_guild_id},
+        ttl_seconds=SESSION_MAX_AGE_SECONDS,
+    )
+    resp = RedirectResponse(url="/?discord_auth=ok", status_code=302)
+    resp.delete_cookie(OAUTH_STATE_COOKIE_NAME, path="/")
+    resp.set_cookie(
+        key=DISCORD_SESSION_COOKIE_NAME,
+        value=session_token,
+        max_age=SESSION_MAX_AGE_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=_should_use_secure_cookie(request),
+        path="/",
+    )
+    return resp
+
+
+@router.post("/auth/logout")
+async def auth_discord_logout():
+    """登出 Discord Session"""
+    resp = JSONResponse({"status": "ok"})
+    resp.delete_cookie(DISCORD_SESSION_COOKIE_NAME, path="/")
+    return resp
+
+
+@router.get("/api/auth/me")
+async def api_auth_me(request: Request):
+    """取得目前 Discord 登入狀態與已認領的 Ubisoft Profile 清單"""
+    discord_cfg = get_discord_oauth_config()
+    verify_cfg = get_ubi_verify_config()
+    oauth_configured = bool(discord_cfg.get("client_id") and discord_cfg.get("client_secret"))
+    verify_configured = bool(verify_cfg.get("dev_mock_verify") or len(get_ubi_client().get_channel_providers()) > 0)
+
+    session = _get_discord_session(request)
+    if not session:
+        return {
+            "authenticated": False,
+            "user": None,
+            "claimed_profiles": [],
+            "oauth_configured": oauth_configured,
+            "verify_configured": verify_configured,
+            "verify_account_name": verify_cfg.get("account_name") or "",
+        }
+
+    client = get_ubi_client()
+    uid = str(session["uid"])
+    user = await client.cache_db.get_discord_user(uid)
+    if not user:
+        return {
+            "authenticated": False,
+            "user": None,
+            "claimed_profiles": [],
+            "oauth_configured": oauth_configured,
+            "verify_configured": verify_configured,
+            "verify_account_name": verify_cfg.get("account_name") or "",
+        }
+
+    claimed_profiles = await client.cache_db.get_claimed_profiles_for_user(uid)
+    return {
+        "authenticated": True,
+        "user": user,
+        "claimed_profiles": claimed_profiles,
+        "oauth_configured": oauth_configured,
+        "verify_configured": verify_configured,
+        "verify_account_name": verify_cfg.get("account_name") or "",
+    }
+
+
+@router.post("/api/claim/start")
+async def api_claim_start(request: Request, req: ClaimStartRequest):
+    """鎖定欲認領的 Ubisoft Profile ID，並建立 10 分鐘好友驗證挑戰"""
+    session = _get_discord_session(request)
+    if not session:
+        raise HTTPException(status_code=401, detail="請先透過 Discord 社群帳號登入後再進行認領")
+
+    clean_name = (req.username or "").strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="請輸入有效的 Ubisoft ID")
+
+    plat_raw = (req.platform or "uplay").strip().lower()
+    if plat_raw not in ("uplay", "psn", "xbl"):
+        plat_raw = "uplay"
+    plat_enum = Platform(plat_raw)
+
+    client = get_ubi_client()
+    verify_cfg = get_ubi_verify_config()
+    is_dev_mock = _is_local_dev_mock_allowed(request)
+    max_profiles = int(verify_cfg.get("max_profiles_per_user", 1) or 1)
+    resolved_username = clean_name
+    resolved_platform = plat_enum.value
+    pid = ""
+
+    try:
+        player_stats = await client.get_player_stats(clean_name, platform=plat_enum, mode="cache_first")
+        pid = (player_stats.profile_id or "").strip()
+        resolved_username = player_stats.username
+        resolved_platform = player_stats.platform.value
+    except PlayerNotFoundError:
+        if not is_dev_mock:
+            raise HTTPException(status_code=404, detail=f"找不到特工「{clean_name}」的 Ubisoft 檔案")
+    except (CircuitBreakerError, CloudCredentialMaintenanceError, UbisoftAuthError, UbisoftAPIError) as exc:
+        if not is_dev_mock:
+            logger.warning("認領查詢 Ubisoft 檔案失敗 (%s): %s", clean_name, exc)
+            raise HTTPException(status_code=503, detail="目前 Ubisoft 驗證服務暫時異常，請稍後再試")
+
+    if not pid and is_dev_mock:
+        safe_slug = re.sub(r"[^a-zA-Z0-9_-]", "_", clean_name.lower()).strip("_") or "agent"
+        pid = f"dev-mock-{safe_slug}"
+        resolved_username = clean_name
+
+    if not pid:
+        raise HTTPException(status_code=404, detail="無法解析該玩家的 Ubisoft Profile ID")
+
+    existing_claim = await client.cache_db.get_claimed_profile(pid)
+    if existing_claim:
+        if existing_claim["discord_user_id"] == session["uid"]:
+            return {
+                "status": "already_claimed",
+                "message": "您已綁定過此特工檔案，可直接編輯稱號與特效。",
+                "claimed_profile": existing_claim,
+            }
+        raise HTTPException(status_code=409, detail="此 Ubisoft Profile 已被其他 Discord 帳號綁定")
+
+    user_claimed = await client.cache_db.get_claimed_profiles_for_user(str(session["uid"]))
+    if len(user_claimed) >= max_profiles:
+        raise HTTPException(
+            status_code=403,
+            detail=f"每個 Discord 帳號最多僅能綁定 {max_profiles} 個 Ubisoft 檔案，您目前已達綁定上限",
+        )
+
+    verify_client = get_ubi_verify_client()
+    try:
+        verify_channel_id, verify_name = await verify_client.select_verify_channel(allow_dev_mock=is_dev_mock)
+    except Exception as exc:
+        logger.warning("挑選驗證通道失敗: %s", exc)
+        raise HTTPException(status_code=503, detail="目前 Ubisoft 驗證服務暫時異常，請稍後再試")
+
+    if not verify_channel_id or not verify_name:
+        raise HTTPException(status_code=503, detail="目前 Ubisoft 驗證服務暫時異常，請稍後再試")
+
+    challenge = await client.cache_db.create_claim_challenge(
+        discord_user_id=str(session["uid"]),
+        guild_id=str(session.get("gid") or ""),
+        ubi_profile_id=pid,
+        ubi_username=resolved_username,
+        platform=resolved_platform,
+        verify_channel_id=verify_channel_id,
+        verify_account_name=verify_name,
+        ttl_minutes=10,
+    )
+
+    return {
+        "status": "pending",
+        "challenge": challenge,
+        "verify_account_name": verify_name,
+        "message": f"已鎖定特工{resolved_username}！請於10分鐘內在Ubisoft Connect加驗證帳號「{verify_name}」為好友，完成後點擊「我已送出，立即驗證」。",
+    }
+
+
+@router.post("/api/claim/verify")
+async def api_claim_verify(request: Request, req: ClaimVerifyRequest):
+    """按需查詢驗證空頭帳號的待處理好友邀請，比對成功後完成認領並拒絕邀請"""
+    session = _get_discord_session(request)
+    if not session:
+        raise HTTPException(status_code=401, detail="請先透過 Discord 社群帳號登入")
+
+    pid = (req.ubi_profile_id or "").strip()
+    if not pid:
+        raise HTTPException(status_code=400, detail="缺少 ubi_profile_id")
+
+    client = get_ubi_client()
+    uid = str(session["uid"])
+    challenge = await client.cache_db.get_active_claim_challenge(uid, pid)
+    if not challenge:
+        raise HTTPException(status_code=400, detail="待驗證挑戰不存在或已超過 10 分鐘效期，請重新發起認領")
+
+    bound_channel_id = str(challenge.get("verify_channel_id") or "").strip()
+    if not bound_channel_id:
+        raise HTTPException(status_code=400, detail="挑戰紀錄缺少綁定驗證通道，請重新發起認領")
+
+    is_dev_mock = _is_local_dev_mock_allowed(request)
+    verify_cfg = get_ubi_verify_config()
+    max_profiles = int(verify_cfg.get("max_profiles_per_user", 1) or 1)
+    user_claimed = await client.cache_db.get_claimed_profiles_for_user(uid)
+    if len(user_claimed) >= max_profiles and not any(c.get("ubi_profile_id") == pid for c in user_claimed):
+        raise HTTPException(
+            status_code=403,
+            detail=f"每個 Discord 帳號最多僅能綁定 {max_profiles} 個 Ubisoft 檔案，您目前已達綁定上限",
+        )
+
+    verify_client = get_ubi_verify_client()
+    try:
+        matched = await verify_client.is_friend_request_pending(
+            pid, channel_id=bound_channel_id, allow_dev_mock=is_dev_mock
+        )
+    except Exception as exc:
+        logger.warning("查詢驗證通道待處理好友清單失敗 (channel=%s): %s", bound_channel_id, exc)
+        raise HTTPException(status_code=503, detail="目前 Ubisoft 驗證服務暫時異常，請稍後再試")
+
+    if not matched:
+        return {
+            "status": "pending",
+            "verified": False,
+            "message": "尚未在驗證帳號的待處理好友邀請中偵測到您的帳號，請確認已在Ubisoft Connect送出邀請後再試。",
+        }
+
+    try:
+        claimed = await client.cache_db.complete_claim_profile(
+            ubi_profile_id=pid,
+            ubi_username=challenge["ubi_username"],
+            platform=challenge["platform"],
+            discord_user_id=uid,
+            guild_id=challenge["guild_id"] or str(session.get("gid") or ""),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+    # 僅於該筆挑戰綁定的單一通道拒絕該好友邀請，維持 0 好友、不佔名額
+    await verify_client.decline_friend_request(pid, channel_id=bound_channel_id, allow_dev_mock=is_dev_mock)
+
+    return {
+        "status": "verified",
+        "verified": True,
+        "claimed_profile": claimed,
+        "message": f"綁定驗證成功！已綁定特工檔案{claimed['ubi_username']}。",
+    }
+
+
+@router.put("/api/claim/profile/{ubi_profile_id}/style")
+async def api_claim_update_style(request: Request, ubi_profile_id: str, req: ClaimStyleUpdateRequest):
+    """已認領本人更新自己的自訂稱號與名稱／稱號特效（含純文字防 XSS 與管理員特效白名單控管）"""
+    session = _get_discord_session(request)
+    if not session:
+        raise HTTPException(status_code=401, detail="請先透過 Discord 社群帳號登入")
+
+    client = get_ubi_client()
+    try:
+        updated = await client.cache_db.update_claimed_profile_style(
+            ubi_profile_id=ubi_profile_id,
+            discord_user_id=str(session["uid"]),
+            custom_title=req.custom_title,
+            name_style=req.name_style,
+            name_color_primary=req.name_color_primary,
+            name_color_secondary=req.name_color_secondary,
+            name_color_tertiary=req.name_color_tertiary,
+            badge_style=req.badge_style,
+            badge_custom_color=req.badge_custom_color,
+            badge_color_primary=req.badge_color_primary,
+            badge_color_secondary=req.badge_color_secondary,
+            badge_color_tertiary=req.badge_color_tertiary,
+            custom_titles=req.custom_titles,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    try:
+        clear_share_card_cache()
+    except Exception:
+        pass
+
+    return {"status": "ok", "claimed_profile": updated}
+
+
+@router.delete("/api/claim/profile/{ubi_profile_id}")
+async def api_claim_unbind_profile(request: Request, ubi_profile_id: str):
+    """已綁定本人解除綁定特工檔案（清除自訂稱號與特效、釋放綁定額度，含 10 分鐘防濫用冷卻；不動管理員稱號）"""
+    session = _get_discord_session(request)
+    if not session:
+        raise HTTPException(status_code=401, detail="請先透過 Discord 社群帳號登入")
+
+    client = get_ubi_client()
+    try:
+        removed = await client.cache_db.unbind_claimed_profile(
+            ubi_profile_id=ubi_profile_id,
+            discord_user_id=str(session["uid"]),
+            cooldown_minutes=10,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=429, detail=str(exc))
+
+    try:
+        clear_share_card_cache()
+    except Exception:
+        pass
+
+    return {
+        "status": "ok",
+        "unbound_profile_id": removed["ubi_profile_id"],
+        "message": "已解除綁定特工檔案，您自行設定的自訂稱號與特效已一併清除。",
+    }

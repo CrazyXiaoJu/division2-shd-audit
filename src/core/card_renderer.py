@@ -51,9 +51,11 @@ def _hex_to_rgb(hex_color: str, fallback: Tuple[int, int, int] = (255, 255, 255)
 
 
 def _resolve_name_effect(playstyle_tags: Optional[List[Dict[str, Any]]]) -> Optional[Tuple[str, str, str, str]]:
-    """從 playstyle_tags 解析最新頒發（或第一順位）有設定 name_style != 'none' 的玩家 ID 特效"""
+    """從 playstyle_tags 解析最新頒發（或第一順位）有設定 name_style != 'none' 的玩家 ID 特效（管理員專屬稱號優先於認領自訂）"""
     custom_tags = [t for t in (playstyle_tags or []) if isinstance(t, dict) and t.get("is_custom")]
-    for t in reversed(custom_tags):
+    admin_tags = [t for t in custom_tags if not t.get("is_claimed")]
+    claimed_tags = [t for t in custom_tags if t.get("is_claimed")]
+    for t in list(reversed(admin_tags)) + list(reversed(claimed_tags)):
         st = str(t.get("name_style") or "none").strip().lower()
         if st not in ("solid", "gradient", "holographic"):
             continue

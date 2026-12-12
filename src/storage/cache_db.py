@@ -18,8 +18,24 @@ from src.config import CACHE_DB_PATH, get_cache_ttl_minutes
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 VALID_NAME_STYLES = ("none", "solid", "gradient", "holographic")
 VALID_BADGE_STYLES = ("gold", "cyan", "purple", "crimson", "custom", "preset", "solid", "gradient", "holographic")
+CLAIMED_ALLOWED_NAME_STYLES = VALID_NAME_STYLES
+CLAIMED_ALLOWED_BADGE_STYLES = VALID_BADGE_STYLES
+MAX_CLAIMED_TITLES_PER_PROFILE = 3
 DEFAULT_HOLO_COLORS = ("#7DD3FC", "#C084FC", "#F472B6")
 TW_TZ = timezone(timedelta(hours=8))
+
+_HTML_TAG_RE = re.compile(r"<[^>]*>")
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\ufeff]")
+
+
+def sanitize_claimed_custom_title(title_text: Optional[str], max_len: int = 24) -> str:
+    """純文字過濾與字數限制（移除 HTML 標籤、角括號、零寬與控制字元，防止 XSS 與空白濫用）"""
+    raw = str(title_text or "")
+    cleaned = _HTML_TAG_RE.sub("", raw)
+    cleaned = cleaned.replace("<", "").replace(">", "")
+    cleaned = _CONTROL_CHAR_RE.sub("", cleaned)
+    cleaned = " ".join(cleaned.split()).strip()
+    return cleaned[:max_len]
 
 
 def _validate_hex_color(val: Optional[str], field_label: str) -> str:
@@ -422,6 +438,73 @@ class CacheDB:
             await db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_daily_uv_hashes_date
                 ON daily_uv_hashes(stat_date)
+            """)
+
+            # 15. users: Discord OAuth2 單群驗證登入使用者
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS users (
+                    discord_user_id TEXT PRIMARY KEY,
+                    username TEXT NOT NULL DEFAULT '',
+                    global_name TEXT NOT NULL DEFAULT '',
+                    avatar TEXT NOT NULL DEFAULT '',
+                    guild_id TEXT NOT NULL DEFAULT '',
+                    guild_nickname TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+
+            # 16. claimed_profiles: 已通過空頭帳號好友驗證認領的 Ubisoft Profile
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS claimed_profiles (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ubi_profile_id TEXT NOT NULL UNIQUE,
+                    ubi_username TEXT NOT NULL DEFAULT '',
+                    platform TEXT NOT NULL DEFAULT 'uplay',
+                    discord_user_id TEXT NOT NULL,
+                    guild_id TEXT NOT NULL DEFAULT '',
+                    custom_title TEXT NOT NULL DEFAULT '',
+                    name_effect TEXT NOT NULL DEFAULT '{}',
+                    title_effect TEXT NOT NULL DEFAULT '{}',
+                    custom_titles_json TEXT NOT NULL DEFAULT '[]',
+                    verified_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            async with db.execute("PRAGMA table_info(claimed_profiles)") as cur:
+                cp_cols = {row[1] for row in await cur.fetchall()}
+            if "custom_titles_json" not in cp_cols:
+                await db.execute("ALTER TABLE claimed_profiles ADD COLUMN custom_titles_json TEXT NOT NULL DEFAULT '[]'")
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_claimed_profiles_discord
+                ON claimed_profiles(discord_user_id)
+            """)
+
+            # 17. claim_challenges: 待驗證的空頭帳號好友邀請暫存紀錄（10 分鐘效期，鎖定單一驗證通道）
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS claim_challenges (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    discord_user_id TEXT NOT NULL,
+                    guild_id TEXT NOT NULL DEFAULT '',
+                    ubi_profile_id TEXT NOT NULL,
+                    ubi_username TEXT NOT NULL,
+                    platform TEXT NOT NULL DEFAULT 'uplay',
+                    verify_channel_id TEXT NOT NULL DEFAULT '',
+                    verify_account_name TEXT NOT NULL DEFAULT '',
+                    expires_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending'
+                )
+            """)
+            async with db.execute("PRAGMA table_info(claim_challenges)") as cur:
+                cc_cols = {row[1] for row in await cur.fetchall()}
+            if "verify_channel_id" not in cc_cols:
+                await db.execute("ALTER TABLE claim_challenges ADD COLUMN verify_channel_id TEXT NOT NULL DEFAULT ''")
+            if "verify_account_name" not in cc_cols:
+                await db.execute("ALTER TABLE claim_challenges ADD COLUMN verify_account_name TEXT NOT NULL DEFAULT ''")
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_claim_challenges_discord_pid
+                ON claim_challenges(discord_user_id, ubi_profile_id)
             """)
 
             await db.commit()
@@ -2197,5 +2280,557 @@ class CacheDB:
             await db.execute("PRAGMA optimize;")
             await db.commit()
         return deleted
+
+    # ==========================================
+    # 12. Discord 使用者與 Claim Profile 認領管理
+    # ==========================================
+    async def upsert_discord_user(
+        self,
+        discord_user_id: str,
+        username: str,
+        global_name: str = "",
+        avatar: str = "",
+        guild_id: str = "",
+        guild_nickname: str = "",
+    ) -> dict:
+        """寫入或更新通過單群驗證的 Discord 使用者資料"""
+        await self.init_db()
+        uid = (discord_user_id or "").strip()
+        if not uid:
+            raise ValueError("discord_user_id 不可為空")
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with self._connect() as db:
+            await db.execute(
+                """
+                INSERT INTO users
+                    (discord_user_id, username, global_name, avatar, guild_id, guild_nickname, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(discord_user_id) DO UPDATE SET
+                    username = excluded.username,
+                    global_name = excluded.global_name,
+                    avatar = excluded.avatar,
+                    guild_id = excluded.guild_id,
+                    guild_nickname = excluded.guild_nickname,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    uid,
+                    (username or "").strip()[:64],
+                    (global_name or "").strip()[:64],
+                    (avatar or "").strip()[:128],
+                    (guild_id or "").strip()[:32],
+                    (guild_nickname or "").strip()[:64],
+                    now_iso,
+                    now_iso,
+                ),
+            )
+            await db.commit()
+        return await self.get_discord_user(uid) or {}
+
+    async def get_discord_user(self, discord_user_id: str) -> Optional[dict]:
+        """讀取已驗證的 Discord 使用者資料"""
+        uid = (discord_user_id or "").strip()
+        if not uid:
+            return None
+        await self.init_db()
+        async with self._connect() as db:
+            async with db.execute(
+                """
+                SELECT discord_user_id, username, global_name, avatar, guild_id, guild_nickname, created_at, updated_at
+                FROM users
+                WHERE discord_user_id = ?
+                """,
+                (uid,),
+            ) as cursor:
+                row = await cursor.fetchone()
+        if not row:
+            return None
+        return {
+            "discord_user_id": row[0],
+            "username": row[1],
+            "global_name": row[2],
+            "avatar": row[3],
+            "guild_id": row[4],
+            "guild_nickname": row[5],
+            "created_at": row[6],
+            "updated_at": row[7],
+        }
+
+    @staticmethod
+    def _row_to_claimed_profile(row) -> dict:
+        try:
+            name_eff = json.loads(row[7] or "{}")
+            if not isinstance(name_eff, dict):
+                name_eff = {}
+        except Exception:
+            name_eff = {}
+        try:
+            title_eff = json.loads(row[8] or "{}")
+            if not isinstance(title_eff, dict):
+                title_eff = {}
+        except Exception:
+            title_eff = {}
+        custom_titles_list: List[dict] = []
+        if len(row) > 11 and row[11]:
+            try:
+                parsed = json.loads(row[11] or "[]")
+                if isinstance(parsed, list):
+                    custom_titles_list = [x for x in parsed if isinstance(x, dict) and (x.get("title_text") or "").strip()]
+            except Exception:
+                custom_titles_list = []
+        legacy_title = (row[6] or "").strip()
+        if not custom_titles_list and legacy_title:
+            custom_titles_list = [{
+                "title_text": legacy_title,
+                "badge_style": title_eff.get("badge_style") or "gold",
+                "badge_custom_color": title_eff.get("badge_custom_color") or "",
+                "badge_color_primary": title_eff.get("badge_color_primary") or title_eff.get("badge_custom_color") or "",
+                "badge_color_secondary": title_eff.get("badge_color_secondary") or "",
+                "badge_color_tertiary": title_eff.get("badge_color_tertiary") or "",
+            }]
+        return {
+            "id": row[0],
+            "ubi_profile_id": row[1],
+            "ubi_username": row[2],
+            "platform": row[3] or "uplay",
+            "discord_user_id": row[4],
+            "guild_id": row[5] or "",
+            "custom_title": legacy_title,
+            "name_effect": name_eff,
+            "title_effect": title_eff,
+            "custom_titles": custom_titles_list[:MAX_CLAIMED_TITLES_PER_PROFILE],
+            "verified_at": row[9],
+            "updated_at": row[10],
+        }
+
+    async def create_claim_challenge(
+        self,
+        discord_user_id: str,
+        guild_id: str,
+        ubi_profile_id: str,
+        ubi_username: str,
+        platform: str = "uplay",
+        verify_channel_id: str = "",
+        verify_account_name: str = "",
+        ttl_minutes: int = 10,
+    ) -> dict:
+        """建立或重設一筆 10 分鐘效期的好友驗證待處理挑戰（鎖定單一驗證通道與帳號名稱）"""
+        await self.init_db()
+        uid = (discord_user_id or "").strip()
+        pid = (ubi_profile_id or "").strip()
+        uname = (ubi_username or "").strip()
+        vch = (verify_channel_id or "").strip()[:64]
+        vname = (verify_account_name or "").strip()[:64]
+        if not uid or not pid or not uname:
+            raise ValueError("挑戰參數不可為空")
+        now_dt = datetime.now(timezone.utc)
+        now_iso = now_dt.isoformat()
+        exp_iso = (now_dt + timedelta(minutes=max(1, int(ttl_minutes)))).isoformat()
+        async with self._connect() as db:
+            await db.execute(
+                "DELETE FROM claim_challenges WHERE expires_at < ? OR (discord_user_id = ? AND ubi_profile_id = ? AND status = 'pending')",
+                (now_iso, uid, pid),
+            )
+            cur = await db.execute(
+                """
+                INSERT INTO claim_challenges
+                    (discord_user_id, guild_id, ubi_profile_id, ubi_username, platform,
+                     verify_channel_id, verify_account_name, expires_at, created_at, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                """,
+                (uid, (guild_id or "").strip()[:32], pid, uname[:64], (platform or "uplay").strip().lower(), vch, vname, exp_iso, now_iso),
+            )
+            cid = int(cur.lastrowid)
+            await db.commit()
+        return {
+            "challenge_id": cid,
+            "discord_user_id": uid,
+            "guild_id": (guild_id or "").strip(),
+            "ubi_profile_id": pid,
+            "ubi_username": uname,
+            "platform": (platform or "uplay").strip().lower(),
+            "verify_channel_id": vch,
+            "verify_account_name": vname,
+            "expires_at": exp_iso,
+            "created_at": now_iso,
+            "status": "pending",
+        }
+
+    async def get_active_claim_challenge(self, discord_user_id: str, ubi_profile_id: str) -> Optional[dict]:
+        """取得尚未過期的待驗證挑戰紀錄"""
+        await self.init_db()
+        uid = (discord_user_id or "").strip()
+        pid = (ubi_profile_id or "").strip()
+        if not uid or not pid:
+            return None
+        async with self._connect() as db:
+            async with db.execute(
+                """
+                SELECT id, discord_user_id, guild_id, ubi_profile_id, ubi_username, platform,
+                       verify_channel_id, verify_account_name, expires_at, created_at, status
+                FROM claim_challenges
+                WHERE discord_user_id = ? AND ubi_profile_id = ? AND status = 'pending'
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (uid, pid),
+            ) as cursor:
+                row = await cursor.fetchone()
+        if not row:
+            return None
+        try:
+            exp_dt = datetime.fromisoformat(row[8])
+            if exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+            if datetime.now(timezone.utc) > exp_dt:
+                return None
+        except Exception:
+            return None
+        return {
+            "challenge_id": row[0],
+            "discord_user_id": row[1],
+            "guild_id": row[2],
+            "ubi_profile_id": row[3],
+            "ubi_username": row[4],
+            "platform": row[5],
+            "verify_channel_id": row[6] or "",
+            "verify_account_name": row[7] or "",
+            "expires_at": row[8],
+            "created_at": row[9],
+            "status": row[10],
+        }
+
+    async def complete_claim_profile(
+        self,
+        *,
+        ubi_profile_id: str,
+        ubi_username: str,
+        platform: str,
+        discord_user_id: str,
+        guild_id: str,
+    ) -> dict:
+        """完成認領驗證：寫入 claimed_profiles 並將對應 challenge 標記為 verified"""
+        await self.init_db()
+        pid = (ubi_profile_id or "").strip()
+        uid = (discord_user_id or "").strip()
+        if not pid or not uid:
+            raise ValueError("ubi_profile_id 與 discord_user_id 不可為空")
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with self._connect() as db:
+            async with db.execute(
+                "SELECT discord_user_id FROM claimed_profiles WHERE ubi_profile_id = ?",
+                (pid,),
+            ) as cur:
+                existing = await cur.fetchone()
+            if existing and existing[0] != uid:
+                raise PermissionError("此 Ubisoft Profile 已被其他 Discord 帳號認領")
+
+            await db.execute(
+                """
+                INSERT INTO claimed_profiles
+                    (ubi_profile_id, ubi_username, platform, discord_user_id, guild_id,
+                     custom_title, name_effect, title_effect, verified_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, '', '{}', '{}', ?, ?)
+                ON CONFLICT(ubi_profile_id) DO UPDATE SET
+                    ubi_username = excluded.ubi_username,
+                    platform = excluded.platform,
+                    guild_id = excluded.guild_id,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    pid,
+                    (ubi_username or "").strip()[:64],
+                    (platform or "uplay").strip().lower(),
+                    uid,
+                    (guild_id or "").strip()[:32],
+                    now_iso,
+                    now_iso,
+                ),
+            )
+            await db.execute(
+                """
+                UPDATE claim_challenges
+                SET status = 'verified'
+                WHERE discord_user_id = ? AND ubi_profile_id = ? AND status = 'pending'
+                """,
+                (uid, pid),
+            )
+            await db.commit()
+        return await self.get_claimed_profile(pid) or {}
+
+    async def unbind_claimed_profile(
+        self,
+        *,
+        ubi_profile_id: str,
+        discord_user_id: str,
+        cooldown_minutes: int = 10,
+    ) -> dict:
+        """
+        解除綁定指定的 Ubisoft Profile（僅限綁定本人操作）：
+        - 嚴格檢查擁有權
+        - 同一 Discord 使用者解綁後 cooldown_minutes（預設 10 分鐘）內不可連續反覆解綁
+        - 僅刪除 claimed_profiles 紀錄，絕不觸及管理員後台頒發之 custom_titles
+        """
+        await self.init_db()
+        pid = (ubi_profile_id or "").strip()
+        uid = (discord_user_id or "").strip()
+        existing = await self.get_claimed_profile(pid)
+        if not existing:
+            raise LookupError("找不到此 Ubisoft Profile 的綁定紀錄")
+        if existing["discord_user_id"] != uid:
+            raise PermissionError("僅限綁定本人解除此特工檔案綁定")
+
+        kv_key = f"claim_unbind_last:{uid}"
+        last_raw = await self.get_kv(kv_key)
+        now_dt = datetime.now(timezone.utc)
+        if last_raw:
+            try:
+                last_dt = datetime.fromisoformat(last_raw)
+                if last_dt.tzinfo is None:
+                    last_dt = last_dt.replace(tzinfo=timezone.utc)
+                elapsed = (now_dt - last_dt).total_seconds()
+                cooldown_sec = max(60, int(cooldown_minutes) * 60)
+                if elapsed < cooldown_sec:
+                    rem_min = max(1, int((cooldown_sec - elapsed + 59) // 60))
+                    raise RuntimeError(f"剛解除綁定過，請於 {rem_min} 分鐘後再試")
+            except RuntimeError:
+                raise
+            except Exception:
+                pass
+
+        async with self._connect() as db:
+            await db.execute(
+                "DELETE FROM claimed_profiles WHERE ubi_profile_id = ? AND discord_user_id = ?",
+                (pid, uid),
+            )
+            await db.execute(
+                "DELETE FROM claim_challenges WHERE discord_user_id = ? AND ubi_profile_id = ?",
+                (uid, pid),
+            )
+            await db.commit()
+
+        await self.set_kv(kv_key, now_dt.isoformat())
+        return existing
+
+    async def get_claimed_profile(self, ubi_profile_id: str) -> Optional[dict]:
+        """依 Ubisoft profile_id 讀取認領紀錄"""
+        pid = (ubi_profile_id or "").strip()
+        if not pid:
+            return None
+        await self.init_db()
+        async with self._connect() as db:
+            async with db.execute(
+                """
+                SELECT id, ubi_profile_id, ubi_username, platform, discord_user_id, guild_id,
+                       custom_title, name_effect, title_effect, verified_at, updated_at, custom_titles_json
+                FROM claimed_profiles
+                WHERE ubi_profile_id = ?
+                """,
+                (pid,),
+            ) as cursor:
+                row = await cursor.fetchone()
+        return self._row_to_claimed_profile(row) if row else None
+
+    async def get_claimed_profiles_for_user(self, discord_user_id: str) -> List[dict]:
+        """列出指定 Discord 使用者已認領的所有 Ubisoft Profiles"""
+        uid = (discord_user_id or "").strip()
+        if not uid:
+            return []
+        await self.init_db()
+        async with self._connect() as db:
+            async with db.execute(
+                """
+                SELECT id, ubi_profile_id, ubi_username, platform, discord_user_id, guild_id,
+                       custom_title, name_effect, title_effect, verified_at, updated_at, custom_titles_json
+                FROM claimed_profiles
+                WHERE discord_user_id = ?
+                ORDER BY verified_at DESC
+                """,
+                (uid,),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [self._row_to_claimed_profile(r) for r in rows]
+
+    async def update_claimed_profile_style(
+        self,
+        *,
+        ubi_profile_id: str,
+        discord_user_id: str,
+        custom_title: str = "",
+        name_style: str = "none",
+        name_color_primary: str = "",
+        name_color_secondary: str = "",
+        name_color_tertiary: str = "",
+        badge_style: str = "gold",
+        badge_custom_color: str = "",
+        badge_color_primary: str = "",
+        badge_color_secondary: str = "",
+        badge_color_tertiary: str = "",
+        custom_titles: Optional[List[dict]] = None,
+    ) -> dict:
+        """更新已綁定 Profile 的自訂稱號（最多 3 個）與名稱／稱號特效（全面開放完整特效，嚴格驗證擁有權與 XSS 過濾）"""
+        await self.init_db()
+        pid = (ubi_profile_id or "").strip()
+        uid = (discord_user_id or "").strip()
+        existing = await self.get_claimed_profile(pid)
+        if not existing:
+            raise LookupError("找不到此 Ubisoft Profile 的綁定紀錄")
+        if existing["discord_user_id"] != uid:
+            raise PermissionError("僅限綁定本人修改此特工檔案設定")
+
+        raw_name_style = (name_style or "none").strip().lower()
+        if raw_name_style not in CLAIMED_ALLOWED_NAME_STYLES:
+            raise ValueError("無效的名稱特效風格")
+
+        n_style, nc1, nc2, nc3 = normalize_custom_name_style(
+            raw_name_style, name_color_primary, name_color_secondary, name_color_tertiary
+        )
+        name_effect_obj = {
+            "style": n_style,
+            "primary": nc1,
+            "secondary": nc2,
+            "tertiary": nc3,
+        }
+
+        normalized_titles: List[dict] = []
+        if custom_titles is not None:
+            if len(custom_titles) > MAX_CLAIMED_TITLES_PER_PROFILE:
+                raise ValueError(
+                    f"每人最多可自行新增{MAX_CLAIMED_TITLES_PER_PROFILE}個自訂稱號，{MAX_CLAIMED_TITLES_PER_PROFILE}個以上請聯繫站長或管理員申請"
+                )
+            for item in custom_titles:
+                if not isinstance(item, dict):
+                    continue
+                clean_t = sanitize_claimed_custom_title(item.get("title_text"), max_len=24)
+                if not clean_t:
+                    raise ValueError("稱號文字不可為空")
+                b_style, b_custom, bc1, bc2, bc3 = normalize_custom_badge_style(
+                    item.get("badge_style") or "gold",
+                    item.get("badge_custom_color") or "",
+                    item.get("badge_color_primary") or "",
+                    item.get("badge_color_secondary") or "",
+                    item.get("badge_color_tertiary") or "",
+                )
+                normalized_titles.append({
+                    "title_text": clean_t,
+                    "badge_style": b_style,
+                    "badge_custom_color": b_custom,
+                    "badge_color_primary": bc1,
+                    "badge_color_secondary": bc2,
+                    "badge_color_tertiary": bc3,
+                })
+        else:
+            clean_title = sanitize_claimed_custom_title(custom_title, max_len=24)
+            b_style, b_custom, bc1, bc2, bc3 = normalize_custom_badge_style(
+                (badge_style or "gold").strip().lower(),
+                badge_custom_color,
+                badge_color_primary,
+                badge_color_secondary,
+                badge_color_tertiary,
+            )
+            if clean_title:
+                normalized_titles.append({
+                    "title_text": clean_title,
+                    "badge_style": b_style,
+                    "badge_custom_color": b_custom,
+                    "badge_color_primary": bc1,
+                    "badge_color_secondary": bc2,
+                    "badge_color_tertiary": bc3,
+                })
+
+        primary_title_text = normalized_titles[0]["title_text"] if normalized_titles else ""
+        if normalized_titles:
+            t0 = normalized_titles[0]
+            title_effect_obj = {
+                "badge_style": t0["badge_style"],
+                "badge_custom_color": t0["badge_custom_color"],
+                "badge_color_primary": t0["badge_color_primary"],
+                "badge_color_secondary": t0["badge_color_secondary"],
+                "badge_color_tertiary": t0["badge_color_tertiary"],
+            }
+        else:
+            title_effect_obj = {
+                "badge_style": "gold",
+                "badge_custom_color": "",
+                "badge_color_primary": "",
+                "badge_color_secondary": "",
+                "badge_color_tertiary": "",
+            }
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with self._connect() as db:
+            await db.execute(
+                """
+                UPDATE claimed_profiles
+                SET custom_title = ?, name_effect = ?, title_effect = ?, custom_titles_json = ?, updated_at = ?
+                WHERE ubi_profile_id = ? AND discord_user_id = ?
+                """,
+                (
+                    primary_title_text,
+                    json.dumps(name_effect_obj, ensure_ascii=False),
+                    json.dumps(title_effect_obj, ensure_ascii=False),
+                    json.dumps(normalized_titles, ensure_ascii=False),
+                    now_iso,
+                    pid,
+                    uid,
+                ),
+            )
+            await db.commit()
+        return await self.get_claimed_profile(pid) or {}
+
+    async def unbind_claimed_profile(
+        self,
+        *,
+        ubi_profile_id: str,
+        discord_user_id: str,
+        cooldown_minutes: int = 10,
+    ) -> dict:
+        """
+        解除綁定指定的 Ubisoft Profile（僅限綁定本人操作）：
+        - 嚴格檢查擁有權
+        - 同一 Discord 使用者解綁後 cooldown_minutes（預設 10 分鐘）內不可連續反覆解綁
+        - 僅刪除 claimed_profiles 紀錄，絕不觸及管理員後台頒發之 custom_titles
+        """
+        await self.init_db()
+        pid = (ubi_profile_id or "").strip()
+        uid = (discord_user_id or "").strip()
+        existing = await self.get_claimed_profile(pid)
+        if not existing:
+            raise LookupError("找不到此 Ubisoft Profile 的綁定紀錄")
+        if existing["discord_user_id"] != uid:
+            raise PermissionError("僅限綁定本人解除此特工檔案綁定")
+
+        kv_key = f"claim_unbind_last:{uid}"
+        last_raw = await self.get_kv(kv_key)
+        now_dt = datetime.now(timezone.utc)
+        if last_raw:
+            try:
+                last_dt = datetime.fromisoformat(last_raw)
+                if last_dt.tzinfo is None:
+                    last_dt = last_dt.replace(tzinfo=timezone.utc)
+                elapsed = (now_dt - last_dt).total_seconds()
+                cooldown_sec = max(60, int(cooldown_minutes) * 60)
+                if elapsed < cooldown_sec:
+                    rem_min = max(1, int((cooldown_sec - elapsed + 59) // 60))
+                    raise RuntimeError(f"剛解除綁定過，請於 {rem_min} 分鐘後再試")
+            except RuntimeError:
+                raise
+            except Exception:
+                pass
+
+        async with self._connect() as db:
+            await db.execute(
+                "DELETE FROM claimed_profiles WHERE ubi_profile_id = ? AND discord_user_id = ?",
+                (pid, uid),
+            )
+            await db.execute(
+                "DELETE FROM claim_challenges WHERE discord_user_id = ? AND ubi_profile_id = ?",
+                (uid, pid),
+            )
+            await db.commit()
+
+        await self.set_kv(kv_key, now_dt.isoformat())
+        return existing
+
 
 

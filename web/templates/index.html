@@ -429,198 +429,6 @@
         }
     }
 
-    /* ==============================================================
-       SHD-Audit 戰術導覽角 v3.1（僅桌機 >= 1024px，左下角無外框透明融入）
-       嚴格控制總高度於左側「更新日誌 V1.0.0」頁籤下方不重疊，z-index: 30 低於所有 Modal
-       ============================================================== */
-    .shd-guide-canvas-wrap {
-        position: relative;
-        overflow: hidden;
-        pointer-events: none;
-        margin-bottom: -1px;
-    }
-    #shd-guide-canvas {
-        width: 260px;
-        height: 330px;
-        background: transparent !important;
-        border: none !important;
-        outline: none !important;
-        box-shadow: none !important;
-        pointer-events: none;
-        display: block;
-        filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.48));
-    }
-    .shd-guide-hitbox,
-    .shd-guide-hitbox:hover,
-    .shd-guide-hitbox:focus,
-    .shd-guide-hitbox:focus-visible,
-    .shd-guide-hitbox:active {
-        position: absolute;
-        left: 22%;
-        right: 22%;
-        top: 14%;
-        bottom: 0;
-        pointer-events: auto;
-        cursor: pointer;
-        background: transparent !important;
-        border: none !important;
-        outline: none !important;
-        box-shadow: none !important;
-        padding: 0;
-        -webkit-tap-highlight-color: transparent;
-        appearance: none;
-    }
-    html.light #shd-guide-canvas {
-        filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.22));
-    }
-    .shd-guide-bar {
-        width: 260px;
-        padding: 8px 10px;
-        background: rgba(11, 15, 21, 0.88);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-top: 2px solid #FF6B00;
-        border-radius: 5px;
-        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
-        color: #DCE2EA;
-        transition: border-color 0.2s ease, background-color 0.2s ease, width 0.16s ease;
-    }
-    @media (min-width: 1440px) {
-        #shd-guide-canvas {
-            width: 320px;
-            height: 405px;
-        }
-        .shd-guide-bar {
-            width: 320px;
-        }
-    }
-    /* 4 段整體等比縮放（S / M / L / XL） */
-    #shd-guide-panel[data-guide-size="S"] .shd-guide-bar { padding: 8px 10px; }
-    #shd-guide-panel[data-guide-size="S"] .shd-guide-prefix { font-size: 11.5px; }
-    #shd-guide-panel[data-guide-size="S"] #shd-guide-speech { font-size: 13px; }
-    #shd-guide-panel[data-guide-size="S"] .shd-guide-action-btn { font-size: 12px; padding: 4px 6px; }
-    #shd-guide-panel[data-guide-size="S"] .shd-guide-mini-btn { font-size: 10.5px; }
-
-    #shd-guide-panel[data-guide-size="M"] .shd-guide-bar { padding: 10px 12px; }
-    #shd-guide-panel[data-guide-size="M"] .shd-guide-prefix { font-size: 13px; }
-    #shd-guide-panel[data-guide-size="M"] #shd-guide-speech { font-size: 14px; }
-    #shd-guide-panel[data-guide-size="M"] .shd-guide-action-btn { font-size: 13px; padding: 5px 8px; }
-    #shd-guide-panel[data-guide-size="M"] .shd-guide-mini-btn { font-size: 11px; }
-
-    #shd-guide-panel[data-guide-size="L"] .shd-guide-bar { padding: 11px 14px; }
-    #shd-guide-panel[data-guide-size="L"] .shd-guide-prefix { font-size: 14px; }
-    #shd-guide-panel[data-guide-size="L"] #shd-guide-speech { font-size: 15px; }
-    #shd-guide-panel[data-guide-size="L"] .shd-guide-action-btn { font-size: 13.5px; padding: 6px 10px; }
-    #shd-guide-panel[data-guide-size="L"] .shd-guide-mini-btn { font-size: 11.5px; }
-
-    #shd-guide-panel[data-guide-size="XL"] .shd-guide-bar { padding: 12px 16px; }
-    #shd-guide-panel[data-guide-size="XL"] .shd-guide-prefix { font-size: 15px; }
-    #shd-guide-panel[data-guide-size="XL"] #shd-guide-speech { font-size: 16px; }
-    #shd-guide-panel[data-guide-size="XL"] .shd-guide-action-btn { font-size: 14px; padding: 7px 12px; }
-    #shd-guide-panel[data-guide-size="XL"] .shd-guide-mini-btn { font-size: 12px; }
-    .shd-guide-bar[data-guide-mode="scan"] {
-        border-top-color: #38BDF8;
-    }
-    .shd-guide-bar[data-guide-mode="rogue"],
-    html[data-network="anna"] .shd-guide-bar {
-        border-top-color: #EF4444;
-    }
-    html.light .shd-guide-bar {
-        background: rgba(255, 255, 255, 0.94);
-        border-color: rgba(15, 23, 42, 0.14);
-        color: #1E293B;
-        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
-    }
-    .shd-guide-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 9999px;
-        background-color: #FF6B00;
-        box-shadow: 0 0 8px rgba(255, 107, 0, 0.85);
-        flex-shrink: 0;
-    }
-    .shd-guide-dot[data-guide-mode="scan"] {
-        background-color: #38BDF8;
-        box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
-    }
-    .shd-guide-dot[data-guide-mode="rogue"],
-    html[data-network="anna"] .shd-guide-dot {
-        background-color: #EF4444;
-        box-shadow: 0 0 9px rgba(239, 68, 68, 0.9);
-    }
-    .shd-guide-prefix {
-        color: #FF6B00;
-    }
-    .shd-guide-bar[data-guide-mode="scan"] .shd-guide-prefix {
-        color: #38BDF8;
-    }
-    .shd-guide-bar[data-guide-mode="rogue"] .shd-guide-prefix,
-    html[data-network="anna"] .shd-guide-prefix {
-        color: #EF4444;
-    }
-    .shd-guide-mini-btn,
-    .shd-guide-action-btn {
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        color: #CBD5E1;
-        transition: all 0.15s ease;
-    }
-    .shd-guide-mini-btn:hover,
-    .shd-guide-action-btn:hover {
-        border-color: rgba(255, 107, 0, 0.72);
-        color: #FF6B00;
-        background: rgba(255, 107, 0, 0.1);
-    }
-    .shd-guide-bar[data-guide-mode="rogue"] .shd-guide-mini-btn:hover,
-    .shd-guide-bar[data-guide-mode="rogue"] .shd-guide-action-btn:hover,
-    html[data-network="anna"] .shd-guide-mini-btn:hover,
-    html[data-network="anna"] .shd-guide-action-btn:hover {
-        border-color: rgba(239, 68, 68, 0.78);
-        color: #FCA5A5;
-        background: rgba(217, 43, 43, 0.16);
-    }
-    html.light .shd-guide-mini-btn,
-    html.light .shd-guide-action-btn {
-        background: rgba(15, 23, 42, 0.04);
-        border-color: rgba(15, 23, 42, 0.14);
-        color: #334155;
-    }
-    html.light .shd-guide-mini-btn:hover,
-    html.light .shd-guide-action-btn:hover {
-        border-color: rgba(234, 88, 12, 0.75);
-        color: #C2410C;
-        background: rgba(234, 88, 12, 0.08);
-    }
-    .shd-guide-fab {
-        background: rgba(11, 15, 21, 0.92);
-        border: 2px solid #FF6B00;
-        color: #FF6B00;
-        box-shadow: 0 0 16px rgba(255, 107, 0, 0.42), 0 6px 18px rgba(0, 0, 0, 0.55);
-        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.2s ease;
-    }
-    .shd-guide-fab:hover {
-        transform: scale(1.06);
-        box-shadow: 0 0 22px rgba(255, 107, 0, 0.68), 0 8px 22px rgba(0, 0, 0, 0.65);
-    }
-    .shd-guide-fab[data-guide-mode="scan"] {
-        border-color: #38BDF8;
-        color: #38BDF8;
-        box-shadow: 0 0 16px rgba(56, 189, 248, 0.45), 0 6px 18px rgba(0, 0, 0, 0.55);
-    }
-    .shd-guide-fab[data-guide-mode="rogue"],
-    html[data-network="anna"] .shd-guide-fab {
-        border-color: #EF4444;
-        color: #EF4444;
-        box-shadow: 0 0 18px rgba(239, 68, 68, 0.55), 0 6px 18px rgba(0, 0, 0, 0.6);
-    }
-    html.light .shd-guide-fab {
-        background: rgba(255, 255, 255, 0.96);
-    }
-    .shd-guide-fab-ring {
-        transform-origin: 24px 24px;
-        animation: shd-spin-slow 14s linear infinite;
-    }
 </style>
 {% endblock %}
 
@@ -861,7 +669,18 @@
                             <h2 id="agent-username" class="text-2xl sm:text-4xl font-black text-white font-agent-id truncate"></h2>
                             <span id="agent-pid-short" title="點擊複製完整 Ubisoft UUID" class="px-2 py-0.5 text-sm font-agent-id rounded bg-[#0C1016] text-slate-300 border border-white/10 cursor-pointer hover:border-[#FF6B00]/70 hover:text-white transition select-none"></span>
                             <span id="agent-platform" class="px-2 py-0.5 text-sm font-mono font-bold uppercase rounded bg-[#0C1016] text-slate-200 border border-white/10"></span>
-                            <!-- 玩家戰鬥風格中性標籤（緊接在 UPLAY 標籤右側，純流派標註不加減分） -->
+                            <!-- 整合單一綁定／自訂捷徑：緊接在 UPLAY 平台標籤正右側 -->
+                            <button type="button" id="btn-inline-edit-style" onclick="openClaimOrEditModal()"
+                                class="hidden px-3 py-1 rounded-full bg-[#FF6B00]/15 hover:bg-[#FF6B00]/30 text-[#FF6B00] border border-[#FF6B00]/60 text-xs sm:text-sm font-bold transition items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                <span>自訂稱號與特效</span>
+                            </button>
+                            <button type="button" id="btn-inline-bind-profile" onclick="openClaimOrEditModal()"
+                                class="hidden px-3 py-1 rounded-full bg-[#5865F2]/15 hover:bg-[#5865F2]/30 text-indigo-200 border border-[#5865F2]/60 text-xs sm:text-sm font-bold transition items-center gap-1.5 cursor-pointer">
+                                <i class="fa-brands fa-discord text-[#818CF8]"></i>
+                                <span>綁定此檔案</span>
+                            </button>
+                            <!-- 玩家戰鬥風格中性標籤（純流派標註不加減分） -->
                             <div id="agent-playstyle-tags" class="hidden flex flex-wrap items-center gap-1.5"></div>
                         </div>
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-400 font-mono">
@@ -1148,59 +967,6 @@
             </button>
         </div>
     </div>
-</div>
-
-<!-- SHD-Audit 戰術導覽角 v3.2 戰術協助面板（僅桌機 >= 1024px 掛載與載入 WebP；左下角透明無外框融入） -->
-<div id="shd-guide-root" class="hidden" aria-label="SHD Tactical Guide">
-    <!-- 展開態：透明立繪畫布（空白處 pointer-events-none，中央立繪區可點擊觸發實用提示）＋ 精簡對話條與情境快捷按鈕 -->
-    <div id="shd-guide-panel" class="fixed left-4 bottom-0 z-30 pointer-events-none select-none flex flex-col items-start">
-        <div class="shd-guide-canvas-wrap focus:outline-none focus-visible:outline-none focus:ring-0">
-            <canvas id="shd-guide-canvas" class="focus:outline-none focus-visible:outline-none focus:ring-0" aria-hidden="true"></canvas>
-            <button type="button" id="shd-guide-hitbox" class="shd-guide-hitbox focus:outline-none focus-visible:outline-none focus:ring-0" aria-label="Tactical Tip"></button>
-        </div>
-        <div id="shd-guide-bar" data-guide-mode="shd" class="shd-guide-bar pointer-events-auto mb-2 space-y-2">
-            <div class="flex items-center justify-between gap-1.5">
-                <div class="flex items-center gap-1.5 min-w-0">
-                    <span id="shd-guide-dot" data-guide-mode="shd" class="shd-guide-dot"></span>
-                    <span id="shd-guide-prefix" class="shd-guide-prefix text-[13px] font-mono font-black tracking-wider uppercase truncate">KESTREL // 紅隼</span>
-                </div>
-                <div class="flex items-center gap-1 flex-shrink-0">
-                    <button type="button" id="shd-guide-toggle-role" title="切換特工（紅隼 / 守望）"
-                        class="shd-guide-mini-btn h-5 px-1.5 rounded text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap">紅隼</button>
-                    <button type="button" id="shd-guide-toggle-outfit" title="切換服裝（便衣 / 突擊）"
-                        class="shd-guide-mini-btn h-5 px-1.5 rounded text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap">便衣</button>
-                    <button type="button" id="shd-guide-toggle-size" title="切換導覽角尺寸"
-                        class="shd-guide-mini-btn h-5 min-w-[24px] px-1.5 rounded text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap">M</button>
-                    <button type="button" id="shd-guide-collapse-btn" title="收合戰術導覽角" aria-label="收合戰術導覽角"
-                        class="w-5 h-5 rounded border border-white/15 hover:border-[#FF6B00]/70 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer flex-shrink-0">
-                        <i class="fa-solid fa-chevron-down text-[10px]"></i>
-                    </button>
-                </div>
-            </div>
-            <p id="shd-guide-speech" class="text-[14px] leading-relaxed min-h-[2.8em]">輸入特工 ID 即可開始查核。</p>
-            <!-- 待機狀態快捷協助按鈕 -->
-            <div id="shd-guide-actions-idle" class="grid grid-cols-3 gap-1.5 pt-0.5">
-                <button type="button" id="shd-guide-btn-loot" class="shd-guide-action-btn rounded text-[13px] font-mono font-bold truncate cursor-pointer">今日熱門</button>
-                <a id="shd-guide-btn-criteria" href="/weights" class="shd-guide-action-btn rounded text-[13px] font-mono font-bold truncate text-center block">判斷標準</a>
-                <a id="shd-guide-btn-batch" href="/batch" class="shd-guide-action-btn rounded text-[13px] font-mono font-bold truncate text-center block">批次掃描</a>
-            </div>
-            <!-- 已有查核結果時快捷協助按鈕 -->
-            <div id="shd-guide-actions-result" class="hidden grid grid-cols-3 gap-1.5 pt-0.5">
-                <button type="button" id="shd-guide-btn-explain" class="shd-guide-action-btn rounded text-[13px] font-mono font-bold truncate cursor-pointer">異常解讀</button>
-                <button type="button" id="shd-guide-btn-copy" class="shd-guide-action-btn rounded text-[13px] font-mono font-bold truncate cursor-pointer">複製摘要</button>
-                <button type="button" id="shd-guide-btn-next" class="shd-guide-action-btn rounded text-[13px] font-mono font-bold truncate cursor-pointer">查下一位</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 收合態：左下角 SHD 橘環浮動按鈕 -->
-    <button type="button" id="shd-guide-fab" data-guide-mode="shd" aria-expanded="false" title="展開戰術導覽角" aria-label="展開戰術導覽角"
-        class="hidden shd-guide-fab fixed left-4 bottom-4 z-30 w-12 h-12 rounded-full flex items-center justify-center cursor-pointer">
-        <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 48 48" aria-hidden="true">
-            <circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.7" class="shd-guide-fab-ring"></circle>
-        </svg>
-        <i class="fa-solid fa-headset text-base relative z-[1]"></i>
-    </button>
 </div>
 {% endblock %}
 
@@ -1576,9 +1342,14 @@
         } catch (err) {
             stopLoadingProgress();
             document.getElementById('loading-state').classList.add('hidden');
-            if (window.SHDGuide) window.SHDGuide.setAuditStatus('IDLE');
-
             const isNotFound = (respStatus === 404) || (err.message && (err.message.includes('查無') || err.message.includes('找不到')));
+            if (window.SHDGuide) {
+                if (typeof window.SHDGuide.setAuditError === 'function') {
+                    window.SHDGuide.setAuditError({ isNotFound, status: respStatus, message: err.message });
+                } else {
+                    window.SHDGuide.setAuditStatus('IDLE');
+                }
+            }
             const rawErr = err.message || '查詢過程發生錯誤';
             const locErr = window.SHD_I18N ? window.SHD_I18N.localizeError(rawErr) : rawErr;
             const hint = (isNotFound && !(window.SHD_I18N && window.SHD_I18N.isEn()))
@@ -1765,7 +1536,11 @@
             if (vrCard) vrCard.classList.add('hidden');
             document.getElementById('report-container').classList.remove('hidden');
             if (window.SHDGuide) {
-                window.SHDGuide.setAuditStatus('IDLE');
+                if (typeof window.SHDGuide.setAuditError === 'function') {
+                    window.SHDGuide.setAuditError({ isNotFound: true, noPlayHistory: true });
+                } else {
+                    window.SHDGuide.setAuditStatus('IDLE');
+                }
             }
             return;
         }
@@ -1814,6 +1589,7 @@
         platBadgeEl.className = platBadgeStyles[resolvedPlat] || platBadgeStyles.uplay;
         document.getElementById('agent-profile-id').textContent = p.profile_id;
         document.getElementById('agent-pid-short').textContent = p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '';
+        if (typeof syncInlineBindButtons === 'function') syncInlineBindButtons(report);
 
         // 特工戰鬥流派稱號（<= 4 個全部顯示；> 4 個預設顯示前 3 個 + 可點擊 +N / 收合 展開膠囊）
         const styleTagsBox = document.getElementById('agent-playstyle-tags');
@@ -4236,7 +4012,721 @@
             document.getElementById('platform').value = initPlatform;
             document.getElementById('audit-form').dispatchEvent(new Event('submit'));
         }
+        if (window.SHD_DISCORD_AUTH) {
+            window.SHD_DISCORD_AUTH.openClaimModal = () => openClaimOrEditModal(null);
+        }
     });
 </script>
-<script type="module" src="/static/guide/shd_guide_controller.js?v=20261211-1"></script>
+
+<!-- Discord 綁定特工檔案 & 自訂稱號特效 Modal -->
+<div id="claim-profile-modal" class="hidden fixed inset-0 z-[90] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-2xl md:max-w-[700px] rounded-xl border border-[#5865F2]/55 bg-[#0D1117] text-slate-200 shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#121629]">
+            <div class="flex items-center gap-3">
+                <i class="fa-brands fa-discord text-[#818CF8] text-2xl"></i>
+                <h3 class="font-bold text-xl text-white">特工檔案綁定與稱號特效設定</h3>
+            </div>
+            <button type="button" onclick="closeClaimModal()" class="p-1.5 text-slate-400 hover:text-white cursor-pointer">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+        <div class="p-6 space-y-5 max-h-[84vh] overflow-y-auto text-base">
+            <!-- 未登入提示 -->
+            <div id="claim-step-login" class="hidden space-y-4 text-center py-6">
+                <p class="text-base text-slate-300 leading-relaxed">請先透過指定Discord社群帳號登入，即可驗證並綁定您的Ubisoft特工檔案，自由設定專屬稱號與ID顏色特效。</p>
+                <a href="/auth/discord/login"
+                    class="inline-flex items-center gap-2.5 px-6 py-3 rounded-lg bg-[#5865F2] hover:bg-[#4752C4] text-white font-bold text-base transition">
+                    <i class="fa-brands fa-discord text-xl"></i>
+                    <span>使用Discord社群帳號登入</span>
+                </a>
+            </div>
+
+            <!-- 已登入：綁定流程或已綁定清單 -->
+            <div id="claim-step-main" class="hidden space-y-5">
+                <div id="claim-owned-list-box" class="hidden space-y-2.5">
+                    <div class="text-sm font-mono uppercase tracking-wider text-slate-400">管理已綁定檔案</div>
+                    <div id="claim-owned-list" class="flex flex-wrap gap-2.5"></div>
+                </div>
+
+                <!-- 發起綁定區塊 -->
+                <div id="claim-verify-section" class="space-y-3.5 p-4 rounded-lg border border-white/10 bg-[#090C10]">
+                    <div class="text-base font-bold text-white">綁定新的Ubisoft特工檔案</div>
+                    <div class="flex flex-col sm:flex-row gap-2.5">
+                        <input id="claim-input-username" type="text" placeholder="輸入Ubisoft ID"
+                            class="flex-1 px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white focus:border-[#5865F2] outline-none">
+                        <select id="claim-input-platform"
+                            class="px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white outline-none">
+                            <option value="uplay">PC (UPLAY)</option>
+                            <option value="psn">PSN</option>
+                            <option value="xbl">XBOX</option>
+                        </select>
+                        <button type="button" onclick="startClaimChallenge()"
+                            class="px-5 py-2.5 rounded-lg bg-[#5865F2] hover:bg-[#4752C4] text-white text-base font-bold whitespace-nowrap cursor-pointer">
+                            鎖定檔案
+                        </button>
+                    </div>
+                    <div id="claim-challenge-box" class="hidden space-y-3 p-4 rounded-lg border border-amber-500/45 bg-amber-500/10 text-base text-amber-100">
+                        <div id="claim-challenge-msg" class="leading-relaxed"></div>
+                        <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg bg-[#0D1117] border border-amber-400/40">
+                            <div class="flex items-center gap-2.5">
+                                <span class="text-sm text-slate-400">驗證帳號：</span>
+                                <span id="claim-verify-account-display" class="text-lg font-black font-mono text-[#FF6B00] tracking-wide"></span>
+                            </div>
+                            <button type="button" id="btn-copy-verify-account" onclick="copyVerifyAccountName()"
+                                class="px-3.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-white text-sm font-bold flex items-center gap-1.5 cursor-pointer transition">
+                                <i class="fa-solid fa-copy"></i>
+                                <span id="copy-verify-account-label">一鍵複製</span>
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                            <span class="font-mono text-sm text-amber-300">效期：10分鐘</span>
+                            <button type="button" id="btn-verify-claim" onclick="verifyClaimChallenge()"
+                                class="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-base font-bold whitespace-nowrap cursor-pointer">
+                                我已送出，立即驗證
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 編輯已綁定檔案稱號與特效 -->
+                <div id="claim-editor-section" class="hidden space-y-5 p-5 rounded-lg border border-[#FF6B00]/45 bg-[#090C10]">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-lg font-bold text-[#FF6B00]">
+                            編輯稱號與特效：<span id="claim-editor-ubi-name" class="text-white font-agent-id"></span>
+                        </div>
+                        <span id="claim-editor-pid" class="text-xs font-mono text-slate-400"></span>
+                    </div>
+
+                    <!-- 即時預覽 -->
+                    <div class="p-4 rounded-lg border border-white/10 bg-[#11161D] flex flex-wrap items-center gap-2.5">
+                        <span id="claim-preview-name" class="text-2xl font-black text-white font-agent-id">AgentName</span>
+                        <div id="claim-preview-badges" class="flex flex-wrap items-center gap-2"></div>
+                    </div>
+
+                    <!-- 玩家名稱 ID 特效 -->
+                    <div class="space-y-2.5 p-4 rounded-lg border border-white/10 bg-[#11161D]/60">
+                        <label class="block text-base text-slate-200 font-bold">名稱ID特效</label>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <select id="claim-edit-name-style" onchange="updateClaimEditorPreview()"
+                                class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white outline-none">
+                                <option value="none">無特效（預設白字）</option>
+                                <option value="solid">單色光暈 (Solid)</option>
+                                <option value="gradient">雙色漸層 (Gradient)</option>
+                                <option value="holographic">三色全息流光 (Holographic)</option>
+                            </select>
+                            <div id="claim-name-colors" class="hidden flex items-center gap-2">
+                                <input id="claim-name-c1" type="color" value="#FF6B00" oninput="updateClaimEditorPreview()" class="w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                                <input id="claim-name-c2" type="color" value="#FFD700" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                                <input id="claim-name-c3" type="color" value="#F472B6" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 自訂稱號清單（最多 3 個） -->
+                    <div class="space-y-3 p-4 rounded-lg border border-white/10 bg-[#11161D]/60">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="text-base text-slate-200 font-bold">自訂稱號管理（最多3個）</label>
+                            <span id="claim-titles-count" class="text-sm font-mono text-slate-400">0/3</span>
+                        </div>
+                        <div id="claim-titles-list" class="space-y-2"></div>
+                        <div id="claim-titles-limit-msg" class="hidden text-sm text-amber-300 bg-amber-500/10 border border-amber-500/35 rounded-lg px-3.5 py-2">
+                            每人最多可自行新增3個自訂稱號，3個以上請聯繫站長或管理員申請
+                        </div>
+
+                        <div class="space-y-3 pt-2 border-t border-white/10">
+                            <input id="claim-edit-title" type="text" maxlength="24" oninput="updateClaimEditorPreview()"
+                                placeholder="輸入稱號文字（最多24字元）"
+                                class="w-full px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white focus:border-[#FF6B00] outline-none">
+                            <div class="flex flex-wrap items-center gap-3">
+                                <select id="claim-edit-badge-style" onchange="updateClaimEditorPreview()"
+                                    class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white outline-none">
+                                    <option value="gold">琥珀金 (Gold)</option>
+                                    <option value="cyan">國土藍 (Cyan)</option>
+                                    <option value="purple">暗區紫 (Purple)</option>
+                                    <option value="crimson">緋紅 (Crimson)</option>
+                                    <option value="solid">自訂純色 (Solid)</option>
+                                    <option value="gradient">雙色漸層 (Gradient)</option>
+                                    <option value="holographic">三色全息流光 (Holographic)</option>
+                                </select>
+                                <div id="claim-badge-colors" class="hidden flex items-center gap-2">
+                                    <input id="claim-badge-c1" type="color" value="#FF6B00" oninput="updateClaimEditorPreview()" class="w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                                    <input id="claim-badge-c2" type="color" value="#38BDF8" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                                    <input id="claim-badge-c3" type="color" value="#F472B6" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                                </div>
+                                <button type="button" id="btn-add-or-update-title" onclick="addOrUpdateClaimedTitle()"
+                                    class="px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-base font-bold whitespace-nowrap cursor-pointer transition">
+                                    + 新增稱號
+                                </button>
+                                <button type="button" id="btn-cancel-edit-title-slot" onclick="resetTitleSlotEditor()"
+                                    class="hidden px-3.5 py-2.5 rounded-lg border border-white/15 text-slate-300 hover:text-white text-base font-bold cursor-pointer">
+                                    取消編輯
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-3 pt-1">
+                        <button type="button" onclick="unbindClaimedProfile()"
+                            class="px-3.5 py-2 rounded-lg border border-red-500/35 hover:border-red-500/70 hover:bg-red-500/15 text-red-300/90 hover:text-red-200 text-sm font-bold cursor-pointer transition">
+                            解除綁定
+                        </button>
+                        <button type="button" onclick="saveClaimedProfileStyle()"
+                            class="px-6 py-2.5 rounded-lg bg-[#FF6B00] hover:bg-[#e05e00] text-[#090C10] font-black text-base cursor-pointer transition">
+                            儲存並套用特效
+                        </button>
+                    </div>
+                </div>
+
+                <div id="claim-modal-feedback" class="hidden text-base px-4 py-3 rounded-lg border font-medium"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let _activeClaimPid = '';
+    let _activeEditorPid = '';
+    let _activeVerifyAccountName = '';
+    let _claimedTitlesList = [];
+    let _editingTitleIdx = -1;
+
+    function _setClaimFeedback(msg, isError = false) {
+        const el = document.getElementById('claim-modal-feedback');
+        if (!el) return;
+        if (!msg) { el.classList.add('hidden'); return; }
+        el.textContent = msg;
+        el.className = isError
+            ? 'text-base px-4 py-3 rounded-lg border border-red-500/60 bg-red-950/50 text-red-200 font-medium'
+            : 'text-base px-4 py-3 rounded-lg border border-emerald-500/60 bg-emerald-950/40 text-emerald-200 font-medium';
+        el.classList.remove('hidden');
+    }
+
+    async function copyVerifyAccountName() {
+        const text = _activeVerifyAccountName || document.getElementById('claim-verify-account-display')?.textContent?.trim() || '';
+        if (!text) return;
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch (_) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        }
+        const lbl = document.getElementById('copy-verify-account-label');
+        if (lbl) {
+            lbl.textContent = '已複製';
+            setTimeout(() => { lbl.textContent = '一鍵複製'; }, 1500);
+        }
+    }
+
+    function openClaimOrEditModal(targetProfile) {
+        const modal = document.getElementById('claim-profile-modal');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        _setClaimFeedback('');
+
+        const authState = window.SHD_DISCORD_AUTH?.state || {};
+        const loginBox = document.getElementById('claim-step-login');
+        const mainBox = document.getElementById('claim-step-main');
+        if (!authState.authenticated) {
+            loginBox.classList.remove('hidden');
+            mainBox.classList.add('hidden');
+            return;
+        }
+        loginBox.classList.add('hidden');
+        mainBox.classList.remove('hidden');
+
+        const claimed = Array.isArray(authState.claimed_profiles) ? authState.claimed_profiles : [];
+        const ownedBox = document.getElementById('claim-owned-list-box');
+        const ownedList = document.getElementById('claim-owned-list');
+        ownedList.textContent = '';
+        if (claimed.length > 0) {
+            ownedBox.classList.remove('hidden');
+            claimed.forEach(cp => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'px-3.5 py-2 rounded-lg border border-[#FF6B00]/50 bg-[#FF6B00]/10 hover:bg-[#FF6B00]/25 text-sm font-bold text-white cursor-pointer';
+                btn.textContent = `${cp.ubi_username} (${(cp.platform || 'uplay').toUpperCase()})`;
+                btn.onclick = () => selectClaimedForEdit(cp);
+                ownedList.appendChild(btn);
+            });
+        } else {
+            ownedBox.classList.add('hidden');
+        }
+
+        const curPlayer = (typeof currentReport !== 'undefined' && currentReport && currentReport.player) ? currentReport.player : null;
+        if (curPlayer) {
+            const matched = claimed.find(c => c.ubi_profile_id === curPlayer.profile_id);
+            if (matched) {
+                selectClaimedForEdit(matched);
+            } else {
+                document.getElementById('claim-input-username').value = curPlayer.username || '';
+                document.getElementById('claim-input-platform').value = (curPlayer.platform || 'uplay').toLowerCase();
+                if (claimed.length > 0) selectClaimedForEdit(claimed[0]);
+                else document.getElementById('claim-editor-section').classList.add('hidden');
+            }
+        } else if (claimed.length > 0) {
+            selectClaimedForEdit(claimed[0]);
+        } else {
+            document.getElementById('claim-editor-section').classList.add('hidden');
+        }
+    }
+
+    function closeClaimModal() {
+        document.getElementById('claim-profile-modal')?.classList.add('hidden');
+    }
+
+    function resetTitleSlotEditor() {
+        _editingTitleIdx = -1;
+        document.getElementById('claim-edit-title').value = '';
+        document.getElementById('claim-edit-badge-style').value = 'gold';
+        document.getElementById('claim-badge-c1').value = '#FF6B00';
+        document.getElementById('claim-badge-c2').value = '#38BDF8';
+        document.getElementById('claim-badge-c3').value = '#F472B6';
+        document.getElementById('btn-cancel-edit-title-slot').classList.add('hidden');
+        renderClaimedTitlesList();
+        updateClaimEditorPreview();
+    }
+
+    function _renderBadgePillEl(el, titleText, style, c1, c2, c3) {
+        const presetCls = {
+            gold: 'bg-amber-500/20 text-amber-300 border-amber-400/70',
+            cyan: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/50',
+            purple: 'bg-purple-500/20 text-purple-300 border-purple-400/60',
+            crimson: 'bg-red-600/20 text-red-300 border-red-500/65',
+        };
+        el.className = `shd-custom-badge inline-flex items-center px-3 py-1 rounded-full text-sm font-bold border ${presetCls[style] || ''}`;
+        const isLight = document.documentElement.classList.contains('light');
+        window.SHD_BADGE_UTIL?.applyBadgeEffect(el, titleText, style, c1, c2, c3, isLight);
+    }
+
+    function renderClaimedTitlesList() {
+        const listEl = document.getElementById('claim-titles-list');
+        const countEl = document.getElementById('claim-titles-count');
+        const limitEl = document.getElementById('claim-titles-limit-msg');
+        const addBtn = document.getElementById('btn-add-or-update-title');
+        if (!listEl) return;
+        listEl.textContent = '';
+
+        const count = _claimedTitlesList.length;
+        if (countEl) countEl.textContent = `${count}/3`;
+        if (limitEl) limitEl.classList.toggle('hidden', count < 3);
+        if (addBtn) {
+            if (_editingTitleIdx >= 0) {
+                addBtn.textContent = '更新稱號';
+                addBtn.disabled = false;
+                addBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                addBtn.textContent = '+ 新增稱號';
+                addBtn.disabled = count >= 3;
+                addBtn.classList.toggle('opacity-50', count >= 3);
+                addBtn.classList.toggle('cursor-not-allowed', count >= 3);
+            }
+        }
+
+        _claimedTitlesList.forEach((t, idx) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-2 p-2.5 rounded-lg border border-white/10 bg-[#0D1117]';
+
+            const pill = document.createElement('span');
+            _renderBadgePillEl(
+                pill,
+                t.title_text,
+                t.badge_style || 'gold',
+                t.badge_color_primary || t.badge_custom_color || '',
+                t.badge_color_secondary || '',
+                t.badge_color_tertiary || ''
+            );
+            row.appendChild(pill);
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-2 flex-shrink-0';
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'px-2.5 py-1 rounded border border-white/15 hover:border-[#FF6B00] text-xs font-bold text-slate-200 cursor-pointer';
+            editBtn.textContent = '編輯';
+            editBtn.onclick = () => {
+                _editingTitleIdx = idx;
+                document.getElementById('claim-edit-title').value = t.title_text || '';
+                document.getElementById('claim-edit-badge-style').value = t.badge_style || 'gold';
+                document.getElementById('claim-badge-c1').value = t.badge_color_primary || t.badge_custom_color || '#FF6B00';
+                document.getElementById('claim-badge-c2').value = t.badge_color_secondary || '#38BDF8';
+                document.getElementById('claim-badge-c3').value = t.badge_color_tertiary || '#F472B6';
+                document.getElementById('btn-cancel-edit-title-slot').classList.remove('hidden');
+                renderClaimedTitlesList();
+                updateClaimEditorPreview();
+            };
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'px-2.5 py-1 rounded border border-red-500/40 hover:bg-red-500/20 text-xs font-bold text-red-300 cursor-pointer';
+            delBtn.textContent = '刪除';
+            delBtn.onclick = () => {
+                _claimedTitlesList.splice(idx, 1);
+                if (_editingTitleIdx === idx) resetTitleSlotEditor();
+                else if (_editingTitleIdx > idx) _editingTitleIdx -= 1;
+                renderClaimedTitlesList();
+                updateClaimEditorPreview();
+            };
+
+            actions.appendChild(editBtn);
+            actions.appendChild(delBtn);
+            row.appendChild(actions);
+            listEl.appendChild(row);
+        });
+    }
+
+    function addOrUpdateClaimedTitle() {
+        _setClaimFeedback('');
+        const rawText = document.getElementById('claim-edit-title').value.trim();
+        if (!rawText) {
+            _setClaimFeedback('請輸入稱號文字', true);
+            return;
+        }
+        if (_editingTitleIdx < 0 && _claimedTitlesList.length >= 3) {
+            _setClaimFeedback('每人最多可自行新增3個自訂稱號，3個以上請聯繫站長或管理員申請', true);
+            return;
+        }
+        const bStyle = document.getElementById('claim-edit-badge-style').value;
+        const c1 = document.getElementById('claim-badge-c1').value;
+        const c2 = document.getElementById('claim-badge-c2').value;
+        const c3 = document.getElementById('claim-badge-c3').value;
+        const entry = {
+            title_text: rawText.slice(0, 24),
+            badge_style: bStyle,
+            badge_custom_color: ['solid', 'gradient', 'holographic'].includes(bStyle) ? c1 : '',
+            badge_color_primary: ['solid', 'gradient', 'holographic'].includes(bStyle) ? c1 : '',
+            badge_color_secondary: ['gradient', 'holographic'].includes(bStyle) ? c2 : '',
+            badge_color_tertiary: bStyle === 'holographic' ? c3 : '',
+        };
+        if (_editingTitleIdx >= 0) {
+            _claimedTitlesList[_editingTitleIdx] = entry;
+        } else {
+            _claimedTitlesList.push(entry);
+        }
+        resetTitleSlotEditor();
+    }
+
+    function selectClaimedForEdit(cp) {
+        if (!cp) return;
+        _activeEditorPid = cp.ubi_profile_id;
+        document.getElementById('claim-editor-section').classList.remove('hidden');
+        document.getElementById('claim-editor-ubi-name').textContent = cp.ubi_username || '';
+        document.getElementById('claim-editor-pid').textContent = cp.ubi_profile_id || '';
+
+        const ne = cp.name_effect || {};
+        const nStyle = ['none', 'solid', 'gradient', 'holographic'].includes(ne.style) ? ne.style : 'none';
+        document.getElementById('claim-edit-name-style').value = nStyle;
+        document.getElementById('claim-name-c1').value = ne.primary || '#FF6B00';
+        document.getElementById('claim-name-c2').value = ne.secondary || '#FFD700';
+        document.getElementById('claim-name-c3').value = ne.tertiary || '#F472B6';
+
+        if (Array.isArray(cp.custom_titles)) {
+            _claimedTitlesList = cp.custom_titles.slice(0, 3).map(t => ({ ...t }));
+        } else if ((cp.custom_title || '').trim()) {
+            const te = cp.title_effect || {};
+            _claimedTitlesList = [{
+                title_text: cp.custom_title.trim(),
+                badge_style: te.badge_style || 'gold',
+                badge_custom_color: te.badge_custom_color || '',
+                badge_color_primary: te.badge_color_primary || te.badge_custom_color || '',
+                badge_color_secondary: te.badge_color_secondary || '',
+                badge_color_tertiary: te.badge_color_tertiary || '',
+            }];
+        } else {
+            _claimedTitlesList = [];
+        }
+
+        document.getElementById('claim-preview-name').textContent = cp.ubi_username || 'Agent';
+        resetTitleSlotEditor();
+    }
+
+    function updateClaimEditorPreview() {
+        const nStyle = document.getElementById('claim-edit-name-style').value;
+        const ncWrap = document.getElementById('claim-name-colors');
+        const nc1 = document.getElementById('claim-name-c1');
+        const nc2 = document.getElementById('claim-name-c2');
+        const nc3 = document.getElementById('claim-name-c3');
+        if (nStyle === 'solid') { ncWrap.classList.remove('hidden'); nc2.classList.add('hidden'); nc3.classList.add('hidden'); }
+        else if (nStyle === 'gradient') { ncWrap.classList.remove('hidden'); nc2.classList.remove('hidden'); nc3.classList.add('hidden'); }
+        else if (nStyle === 'holographic') { ncWrap.classList.remove('hidden'); nc2.classList.remove('hidden'); nc3.classList.remove('hidden'); }
+        else { ncWrap.classList.add('hidden'); }
+
+        const previewName = document.getElementById('claim-preview-name');
+        applyAgentUsernameEffect(previewName, {
+            style: nStyle,
+            primary: nc1.value,
+            secondary: nc2.value,
+            tertiary: nc3.value,
+        });
+        previewName.classList.remove('text-2xl', 'sm:text-4xl');
+        previewName.classList.add('text-2xl');
+
+        const bStyle = document.getElementById('claim-edit-badge-style').value;
+        const bcWrap = document.getElementById('claim-badge-colors');
+        const bc1 = document.getElementById('claim-badge-c1');
+        const bc2 = document.getElementById('claim-badge-c2');
+        const bc3 = document.getElementById('claim-badge-c3');
+        if (bStyle === 'solid') { bcWrap.classList.remove('hidden'); bc2.classList.add('hidden'); bc3.classList.add('hidden'); }
+        else if (bStyle === 'gradient') { bcWrap.classList.remove('hidden'); bc2.classList.remove('hidden'); bc3.classList.add('hidden'); }
+        else if (bStyle === 'holographic') { bcWrap.classList.remove('hidden'); bc2.classList.remove('hidden'); bc3.classList.remove('hidden'); }
+        else { bcWrap.classList.add('hidden'); }
+
+        const previewBadgesBox = document.getElementById('claim-preview-badges');
+        if (previewBadgesBox) {
+            previewBadgesBox.textContent = '';
+            const draftTitle = document.getElementById('claim-edit-title').value.trim();
+            const previewList = _claimedTitlesList.map((t, idx) => {
+                if (idx === _editingTitleIdx && draftTitle) {
+                    return { title_text: draftTitle, badge_style: bStyle, badge_color_primary: bc1.value, badge_color_secondary: bc2.value, badge_color_tertiary: bc3.value };
+                }
+                return t;
+            });
+            if (_editingTitleIdx < 0 && draftTitle && previewList.length < 3) {
+                previewList.push({ title_text: draftTitle, badge_style: bStyle, badge_color_primary: bc1.value, badge_color_secondary: bc2.value, badge_color_tertiary: bc3.value });
+            }
+            previewList.forEach(t => {
+                const pill = document.createElement('span');
+                _renderBadgePillEl(
+                    pill,
+                    t.title_text,
+                    t.badge_style || 'gold',
+                    t.badge_color_primary || t.badge_custom_color || '',
+                    t.badge_color_secondary || '',
+                    t.badge_color_tertiary || ''
+                );
+                previewBadgesBox.appendChild(pill);
+            });
+        }
+    }
+
+    async function startClaimChallenge() {
+        _setClaimFeedback('');
+        const username = document.getElementById('claim-input-username').value.trim();
+        const platform = document.getElementById('claim-input-platform').value;
+        if (!username) { _setClaimFeedback('請輸入Ubisoft ID', true); return; }
+        try {
+            const res = await fetch('/api/claim/start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ username, platform }),
+            });
+            const data = await res.json();
+            if (!res.ok) { _setClaimFeedback(data.detail || '鎖定檔案失敗', true); return; }
+            if (data.status === 'already_claimed' && data.claimed_profile) {
+                _setClaimFeedback(data.message || '您已綁定過此檔案');
+                selectClaimedForEdit(data.claimed_profile);
+                return;
+            }
+            _activeClaimPid = data.challenge?.ubi_profile_id || '';
+            _activeVerifyAccountName = data.verify_account_name || '';
+            document.getElementById('claim-verify-account-display').textContent = _activeVerifyAccountName;
+            document.getElementById('claim-challenge-msg').textContent = data.message || '';
+            document.getElementById('claim-challenge-box').classList.remove('hidden');
+        } catch (e) {
+            _setClaimFeedback('網路連線失敗，請稍後再試', true);
+        }
+    }
+
+    async function verifyClaimChallenge() {
+        if (!_activeClaimPid) return;
+        _setClaimFeedback('');
+        try {
+            const res = await fetch('/api/claim/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ ubi_profile_id: _activeClaimPid }),
+            });
+            const data = await res.json();
+            if (!res.ok) { _setClaimFeedback(data.detail || '驗證失敗', true); return; }
+            if (!data.verified) {
+                _setClaimFeedback(data.message || '尚未偵測到好友邀請', true);
+                return;
+            }
+            document.getElementById('claim-challenge-box').classList.add('hidden');
+            _setClaimFeedback(data.message || '綁定成功！');
+            await window.SHD_DISCORD_AUTH.refresh();
+            if (typeof currentReport !== 'undefined' && currentReport && currentReport.player?.profile_id === _activeClaimPid) {
+                currentReport.claim_status = {
+                    is_claimed: true,
+                    ubi_profile_id: _activeClaimPid,
+                    claimed_by_discord: window.SHD_DISCORD_AUTH?.state?.user?.discord_user_id || null,
+                };
+                syncInlineBindButtons(currentReport);
+            }
+            openClaimOrEditModal();
+            if (data.claimed_profile) selectClaimedForEdit(data.claimed_profile);
+        } catch (e) {
+            _setClaimFeedback('驗證請求失敗，請稍後再試', true);
+        }
+    }
+
+    function syncInlineBindButtons(report) {
+        const editBtn = document.getElementById('btn-inline-edit-style');
+        const bindBtn = document.getElementById('btn-inline-bind-profile');
+        const actionLabel = document.getElementById('btn-claim-agent-label');
+        const authState = window.SHD_DISCORD_AUTH?.state || {};
+        const isAuthed = Boolean(authState.authenticated && authState.user);
+        const claimedList = Array.isArray(authState.claimed_profiles) ? authState.claimed_profiles : [];
+        if (actionLabel) {
+            actionLabel.textContent = isAuthed && claimedList.length > 0 ? '管理已綁定檔案' : '綁定特工檔案';
+        }
+        if (!editBtn || !bindBtn) return;
+
+        const pid = report && report.player ? String(report.player.profile_id || '').trim() : '';
+        if (!isAuthed || !pid) {
+            editBtn.classList.add('hidden');
+            editBtn.classList.remove('inline-flex');
+            bindBtn.classList.add('hidden');
+            bindBtn.classList.remove('inline-flex');
+            return;
+        }
+
+        const isOwner = claimedList.some(c => c && c.ubi_profile_id === pid);
+        const isClaimedByAnyone = Boolean(report?.claim_status?.is_claimed) || isOwner;
+        if (isOwner) {
+            editBtn.classList.remove('hidden');
+            editBtn.classList.add('inline-flex');
+            bindBtn.classList.add('hidden');
+            bindBtn.classList.remove('inline-flex');
+        } else if (!isClaimedByAnyone) {
+            editBtn.classList.add('hidden');
+            editBtn.classList.remove('inline-flex');
+            bindBtn.classList.remove('hidden');
+            bindBtn.classList.add('inline-flex');
+        } else {
+            editBtn.classList.add('hidden');
+            editBtn.classList.remove('inline-flex');
+            bindBtn.classList.add('hidden');
+            bindBtn.classList.remove('inline-flex');
+        }
+    }
+
+    window.addEventListener('shd-discord-auth-updated', () => {
+        if (typeof currentReport !== 'undefined' && currentReport) {
+            syncInlineBindButtons(currentReport);
+        } else {
+            syncInlineBindButtons(null);
+        }
+    });
+
+    async function saveClaimedProfileStyle() {
+        if (!_activeEditorPid) return;
+        _setClaimFeedback('');
+        // 若輸入框內尚有未按下「+ 新增稱號」的草稿且清單未達上限，順手納入儲存
+        const draftText = document.getElementById('claim-edit-title').value.trim();
+        if (draftText && (_editingTitleIdx >= 0 || _claimedTitlesList.length < 3)) {
+            addOrUpdateClaimedTitle();
+        }
+        const payload = {
+            name_style: document.getElementById('claim-edit-name-style').value,
+            name_color_primary: document.getElementById('claim-name-c1').value,
+            name_color_secondary: document.getElementById('claim-name-c2').value,
+            name_color_tertiary: document.getElementById('claim-name-c3').value,
+            custom_titles: _claimedTitlesList.slice(0, 3),
+        };
+        try {
+            const res = await fetch(`/api/claim/profile/${encodeURIComponent(_activeEditorPid)}/style`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) { _setClaimFeedback(data.detail || '儲存失敗', true); return; }
+            _setClaimFeedback('特效與稱號已儲存！');
+            await window.SHD_DISCORD_AUTH.refresh();
+            if (typeof currentReport !== 'undefined' && currentReport && currentReport.player?.profile_id === _activeEditorPid && data.claimed_profile) {
+                const cp = data.claimed_profile;
+                const ne = cp.name_effect || {};
+                const prevTags = Array.isArray(currentReport.playstyle_tags) ? currentReport.playstyle_tags : [];
+                const adminTags = prevTags.filter(t => t && t.is_custom && !t.is_claimed);
+                const baseTags = prevTags.filter(t => !t || !t.is_custom);
+                const newTags = [...adminTags];
+                const cpTitles = Array.isArray(cp.custom_titles) ? cp.custom_titles : [];
+                cpTitles.forEach((tItem, idx) => {
+                    const txt = (tItem.title_text || '').trim();
+                    if (!txt) return;
+                    newTags.push({
+                        code: `CLAIMED_TITLE_${cp.ubi_profile_id}_${idx}`,
+                        label: txt,
+                        description: 'Discord 已綁定特工自訂稱號',
+                        color: tItem.badge_style || 'gold',
+                        is_custom: true,
+                        is_claimed: true,
+                        granted_by: cp.ubi_username || 'Discord 綁定特工',
+                        name_style: ne.style || 'none',
+                        name_color_primary: ne.primary || '',
+                        name_color_secondary: ne.secondary || '',
+                        name_color_tertiary: ne.tertiary || '',
+                        badge_custom_color: tItem.badge_custom_color || '',
+                        badge_color_primary: tItem.badge_color_primary || tItem.badge_custom_color || '',
+                        badge_color_secondary: tItem.badge_color_secondary || '',
+                        badge_color_tertiary: tItem.badge_color_tertiary || '',
+                    });
+                });
+                newTags.push(...baseTags);
+                currentReport.playstyle_tags = newTags;
+
+                // 若管理員未強制覆蓋名稱特效，則即時套用本人設定的名稱特效
+                const adminWithNameEffect = adminTags.find(t => (t.name_style || 'none').toLowerCase() !== 'none');
+                if (!adminWithNameEffect) {
+                    currentReport.name_effect = (ne.style && ne.style !== 'none') ? ne : null;
+                }
+                renderReport(currentReport);
+            }
+        } catch (e) {
+            _setClaimFeedback('儲存請求失敗，請稍後再試', true);
+        }
+    }
+
+    async function unbindClaimedProfile() {
+        if (!_activeEditorPid) return;
+        const ok = window.confirm('確定要解除綁定此特工檔案嗎？\n解除後您自行設定的自訂稱號與名稱特效將一併清除。');
+        if (!ok) return;
+        _setClaimFeedback('');
+        const targetPid = _activeEditorPid;
+        try {
+            const res = await fetch(`/api/claim/profile/${encodeURIComponent(targetPid)}`, {
+                method: 'DELETE',
+                credentials: 'same-origin',
+            });
+            const data = await res.json();
+            if (!res.ok) { _setClaimFeedback(data.detail || '解除綁定失敗', true); return; }
+
+            _activeEditorPid = '';
+            document.getElementById('claim-editor-section').classList.add('hidden');
+            _setClaimFeedback(data.message || '已解除綁定特工檔案，您的自訂稱號與特效已一併清除。');
+            await window.SHD_DISCORD_AUTH.refresh();
+
+            if (typeof currentReport !== 'undefined' && currentReport && currentReport.player?.profile_id === targetPid) {
+                const prevTags = Array.isArray(currentReport.playstyle_tags) ? currentReport.playstyle_tags : [];
+                currentReport.playstyle_tags = prevTags.filter(t => !t || !t.is_claimed);
+                const adminWithNameEffect = currentReport.playstyle_tags.find(
+                    t => t && t.is_custom && !t.is_claimed && (t.name_style || 'none').toLowerCase() !== 'none'
+                );
+                currentReport.name_effect = adminWithNameEffect ? {
+                    style: adminWithNameEffect.name_style,
+                    primary: adminWithNameEffect.name_color_primary || '',
+                    secondary: adminWithNameEffect.name_color_secondary || '',
+                    tertiary: adminWithNameEffect.name_color_tertiary || '',
+                } : null;
+                currentReport.claim_status = {
+                    is_claimed: false,
+                    ubi_profile_id: targetPid,
+                    claimed_by_discord: null,
+                };
+                renderReport(currentReport);
+            }
+        } catch (e) {
+            _setClaimFeedback('解除綁定請求失敗，請稍後再試', true);
+        }
+    }
+</script>
 {% endblock %}

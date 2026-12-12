@@ -168,6 +168,40 @@ class UbisoftClient:
         """回傳所有已啟用之 Ubisoft 通道實例清單"""
         return list(self._providers)
 
+    def get_verify_channel_provider(self, channel_id: Optional[str] = None) -> Optional[UbiServicesProvider]:
+        """
+        取得 Claim Profile 認領驗證專用通道實例：
+        - 若明確傳入 channel_id（例如來自挑戰紀錄鎖定），嚴格回傳該通道
+        - 否則依 UBI_VERIFY_CHANNEL_INDEX 解析（未設定時回傳 None，由輪詢機制自動挑選）
+        """
+        if not self._providers:
+            return None
+        if channel_id:
+            clean_cid = channel_id.strip().lower()
+            for prov in self._providers:
+                if prov.channel_name.lower() == clean_cid:
+                    return prov
+            return None
+
+        from src.config import get_ubi_verify_config
+        target = str(get_ubi_verify_config().get("channel_index", "")).strip()
+        if not target:
+            return None
+        for prov in self._providers:
+            if prov.channel_name.lower() == target.lower():
+                return prov
+        try:
+            idx = int(target)
+        except ValueError:
+            return self._providers[-1]
+        if idx < 0:
+            return self._providers[max(-len(self._providers), idx)]
+        if idx == 0:
+            return self._providers[0]
+        if 1 <= idx <= len(self._providers):
+            return self._providers[idx - 1]
+        return self._providers[-1]
+
     def get_channels_health(self) -> Dict[str, Dict[str, Any]]:
         """回傳各通道之安全健康狀態（絕不暴露真實 IP、代理位址或機密字串）"""
         result: Dict[str, Dict[str, Any]] = {}
@@ -446,6 +480,11 @@ class UbisoftClient:
         """實際打代理池／Ubisoft API 的上游查詢流程（受 Single-Flight 與 Semaphore(11) 保護）"""
         # 3. 多通道輪詢分流 + 429/超時自動隔離退避 + 異常立即無縫 Failover
         all_providers = self.get_channel_providers()
+        from src.config import get_ubi_verify_config
+        if get_ubi_verify_config().get("dedicate_channel") and len(all_providers) > 1:
+            verify_prov = self.get_verify_channel_provider()
+            if verify_prov is not None:
+                all_providers = [p for p in all_providers if p.channel_name != verify_prov.channel_name]
         providers = [
             p for p in all_providers
             if not self.is_channel_paused(p.channel_name) and not self.is_channel_in_cooldown(p.channel_name)
