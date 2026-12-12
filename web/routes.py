@@ -1309,9 +1309,18 @@ async def _execute_single_audit_for_platform(
             )
         except Exception:
             report_data["delta"] = None
+        verified_type_for_clean = None
+        if isinstance(report_data.get("verified_record"), dict):
+            verified_type_for_clean = report_data["verified_record"].get("record_type")
+        is_clean_no_anomaly = _is_clean_without_anomaly(
+            report.scoring, player_stats, verified_type=verified_type_for_clean
+        )
         base_tags = detect_playstyle_tags(player_stats, scoring=report.scoring)
         report_data["playstyle_tags"] = await _merge_custom_and_playstyle_tags(
-            client.cache_db, player_stats.profile_id, base_tags
+            client.cache_db,
+            player_stats.profile_id,
+            base_tags,
+            is_clean_no_anomaly=is_clean_no_anomaly,
         )
         claimed_row = None
         try:
@@ -1323,6 +1332,8 @@ async def _execute_single_audit_for_platform(
             "is_claimed": bool(claimed_row),
             "ubi_profile_id": player_stats.profile_id,
             "claimed_by_discord": claimed_row.get("discord_user_id") if claimed_row else None,
+            "hide_system_tags": bool(claimed_row.get("hide_system_tags")) if claimed_row else False,
+            "is_clean_no_anomaly": is_clean_no_anomaly,
         }
         report_data["no_play_history"] = False
         report_data["platform_hint"] = None
@@ -2063,12 +2074,30 @@ _UUID_PROFILE_RE = re.compile(
 )
 
 
+def _is_clean_without_anomaly(sc, player_stats: Optional[PlayerStats], verified_type: Optional[str] = None) -> bool:
+    """判斷玩家是否為完全正常（CLEAN 且無任何異常指標／異常名單標記），作為是否允許隱藏系統流派稱號的唯一依據"""
+    if not sc:
+        return False
+    rk_val = str(getattr(sc.risk_level, "value", sc.risk_level) or "").strip().upper()
+    if rk_val != "CLEAN":
+        return False
+    if getattr(sc, "rate_alerts", None):
+        return False
+    if player_stats is not None and _detect_hs_anomaly_level(sc, player_stats) is not None:
+        return False
+    if verified_type and str(verified_type).strip().lower() not in ("", "whitelist"):
+        return False
+    return True
+
+
 async def _merge_custom_and_playstyle_tags(
     cache_db,
     profile_id: str,
     base_tags: List[dict],
+    *,
+    is_clean_no_anomaly: bool = False,
 ) -> List[dict]:
-    """將後台頒發之永久專屬稱號與已認領玩家自訂稱號置頂排在 playstyle_tags 最前面（維持與 /api/bot/ 完全相容的陣列結構）"""
+    """將後台頒發之永久專屬稱號與已綁定玩家自訂稱號置頂排在 playstyle_tags 最前面（異常時強制揭露所有系統標籤）"""
     try:
         custom_rows = await cache_db.get_custom_titles_for_profile(profile_id)
     except Exception:
@@ -2139,6 +2168,9 @@ async def _merge_custom_and_playstyle_tags(
                 }
             )
 
+    should_hide_system = bool(is_clean_no_anomaly and claimed_row and claimed_row.get("hide_system_tags"))
+    if should_hide_system:
+        return merged
     if not merged:
         return list(base_tags or [])
     merged.extend(base_tags or [])
@@ -3058,8 +3090,12 @@ async def _execute_bot_query_for_platform(
             snapshot_delta = None
 
         base_tags = detect_playstyle_tags(player_stats, scoring=sc)
+        bot_vtype = verified_record.get("record_type") if verified_record else None
         playstyle_tags = await _merge_custom_and_playstyle_tags(
-            client.cache_db, player_stats.profile_id, base_tags
+            client.cache_db,
+            player_stats.profile_id,
+            base_tags,
+            is_clean_no_anomaly=_is_clean_without_anomaly(sc, player_stats, verified_type=bot_vtype),
         )
         try:
             population_pr = await get_population_benchmark_cache().evaluate_player_pr(
@@ -3405,17 +3441,20 @@ async def api_share_card_png(request: Request, platform: str, player: str):
         score_val = float(sc.total_score) if sc else 0.0
         hs_anomaly = _detect_hs_anomaly_level(sc, player_stats)
 
-        base_tags = detect_playstyle_tags(player_stats, scoring=sc)
-        playstyle_tags = await _merge_custom_and_playstyle_tags(
-            client.cache_db, player_stats.profile_id, base_tags
-        )
-
         verified_record = await client.cache_db.get_verified_record_by_profile_id(player_stats.profile_id)
         if not verified_record:
             verified_record = await client.cache_db.find_verified_record_by_username(
                 player_stats.username, resolved_plat.value
             )
         verified_type = verified_record.get("record_type") if verified_record else None
+
+        base_tags = detect_playstyle_tags(player_stats, scoring=sc)
+        playstyle_tags = await _merge_custom_and_playstyle_tags(
+            client.cache_db,
+            player_stats.profile_id,
+            base_tags,
+            is_clean_no_anomaly=_is_clean_without_anomaly(sc, player_stats, verified_type=verified_type),
+        )
 
         fingerprint = hashlib.sha1(
             f"{updated_at.isoformat() if updated_at else ''}|{score_val:.2f}|{rk_code}|{verified_type or ''}|{','.join(str(t) for t in playstyle_tags)}".encode("utf-8")
@@ -3536,6 +3575,7 @@ class ClaimStyleUpdateRequest(BaseModel):
     badge_color_secondary: str = ""
     badge_color_tertiary: str = ""
     custom_titles: Optional[List[dict]] = None
+    hide_system_tags: Optional[bool] = None
 
 
 @router.get("/auth/discord/login")
@@ -3877,6 +3917,7 @@ async def api_claim_update_style(request: Request, ubi_profile_id: str, req: Cla
             badge_color_secondary=req.badge_color_secondary,
             badge_color_tertiary=req.badge_color_tertiary,
             custom_titles=req.custom_titles,
+            hide_system_tags=req.hide_system_tags,
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc))

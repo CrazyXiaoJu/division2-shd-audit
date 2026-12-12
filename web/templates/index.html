@@ -4165,6 +4165,20 @@
                         </div>
                     </div>
 
+                    <!-- 系統流派稱號顯示／隱藏開關（異常強制揭露） -->
+                    <div class="p-4 rounded-lg border border-white/10 bg-[#11161D]/60 space-y-1.5">
+                        <label class="flex items-start gap-3 cursor-pointer select-none">
+                            <input id="claim-edit-hide-system-tags" type="checkbox"
+                                class="mt-1 w-4 h-4 rounded accent-[#FF6B00] cursor-pointer flex-shrink-0">
+                            <span class="text-base text-slate-200 font-bold leading-snug">
+                                隱藏系統自動判定之流派稱號（數據異常時將強制公開）
+                            </span>
+                        </label>
+                        <p class="text-xs text-slate-400 pl-7">
+                            僅於戰績正常時生效，數據異常時將強制公開顯示所有判定標籤；管理員頒發之專屬稱號不受影響。
+                        </p>
+                    </div>
+
                     <div class="flex items-center justify-between gap-3 pt-1">
                         <button type="button" onclick="unbindClaimedProfile()"
                             class="px-3.5 py-2 rounded-lg border border-red-500/35 hover:border-red-500/70 hover:bg-red-500/15 text-red-300/90 hover:text-red-200 text-sm font-bold cursor-pointer transition">
@@ -4442,6 +4456,8 @@
         }
 
         document.getElementById('claim-preview-name').textContent = cp.ubi_username || 'Agent';
+        const hideChk = document.getElementById('claim-edit-hide-system-tags');
+        if (hideChk) hideChk.checked = Boolean(cp.hide_system_tags);
         resetTitleSlotEditor();
     }
 
@@ -4628,12 +4644,14 @@
         if (draftText && (_editingTitleIdx >= 0 || _claimedTitlesList.length < 3)) {
             addOrUpdateClaimedTitle();
         }
+        const hideSys = Boolean(document.getElementById('claim-edit-hide-system-tags')?.checked);
         const payload = {
             name_style: document.getElementById('claim-edit-name-style').value,
             name_color_primary: document.getElementById('claim-name-c1').value,
             name_color_secondary: document.getElementById('claim-name-c2').value,
             name_color_tertiary: document.getElementById('claim-name-c3').value,
             custom_titles: _claimedTitlesList.slice(0, 3),
+            hide_system_tags: hideSys,
         };
         try {
             const res = await fetch(`/api/claim/profile/${encodeURIComponent(_activeEditorPid)}/style`, {
@@ -4651,7 +4669,17 @@
                 const ne = cp.name_effect || {};
                 const prevTags = Array.isArray(currentReport.playstyle_tags) ? currentReport.playstyle_tags : [];
                 const adminTags = prevTags.filter(t => t && t.is_custom && !t.is_claimed);
-                const baseTags = prevTags.filter(t => !t || !t.is_custom);
+                const curBaseTags = prevTags.filter(t => !t || !t.is_custom);
+                if (curBaseTags.length > 0) currentReport._cachedSystemTags = curBaseTags;
+                const canHide = Boolean(cp.hide_system_tags && currentReport.claim_status?.is_clean_no_anomaly);
+                if (!canHide && (!currentReport._cachedSystemTags || currentReport._cachedSystemTags.length === 0)) {
+                    // 原本載入時已隱藏，切換為顯示時重新查詢補回系統標籤
+                    document.getElementById('username').value = currentReport.player.username;
+                    document.getElementById('platform').value = (currentReport.player.platform || 'uplay').toLowerCase();
+                    document.getElementById('audit-form').dispatchEvent(new Event('submit'));
+                    return;
+                }
+                const baseTags = canHide ? [] : (currentReport._cachedSystemTags || curBaseTags);
                 const newTags = [...adminTags];
                 const cpTitles = Array.isArray(cp.custom_titles) ? cp.custom_titles : [];
                 cpTitles.forEach((tItem, idx) => {

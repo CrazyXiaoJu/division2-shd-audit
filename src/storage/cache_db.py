@@ -467,6 +467,7 @@ class CacheDB:
                     name_effect TEXT NOT NULL DEFAULT '{}',
                     title_effect TEXT NOT NULL DEFAULT '{}',
                     custom_titles_json TEXT NOT NULL DEFAULT '[]',
+                    hide_system_tags INTEGER NOT NULL DEFAULT 0,
                     verified_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
@@ -475,6 +476,8 @@ class CacheDB:
                 cp_cols = {row[1] for row in await cur.fetchall()}
             if "custom_titles_json" not in cp_cols:
                 await db.execute("ALTER TABLE claimed_profiles ADD COLUMN custom_titles_json TEXT NOT NULL DEFAULT '[]'")
+            if "hide_system_tags" not in cp_cols:
+                await db.execute("ALTER TABLE claimed_profiles ADD COLUMN hide_system_tags INTEGER NOT NULL DEFAULT 0")
             await db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_claimed_profiles_discord
                 ON claimed_profiles(discord_user_id)
@@ -2388,6 +2391,7 @@ class CacheDB:
                 "badge_color_secondary": title_eff.get("badge_color_secondary") or "",
                 "badge_color_tertiary": title_eff.get("badge_color_tertiary") or "",
             }]
+        hide_sys = bool(row[12]) if len(row) > 12 else False
         return {
             "id": row[0],
             "ubi_profile_id": row[1],
@@ -2399,6 +2403,7 @@ class CacheDB:
             "name_effect": name_eff,
             "title_effect": title_eff,
             "custom_titles": custom_titles_list[:MAX_CLAIMED_TITLES_PER_PROFILE],
+            "hide_system_tags": hide_sys,
             "verified_at": row[9],
             "updated_at": row[10],
         }
@@ -2622,7 +2627,7 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, ubi_profile_id, ubi_username, platform, discord_user_id, guild_id,
-                       custom_title, name_effect, title_effect, verified_at, updated_at, custom_titles_json
+                       custom_title, name_effect, title_effect, verified_at, updated_at, custom_titles_json, hide_system_tags
                 FROM claimed_profiles
                 WHERE ubi_profile_id = ?
                 """,
@@ -2641,7 +2646,7 @@ class CacheDB:
             async with db.execute(
                 """
                 SELECT id, ubi_profile_id, ubi_username, platform, discord_user_id, guild_id,
-                       custom_title, name_effect, title_effect, verified_at, updated_at, custom_titles_json
+                       custom_title, name_effect, title_effect, verified_at, updated_at, custom_titles_json, hide_system_tags
                 FROM claimed_profiles
                 WHERE discord_user_id = ?
                 ORDER BY verified_at DESC
@@ -2667,6 +2672,7 @@ class CacheDB:
         badge_color_secondary: str = "",
         badge_color_tertiary: str = "",
         custom_titles: Optional[List[dict]] = None,
+        hide_system_tags: Optional[bool] = None,
     ) -> dict:
         """更新已綁定 Profile 的自訂稱號（最多 3 個）與名稱／稱號特效（全面開放完整特效，嚴格驗證擁有權與 XSS 過濾）"""
         await self.init_db()
@@ -2757,12 +2763,14 @@ class CacheDB:
                 "badge_color_tertiary": "",
             }
 
+        new_hide_sys = int(bool(hide_system_tags)) if hide_system_tags is not None else int(bool(existing.get("hide_system_tags")))
+
         now_iso = datetime.now(timezone.utc).isoformat()
         async with self._connect() as db:
             await db.execute(
                 """
                 UPDATE claimed_profiles
-                SET custom_title = ?, name_effect = ?, title_effect = ?, custom_titles_json = ?, updated_at = ?
+                SET custom_title = ?, name_effect = ?, title_effect = ?, custom_titles_json = ?, hide_system_tags = ?, updated_at = ?
                 WHERE ubi_profile_id = ? AND discord_user_id = ?
                 """,
                 (
@@ -2770,6 +2778,7 @@ class CacheDB:
                     json.dumps(name_effect_obj, ensure_ascii=False),
                     json.dumps(title_effect_obj, ensure_ascii=False),
                     json.dumps(normalized_titles, ensure_ascii=False),
+                    new_hide_sys,
                     now_iso,
                     pid,
                     uid,
