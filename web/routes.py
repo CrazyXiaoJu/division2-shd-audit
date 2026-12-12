@@ -3698,6 +3698,7 @@ async def api_auth_me(request: Request):
     verify_cfg = get_ubi_verify_config()
     oauth_configured = bool(discord_cfg.get("client_id") and discord_cfg.get("client_secret"))
     verify_configured = bool(verify_cfg.get("dev_mock_verify") or len(get_ubi_client().get_channel_providers()) > 0)
+    max_profiles = int(verify_cfg.get("max_profiles_per_user", 1) or 1)
 
     session = _get_discord_session(request)
     if not session:
@@ -3707,6 +3708,7 @@ async def api_auth_me(request: Request):
             "claimed_profiles": [],
             "oauth_configured": oauth_configured,
             "verify_configured": verify_configured,
+            "max_profiles_per_user": max_profiles,
             "verify_account_name": verify_cfg.get("account_name") or "",
         }
 
@@ -3720,6 +3722,7 @@ async def api_auth_me(request: Request):
             "claimed_profiles": [],
             "oauth_configured": oauth_configured,
             "verify_configured": verify_configured,
+            "max_profiles_per_user": max_profiles,
             "verify_account_name": verify_cfg.get("account_name") or "",
         }
 
@@ -3730,6 +3733,7 @@ async def api_auth_me(request: Request):
         "claimed_profiles": claimed_profiles,
         "oauth_configured": oauth_configured,
         "verify_configured": verify_configured,
+        "max_profiles_per_user": max_profiles,
         "verify_account_name": verify_cfg.get("account_name") or "",
     }
 

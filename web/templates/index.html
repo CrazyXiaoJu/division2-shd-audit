@@ -670,7 +670,7 @@
                             <span id="agent-pid-short" title="點擊複製完整 Ubisoft UUID" class="px-2 py-0.5 text-sm font-agent-id rounded bg-[#0C1016] text-slate-300 border border-white/10 cursor-pointer hover:border-[#FF6B00]/70 hover:text-white transition select-none"></span>
                             <span id="agent-platform" class="px-2 py-0.5 text-sm font-mono font-bold uppercase rounded bg-[#0C1016] text-slate-200 border border-white/10"></span>
                             <!-- 整合單一綁定／自訂捷徑：緊接在 UPLAY 平台標籤正右側 -->
-                            <button type="button" id="btn-inline-edit-style" onclick="openClaimOrEditModal()"
+                            <button type="button" id="btn-inline-edit-style" onclick="toggleInlineStylePanel()"
                                 class="hidden px-3 py-1 rounded-full bg-[#FF6B00]/15 hover:bg-[#FF6B00]/30 text-[#FF6B00] border border-[#FF6B00]/60 text-xs sm:text-sm font-bold transition items-center gap-1.5 cursor-pointer">
                                 <i class="fa-solid fa-wand-magic-sparkles"></i>
                                 <span>自訂稱號與特效</span>
@@ -743,6 +743,121 @@
                     </div>
                     <p id="risk-description" class="text-sm text-slate-400 leading-snug"></p>
                 </div>
+            </div>
+        </div>
+
+        <!-- 獨立內嵌「個人化稱號與特效設定」區塊（僅已綁定本人點擊展開，不與綁定彈窗混雜） -->
+        <div id="inline-profile-style-panel" class="hidden hud-card p-6 border-[#FF6B00]/50 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-wand-magic-sparkles text-[#FF6B00] text-lg"></i>
+                    <h3 class="text-lg sm:text-xl font-black text-white">個人化稱號與特效設定</h3>
+                    <span id="claim-editor-ubi-name" class="px-2.5 py-0.5 rounded bg-white/5 border border-white/10 text-sm font-agent-id text-slate-200"></span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="claim-editor-pid" class="hidden sm:inline text-xs font-mono text-slate-400"></span>
+                    <button type="button" onclick="closeInlineStylePanel()" aria-label="收合設定"
+                        class="px-3 py-1 rounded border border-white/15 hover:border-white/35 text-xs font-bold text-slate-300 hover:text-white cursor-pointer transition">
+                        收合
+                    </button>
+                </div>
+            </div>
+
+            <!-- 即時預覽 -->
+            <div class="p-4 rounded-lg border border-white/10 bg-[#090C10] flex flex-wrap items-center gap-2.5">
+                <span id="claim-preview-name" class="text-2xl font-black text-white font-agent-id">AgentName</span>
+                <div id="claim-preview-badges" class="flex flex-wrap items-center gap-2"></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <!-- 玩家名稱 ID 特效 -->
+                <div class="space-y-3 p-4 rounded-lg border border-white/10 bg-[#090C10]/70">
+                    <label class="block text-base text-slate-200 font-bold">名稱ID特效</label>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <select id="claim-edit-name-style" onchange="updateClaimEditorPreview()"
+                            class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white outline-none">
+                            <option value="none">無特效（預設白字）</option>
+                            <option value="solid">單色光暈 (Solid)</option>
+                            <option value="gradient">雙色漸層 (Gradient)</option>
+                            <option value="holographic">三色全息流光 (Holographic)</option>
+                        </select>
+                        <div id="claim-name-colors" class="hidden flex items-center gap-2">
+                            <input id="claim-name-c1" type="color" value="#FF6B00" oninput="updateClaimEditorPreview()" class="w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                            <input id="claim-name-c2" type="color" value="#FFD700" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                            <input id="claim-name-c3" type="color" value="#F472B6" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                        </div>
+                    </div>
+
+                    <!-- 系統流派稱號顯示／隱藏開關（異常強制揭露） -->
+                    <div class="pt-3 border-t border-white/10 space-y-1.5">
+                        <label class="flex items-start gap-3 cursor-pointer select-none">
+                            <input id="claim-edit-hide-system-tags" type="checkbox"
+                                class="mt-1 w-4 h-4 rounded accent-[#FF6B00] cursor-pointer flex-shrink-0">
+                            <span class="text-sm sm:text-base text-slate-200 font-bold leading-snug">
+                                隱藏系統自動判定之流派稱號（數據異常時將強制公開）
+                            </span>
+                        </label>
+                        <p class="text-xs text-slate-400 pl-7">
+                            僅於戰績正常時生效，數據異常時將強制公開顯示所有判定標籤；管理員頒發之專屬稱號不受影響。
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 自訂稱號清單（最多 3 個） -->
+                <div class="space-y-3 p-4 rounded-lg border border-white/10 bg-[#090C10]/70">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="text-base text-slate-200 font-bold">自訂稱號管理（最多3個）</label>
+                        <span id="claim-titles-count" class="text-sm font-mono text-slate-400">0/3</span>
+                    </div>
+                    <div id="claim-titles-list" class="space-y-2"></div>
+                    <div id="claim-titles-limit-msg" class="hidden text-sm text-amber-300 bg-amber-500/10 border border-amber-500/35 rounded-lg px-3.5 py-2">
+                        每人最多可自行新增3個自訂稱號，3個以上請聯繫站長或管理員申請
+                    </div>
+
+                    <div class="space-y-3 pt-2 border-t border-white/10">
+                        <input id="claim-edit-title" type="text" maxlength="24" oninput="updateClaimEditorPreview()"
+                            placeholder="輸入稱號文字（最多24字元）"
+                            class="w-full px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white focus:border-[#FF6B00] outline-none">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <select id="claim-edit-badge-style" onchange="updateClaimEditorPreview()"
+                                class="flex-1 min-w-[180px] px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white outline-none">
+                                <option value="gold">琥珀金 (Gold)</option>
+                                <option value="cyan">國土藍 (Cyan)</option>
+                                <option value="purple">暗區紫 (Purple)</option>
+                                <option value="crimson">緋紅 (Crimson)</option>
+                                <option value="solid">自訂純色 (Solid)</option>
+                                <option value="gradient">雙色漸層 (Gradient)</option>
+                                <option value="holographic">三色全息流光 (Holographic)</option>
+                            </select>
+                            <div id="claim-badge-colors" class="hidden flex items-center gap-2">
+                                <input id="claim-badge-c1" type="color" value="#FF6B00" oninput="updateClaimEditorPreview()" class="w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                                <input id="claim-badge-c2" type="color" value="#38BDF8" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                                <input id="claim-badge-c3" type="color" value="#F472B6" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
+                            </div>
+                            <button type="button" id="btn-add-or-update-title" onclick="addOrUpdateClaimedTitle()"
+                                class="px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-base font-bold whitespace-nowrap cursor-pointer transition">
+                                + 新增稱號
+                            </button>
+                            <button type="button" id="btn-cancel-edit-title-slot" onclick="resetTitleSlotEditor()"
+                                class="hidden px-3.5 py-2.5 rounded-lg border border-white/15 text-slate-300 hover:text-white text-base font-bold cursor-pointer">
+                                取消編輯
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="inline-style-feedback" class="hidden text-base px-4 py-3 rounded-lg border font-medium"></div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-white/10">
+                <button type="button" onclick="unbindClaimedProfile(_activeEditorPid, false)"
+                    class="px-3.5 py-2 rounded-lg border border-red-500/35 hover:border-red-500/70 hover:bg-red-500/15 text-red-300/90 hover:text-red-200 text-sm font-bold cursor-pointer transition">
+                    解除綁定
+                </button>
+                <button type="button" onclick="saveClaimedProfileStyle()"
+                    class="px-6 py-2.5 rounded-lg bg-[#FF6B00] hover:bg-[#e05e00] text-[#090C10] font-black text-base cursor-pointer transition">
+                    儲存並套用特效
+                </button>
             </div>
         </div>
 
@@ -4018,13 +4133,13 @@
     });
 </script>
 
-<!-- Discord 綁定特工檔案 & 自訂稱號特效 Modal -->
+<!-- Discord 綁定特工檔案 Modal（僅負責帳號綁定與管理已綁定檔案，稱號與特效請於戰績頁內嵌區塊編輯） -->
 <div id="claim-profile-modal" class="hidden fixed inset-0 z-[90] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div class="w-full max-w-2xl md:max-w-[700px] rounded-xl border border-[#5865F2]/55 bg-[#0D1117] text-slate-200 shadow-2xl overflow-hidden">
+    <div class="w-full max-w-2xl md:max-w-[680px] rounded-xl border border-[#5865F2]/55 bg-[#0D1117] text-slate-200 shadow-2xl overflow-hidden">
         <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#121629]">
             <div class="flex items-center gap-3">
                 <i class="fa-brands fa-discord text-[#818CF8] text-2xl"></i>
-                <h3 class="font-bold text-xl text-white">特工檔案綁定與稱號特效設定</h3>
+                <h3 class="font-bold text-xl text-white">特工檔案綁定管理</h3>
             </div>
             <button type="button" onclick="closeClaimModal()" class="p-1.5 text-slate-400 hover:text-white cursor-pointer">
                 <i class="fa-solid fa-xmark text-xl"></i>
@@ -4033,7 +4148,7 @@
         <div class="p-6 space-y-5 max-h-[84vh] overflow-y-auto text-base">
             <!-- 未登入提示 -->
             <div id="claim-step-login" class="hidden space-y-4 text-center py-6">
-                <p class="text-base text-slate-300 leading-relaxed">請先透過指定Discord社群帳號登入，即可驗證並綁定您的Ubisoft特工檔案，自由設定專屬稱號與ID顏色特效。</p>
+                <p class="text-base text-slate-300 leading-relaxed">請先透過指定Discord社群帳號登入，即可驗證並綁定您的Ubisoft特工檔案。</p>
                 <a href="/auth/discord/login"
                     class="inline-flex items-center gap-2.5 px-6 py-3 rounded-lg bg-[#5865F2] hover:bg-[#4752C4] text-white font-bold text-base transition">
                     <i class="fa-brands fa-discord text-xl"></i>
@@ -4041,14 +4156,14 @@
                 </a>
             </div>
 
-            <!-- 已登入：綁定流程或已綁定清單 -->
+            <!-- 已登入：已綁定清單（達上限時自動隱藏新增綁定表單） -->
             <div id="claim-step-main" class="hidden space-y-5">
-                <div id="claim-owned-list-box" class="hidden space-y-2.5">
-                    <div class="text-sm font-mono uppercase tracking-wider text-slate-400">管理已綁定檔案</div>
-                    <div id="claim-owned-list" class="flex flex-wrap gap-2.5"></div>
+                <div id="claim-owned-list-box" class="hidden space-y-3">
+                    <div class="text-sm font-mono uppercase tracking-wider text-slate-400">已綁定的特工檔案</div>
+                    <div id="claim-owned-list" class="space-y-2.5"></div>
                 </div>
 
-                <!-- 發起綁定區塊 -->
+                <!-- 發起綁定區塊（僅尚未達綁定上限時顯示） -->
                 <div id="claim-verify-section" class="space-y-3.5 p-4 rounded-lg border border-white/10 bg-[#090C10]">
                     <div class="text-base font-bold text-white">綁定新的Ubisoft特工檔案</div>
                     <div class="flex flex-col sm:flex-row gap-2.5">
@@ -4088,109 +4203,6 @@
                     </div>
                 </div>
 
-                <!-- 編輯已綁定檔案稱號與特效 -->
-                <div id="claim-editor-section" class="hidden space-y-5 p-5 rounded-lg border border-[#FF6B00]/45 bg-[#090C10]">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="text-lg font-bold text-[#FF6B00]">
-                            編輯稱號與特效：<span id="claim-editor-ubi-name" class="text-white font-agent-id"></span>
-                        </div>
-                        <span id="claim-editor-pid" class="text-xs font-mono text-slate-400"></span>
-                    </div>
-
-                    <!-- 即時預覽 -->
-                    <div class="p-4 rounded-lg border border-white/10 bg-[#11161D] flex flex-wrap items-center gap-2.5">
-                        <span id="claim-preview-name" class="text-2xl font-black text-white font-agent-id">AgentName</span>
-                        <div id="claim-preview-badges" class="flex flex-wrap items-center gap-2"></div>
-                    </div>
-
-                    <!-- 玩家名稱 ID 特效 -->
-                    <div class="space-y-2.5 p-4 rounded-lg border border-white/10 bg-[#11161D]/60">
-                        <label class="block text-base text-slate-200 font-bold">名稱ID特效</label>
-                        <div class="flex flex-wrap items-center gap-3">
-                            <select id="claim-edit-name-style" onchange="updateClaimEditorPreview()"
-                                class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white outline-none">
-                                <option value="none">無特效（預設白字）</option>
-                                <option value="solid">單色光暈 (Solid)</option>
-                                <option value="gradient">雙色漸層 (Gradient)</option>
-                                <option value="holographic">三色全息流光 (Holographic)</option>
-                            </select>
-                            <div id="claim-name-colors" class="hidden flex items-center gap-2">
-                                <input id="claim-name-c1" type="color" value="#FF6B00" oninput="updateClaimEditorPreview()" class="w-10 h-9 rounded cursor-pointer bg-transparent border-0">
-                                <input id="claim-name-c2" type="color" value="#FFD700" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
-                                <input id="claim-name-c3" type="color" value="#F472B6" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- 自訂稱號清單（最多 3 個） -->
-                    <div class="space-y-3 p-4 rounded-lg border border-white/10 bg-[#11161D]/60">
-                        <div class="flex items-center justify-between gap-2">
-                            <label class="text-base text-slate-200 font-bold">自訂稱號管理（最多3個）</label>
-                            <span id="claim-titles-count" class="text-sm font-mono text-slate-400">0/3</span>
-                        </div>
-                        <div id="claim-titles-list" class="space-y-2"></div>
-                        <div id="claim-titles-limit-msg" class="hidden text-sm text-amber-300 bg-amber-500/10 border border-amber-500/35 rounded-lg px-3.5 py-2">
-                            每人最多可自行新增3個自訂稱號，3個以上請聯繫站長或管理員申請
-                        </div>
-
-                        <div class="space-y-3 pt-2 border-t border-white/10">
-                            <input id="claim-edit-title" type="text" maxlength="24" oninput="updateClaimEditorPreview()"
-                                placeholder="輸入稱號文字（最多24字元）"
-                                class="w-full px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white focus:border-[#FF6B00] outline-none">
-                            <div class="flex flex-wrap items-center gap-3">
-                                <select id="claim-edit-badge-style" onchange="updateClaimEditorPreview()"
-                                    class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-lg bg-[#11161D] border border-white/15 text-base text-white outline-none">
-                                    <option value="gold">琥珀金 (Gold)</option>
-                                    <option value="cyan">國土藍 (Cyan)</option>
-                                    <option value="purple">暗區紫 (Purple)</option>
-                                    <option value="crimson">緋紅 (Crimson)</option>
-                                    <option value="solid">自訂純色 (Solid)</option>
-                                    <option value="gradient">雙色漸層 (Gradient)</option>
-                                    <option value="holographic">三色全息流光 (Holographic)</option>
-                                </select>
-                                <div id="claim-badge-colors" class="hidden flex items-center gap-2">
-                                    <input id="claim-badge-c1" type="color" value="#FF6B00" oninput="updateClaimEditorPreview()" class="w-10 h-9 rounded cursor-pointer bg-transparent border-0">
-                                    <input id="claim-badge-c2" type="color" value="#38BDF8" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
-                                    <input id="claim-badge-c3" type="color" value="#F472B6" oninput="updateClaimEditorPreview()" class="hidden w-10 h-9 rounded cursor-pointer bg-transparent border-0">
-                                </div>
-                                <button type="button" id="btn-add-or-update-title" onclick="addOrUpdateClaimedTitle()"
-                                    class="px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-base font-bold whitespace-nowrap cursor-pointer transition">
-                                    + 新增稱號
-                                </button>
-                                <button type="button" id="btn-cancel-edit-title-slot" onclick="resetTitleSlotEditor()"
-                                    class="hidden px-3.5 py-2.5 rounded-lg border border-white/15 text-slate-300 hover:text-white text-base font-bold cursor-pointer">
-                                    取消編輯
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- 系統流派稱號顯示／隱藏開關（異常強制揭露） -->
-                    <div class="p-4 rounded-lg border border-white/10 bg-[#11161D]/60 space-y-1.5">
-                        <label class="flex items-start gap-3 cursor-pointer select-none">
-                            <input id="claim-edit-hide-system-tags" type="checkbox"
-                                class="mt-1 w-4 h-4 rounded accent-[#FF6B00] cursor-pointer flex-shrink-0">
-                            <span class="text-base text-slate-200 font-bold leading-snug">
-                                隱藏系統自動判定之流派稱號（數據異常時將強制公開）
-                            </span>
-                        </label>
-                        <p class="text-xs text-slate-400 pl-7">
-                            僅於戰績正常時生效，數據異常時將強制公開顯示所有判定標籤；管理員頒發之專屬稱號不受影響。
-                        </p>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-3 pt-1">
-                        <button type="button" onclick="unbindClaimedProfile()"
-                            class="px-3.5 py-2 rounded-lg border border-red-500/35 hover:border-red-500/70 hover:bg-red-500/15 text-red-300/90 hover:text-red-200 text-sm font-bold cursor-pointer transition">
-                            解除綁定
-                        </button>
-                        <button type="button" onclick="saveClaimedProfileStyle()"
-                            class="px-6 py-2.5 rounded-lg bg-[#FF6B00] hover:bg-[#e05e00] text-[#090C10] font-black text-base cursor-pointer transition">
-                            儲存並套用特效
-                        </button>
-                    </div>
-                </div>
-
                 <div id="claim-modal-feedback" class="hidden text-base px-4 py-3 rounded-lg border font-medium"></div>
             </div>
         </div>
@@ -4203,9 +4215,21 @@
     let _activeVerifyAccountName = '';
     let _claimedTitlesList = [];
     let _editingTitleIdx = -1;
+    let _autoOpenStylePanelForPid = '';
 
     function _setClaimFeedback(msg, isError = false) {
         const el = document.getElementById('claim-modal-feedback');
+        if (!el) return;
+        if (!msg) { el.classList.add('hidden'); return; }
+        el.textContent = msg;
+        el.className = isError
+            ? 'text-base px-4 py-3 rounded-lg border border-red-500/60 bg-red-950/50 text-red-200 font-medium'
+            : 'text-base px-4 py-3 rounded-lg border border-emerald-500/60 bg-emerald-950/40 text-emerald-200 font-medium';
+        el.classList.remove('hidden');
+    }
+
+    function _setInlineStyleFeedback(msg, isError = false) {
+        const el = document.getElementById('inline-style-feedback');
         if (!el) return;
         if (!msg) { el.classList.add('hidden'); return; }
         el.textContent = msg;
@@ -4237,7 +4261,7 @@
         }
     }
 
-    function openClaimOrEditModal(targetProfile) {
+    function openClaimOrEditModal() {
         const modal = document.getElementById('claim-profile-modal');
         if (!modal) return;
         modal.classList.remove('hidden');
@@ -4255,43 +4279,116 @@
         mainBox.classList.remove('hidden');
 
         const claimed = Array.isArray(authState.claimed_profiles) ? authState.claimed_profiles : [];
+        const maxProfiles = Number(authState.max_profiles_per_user || 1);
         const ownedBox = document.getElementById('claim-owned-list-box');
         const ownedList = document.getElementById('claim-owned-list');
+        const verifySection = document.getElementById('claim-verify-section');
         ownedList.textContent = '';
+
         if (claimed.length > 0) {
             ownedBox.classList.remove('hidden');
             claimed.forEach(cp => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'px-3.5 py-2 rounded-lg border border-[#FF6B00]/50 bg-[#FF6B00]/10 hover:bg-[#FF6B00]/25 text-sm font-bold text-white cursor-pointer';
-                btn.textContent = `${cp.ubi_username} (${(cp.platform || 'uplay').toUpperCase()})`;
-                btn.onclick = () => selectClaimedForEdit(cp);
-                ownedList.appendChild(btn);
+                const card = document.createElement('div');
+                card.className = 'flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg border border-white/10 bg-[#090C10]';
+
+                const info = document.createElement('div');
+                info.className = 'flex items-center gap-2.5 min-w-0';
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'font-agent-id font-bold text-white text-base truncate';
+                nameSpan.textContent = cp.ubi_username || '';
+                const platSpan = document.createElement('span');
+                platSpan.className = 'px-2 py-0.5 rounded bg-white/5 border border-white/10 text-xs font-mono text-slate-300 uppercase';
+                platSpan.textContent = (cp.platform || 'uplay').toUpperCase();
+                info.appendChild(nameSpan);
+                info.appendChild(platSpan);
+
+                const btns = document.createElement('div');
+                btns.className = 'flex items-center gap-2 flex-shrink-0';
+                const goBtn = document.createElement('button');
+                goBtn.type = 'button';
+                goBtn.className = 'px-3.5 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#e05e00] text-[#090C10] text-sm font-black cursor-pointer transition';
+                goBtn.textContent = '前往戰績頁自訂特效';
+                goBtn.onclick = () => goToProfileAndOpenStyle(cp);
+
+                const unbindBtn = document.createElement('button');
+                unbindBtn.type = 'button';
+                unbindBtn.className = 'px-3 py-2 rounded-lg border border-red-500/40 hover:bg-red-500/15 text-red-300 text-sm font-bold cursor-pointer transition';
+                unbindBtn.textContent = '解除綁定';
+                unbindBtn.onclick = () => unbindClaimedProfile(cp.ubi_profile_id, true);
+
+                btns.appendChild(goBtn);
+                btns.appendChild(unbindBtn);
+                card.appendChild(info);
+                card.appendChild(btns);
+                ownedList.appendChild(card);
             });
         } else {
             ownedBox.classList.add('hidden');
         }
 
-        const curPlayer = (typeof currentReport !== 'undefined' && currentReport && currentReport.player) ? currentReport.player : null;
-        if (curPlayer) {
-            const matched = claimed.find(c => c.ubi_profile_id === curPlayer.profile_id);
-            if (matched) {
-                selectClaimedForEdit(matched);
+        // 已達綁定上限時自動隱藏「綁定新的Ubisoft特工檔案」整個輸入區塊
+        if (verifySection) {
+            if (claimed.length >= maxProfiles) {
+                verifySection.classList.add('hidden');
             } else {
-                document.getElementById('claim-input-username').value = curPlayer.username || '';
-                document.getElementById('claim-input-platform').value = (curPlayer.platform || 'uplay').toLowerCase();
-                if (claimed.length > 0) selectClaimedForEdit(claimed[0]);
-                else document.getElementById('claim-editor-section').classList.add('hidden');
+                verifySection.classList.remove('hidden');
+                const curPlayer = (typeof currentReport !== 'undefined' && currentReport && currentReport.player) ? currentReport.player : null;
+                if (curPlayer && !curPlayer.is_claimed) {
+                    document.getElementById('claim-input-username').value = curPlayer.username || '';
+                    document.getElementById('claim-input-platform').value = (curPlayer.platform || 'uplay').toLowerCase();
+                }
             }
-        } else if (claimed.length > 0) {
-            selectClaimedForEdit(claimed[0]);
-        } else {
-            document.getElementById('claim-editor-section').classList.add('hidden');
         }
     }
 
     function closeClaimModal() {
         document.getElementById('claim-profile-modal')?.classList.add('hidden');
+    }
+
+    function goToProfileAndOpenStyle(cp) {
+        if (!cp) return;
+        closeClaimModal();
+        const curPid = (typeof currentReport !== 'undefined' && currentReport && currentReport.player) ? currentReport.player.profile_id : '';
+        if (curPid && curPid === cp.ubi_profile_id) {
+            openInlineStylePanelForProfile(cp, true);
+            return;
+        }
+        _autoOpenStylePanelForPid = cp.ubi_profile_id;
+        document.getElementById('username').value = cp.ubi_username || '';
+        document.getElementById('platform').value = (cp.platform || 'uplay').toLowerCase();
+        document.getElementById('audit-form').dispatchEvent(new Event('submit'));
+    }
+
+    function closeInlineStylePanel() {
+        document.getElementById('inline-profile-style-panel')?.classList.add('hidden');
+    }
+
+    function openInlineStylePanelForProfile(cp, scrollIntoView = false) {
+        if (!cp) return;
+        const panel = document.getElementById('inline-profile-style-panel');
+        if (!panel) return;
+        selectClaimedForEdit(cp);
+        panel.classList.remove('hidden');
+        _setInlineStyleFeedback('');
+        if (scrollIntoView) {
+            panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }
+
+    function toggleInlineStylePanel() {
+        const panel = document.getElementById('inline-profile-style-panel');
+        if (!panel) return;
+        if (!panel.classList.contains('hidden')) {
+            panel.classList.add('hidden');
+            return;
+        }
+        const authState = window.SHD_DISCORD_AUTH?.state || {};
+        const claimed = Array.isArray(authState.claimed_profiles) ? authState.claimed_profiles : [];
+        const pid = (typeof currentReport !== 'undefined' && currentReport && currentReport.player) ? currentReport.player.profile_id : '';
+        const matched = claimed.find(c => c && c.ubi_profile_id === pid);
+        if (matched) {
+            openInlineStylePanelForProfile(matched, true);
+        }
     }
 
     function resetTitleSlotEditor() {
@@ -4428,7 +4525,6 @@
     function selectClaimedForEdit(cp) {
         if (!cp) return;
         _activeEditorPid = cp.ubi_profile_id;
-        document.getElementById('claim-editor-section').classList.remove('hidden');
         document.getElementById('claim-editor-ubi-name').textContent = cp.ubi_username || '';
         document.getElementById('claim-editor-pid').textContent = cp.ubi_profile_id || '';
 
@@ -4577,11 +4673,17 @@
                     is_claimed: true,
                     ubi_profile_id: _activeClaimPid,
                     claimed_by_discord: window.SHD_DISCORD_AUTH?.state?.user?.discord_user_id || null,
+                    hide_system_tags: false,
+                    is_clean_no_anomaly: currentReport.claim_status?.is_clean_no_anomaly ?? true,
                 };
                 syncInlineBindButtons(currentReport);
+                if (data.claimed_profile) {
+                    closeClaimModal();
+                    openInlineStylePanelForProfile(data.claimed_profile, true);
+                    return;
+                }
             }
             openClaimOrEditModal();
-            if (data.claimed_profile) selectClaimedForEdit(data.claimed_profile);
         } catch (e) {
             _setClaimFeedback('驗證請求失敗，請稍後再試', true);
         }
@@ -4590,13 +4692,9 @@
     function syncInlineBindButtons(report) {
         const editBtn = document.getElementById('btn-inline-edit-style');
         const bindBtn = document.getElementById('btn-inline-bind-profile');
-        const actionLabel = document.getElementById('btn-claim-agent-label');
         const authState = window.SHD_DISCORD_AUTH?.state || {};
         const isAuthed = Boolean(authState.authenticated && authState.user);
         const claimedList = Array.isArray(authState.claimed_profiles) ? authState.claimed_profiles : [];
-        if (actionLabel) {
-            actionLabel.textContent = isAuthed && claimedList.length > 0 ? '管理已綁定檔案' : '綁定特工檔案';
-        }
         if (!editBtn || !bindBtn) return;
 
         const pid = report && report.player ? String(report.player.profile_id || '').trim() : '';
@@ -4605,26 +4703,36 @@
             editBtn.classList.remove('inline-flex');
             bindBtn.classList.add('hidden');
             bindBtn.classList.remove('inline-flex');
+            closeInlineStylePanel();
             return;
         }
 
-        const isOwner = claimedList.some(c => c && c.ubi_profile_id === pid);
+        const matchedOwner = claimedList.find(c => c && c.ubi_profile_id === pid);
+        const isOwner = Boolean(matchedOwner);
         const isClaimedByAnyone = Boolean(report?.claim_status?.is_claimed) || isOwner;
         if (isOwner) {
             editBtn.classList.remove('hidden');
             editBtn.classList.add('inline-flex');
             bindBtn.classList.add('hidden');
             bindBtn.classList.remove('inline-flex');
+            if (_autoOpenStylePanelForPid && _autoOpenStylePanelForPid === pid) {
+                _autoOpenStylePanelForPid = '';
+                openInlineStylePanelForProfile(matchedOwner, true);
+            } else if (_activeEditorPid && _activeEditorPid !== pid) {
+                closeInlineStylePanel();
+            }
         } else if (!isClaimedByAnyone) {
             editBtn.classList.add('hidden');
             editBtn.classList.remove('inline-flex');
             bindBtn.classList.remove('hidden');
             bindBtn.classList.add('inline-flex');
+            closeInlineStylePanel();
         } else {
             editBtn.classList.add('hidden');
             editBtn.classList.remove('inline-flex');
             bindBtn.classList.add('hidden');
             bindBtn.classList.remove('inline-flex');
+            closeInlineStylePanel();
         }
     }
 
@@ -4638,7 +4746,7 @@
 
     async function saveClaimedProfileStyle() {
         if (!_activeEditorPid) return;
-        _setClaimFeedback('');
+        _setInlineStyleFeedback('');
         // 若輸入框內尚有未按下「+ 新增稱號」的草稿且清單未達上限，順手納入儲存
         const draftText = document.getElementById('claim-edit-title').value.trim();
         if (draftText && (_editingTitleIdx >= 0 || _claimedTitlesList.length < 3)) {
@@ -4661,8 +4769,8 @@
                 body: JSON.stringify(payload),
             });
             const data = await res.json();
-            if (!res.ok) { _setClaimFeedback(data.detail || '儲存失敗', true); return; }
-            _setClaimFeedback('特效與稱號已儲存！');
+            if (!res.ok) { _setInlineStyleFeedback(data.detail || '儲存失敗', true); return; }
+            _setInlineStyleFeedback('特效與稱號已儲存！');
             await window.SHD_DISCORD_AUTH.refresh();
             if (typeof currentReport !== 'undefined' && currentReport && currentReport.player?.profile_id === _activeEditorPid && data.claimed_profile) {
                 const cp = data.claimed_profile;
@@ -4673,9 +4781,9 @@
                 if (curBaseTags.length > 0) currentReport._cachedSystemTags = curBaseTags;
                 const canHide = Boolean(cp.hide_system_tags && currentReport.claim_status?.is_clean_no_anomaly);
                 if (!canHide && (!currentReport._cachedSystemTags || currentReport._cachedSystemTags.length === 0)) {
-                    // 原本載入時已隱藏，切換為顯示時重新查詢補回系統標籤
                     document.getElementById('username').value = currentReport.player.username;
                     document.getElementById('platform').value = (currentReport.player.platform || 'uplay').toLowerCase();
+                    _autoOpenStylePanelForPid = _activeEditorPid;
                     document.getElementById('audit-form').dispatchEvent(new Event('submit'));
                     return;
                 }
@@ -4706,7 +4814,6 @@
                 newTags.push(...baseTags);
                 currentReport.playstyle_tags = newTags;
 
-                // 若管理員未強制覆蓋名稱特效，則即時套用本人設定的名稱特效
                 const adminWithNameEffect = adminTags.find(t => (t.name_style || 'none').toLowerCase() !== 'none');
                 if (!adminWithNameEffect) {
                     currentReport.name_effect = (ne.style && ne.style !== 'none') ? ne : null;
@@ -4714,28 +4821,41 @@
                 renderReport(currentReport);
             }
         } catch (e) {
-            _setClaimFeedback('儲存請求失敗，請稍後再試', true);
+            _setInlineStyleFeedback('儲存請求失敗，請稍後再試', true);
         }
     }
 
-    async function unbindClaimedProfile() {
-        if (!_activeEditorPid) return;
+    async function unbindClaimedProfile(pidToUnbind, fromModal = false) {
+        const targetPid = pidToUnbind || _activeEditorPid;
+        if (!targetPid) return;
         const ok = window.confirm('確定要解除綁定此特工檔案嗎？\n解除後您自行設定的自訂稱號與名稱特效將一併清除。');
         if (!ok) return;
-        _setClaimFeedback('');
-        const targetPid = _activeEditorPid;
+        if (fromModal) _setClaimFeedback('');
+        else _setInlineStyleFeedback('');
         try {
             const res = await fetch(`/api/claim/profile/${encodeURIComponent(targetPid)}`, {
                 method: 'DELETE',
                 credentials: 'same-origin',
             });
             const data = await res.json();
-            if (!res.ok) { _setClaimFeedback(data.detail || '解除綁定失敗', true); return; }
+            if (!res.ok) {
+                const errMsg = data.detail || '解除綁定失敗';
+                if (fromModal) _setClaimFeedback(errMsg, true);
+                else _setInlineStyleFeedback(errMsg, true);
+                return;
+            }
 
-            _activeEditorPid = '';
-            document.getElementById('claim-editor-section').classList.add('hidden');
-            _setClaimFeedback(data.message || '已解除綁定特工檔案，您的自訂稱號與特效已一併清除。');
+            if (_activeEditorPid === targetPid) {
+                _activeEditorPid = '';
+                closeInlineStylePanel();
+            }
             await window.SHD_DISCORD_AUTH.refresh();
+            if (fromModal) {
+                openClaimOrEditModal();
+                _setClaimFeedback(data.message || '已解除綁定特工檔案，您的自訂稱號與特效已一併清除。');
+            } else {
+                window.SHD_DISCORD_AUTH?.showToast?.(data.message || '已解除綁定特工檔案，您的自訂稱號與特效已一併清除。');
+            }
 
             if (typeof currentReport !== 'undefined' && currentReport && currentReport.player?.profile_id === targetPid) {
                 const prevTags = Array.isArray(currentReport.playstyle_tags) ? currentReport.playstyle_tags : [];
@@ -4753,11 +4873,15 @@
                     is_claimed: false,
                     ubi_profile_id: targetPid,
                     claimed_by_discord: null,
+                    hide_system_tags: false,
+                    is_clean_no_anomaly: currentReport.claim_status?.is_clean_no_anomaly ?? true,
                 };
                 renderReport(currentReport);
             }
         } catch (e) {
-            _setClaimFeedback('解除綁定請求失敗，請稍後再試', true);
+            const errMsg = '解除綁定請求失敗，請稍後再試';
+            if (fromModal) _setClaimFeedback(errMsg, true);
+            else _setInlineStyleFeedback(errMsg, true);
         }
     }
 </script>
