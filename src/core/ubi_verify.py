@@ -30,6 +30,10 @@ class UbiVerifyClient:
         self._pending_cache: Dict[str, Tuple[float, Set[str]]] = {}
         # 快取各通道自己的 (profile_id, name_on_platform)
         self._identity_cache: Dict[str, Tuple[str, str]] = {}
+        # 快取玩家 profile_id 關聯的跨平台 ID（含 userId 與 uplay profileId）
+        self._related_ids_cache: Dict[str, Set[str]] = {}
+        # 記錄跨平台比對命中的實際好友清單 pid，供 decline_friend_request 使用
+        self._matched_decline_pid: Dict[Tuple[str, str], str] = {}
 
     @staticmethod
     def _build_headers(ticket: str, session_id: str, app_id: str) -> Dict[str, str]:
@@ -156,9 +160,10 @@ class UbiVerifyClient:
                 "incoming",
             ):
                 continue
-            pid = str(item.get("pid") or item.get("profileId") or item.get("userId") or "").strip()
-            if pid:
-                ids.add(pid.lower())
+            for field in ("pid", "profileId", "userId"):
+                val = str(item.get(field) or "").strip()
+                if val:
+                    ids.add(val.lower())
         return ids
 
     async def get_pending_incoming_requests(self, channel_id: str, *, target_profile_id: str = "") -> Set[str]:
@@ -202,8 +207,78 @@ class UbiVerifyClient:
         self._pending_cache[clean_cid] = (time.monotonic(), ids)
         return set(ids)
 
+    async def resolve_related_ids(self, profile_id: str, *, channel_id: str) -> Set[str]:
+        """
+        解析指定 profile_id 同一個 Ubisoft 帳號底下關聯的所有識別碼（包含 userId 與跨平台 uplay/psn/xbl profileId）。
+        用於家機玩家（psn/xbl）透過 Ubisoft Connect 送出好友邀請時，好友清單回傳 uplay profileId 而非平台 profileId 的相容比對。
+        """
+        pid_low = (profile_id or "").strip().lower()
+        if not pid_low:
+            return set()
+        if pid_low in self._related_ids_cache:
+            return set(self._related_ids_cache[pid_low])
+
+        related: Set[str] = {pid_low}
+        clean_cid = (channel_id or "").strip()
+        if not clean_cid:
+            return related
+
+        try:
+            client = get_ubi_client()
+            prov = client.get_verify_channel_provider(channel_id=clean_cid)
+            if prov is None:
+                return related
+
+            ticket, session_id, app_id, _, _ = await self._resolve_channel_identity(prov, need_name=False)
+            headers = self._build_headers(ticket, session_id, app_id)
+
+            await prov._throttle()
+            resp = await prov.client.get(
+                f"{UBI_BASE_URL}/v3/profiles",
+                headers=headers,
+                params={"profileIds": profile_id.strip()},
+            )
+            user_id = ""
+            if resp.status_code == 200:
+                profiles = (resp.json() or {}).get("profiles") or []
+                for p in profiles:
+                    if not isinstance(p, dict):
+                        continue
+                    p_pid = str(p.get("profileId") or "").strip().lower()
+                    p_uid = str(p.get("userId") or "").strip()
+                    if p_pid:
+                        related.add(p_pid)
+                    if p_uid:
+                        related.add(p_uid.lower())
+                        if not user_id:
+                            user_id = p_uid
+
+            if user_id:
+                await prov._throttle()
+                resp_u = await prov.client.get(
+                    f"{UBI_BASE_URL}/v3/profiles",
+                    headers=headers,
+                    params={"userId": user_id},
+                )
+                if resp_u.status_code == 200:
+                    u_profiles = (resp_u.json() or {}).get("profiles") or []
+                    for p in u_profiles:
+                        if not isinstance(p, dict):
+                            continue
+                        p_pid = str(p.get("profileId") or "").strip().lower()
+                        p_uid = str(p.get("userId") or "").strip().lower()
+                        if p_pid:
+                            related.add(p_pid)
+                        if p_uid:
+                            related.add(p_uid)
+        except Exception as exc:
+            logger.debug("解析跨平台關聯 ID 失敗 (channel=%s, pid=%s): %s", clean_cid, profile_id, exc)
+
+        self._related_ids_cache[pid_low] = set(related)
+        return related
+
     async def is_friend_request_pending(self, requester_profile_id: str, *, channel_id: str, allow_dev_mock: bool = False) -> bool:
-        """僅查詢挑戰鎖定單一通道是否收到指定特工的好友邀請（僅 localhost/127.0.0.1 允許 CLAIM_DEV_MOCK_VERIFY）"""
+        """僅查詢挑戰鎖定單一通道是否收到指定特工的好友邀請（支援家機跨平台 uplay profileId / userId 自動比對）"""
         cfg = get_ubi_verify_config()
         if allow_dev_mock and cfg.get("dev_mock_verify"):
             return True
@@ -211,7 +286,17 @@ class UbiVerifyClient:
         if not pid:
             return False
         pending_ids = await self.get_pending_incoming_requests(channel_id=channel_id, target_profile_id=pid)
-        return pid in pending_ids
+        if pid in pending_ids:
+            return True
+        if not pending_ids:
+            return False
+
+        related_ids = await self.resolve_related_ids(requester_profile_id, channel_id=channel_id)
+        matched = related_ids & pending_ids
+        if matched:
+            self._matched_decline_pid[(channel_id.strip(), pid)] = next(iter(matched))
+            return True
+        return False
 
     async def decline_friend_request(self, requester_profile_id: str, *, channel_id: str, allow_dev_mock: bool = False) -> bool:
         """僅於挑戰鎖定單一通道拒絕指定特工的好友邀請（維持 0 好友、不佔名額，共用通道節流鎖）"""
@@ -222,6 +307,7 @@ class UbiVerifyClient:
         clean_cid = (channel_id or "").strip()
         if not pid or not clean_cid:
             return False
+        target_pid = self._matched_decline_pid.pop((clean_cid, pid.lower()), pid)
         try:
             client = get_ubi_client()
             prov = client.get_verify_channel_provider(channel_id=clean_cid)
@@ -229,17 +315,18 @@ class UbiVerifyClient:
                 return False
             ticket, session_id, app_id, verify_pid, _ = await self._resolve_channel_identity(prov, need_name=False)
             headers = self._build_headers(ticket, session_id, app_id)
-            url = f"{UBI_BASE_URL}/v3/profiles/{verify_pid}/friends/{pid}"
+            url = f"{UBI_BASE_URL}/v3/profiles/{verify_pid}/friends/{target_pid}"
             await prov._throttle()
             resp = await prov.client.delete(url, headers=headers)
             if clean_cid in self._pending_cache:
                 self._pending_cache[clean_cid][1].discard(pid.lower())
+                self._pending_cache[clean_cid][1].discard(target_pid.lower())
             if resp.status_code in (200, 204, 404):
                 return True
-            logger.warning("拒絕好友邀請回應異常 (HTTP %s, channel=%s, pid=%s)", resp.status_code, clean_cid, pid)
+            logger.warning("拒絕好友邀請回應異常 (HTTP %s, channel=%s, pid=%s)", resp.status_code, clean_cid, target_pid)
             return False
         except Exception as exc:
-            logger.warning("拒絕好友邀請時發生例外 (channel=%s, pid=%s): %s", clean_cid, pid, exc)
+            logger.warning("拒絕好友邀請時發生例外 (channel=%s, pid=%s): %s", clean_cid, target_pid, exc)
             return False
 
 

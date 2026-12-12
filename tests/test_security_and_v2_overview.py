@@ -267,3 +267,78 @@ async def test_claim_start_length_and_rate_limit(monkeypatch, tmp_path):
             tc.post("/api/claim/start", json={"username": "A" * 65, "platform": "uplay"})
         r_rl = tc.post("/api/claim/start", json={"username": "AgentOK", "platform": "uplay"})
         assert r_rl.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_ubi_verify_cross_platform_console_uplay_matching(monkeypatch):
+    """驗證 PSN/Xbox 玩家送出 Ubisoft Connect 好友邀請時，好友清單回傳 uplay profileId 或 userId 仍可成功比對並拒絕邀請"""
+    from src.core.ubi_verify import UbiVerifyClient
+
+    vc = UbiVerifyClient()
+    declined_urls = []
+
+    class FakeResp:
+        def __init__(self, status_code: int, payload=None):
+            self.status_code = status_code
+            self._payload = payload or {}
+
+        def json(self):
+            return self._payload
+
+    class FakeHttpClient:
+        async def get(self, url, headers=None, params=None):
+            if "/friends" in url:
+                return FakeResp(200, {
+                    "friends": [
+                        {"pid": "uplay-pid-999", "state": "PendingReceivedInvite"}
+                    ]
+                })
+            if "/v3/profiles" in url and params and "profileIds" in params:
+                return FakeResp(200, {
+                    "profiles": [
+                        {"profileId": "psn-pid-123", "userId": "ubi-user-888", "platformType": "psn"}
+                    ]
+                })
+            if "/v3/profiles" in url and params and "userId" in params:
+                return FakeResp(200, {
+                    "profiles": [
+                        {"profileId": "psn-pid-123", "userId": "ubi-user-888", "platformType": "psn"},
+                        {"profileId": "uplay-pid-999", "userId": "ubi-user-888", "platformType": "uplay"},
+                    ]
+                })
+            return FakeResp(404, {})
+
+        async def delete(self, url, headers=None):
+            declined_urls.append(url)
+            return FakeResp(204, {})
+
+    class FakeProv:
+        channel_name = "acc_5_jp4"
+        client = FakeHttpClient()
+
+        async def get_valid_session(self):
+            return ("tkt", "sess", "app")
+
+        async def _throttle(self):
+            return None
+
+        def _get_auth_manager(self):
+            class _M:
+                def get_session_data(self):
+                    return {"profile_id": "verify-bot-pid"}
+            return _M()
+
+    class FakeUbiClient:
+        def get_verify_channel_provider(self, channel_id=None):
+            return FakeProv()
+
+    import src.core.ubi_verify as uv_mod
+    monkeypatch.setattr(uv_mod, "get_ubi_client", lambda: FakeUbiClient())
+
+    matched = await vc.is_friend_request_pending("psn-pid-123", channel_id="acc_5_jp4", allow_dev_mock=False)
+    assert matched is True
+
+    ok_decline = await vc.decline_friend_request("psn-pid-123", channel_id="acc_5_jp4", allow_dev_mock=False)
+    assert ok_decline is True
+    assert declined_urls == ["https://public-ubiservices.ubi.com/v3/profiles/verify-bot-pid/friends/uplay-pid-999"]
+

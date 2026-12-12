@@ -887,6 +887,9 @@
                         </div>
 
                         <!-- 自訂徽章選色器 + 新增按鈕 -->
+                        <div class="text-xs sm:text-sm text-sky-200 bg-sky-950/50 border border-sky-400/35 rounded-lg px-3 py-2 leading-relaxed" id="claim-console-hint">
+                            ⚠️ 若為 PlayStation / Xbox 玩家，請務必透過「Ubisoft Connect（遊戲內選單、手機 App 或網頁版）」搜尋該驗證帳號並送出好友邀請，勿使用 PSN / Xbox 主機好友系統。
+                        </div>
                         <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                             <div id="claim-badge-colors" class="hidden flex items-center gap-2.5">
                                 <input id="claim-badge-c1" type="color" value="#22D3EE" oninput="onInlineBadgeColorInput()" class="w-10 h-9 rounded bg-transparent border border-white/25 cursor-pointer">
@@ -4259,6 +4262,9 @@
                                 <span id="copy-verify-account-label">一鍵複製</span>
                             </button>
                         </div>
+                        <div class="text-xs sm:text-sm text-sky-200 bg-sky-950/50 border border-sky-400/35 rounded-lg px-3 py-2 leading-relaxed" id="claim-console-hint">
+                            ⚠️ 若為 PlayStation / Xbox 玩家，請務必透過「Ubisoft Connect（遊戲內選單、手機 App 或網頁版）」搜尋該驗證帳號並送出好友邀請，勿使用 PSN / Xbox 主機好友系統。
+                        </div>
                         <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                             <span class="font-mono text-sm text-amber-300">效期：10分鐘</span>
                             <button type="button" id="btn-verify-claim" onclick="verifyClaimChallenge()"
@@ -5008,6 +5014,12 @@
             document.getElementById('claim-challenge-msg').textContent = isEn
                 ? `Agent ${confirmedAgent} confirmed! Please add "${_activeVerifyAccountName}" as a friend on Ubisoft Connect within 10 minutes, then click "Verify Now".`
                 : (data.message || '');
+            const consoleHintEl = document.getElementById('claim-console-hint');
+            if (consoleHintEl) {
+                consoleHintEl.textContent = isEn
+                    ? '⚠️ For PlayStation / Xbox players: please search for the verification account and send the friend request via Ubisoft Connect (in-game overlay, mobile app, or web), NOT via the PSN / Xbox console friend system.'
+                    : '⚠️ 若為 PlayStation / Xbox 玩家，請務必透過「Ubisoft Connect（遊戲內選單、手機 App 或網頁版）」搜尋該驗證帳號並送出好友邀請，勿使用 PSN / Xbox 主機好友系統。';
+            }
             document.getElementById('claim-challenge-box').classList.remove('hidden');
         } catch (e) {
             _setClaimFeedback('網路連線失敗，請稍後再試', true);
