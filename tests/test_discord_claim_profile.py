@@ -79,6 +79,43 @@ async def test_discord_oauth_single_guild_gate_and_logout(monkeypatch, tmp_path)
 
 
 @pytest.mark.asyncio
+async def test_discord_oauth_open_login_when_guild_ids_empty(monkeypatch, tmp_path):
+    """驗證 DISCORD_ALLOWED_GUILD_IDS 為空或未設定時，僅請求 identify scope 且跳過群組成員檢查"""
+    _setup_test_env(monkeypatch, tmp_path, admin_key="owner-oauth-open-secret")
+    monkeypatch.setenv("DISCORD_CLIENT_ID", "test-client-id")
+    monkeypatch.setenv("DISCORD_CLIENT_SECRET", "test-client-secret")
+    monkeypatch.setenv("DISCORD_REDIRECT_URI", "http://localhost:8000/auth/discord/callback")
+    monkeypatch.setenv("DISCORD_ALLOWED_GUILD_IDS", "")
+    monkeypatch.setenv("SESSION_SECRET", "unit-test-session-open-123456")
+
+    async def fake_exchange(code: str):
+        return {"access_token": f"tok-{code}"}
+
+    async def fake_fetch_user(access_token: str):
+        return {"id": "9988776655", "username": "open_agent", "global_name": "Open Agent", "avatar": "av2"}
+
+    monkeypatch.setattr(web_routes, "exchange_code_for_token", fake_exchange)
+    monkeypatch.setattr(web_routes, "fetch_discord_user", fake_fetch_user)
+
+    with TestClient(app) as tc:
+        r_login = tc.get("/auth/discord/login", follow_redirects=False)
+        assert r_login.status_code == 302
+        qs = parse_qs(urlparse(r_login.headers["location"]).query)
+        assert qs["scope"] == ["identify"]
+        state = qs["state"][0]
+
+        r_cb = tc.get(f"/auth/discord/callback?code=c_open&state={state}", follow_redirects=False)
+        assert r_cb.status_code == 302
+        assert "discord_auth=ok" in r_cb.headers["location"]
+        assert SESSION_COOKIE_NAME in tc.cookies
+
+        me = tc.get("/api/auth/me").json()
+        assert me["authenticated"] is True
+        assert me["user"]["discord_user_id"] == "9988776655"
+        assert me["user"]["guild_id"] == ""
+
+
+@pytest.mark.asyncio
 async def test_claim_profile_verify_style_allowlist_xss_and_admin_priority(monkeypatch, tmp_path):
     """驗證 Claim Profile 好友驗證、8 秒快取、拒絕邀請、XSS 過濾、管理員特效白名單與優先權"""
     client, cache_db = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-claim-secret")

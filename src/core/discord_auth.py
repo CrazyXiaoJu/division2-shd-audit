@@ -84,17 +84,19 @@ def verify_signed_payload(token: Optional[str]) -> Optional[Dict[str, Any]]:
 
 
 def build_discord_authorize_url(state: str) -> str:
-    """組合 Discord OAuth2 授權跳轉網址（僅請求 identify guilds.members.read）"""
+    """組合 Discord OAuth2 授權跳轉網址（有設定允許群組時請求 identify guilds.members.read，否則僅請求 identify）"""
     cfg = get_discord_oauth_config()
     client_id = str(cfg["client_id"])
     redirect_uri = str(cfg["redirect_uri"])
+    allowed_guilds = [str(g).strip() for g in (cfg.get("allowed_guild_ids") or []) if str(g).strip()]
     if not client_id:
         raise ValueError("尚未設定 DISCORD_CLIENT_ID")
+    scope = "identify guilds.members.read" if allowed_guilds else "identify"
     params = {
         "client_id": client_id,
         "redirect_uri": redirect_uri,
         "response_type": "code",
-        "scope": "identify guilds.members.read",
+        "scope": scope,
         "state": state,
         "prompt": "consent",
     }
@@ -145,17 +147,16 @@ async def check_allowed_guild_membership(
 ) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
     """
     依序檢查使用者是否為 DISCORD_ALLOWED_GUILD_IDS 指定群組之成員。
+    - 若 allowed_guild_ids 為空或未設定，跳過群組限制並直接回傳 (True, "", None)
     - 任一群組回傳 200 即通過，回傳 (True, guild_id, member_json)
     - 全數回傳 404 或非 200，回傳 (False, "", None)
     """
-    if not allowed_guild_ids:
-        return (False, "", None)
+    clean_guilds = [gid.strip() for gid in (allowed_guild_ids or []) if gid and gid.strip()]
+    if not clean_guilds:
+        return (True, "", None)
 
     async with httpx.AsyncClient(timeout=15.0) as client:
-        for gid in allowed_guild_ids:
-            clean_gid = gid.strip()
-            if not clean_gid:
-                continue
+        for clean_gid in clean_guilds:
             resp = await client.get(
                 f"{DISCORD_API_BASE}/users/@me/guilds/{clean_gid}/member",
                 headers={"Authorization": f"Bearer {access_token}"},
