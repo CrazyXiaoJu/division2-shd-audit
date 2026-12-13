@@ -160,6 +160,7 @@ class CacheDB:
                 await db.execute("PRAGMA journal_mode=WAL;")
                 await db.execute("PRAGMA synchronous=NORMAL;")
                 await db.execute("PRAGMA temp_store=MEMORY;")
+                await db.execute("PRAGMA cache_size=-16000;")
                 self._wal_configured = True
             # 1. ubi_session: 儲存登入憑證 ticket、session_id 與過期時間 (跨重啟復用)
             await db.execute("""
