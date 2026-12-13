@@ -465,4 +465,60 @@ async def test_per_channel_outbound_throttle_concurrent():
     assert 0.20 <= elapsed < 0.45
 
 
+@pytest.mark.asyncio
+async def test_audit_bytes_lru_cache_hit_and_invalidation(monkeypatch, tmp_path):
+    """驗證 POST /api/audit 預序列化 bytes LRU 命中時跳過 SQLite 查詢，且 set_cached_player 會主動失效"""
+    from src.models import Platform, PlayerStats
+
+    _, cache_db = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-bytes-lru")
+    await cache_db.init_db()
+    web_routes.clear_audit_response_cache()
+
+    sample = PlayerStats(
+        profile_id="bytes-pid-1",
+        username="BytesAgent",
+        platform=Platform.UPLAY,
+        total_playtime_hours=150.0,
+        npc_kills=12000,
+    )
+    await cache_db.set_cached_player(sample)
+
+    db_get_calls = 0
+    orig_get_cached = cache_db.get_cached_player
+
+    async def counting_get_cached(*args, **kwargs):
+        nonlocal db_get_calls
+        db_get_calls += 1
+        return await orig_get_cached(*args, **kwargs)
+
+    monkeypatch.setattr(cache_db, "get_cached_player", counting_get_cached)
+
+    with TestClient(app) as tc:
+        r1 = tc.post("/api/audit", json={"username": "BytesAgent", "platform": "uplay", "force_refresh": False})
+        assert r1.status_code == 200
+        calls_after_first = db_get_calls
+        assert calls_after_first >= 1
+
+        # 第二次應直接命中預序列化 bytes LRU，不再觸碰 SQLite get_cached_player
+        r2 = tc.post("/api/audit", json={"username": "BytesAgent", "platform": "uplay", "force_refresh": False})
+        assert r2.status_code == 200
+        assert r2.json()["player"]["username"] == "BytesAgent"
+        assert db_get_calls == calls_after_first
+
+        # 寫入新快取應主動失效 bytes LRU
+        updated = PlayerStats(
+            profile_id="bytes-pid-1",
+            username="BytesAgent",
+            platform=Platform.UPLAY,
+            total_playtime_hours=180.0,
+            npc_kills=14000,
+        )
+        await cache_db.set_cached_player(updated)
+        r3 = tc.post("/api/audit", json={"username": "BytesAgent", "platform": "uplay", "force_refresh": False})
+        assert r3.status_code == 200
+        assert r3.json()["player"]["total_playtime_hours"] == 180.0
+        assert db_get_calls > calls_after_first
+
+
+
 
