@@ -395,3 +395,74 @@ async def test_population_benchmark_cache_single_flight_and_pr_consistency(monke
         assert res["metrics"] == first_metrics
 
 
+@pytest.mark.asyncio
+async def test_audit_response_lru_cache_and_invalidation(monkeypatch, tmp_path):
+    """驗證 POST /api/audit 短效 LRU 快取命中與 force_refresh 主動失效"""
+    from src.analyzer.engine import AnalysisEngine
+    from src.models import Platform, PlayerStats
+
+    client, cache_db = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-lru-test")
+    await cache_db.init_db()
+    web_routes.clear_audit_response_cache()
+    monkeypatch.setenv("FORCE_REFRESH_COOLDOWN_SECONDS", "0")
+
+    sample = PlayerStats(
+        profile_id="lru-pid-1",
+        username="LruAgent",
+        platform=Platform.UPLAY,
+        total_playtime_hours=200.0,
+        npc_kills=15000,
+    )
+    await cache_db.set_cached_player(sample)
+
+    async def fake_get_stats(username, platform=Platform.UPLAY, mode="live", force_refresh=False):
+        return sample
+
+    monkeypatch.setattr(client, "get_player_stats", fake_get_stats)
+
+    analyze_calls = 0
+    orig_analyze = AnalysisEngine.analyze
+
+    def counting_analyze(*args, **kwargs):
+        nonlocal analyze_calls
+        analyze_calls += 1
+        return orig_analyze(*args, **kwargs)
+
+    monkeypatch.setattr(AnalysisEngine, "analyze", counting_analyze)
+
+    with TestClient(app) as tc:
+        r1 = tc.post("/api/audit", json={"username": "LruAgent", "platform": "uplay", "force_refresh": False})
+        assert r1.status_code == 200
+        r2 = tc.post("/api/audit", json={"username": "LruAgent", "platform": "uplay", "force_refresh": False})
+        assert r2.status_code == 200
+        assert analyze_calls == 1  # 第二次直接命中 LRU，跳過重複評分與組裝
+
+        # force_refresh=True 應主動清快取並重算
+        r3 = tc.post("/api/audit", json={"username": "LruAgent", "platform": "uplay", "force_refresh": True})
+        assert r3.status_code == 200
+        assert analyze_calls == 2
+
+
+@pytest.mark.asyncio
+async def test_per_channel_outbound_throttle_concurrent():
+    """驗證 12 通道採用 per-channel 獨立節流鎖，不同通道可真正併發不互相卡死"""
+    import asyncio
+    import time
+    from src.providers.ubi_provider import _GlobalOutboundThrottle
+
+    thr = _GlobalOutboundThrottle()
+    t0 = time.monotonic()
+    # 不同通道併發執行：應僅耗時 ~0.0s（首次皆無須等待），接著各自再打一次應耗時 ~0.25s（而非 0.5s）
+    await asyncio.gather(
+        thr.wait_turn(0.25, channel_name="acc_1_jp"),
+        thr.wait_turn(0.25, channel_name="acc_2_tw"),
+    )
+    await asyncio.gather(
+        thr.wait_turn(0.25, channel_name="acc_1_jp"),
+        thr.wait_turn(0.25, channel_name="acc_2_tw"),
+    )
+    elapsed = time.monotonic() - t0
+    assert 0.20 <= elapsed < 0.45
+
+
+

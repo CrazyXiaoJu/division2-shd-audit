@@ -193,6 +193,42 @@ _bot_report_rate_limiter = IPRateLimiter(window_seconds=60)
 _claim_ip_rate_limiter = IPRateLimiter(window_seconds=60)
 _consumed_oauth_states: Dict[str, float] = {}
 
+AUDIT_RESPONSE_CACHE_TTL_SECONDS = 60.0
+AUDIT_RESPONSE_CACHE_MAX_SIZE = 256
+_audit_response_cache: "OrderedDict[tuple, tuple[float, dict]]" = OrderedDict()
+
+
+def _get_audit_response_cache(cache_key: tuple) -> Optional[dict]:
+    now = time.monotonic()
+    item = _audit_response_cache.get(cache_key)
+    if item is None:
+        return None
+    exp_ts, payload = item
+    if now >= exp_ts:
+        _audit_response_cache.pop(cache_key, None)
+        return None
+    _audit_response_cache.move_to_end(cache_key)
+    return payload
+
+
+def _set_audit_response_cache(cache_key: tuple, payload: dict) -> None:
+    exp_ts = time.monotonic() + AUDIT_RESPONSE_CACHE_TTL_SECONDS
+    _audit_response_cache[cache_key] = (exp_ts, payload)
+    _audit_response_cache.move_to_end(cache_key)
+    while len(_audit_response_cache) > AUDIT_RESPONSE_CACHE_MAX_SIZE:
+        _audit_response_cache.popitem(last=False)
+
+
+def clear_audit_response_cache(username: Optional[str] = None) -> None:
+    """清除查詢回應短效 LRU 快取（可指定玩家名稱或全清）"""
+    if not username:
+        _audit_response_cache.clear()
+        return
+    target = username.strip().lower()
+    for k in list(_audit_response_cache.keys()):
+        if len(k) >= 3 and k[2] == target:
+            _audit_response_cache.pop(k, None)
+
 
 def _consume_oauth_state_once(state: str, exp: float) -> bool:
     """確保 Discord OAuth2 state 僅能單次消耗（防重放攻擊）"""
@@ -1117,6 +1153,9 @@ async def _execute_single_audit(
     if not clean_name:
         raise HTTPException(status_code=400, detail="特工名稱不可為空！")
 
+    if force_refresh:
+        clear_audit_response_cache(clean_name)
+
     if effective_platform_str == "auto":
         order = _get_auto_platform_order(clean_name)
         client = get_ubi_client()
@@ -1293,6 +1332,19 @@ async def _execute_single_audit_for_platform(
         )
         is_cached = cached is not None
         cache_updated_at = cached[1] if cached else None
+        audit_lru_key = (
+            "audit",
+            str(client.cache_db.db_path),
+            player_stats.profile_id,
+            cache_updated_at.isoformat() if cache_updated_at else "",
+            effective_mode,
+            matched_via_old_name or "",
+        )
+        if not force_refresh and is_cached:
+            audit_hit = _get_audit_response_cache(audit_lru_key)
+            if audit_hit is not None:
+                return audit_hit
+
         nicknames = await client.cache_db.get_nickname_history(player_stats.profile_id)
 
         def _analyze_and_dump_sync():
@@ -1383,6 +1435,8 @@ async def _execute_single_audit_for_platform(
             "skill_kills": {"name": "技能擊殺數", "source": "SumSkillKills", "mapped_to": "戰鬥統計指標"},
             "xp_ow": {"name": "開放世界經驗 (總量 / 時均)", "source": "TotalXpOw / TotalAbsolutePlaytime", "mapped_to": "判斷依據 2 異常經驗速率（100萬 +8 / 250萬 +15 / 500萬 +20）"},
         }
+        if is_cached:
+            _set_audit_response_cache(audit_lru_key, report_data)
         return report_data
 
     except (PlayerNotFoundError, ValueError) as e:
@@ -2451,6 +2505,7 @@ async def api_admin_create_custom_title(request: Request, req: CustomTitleCreate
         badge_color_tertiary=bc3,
     )
     clear_share_card_cache()
+    clear_audit_response_cache()
     await client.cache_db.append_admin_audit_log(
         actor_signature=ident["signature_name"],
         actor_role=ident["role"],
@@ -2500,6 +2555,7 @@ async def api_admin_update_custom_title(request: Request, title_id: int, req: Cu
         raise HTTPException(status_code=404, detail=f"找不到編號 #{title_id} 的專屬稱號。")
 
     clear_share_card_cache()
+    clear_audit_response_cache()
     await client.cache_db.append_admin_audit_log(
         actor_signature=ident["signature_name"],
         actor_role=ident["role"],
@@ -2522,6 +2578,7 @@ async def api_admin_delete_custom_title(request: Request, title_id: int):
     if not deleted:
         raise HTTPException(status_code=404, detail=f"找不到編號 #{title_id} 的專屬稱號。")
     clear_share_card_cache()
+    clear_audit_response_cache()
     await client.cache_db.append_admin_audit_log(
         actor_signature=ident["signature_name"],
         actor_role=ident["role"],
@@ -2721,6 +2778,8 @@ async def api_admin_approve_report(request: Request, report_id: int, req: Report
             updated_rep = res_item
 
     merge_note = f"（合併同目標 {len(merged_ids)} 筆舉報，共 {len(combined_urls)} 筆佐證）" if len(merged_ids) > 1 else ""
+    clear_share_card_cache()
+    clear_audit_response_cache()
     await client.cache_db.append_admin_audit_log(
         actor_signature=ident["signature_name"],
         actor_role=ident["role"],
@@ -2853,6 +2912,8 @@ async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertR
         verifier_name=verifier_name,
         verified_date=verified_date,
     )
+    clear_share_card_cache()
+    clear_audit_response_cache()
     await client.cache_db.append_admin_audit_log(
         actor_signature=ident["signature_name"],
         actor_role=ident["role"],
@@ -2875,6 +2936,8 @@ async def api_admin_delete_verified(request: Request, profile_id: str):
     deleted = await client.cache_db.delete_verified_record(profile_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="找不到對應的認證紀錄。")
+    clear_share_card_cache()
+    clear_audit_response_cache()
     await client.cache_db.append_admin_audit_log(
         actor_signature=ident["signature_name"],
         actor_role=ident["role"],
@@ -3070,6 +3133,16 @@ async def _execute_bot_query_for_platform(
                 headers={"Retry-After": str(retry_after)},
             )
 
+    bot_lru_key = ("bot", str(client.cache_db.db_path), clean_name.lower(), plat_lower, effective_mode)
+    if refresh:
+        clear_audit_response_cache(clean_name)
+    elif pre_cached is not None:
+        bot_hit = _get_audit_response_cache(bot_lru_key)
+        if bot_hit is not None:
+            out = dict(bot_hit)
+            out["source"] = bot_source
+            return out
+
     matched_via_old_name: Optional[str] = None
     try:
         try:
@@ -3206,7 +3279,7 @@ async def _execute_bot_query_for_platform(
         card_image_url = f"{public_base}/api/card/{plat_lower}/{quote(player_stats.username, safe='')}.png?v={card_ts}&tv={CARD_TEMPLATE_VERSION}"
 
         logger.info("Bot 查詢特工 [%s] (%s) 來源=%s cached=%s", player_stats.username, plat_lower, bot_source, is_cached)
-        return {
+        bot_payload = {
             "source": bot_source,
             "player": {
                 "username": player_stats.username,
@@ -3274,6 +3347,8 @@ async def _execute_bot_query_for_platform(
             "report_url": report_url,
             "card_image_url": card_image_url,
         }
+        _set_audit_response_cache(bot_lru_key, bot_payload)
+        return bot_payload
 
     except (PlayerNotFoundError, ValueError) as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -3478,7 +3553,8 @@ async def api_share_card_png(request: Request, platform: str, player: str):
                 _set_cached_card_png(fb_key, png, CARD_FALLBACK_CACHE_TTL_SECONDS)
             return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=300"})
 
-        report = AnalysisEngine.analyze(
+        report = await asyncio.to_thread(
+            AnalysisEngine.analyze,
             player=player_stats,
             is_cached=True,
             cache_updated_at=updated_at,
@@ -3519,7 +3595,7 @@ async def api_share_card_png(request: Request, platform: str, player: str):
             return Response(
                 content=cached_png,
                 media_type="image/png",
-                headers={"Cache-Control": "public, max-age=600"},
+                headers={"Cache-Control": "public, max-age=300"},
             )
 
         avatar_url = player_stats.avatar_url or (
@@ -3551,7 +3627,7 @@ async def api_share_card_png(request: Request, platform: str, player: str):
         return Response(
             content=png,
             media_type="image/png",
-            headers={"Cache-Control": "public, max-age=600"},
+            headers={"Cache-Control": "public, max-age=300"},
         )
     except Exception as exc:
         logger.warning("生成分享預覽圖失敗 [%s/%s]: %s", resolved_plat.value, clean_name, exc)
@@ -4010,6 +4086,7 @@ async def api_claim_update_style(request: Request, ubi_profile_id: str, req: Cla
 
     try:
         clear_share_card_cache()
+        clear_audit_response_cache()
     except Exception:
         pass
 
@@ -4039,6 +4116,7 @@ async def api_claim_unbind_profile(request: Request, ubi_profile_id: str):
 
     try:
         clear_share_card_cache()
+        clear_audit_response_cache()
     except Exception:
         pass
 
