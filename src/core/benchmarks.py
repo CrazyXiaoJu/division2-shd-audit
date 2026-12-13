@@ -5,10 +5,12 @@
 - 使用 6 小時記憶體 TTL 快取，避免每次查詢重掃資料庫
 """
 
+import asyncio
 from bisect import bisect_left
 from datetime import datetime, timezone
 import logging
 import math
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -18,7 +20,7 @@ from src.storage.cache_db import CacheDB
 
 logger = logging.getLogger("shd_audit.core.benchmarks")
 
-BENCHMARK_CACHE_TTL_SECONDS = 6 * 3600  # 每 6 小時自動刷新一次母體統計
+BENCHMARK_CACHE_TTL_SECONDS = 300  # 5 分鐘記憶體 TTL 快取，避免併發重建與阻塞 Event Loop
 SMALL_SAMPLE_THRESHOLD = 100
 
 CORE_PR_METRICS: List[Tuple[str, str, str]] = [
@@ -296,6 +298,20 @@ class PopulationBenchmarkCache:
     def __init__(self, ttl_seconds: int = BENCHMARK_CACHE_TTL_SECONDS):
         self.ttl_seconds = ttl_seconds
         self._cache: Dict[str, Dict[str, Any]] = {}
+        self._lock_guard = threading.Lock()
+        self._build_locks: Dict[Tuple[int, str], asyncio.Lock] = {}
+
+    def _get_build_lock(self, key: str) -> asyncio.Lock:
+        loop_id = id(asyncio.get_running_loop())
+        lock_key = (loop_id, key)
+        with self._lock_guard:
+            if len(self._build_locks) > 256:
+                self._build_locks.clear()
+            lock = self._build_locks.get(lock_key)
+            if lock is None:
+                lock = asyncio.Lock()
+                self._build_locks[lock_key] = lock
+            return lock
 
     @staticmethod
     def _normalize_platform(platform: Optional[Union[Platform, str]]) -> Optional[str]:
@@ -328,53 +344,64 @@ class PopulationBenchmarkCache:
         if not force and cached and (now_mono - cached["built_mono"]) < self.ttl_seconds:
             return cached
 
-        players, blacklisted_ids = await cache_db.get_latest_cached_players_for_benchmark()
-        scorer = get_scorer()
+        build_lock = self._get_build_lock(key)
+        async with build_lock:
+            now_mono = time.monotonic()
+            cached = self._cache.get(key)
+            if not force and cached and (now_mono - cached["built_mono"]) < self.ttl_seconds:
+                return cached
 
-        distributions: Dict[str, List[float]] = {m[0]: [] for m in CORE_PR_METRICS}
-        sample_size = 0
+            players, blacklisted_ids = await cache_db.get_latest_cached_players_for_benchmark()
 
-        for stats in players:
-            if stats.profile_id in blacklisted_ids:
-                continue
-            if float(stats.total_playtime_hours) < 30.0:
-                continue
-            if norm_plat is not None:
-                stats_plat = self._normalize_platform(stats.platform) or "uplay"
-                if stats_plat != norm_plat:
-                    continue
-            scoring = scorer.score_player(stats)
-            if scoring.risk_level != RiskLevel.CLEAN:
-                continue
+            def _build_entry() -> Dict[str, Any]:
+                scorer = get_scorer()
+                distributions: Dict[str, List[float]] = {m[0]: [] for m in CORE_PR_METRICS}
+                sample_size = 0
 
-            sample_size += 1
-            distributions["headshots_per_hour"].append(float(stats.headshots_per_hour))
-            distributions["kills_per_hour"].append(float(stats.kills_per_hour))
-            distributions["real_hs_hit_rate"].append(float(stats.real_hs_hit_rate))
-            distributions["xp_per_hour"].append(float(stats.xp_per_hour))
+                for stats in players:
+                    if stats.profile_id in blacklisted_ids:
+                        continue
+                    if float(stats.total_playtime_hours) < 30.0:
+                        continue
+                    if norm_plat is not None:
+                        stats_plat = self._normalize_platform(stats.platform) or "uplay"
+                        if stats_plat != norm_plat:
+                            continue
+                    scoring = scorer.score_player(stats)
+                    if scoring.risk_level != RiskLevel.CLEAN:
+                        continue
 
-        percentiles: Dict[str, Dict[str, float]] = {}
-        for metric_key, _, _ in CORE_PR_METRICS:
-            vals = sorted(distributions[metric_key])
-            distributions[metric_key] = vals
-            percentiles[metric_key] = {
-                "p50": round(_percentile(vals, 50), 2),
-                "p75": round(_percentile(vals, 75), 2),
-                "p90": round(_percentile(vals, 90), 2),
-                "p95": round(_percentile(vals, 95), 2),
-                "p99": round(_percentile(vals, 99), 2),
-            }
+                    sample_size += 1
+                    distributions["headshots_per_hour"].append(float(stats.headshots_per_hour))
+                    distributions["kills_per_hour"].append(float(stats.kills_per_hour))
+                    distributions["real_hs_hit_rate"].append(float(stats.real_hs_hit_rate))
+                    distributions["xp_per_hour"].append(float(stats.xp_per_hour))
 
-        entry = {
-            "built_mono": now_mono,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-            "platform": norm_plat or "all",
-            "sample_size": sample_size,
-            "distributions": distributions,
-            "percentiles": percentiles,
-        }
-        self._cache[key] = entry
-        return entry
+                percentiles: Dict[str, Dict[str, float]] = {}
+                for metric_key, _, _ in CORE_PR_METRICS:
+                    vals = sorted(distributions[metric_key])
+                    distributions[metric_key] = vals
+                    percentiles[metric_key] = {
+                        "p50": round(_percentile(vals, 50), 2),
+                        "p75": round(_percentile(vals, 75), 2),
+                        "p90": round(_percentile(vals, 90), 2),
+                        "p95": round(_percentile(vals, 95), 2),
+                        "p99": round(_percentile(vals, 99), 2),
+                    }
+
+                return {
+                    "built_mono": time.monotonic(),
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                    "platform": norm_plat or "all",
+                    "sample_size": sample_size,
+                    "distributions": distributions,
+                    "percentiles": percentiles,
+                }
+
+            entry = await asyncio.to_thread(_build_entry)
+            del players
+            self._cache[key] = entry
+            return entry
 
     async def evaluate_player_pr(
         self,
