@@ -757,6 +757,11 @@ class CacheDB:
             """, (player.profile_id, player.username, platform_str, now_str, now_str))
 
             await db.commit()
+        try:
+            from web.routes import clear_audit_response_cache
+            clear_audit_response_cache(player.username)
+        except Exception:
+            pass
 
     async def insert_player_snapshot(
         self,

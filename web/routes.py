@@ -68,7 +68,7 @@ from src.core.discord_auth import (
 from src.core.ubi_verify import get_ubi_verify_client
 from src.storage.cache_db import normalize_custom_badge_style, normalize_custom_name_style
 from src.core.scoring import get_scorer
-from src.core.ubi_client import get_ubi_client
+from src.core.ubi_client import UbisoftClient, get_ubi_client
 from src.models import FilterFlag, Platform, PlayerStats
 from src.providers.ubi_provider import (
     CircuitBreakerError,
@@ -196,6 +196,28 @@ _consumed_oauth_states: Dict[str, float] = {}
 AUDIT_RESPONSE_CACHE_TTL_SECONDS = 60.0
 AUDIT_RESPONSE_CACHE_MAX_SIZE = 256
 _audit_response_cache: "OrderedDict[tuple, tuple[float, dict]]" = OrderedDict()
+_audit_bytes_cache: "OrderedDict[tuple, tuple[float, bytes]]" = OrderedDict()
+
+
+def _get_audit_bytes_cache(cache_key: tuple) -> Optional[bytes]:
+    now = time.monotonic()
+    item = _audit_bytes_cache.get(cache_key)
+    if item is None:
+        return None
+    exp_ts, payload_bytes = item
+    if now >= exp_ts:
+        _audit_bytes_cache.pop(cache_key, None)
+        return None
+    _audit_bytes_cache.move_to_end(cache_key)
+    return payload_bytes
+
+
+def _set_audit_bytes_cache(cache_key: tuple, payload_bytes: bytes) -> None:
+    exp_ts = time.monotonic() + AUDIT_RESPONSE_CACHE_TTL_SECONDS
+    _audit_bytes_cache[cache_key] = (exp_ts, payload_bytes)
+    _audit_bytes_cache.move_to_end(cache_key)
+    while len(_audit_bytes_cache) > AUDIT_RESPONSE_CACHE_MAX_SIZE:
+        _audit_bytes_cache.popitem(last=False)
 
 
 def _get_audit_response_cache(cache_key: tuple) -> Optional[dict]:
@@ -223,11 +245,15 @@ def clear_audit_response_cache(username: Optional[str] = None) -> None:
     """清除查詢回應短效 LRU 快取（可指定玩家名稱或全清）"""
     if not username:
         _audit_response_cache.clear()
+        _audit_bytes_cache.clear()
         return
     target = username.strip().lower()
     for k in list(_audit_response_cache.keys()):
-        if len(k) >= 3 and k[2] == target:
+        if len(k) >= 3 and str(k[2]).lower() == target:
             _audit_response_cache.pop(k, None)
+    for k in list(_audit_bytes_cache.keys()):
+        if len(k) >= 3 and str(k[2]).lower() == target:
+            _audit_bytes_cache.pop(k, None)
 
 
 def _consume_oauth_state_once(state: str, exp: float) -> bool:
@@ -1456,15 +1482,37 @@ async def _execute_single_audit_for_platform(
 
 @router.post("/api/audit")
 async def api_audit_player(request: Request, req: AuditRequest):
-    """單人特工戰績與四項主要判斷標準稽核 API（支援 force_refresh 強制更新）"""
+    """單人特工戰績與四項主要判斷標準稽核 API（支援預序列化 bytes LRU 快取與 force_refresh 強制更新）"""
     _schedule_daily_usage_record(request, kind="audit")
-    return await _execute_single_audit(
+    eff_plat, clean_name = parse_platform_prefix(req.username, req.platform)
+    client = get_ubi_client()
+    env_mock_enabled = os.getenv("MOCK_MODE", "false").lower() in ("true", "1", "yes")
+    effective_mode = "mock" if (client.use_mock or env_mock_enabled) else "live"
+    is_real_client = getattr(client.get_player_stats, "__func__", None) is UbisoftClient.get_player_stats
+    bytes_key = ("audit_bytes", str(client.cache_db.db_path), clean_name.lower(), eff_plat, effective_mode)
+
+    if req.force_refresh:
+        clear_audit_response_cache(clean_name)
+    elif clean_name and is_real_client:
+        cached_bytes = _get_audit_bytes_cache(bytes_key)
+        if cached_bytes is not None:
+            return Response(content=cached_bytes, media_type="application/json")
+
+    result = await _execute_single_audit(
         request,
         req.username,
         req.platform,
         req.mode,
         force_refresh=req.force_refresh,
     )
+    if clean_name and is_real_client and isinstance(result, dict) and result.get("is_cached") and not result.get("no_play_history"):
+        try:
+            raw_bytes = json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            _set_audit_bytes_cache(bytes_key, raw_bytes)
+            return Response(content=raw_bytes, media_type="application/json")
+        except Exception:
+            pass
+    return result
 
 
 @router.post("/api/audit/batch")
