@@ -342,3 +342,56 @@ async def test_ubi_verify_cross_platform_console_uplay_matching(monkeypatch):
     assert ok_decline is True
     assert declined_urls == ["https://public-ubiservices.ubi.com/v3/profiles/verify-bot-pid/friends/uplay-pid-999"]
 
+
+@pytest.mark.asyncio
+async def test_population_benchmark_cache_single_flight_and_pr_consistency(monkeypatch, tmp_path):
+    """驗證母體 PR 快取於高併發冷啟動時僅重建一次（Single-Flight），且 PR 計算結果一致"""
+    import asyncio
+    from src.core.benchmarks import PopulationBenchmarkCache
+    from src.models import Platform, PlayerStats
+
+    _, cache_db = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-pr-test")
+    await cache_db.init_db()
+    for i in range(5):
+        await cache_db.set_cached_player(
+            PlayerStats(
+                profile_id=f"pr-pid-{i}",
+                username=f"PRAgent{i}",
+                platform=Platform.UPLAY,
+                total_playtime_hours=100.0,
+                npc_kills=10000 + i * 2000,
+                headshot_hits=4000 + i * 500,
+                weapon_hits=40000,
+                open_world_xp=5000000 + i * 1000000,
+            )
+        )
+
+    bench = PopulationBenchmarkCache(ttl_seconds=300)
+    db_calls = 0
+    orig_loader = cache_db.get_latest_cached_players_for_benchmark
+
+    async def counting_loader():
+        nonlocal db_calls
+        db_calls += 1
+        await asyncio.sleep(0.05)
+        return await orig_loader()
+
+    monkeypatch.setattr(cache_db, "get_latest_cached_players_for_benchmark", counting_loader)
+
+    target = PlayerStats(
+        profile_id="pr-pid-2",
+        username="PRAgent2",
+        platform=Platform.UPLAY,
+        total_playtime_hours=100.0,
+        npc_kills=14000,
+        headshot_hits=5000,
+        weapon_hits=40000,
+        open_world_xp=7000000,
+    )
+    results = await asyncio.gather(*[bench.evaluate_player_pr(cache_db, target) for _ in range(15)])
+    assert db_calls == 1
+    first_metrics = results[0]["metrics"]
+    for res in results[1:]:
+        assert res["metrics"] == first_metrics
+
+

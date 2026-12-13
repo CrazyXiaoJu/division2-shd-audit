@@ -1295,14 +1295,16 @@ async def _execute_single_audit_for_platform(
         cache_updated_at = cached[1] if cached else None
         nicknames = await client.cache_db.get_nickname_history(player_stats.profile_id)
 
-        report = AnalysisEngine.analyze(
-            player=player_stats,
-            nickname_history=nicknames,
-            is_cached=is_cached,
-            cache_updated_at=cache_updated_at,
-        )
+        def _analyze_and_dump_sync():
+            rep = AnalysisEngine.analyze(
+                player=player_stats,
+                nickname_history=nicknames,
+                is_cached=is_cached,
+                cache_updated_at=cache_updated_at,
+            )
+            return rep, rep.model_dump(mode="json")
 
-        report_data = report.model_dump(mode="json")
+        report, report_data = await asyncio.to_thread(_analyze_and_dump_sync)
         report_data["is_stale_fallback"] = is_stale_fallback
         report_data["force_refreshed"] = bool(force_refresh and not is_stale_fallback)
         refresh_rem = 0
@@ -3113,7 +3115,8 @@ async def _execute_bot_query_for_platform(
             if by_name:
                 verified_record = by_name
 
-        report = AnalysisEngine.analyze(
+        report = await asyncio.to_thread(
+            AnalysisEngine.analyze,
             player=player_stats,
             nickname_history=nicknames,
             is_cached=is_cached,

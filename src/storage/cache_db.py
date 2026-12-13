@@ -663,18 +663,24 @@ class CacheDB:
             ) as cursor:
                 bl_rows = await cursor.fetchall()
 
+        import asyncio
         blacklisted_ids = {str(r[0]).strip() for r in bl_rows if r and r[0]}
-        seen_pids = set()
-        players: List[PlayerStats] = []
-        for pid, stats_json, _ in rows:
-            clean_pid = str(pid or "").strip()
-            if not clean_pid or clean_pid in seen_pids:
-                continue
-            seen_pids.add(clean_pid)
-            try:
-                players.append(PlayerStats.model_validate(json.loads(stats_json)))
-            except Exception:
-                continue
+
+        def _parse_rows() -> List[PlayerStats]:
+            seen_pids = set()
+            parsed_players: List[PlayerStats] = []
+            for pid, stats_json, _ in rows:
+                clean_pid = str(pid or "").strip()
+                if not clean_pid or clean_pid in seen_pids:
+                    continue
+                seen_pids.add(clean_pid)
+                try:
+                    parsed_players.append(PlayerStats.model_validate(json.loads(stats_json)))
+                except Exception:
+                    continue
+            return parsed_players
+
+        players = await asyncio.to_thread(_parse_rows)
         return players, blacklisted_ids
 
     async def set_cached_player(self, player: PlayerStats) -> None:
