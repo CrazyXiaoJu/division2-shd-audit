@@ -2579,6 +2579,12 @@
                                 駁回申訴
                             </button>
                         ` : `
+                            ${(t.status === 'NEEDS_REVIEW' || t.status === 'PAUSED') ? `
+                                <button type="button" onclick="submitMonitorDecision(${t.target_id}, 'approve_whitelist')"
+                                    class="h-[38px] px-3.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold transition">
+                                    確認清白並恢復抽檢
+                                </button>
+                            ` : ''}
                             <button type="button" onclick="submitMonitorDecision(${t.target_id}, 'revoke_whitelist')"
                                 class="h-[38px] px-3.5 rounded bg-red-700 hover:bg-red-600 text-white text-xs sm:text-sm font-bold transition">
                                 撤銷白名單

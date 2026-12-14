@@ -3972,29 +3972,48 @@ class CacheDB:
             verified_date=v_date,
         )
 
+        linked_report_id = tgt.get("linked_report_id")
+        reviewer = actor or signature_name
         async with self._connect() as db:
-            await db.execute(
-                """
-                UPDATE monitored_targets
-                SET mode = 'WHITELIST_SPOTCHECK',
-                    status = 'ACTIVE',
-                    t0_snapshot_id = COALESCE(last_snapshot_id, t0_snapshot_id),
-                    last_snapshot_id = COALESCE(last_snapshot_id, t0_snapshot_id),
-                    active_days_count = 0,
-                    traffic_light = 'PENDING',
-                    last_delta_json = '{}',
-                    review_notified_at = NULL,
-                    consecutive_errors = 0,
-                    approved_at = ?,
-                    approved_by = ?,
-                    next_poll_at = ?,
-                    admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END,
-                    updated_at = ?
-                WHERE target_id = ?
-                """,
-                (now_iso, signature_name or actor, poll_iso, note, note, now_iso, int(target_id)),
-            )
-            await db.commit()
+            await db.execute("BEGIN IMMEDIATE")
+            try:
+                await db.execute(
+                    """
+                    UPDATE monitored_targets
+                    SET mode = 'WHITELIST_SPOTCHECK',
+                        status = 'ACTIVE',
+                        t0_snapshot_id = COALESCE(last_snapshot_id, t0_snapshot_id),
+                        last_snapshot_id = COALESCE(last_snapshot_id, t0_snapshot_id),
+                        active_days_count = 0,
+                        traffic_light = 'PENDING',
+                        last_delta_json = '{}',
+                        review_notified_at = NULL,
+                        consecutive_errors = 0,
+                        approved_at = ?,
+                        approved_by = ?,
+                        next_poll_at = ?,
+                        admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END,
+                        updated_at = ?
+                    WHERE target_id = ?
+                    """,
+                    (now_iso, signature_name or actor, poll_iso, note, note, now_iso, int(target_id)),
+                )
+                if linked_report_id is not None:
+                    await db.execute(
+                        """
+                        UPDATE community_reports
+                        SET status = 'approved',
+                            reviewed_at = ?,
+                            reviewed_by = ?,
+                            admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END
+                        WHERE id = ? AND status = 'pending'
+                        """,
+                        (now_iso, reviewer, note, note, int(linked_report_id)),
+                    )
+                await db.commit()
+            except Exception:
+                await db.rollback()
+                raise
         return await self.get_monitored_target(target_id)
 
     async def decide_extend_watch(
@@ -4062,20 +4081,38 @@ class CacheDB:
                 cooldown_days = 30
         cooldown_iso = utc_now_iso(now_dt + timedelta(days=int(cooldown_days)))
         note = (admin_note or "").strip()[:500]
+        linked_report_id = tgt.get("linked_report_id")
         async with self._connect() as db:
-            await db.execute(
-                """
-                UPDATE monitored_targets
-                SET status = 'REJECTED',
-                    rejected_at = ?,
-                    cooldown_until = ?,
-                    admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END,
-                    updated_at = ?
-                WHERE target_id = ?
-                """,
-                (now_iso, cooldown_iso, note, note, now_iso, int(target_id)),
-            )
-            await db.commit()
+            await db.execute("BEGIN IMMEDIATE")
+            try:
+                await db.execute(
+                    """
+                    UPDATE monitored_targets
+                    SET status = 'REJECTED',
+                        rejected_at = ?,
+                        cooldown_until = ?,
+                        admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END,
+                        updated_at = ?
+                    WHERE target_id = ?
+                    """,
+                    (now_iso, cooldown_iso, note, note, now_iso, int(target_id)),
+                )
+                if linked_report_id is not None:
+                    await db.execute(
+                        """
+                        UPDATE community_reports
+                        SET status = 'rejected',
+                            reviewed_at = ?,
+                            reviewed_by = ?,
+                            admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END
+                        WHERE id = ? AND status = 'pending'
+                        """,
+                        (now_iso, actor, note, note, int(linked_report_id)),
+                    )
+                await db.commit()
+            except Exception:
+                await db.rollback()
+                raise
         return await self.get_monitored_target(target_id)
 
     async def decide_revoke_whitelist(
@@ -4099,6 +4136,7 @@ class CacheDB:
                 cooldown_days = 30
         cooldown_iso = utc_now_iso(now_dt + timedelta(days=int(cooldown_days)))
         note = (admin_note or "").strip()[:500]
+        linked_report_id = tgt.get("linked_report_id")
         async with self._connect() as db:
             await db.execute("BEGIN IMMEDIATE")
             try:
@@ -4118,6 +4156,18 @@ class CacheDB:
                     """,
                     (now_iso, cooldown_iso, note, note, now_iso, int(target_id)),
                 )
+                if linked_report_id is not None:
+                    await db.execute(
+                        """
+                        UPDATE community_reports
+                        SET status = 'rejected',
+                            reviewed_at = ?,
+                            reviewed_by = ?,
+                            admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END
+                        WHERE id = ? AND status = 'pending'
+                        """,
+                        (now_iso, actor, note, note, int(linked_report_id)),
+                    )
                 await db.commit()
             except Exception:
                 await db.rollback()

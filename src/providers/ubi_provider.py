@@ -680,7 +680,12 @@ class UbiServicesProvider(StatsProvider):
                     profile_id = clean_known_pid
                     official_username = username
                     stats_dict, raw_payload = await self._fetch_stats_data(
-                        profile_id, ticket, session_id, platform=platform, app_id=app_id
+                        profile_id,
+                        ticket,
+                        session_id,
+                        platform=platform,
+                        app_id=app_id,
+                        strict_errors=True,
                     )
                 else:
                     profile_id, official_username, user_id = await self._fetch_profile(
@@ -867,6 +872,7 @@ class UbiServicesProvider(StatsProvider):
         session_id: str,
         platform: Platform = Platform.UPLAY,
         app_id: Optional[str] = None,
+        strict_errors: bool = False,
     ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         """向 Ubisoft 統計端點查詢數據（依平台自動切換官方 RETAIL spaceId 與標頭）"""
         await self._throttle()
@@ -893,6 +899,9 @@ class UbiServicesProvider(StatsProvider):
 
         combined_raw: Dict[str, Any] = {}
         extracted_stats: Dict[str, Any] = {}
+        succeeded_count = 0
+        saw_404 = False
+        error_details: List[str] = []
 
         for url in [stats_url, statscard_url]:
             try:
@@ -901,6 +910,7 @@ class UbiServicesProvider(StatsProvider):
                     payload = resp.json()
                     combined_raw[url] = payload
                     self._extract_values_recursive(payload, extracted_stats)
+                    succeeded_count += 1
                 elif resp.status_code == 401:
                     raise TicketExpiredError(resp.text)
                 elif resp.status_code == 429:
@@ -908,12 +918,25 @@ class UbiServicesProvider(StatsProvider):
                     await self.cache_db.trip_circuit_breaker(self._cb_query_key, QUERY_CIRCUIT_TIMEOUT_MINUTES, reason)
                     raise CircuitBreakerError(self._cb_query_key, QUERY_CIRCUIT_TIMEOUT_MINUTES * 60, reason)
                 else:
+                    if resp.status_code == 404:
+                        saw_404 = True
+                    error_details.append(f"http_{resp.status_code}")
                     combined_raw[url] = {"status_code": resp.status_code, "error_code": f"http_{resp.status_code}"}
             except (CircuitBreakerError, TicketExpiredError):
                 raise
             except Exception as e:
                 logger.warning("端點 %s 查詢例外: %s", url, type(e).__name__)
+                error_details.append(type(e).__name__)
                 combined_raw[url] = {"error_code": type(e).__name__}
+
+        if strict_errors and succeeded_count == 0:
+            if saw_404:
+                raise PlayerNotFoundError(
+                    f"找不到 profile_id={profile_id} ({plat_value}) 之統計資料 (HTTP 404)。"
+                )
+            raise UbisoftAPIError(
+                f"查詢 profile_id={profile_id} ({plat_value}) 統計端點全數失敗 ({', '.join(error_details) or 'unknown'})。"
+            )
 
         return extracted_stats, combined_raw
 

@@ -269,3 +269,170 @@ def test_discord_login_next_whitelist_open_redirect_protection(monkeypatch, tmp_
         assert r_evil.status_code == 302
         payload_evil = web_routes.verify_signed_payload(r_evil.cookies.get(web_routes.OAUTH_STATE_COOKIE_NAME))
         assert payload_evil["next"] == "/"
+
+
+@pytest.mark.asyncio
+async def test_monitor_decisions_sync_linked_report_and_allow_reappeal_after_cooldown(monkeypatch, tmp_path):
+    """回歸測試 [P1]：reject_appeal / approve_whitelist / revoke_whitelist 同步關閉 linked_report_id，冷卻期滿可再次申訴。"""
+    client, db = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-sync-link")
+    await db.init_db()
+    monkeypatch.setenv("SESSION_SECRET", "sync-link-sec")
+
+    await db.upsert_discord_user(
+        discord_user_id="dc-sync", username="syncer", global_name="Syncer", avatar="", guild_id="g1", guild_nickname=""
+    )
+    await db.complete_claim_profile(
+        ubi_profile_id="pid-sync", ubi_username="SyncAgent", platform="uplay", discord_user_id="dc-sync", guild_id="g1"
+    )
+    p = PlayerStats(
+        username="SyncAgent",
+        profile_id="pid-sync",
+        platform=Platform.UPLAY,
+        total_playtime_hours=150.0,
+        headshot_hits=30000,
+        weapon_hits=300000,
+        npc_kills=20000,
+    )
+    monkeypatch.setattr(client, "fetch_player_stats_silent", AsyncMock(return_value=p))
+
+    with TestClient(app) as tc:
+        tc.cookies.set(DISCORD_SESSION_COOKIE_NAME, sign_payload({"uid": "dc-sync", "gid": "g1"}, ttl_seconds=3600))
+
+        # 1. 送出申訴 -> 建立 pending report 與 APPEAL_WATCH
+        r1 = tc.post(
+            "/api/reports",
+            json={
+                "target_username": "SyncAgent",
+                "platform": "uplay",
+                "category": APPEAL_CAT,
+                "description": "第一次申訴",
+                "evidence_urls": [],
+            },
+        )
+        assert r1.status_code == 200
+        rep1_id = r1.json()["report_id"]
+        tgt1 = await db.get_open_monitored_target("pid-sync", "uplay")
+        assert tgt1 is not None and tgt1["linked_report_id"] == rep1_id
+
+        # 2. 透過監測決策 reject_appeal 駁回（不手動更新 community_reports）
+        await db.decide_reject_appeal(tgt1["target_id"], actor="key:owner", admin_note="數據仍異常", cooldown_days=30)
+        rep1_after = await db.get_community_report(rep1_id)
+        assert rep1_after["status"] == "rejected"
+        assert rep1_after["reviewed_by"] == "key:owner"
+        assert rep1_after["reviewed_at"]
+
+        # 3. 模擬冷卻期滿 -> 重新申訴應成功回 200（不可永久卡 409）
+        async with db._connect() as conn:
+            await conn.execute(
+                "UPDATE monitored_targets SET cooldown_until = '2020-01-01T00:00:00Z' WHERE target_id = ?",
+                (tgt1["target_id"],),
+            )
+            await conn.commit()
+
+        r2 = tc.post(
+            "/api/reports",
+            json={
+                "target_username": "SyncAgent",
+                "platform": "uplay",
+                "category": APPEAL_CAT,
+                "description": "冷卻期滿再次申訴",
+                "evidence_urls": [],
+            },
+        )
+        assert r2.status_code == 200
+        rep2_id = r2.json()["report_id"]
+        tgt2 = await db.get_open_monitored_target("pid-sync", "uplay")
+        assert tgt2 is not None and tgt2["linked_report_id"] == rep2_id
+
+        # 4. 透過監測決策 approve_whitelist -> 對應 report 同步轉為 approved
+        await db.decide_approve_whitelist(tgt2["target_id"], actor="key:owner", signature_name="Owner", admin_note="通過")
+        rep2_after = await db.get_community_report(rep2_id)
+        assert rep2_after["status"] == "approved"
+        assert rep2_after["reviewed_by"] == "key:owner"
+        assert rep2_after["reviewed_at"]
+
+        # 5. 若仍有 linked pending report，revoke_whitelist 亦會同步標為 rejected
+        async with db._connect() as conn:
+            await conn.execute("UPDATE community_reports SET status = 'pending' WHERE id = ?", (rep2_id,))
+            await conn.commit()
+        await db.decide_revoke_whitelist(tgt2["target_id"], actor="key:owner", admin_note="撤銷測試")
+        rep2_revoked = await db.get_community_report(rep2_id)
+        assert rep2_revoked["status"] == "rejected"
+
+
+@pytest.mark.asyncio
+async def test_appeal_skips_mismatched_profile_id_cache_and_uses_silent_fetch(monkeypatch, tmp_path):
+    """回歸測試 [P2]：30 分鐘快取撞名但 profile_id 不符時不可借用，必須改走 fetch_player_stats_silent；失敗回 503。"""
+    from src.providers.ubi_provider import UbisoftAPIError
+
+    client, db = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-cache-mismatch")
+    await db.init_db()
+    monkeypatch.setenv("SESSION_SECRET", "mismatch-cache-sec")
+
+    await db.upsert_discord_user(
+        discord_user_id="dc-mm", username="mm", global_name="MM", avatar="", guild_id="g1", guild_nickname=""
+    )
+    await db.complete_claim_profile(
+        ubi_profile_id="pid-real-owner", ubi_username="CollisionName", platform="uplay", discord_user_id="dc-mm", guild_id="g1"
+    )
+
+    # 快取裡是同名稱但不同 profile_id 的「他人」戰績（999 小時）
+    other_player = PlayerStats(
+        username="CollisionName",
+        profile_id="pid-other-stranger",
+        platform=Platform.UPLAY,
+        total_playtime_hours=999.0,
+        headshot_hits=999999,
+        weapon_hits=1000000,
+        npc_kills=500000,
+    )
+    await db.set_cached_player(other_player)
+
+    # 1. 若靜默抓取失敗（如 5xx/逾時），不得借用他人快取，必須直回 503 且不落庫
+    monkeypatch.setattr(client, "fetch_player_stats_silent", AsyncMock(side_effect=UbisoftAPIError("upstream 503")))
+    with TestClient(app) as tc:
+        tc.cookies.set(DISCORD_SESSION_COOKIE_NAME, sign_payload({"uid": "dc-mm", "gid": "g1"}, ttl_seconds=3600))
+        r_503 = tc.post(
+            "/api/reports",
+            json={
+                "target_username": "CollisionName",
+                "platform": "uplay",
+                "category": APPEAL_CAT,
+                "description": "快取撞名且上游失敗應 503",
+                "evidence_urls": [],
+            },
+        )
+        assert r_503.status_code == 503
+        assert r_503.headers.get("Retry-After") == "60"
+        assert await db.get_open_monitored_target("pid-real-owner", "uplay") is None
+
+        # 2. 靜默抓取回傳本人真實戰績（88.5 小時）-> T0 應鎖定本人數據而非快取的 999 小時
+        real_player = PlayerStats(
+            username="CollisionName",
+            profile_id="pid-real-owner",
+            platform=Platform.UPLAY,
+            total_playtime_hours=88.5,
+            headshot_hits=12000,
+            weapon_hits=150000,
+            npc_kills=9000,
+        )
+        silent_mock = AsyncMock(return_value=real_player)
+        monkeypatch.setattr(client, "fetch_player_stats_silent", silent_mock)
+
+        r_ok = tc.post(
+            "/api/reports",
+            json={
+                "target_username": "CollisionName",
+                "platform": "uplay",
+                "category": APPEAL_CAT,
+                "description": "快取撞名改走靜默抓取本人 T0",
+                "evidence_urls": [],
+            },
+        )
+        assert r_ok.status_code == 200
+        assert silent_mock.await_count == 1
+        tgt = await db.get_open_monitored_target("pid-real-owner", "uplay")
+        assert tgt is not None
+        t0_snap = await db.get_snapshot_by_id(tgt["t0_snapshot_id"])
+        assert t0_snap["playtime_hours"] == 88.5
+

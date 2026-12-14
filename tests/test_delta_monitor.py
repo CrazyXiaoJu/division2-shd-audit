@@ -495,4 +495,155 @@ def test_admin_reports_phase2_ui_taipei_time_and_delta_monitor_tab(monkeypatch, 
         assert "extend_watch" in html
         assert "reject_appeal" in html
         assert "revoke_whitelist" in html
+        assert "確認清白並恢復抽檢" in html
+        assert "t.status === 'NEEDS_REVIEW' || t.status === 'PAUSED'" in html
+
+
+@pytest.mark.asyncio
+async def test_direct_stats_only_404_5xx_timeout_raises_and_no_zero_snapshot(monkeypatch, tmp_path):
+    """回歸測試 [P0]：direct_stats_only 遇 404/5xx/逾時必拋錯，不回全零 PlayerStats、不汙染快照，且 3 次 404 觸發 PAUSED。"""
+    import httpx
+    from src.providers.ubi_provider import PlayerNotFoundError, UbisoftAPIError, UbiServicesProvider
+
+    db = CacheDB(str(tmp_path / "direct_stats_err.db"))
+    await db.init_db()
+
+    prov = UbiServicesProvider(cache_db=db, channel_name="acc_1_jp")
+    monkeypatch.setattr(prov, "get_valid_session", AsyncMock(return_value=("tkt", "sid", "app")))
+    monkeypatch.setattr(prov, "_throttle", AsyncMock(return_value=None))
+
+    class _FakeResp:
+        def __init__(self, code: int, text: str = ""):
+            self.status_code = code
+            self.text = text
+
+        def json(self):
+            return {}
+
+    # 1. HTTP 404 -> PlayerNotFoundError（不回全零 PlayerStats）
+    monkeypatch.setattr(prov.client, "get", AsyncMock(return_value=_FakeResp(404, "not found")))
+    with pytest.raises(PlayerNotFoundError):
+        await prov.get_player_stats(
+            "GhostAgent",
+            Platform.UPLAY,
+            force_refresh=True,
+            write_cache=False,
+            known_profile_id="pid-ghost-404",
+        )
+
+    # 2. HTTP 503 -> UbisoftAPIError
+    monkeypatch.setattr(prov.client, "get", AsyncMock(return_value=_FakeResp(503, "unavailable")))
+    with pytest.raises(UbisoftAPIError):
+        await prov.get_player_stats(
+            "GhostAgent",
+            Platform.UPLAY,
+            force_refresh=True,
+            write_cache=False,
+            known_profile_id="pid-ghost-503",
+        )
+
+    # 3. httpx.ReadTimeout -> UbisoftAPIError
+    monkeypatch.setattr(prov.client, "get", AsyncMock(side_effect=httpx.ReadTimeout("timeout")))
+    with pytest.raises(UbisoftAPIError):
+        await prov.get_player_stats(
+            "GhostAgent",
+            Platform.UPLAY,
+            force_refresh=True,
+            write_cache=False,
+            known_profile_id="pid-ghost-timeout",
+        )
+
+    # 4. 串接 bg_poller：連 3 次 404 -> 自動 PAUSED，且不會寫入假零快照或誤標 ROLLBACK_ANOMALY
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(prov.client, "get", AsyncMock(return_value=_FakeResp(404, "not found")))
+    p0 = PlayerStats(
+        profile_id="pid-ghost-404",
+        username="GhostAgent",
+        platform=Platform.UPLAY,
+        total_playtime_hours=200.0,
+        headshot_hits=40000,
+        weapon_hits=400000,
+        npc_kills=25000,
+    )
+    t0_dt = datetime(2026, 6, 1, 0, 0, tzinfo=timezone.utc)
+    tgt = await db.create_monitored_target_atomic(p0, mode="SILENT_OBSERVE", captured_at=t0_dt)
+
+    async def _silent_call(username, platform, profile_id=None):
+        return await prov.get_player_stats(
+            username=username,
+            platform=platform,
+            force_refresh=True,
+            write_cache=False,
+            known_profile_id=profile_id,
+        )
+
+    fake_client = SimpleNamespace(
+        cache_db=db,
+        fetch_player_stats_silent=AsyncMock(side_effect=_silent_call),
+    )
+
+    for idx in range(1, 4):
+        cur_tgt = await db.get_monitored_target(tgt["target_id"])
+        res = await poll_single_target(fake_client, cur_tgt, now_dt=t0_dt + timedelta(hours=24 * idx))
+        assert res["action"] == "error"
+        assert res["is_404"] is True
+        assert res["consecutive_errors"] == idx
+
+    final_tgt = await db.get_monitored_target(tgt["target_id"])
+    assert final_tgt["status"] == "PAUSED"
+    assert final_tgt["traffic_light"] == "PENDING"
+    snaps = await db.get_snapshots_for_monitoring("pid-ghost-404", tgt["t0_snapshot_id"])
+    assert len(snaps) == 1  # 僅有原始 t0_lock，無任何假零快照
+    await prov.close()
+
+
+@pytest.mark.asyncio
+async def test_legacy_approve_report_overwriting_whitelist_closes_spotcheck(monkeypatch, tmp_path):
+    """回歸測試 [P2]：透過舊舉報核准端點將白名單改標為作弊者時，應同步關閉進行中的 WHITELIST_SPOTCHECK。"""
+    client, db = _setup_test_env(monkeypatch, tmp_path, admin_key="owner-legacy-sync")
+    await db.init_db()
+
+    p = PlayerStats(
+        profile_id="pid-wl-overwrite",
+        username="FormerWhiteAgent",
+        platform=Platform.UPLAY,
+        total_playtime_hours=300.0,
+        headshot_hits=60000,
+        weapon_hits=600000,
+        npc_kills=35000,
+    )
+    tgt = await db.create_monitored_target_atomic(p, mode="APPEAL_WATCH")
+    approved = await db.decide_approve_whitelist(
+        target_id=tgt["target_id"], actor="key:owner", signature_name="Owner"
+    )
+    assert approved["mode"] == "WHITELIST_SPOTCHECK"
+    assert approved["status"] == "ACTIVE"
+
+    rep = await db.create_community_report(
+        target_username="FormerWhiteAgent",
+        platform="uplay",
+        profile_id="pid-wl-overwrite",
+        category="實戰外掛（自瞄／改射速／透視）",
+        evidence_urls=["https://example.com/clip1"],
+        description="實戰錄影異常",
+        reporter_note="",
+        reporter_ip_hash="hash-1",
+    )
+
+    with TestClient(app) as tc:
+        r = tc.post(
+            f"/api/admin/reports/{rep['id']}/approve",
+            json={
+                "record_type": "confirmed_cheater",
+                "profile_id": "pid-wl-overwrite",
+                "summary": "改標為確認外掛",
+            },
+            headers={"X-Admin-Key": "owner-legacy-sync"},
+        )
+        assert r.status_code == 200
+
+    after_tgt = await db.get_monitored_target(tgt["target_id"])
+    assert after_tgt["status"] == "REJECTED"
+
 

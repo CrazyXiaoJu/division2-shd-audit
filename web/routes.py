@@ -2148,7 +2148,7 @@ async def api_submit_community_report(request: Request, req: CommunityReportSubm
         fresh_cached = await client.cache_db.get_cached_player(
             canonical_username, Platform(canonical_plat), ttl_minutes=30, allow_stale=False
         )
-        if fresh_cached is not None:
+        if fresh_cached is not None and str(fresh_cached[0].profile_id or "").strip() == canonical_pid:
             t0_stats = fresh_cached[0]
         else:
             try:
@@ -3087,6 +3087,12 @@ async def api_admin_approve_report(request: Request, report_id: int, req: Report
         verifier_name=verifier_name,
         verified_date=verified_date,
     )
+    if req.record_type != "verified_clean":
+        await client.cache_db.close_active_spotchecks_for_profile(
+            profile_id=profile_id,
+            platform=platform_str,
+            reason=f"舉報 #{report_id} 經 {ident['signature_name']} 核准改標為 {req.record_type}，自動終止白名單抽檢。",
+        )
     merged_ids: List[int] = []
     updated_rep = None
     for item in group_pending:
