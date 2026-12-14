@@ -205,7 +205,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="《全境封鎖 2》特工數據稽核系統 (SHD-Audit Web)",
     description="The Division 2 Agent Telemetry & Anomaly Audit Tool",
-    version="2.1.2",
+    version="2.1.3",
     lifespan=lifespan,
 )
 

@@ -1467,7 +1467,9 @@
 
     function copyRawJson() {
         if (!currentReport) return;
-        navigator.clipboard.writeText(JSON.stringify(currentReport, null, 2))
+        const displayed = document.getElementById('raw-json-output').textContent;
+        if (!displayed) return;
+        navigator.clipboard.writeText(displayed)
             .then(() => showToast(_tr('index.toast_json_copied'), 'success'))
             .catch(() => showToast(_tr('index.toast_copy_failed'), 'error'));
     }
@@ -5077,8 +5079,10 @@
                     ubi_profile_id: _activeClaimPid,
                     claimed_by_discord: null,
                     hide_system_tags: false,
+                    hidden_system_tags: [],
                     is_clean_no_anomaly: currentReport.claim_status?.is_clean_no_anomaly ?? true,
                 };
+                document.getElementById('raw-json-output').textContent = JSON.stringify(currentReport, null, 2);
                 syncInlineBindButtons(currentReport);
                 if (data.claimed_profile) {
                     closeClaimModal();

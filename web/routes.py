@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import re
@@ -1262,6 +1263,11 @@ async def _execute_single_audit(
     )
 
 
+def _is_public_stat_scalar(value: Any) -> bool:
+    """公開統計保留純量，避免把上游巢狀診斷資料原封轉出。"""
+    return isinstance(value, (str, int)) or (isinstance(value, float) and math.isfinite(value))
+
+
 def _sanitize_public_raw_data(raw_data: Any) -> Dict[str, Any]:
     """僅保留公開戰績核對所需之定義欄位與安全旗標，過濾 HTTP 錯誤本文、例外字串與未知欄位。"""
     if not isinstance(raw_data, dict):
@@ -1277,9 +1283,9 @@ def _sanitize_public_raw_data(raw_data: Any) -> Dict[str, Any]:
             if isinstance(val.get("stats"), dict):
                 clean_stats: Dict[str, Any] = {}
                 for stat_k, stat_v in val["stats"].items():
-                    if isinstance(stat_v, dict) and "value" in stat_v:
+                    if isinstance(stat_v, dict) and _is_public_stat_scalar(stat_v.get("value")):
                         clean_stats[stat_k] = {"value": stat_v["value"]}
-                    elif isinstance(stat_v, (int, float, str, bool)):
+                    elif _is_public_stat_scalar(stat_v):
                         clean_stats[stat_k] = stat_v
                 clean_entry["stats"] = clean_stats
             if isinstance(val.get("Statscards"), list):
@@ -1289,7 +1295,7 @@ def _sanitize_public_raw_data(raw_data: Any) -> Dict[str, Any]:
                         filtered_card = {
                             ck: card[ck]
                             for ck in ("statName", "displayName", "value", "unit", "category")
-                            if ck in card
+                            if _is_public_stat_scalar(card.get(ck))
                         }
                         if filtered_card:
                             clean_cards.append(filtered_card)

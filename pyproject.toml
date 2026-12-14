@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shd-audit"
-version = "2.1.2"
+version = "2.1.3"
 description = "《全境封鎖 2》特工戰績查詢與三軌/四軌異常稽核網頁工具"
 authors = [
     { name = "SHD Audit Team" }

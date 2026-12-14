@@ -131,6 +131,44 @@ class AuditScorer:
                     if sub_key in t1 and not isinstance(t1[sub_key], dict):
                         raise ValueError(f"tracks.track1_headshot_and_hits.{sub_key} 必須為字典物件")
 
+        # 試算樣本未必會進入每個評分分支，逐項檢查所有級距。
+        def _number(value: Any, path: str) -> float:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"{path} 必須為數值")
+            return float(value)
+
+        for track, field, minimum in (
+            ("track2_xp_rate", "open_world_xp_per_hour_tiers", "min_xp_per_hour"),
+            ("track2_xp_rate", "clan_xp_per_hour_tiers", "min_xp_per_hour"),
+            ("track3_kill_and_loot_efficiency", "npc_kills_per_hour_tiers", "min_kills_per_hour"),
+            ("track4_real_pvp", "tiers", "min_rogue_kills_per_hour"),
+        ):
+            section = new_weights.get("tracks", {}).get(track, {})
+            if not isinstance(section, dict):
+                raise ValueError(f"tracks.{track} 必須為字典物件")
+            tiers = section.get(field, [])
+            if not isinstance(tiers, list):
+                raise ValueError(f"tracks.{track}.{field} 必須為清單")
+            previous = math.inf
+            for index, tier in enumerate(tiers):
+                path = f"tracks.{track}.{field}[{index}]"
+                if not isinstance(tier, dict):
+                    raise ValueError(f"{path} 必須為字典物件")
+                threshold = _number(tier.get(minimum), f"{path}.{minimum}")
+                score = _number(tier.get("score"), f"{path}.score")
+                if threshold < 0 or score < 0:
+                    raise ValueError(f"{path} 門檻與分數不可為負數")
+                if threshold >= previous:
+                    raise ValueError(f"{path} 門檻須由大到小排列且不可重複")
+                previous = threshold
+
+        risk = new_weights.get("risk_levels", {})
+        clean = _number(risk.get("clean_lt", 25.0), "risk_levels.clean_lt")
+        watch = _number(risk.get("watchlist_lt", 45.0), "risk_levels.watchlist_lt")
+        suspect = _number(risk.get("suspicious_lt", 65.0), "risk_levels.suspicious_lt")
+        if not 0 <= clean < watch < suspect <= 100:
+            raise ValueError("風險門檻須在 0 至 100 之間，並按正常、觀察、可疑的次序遞增")
+
         from src.models import Platform
 
         trial = copy.copy(self)
