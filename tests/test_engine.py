@@ -96,7 +96,7 @@ async def test_case_clean_ignores_zero_commendation():
 
 @pytest.mark.asyncio
 async def test_case_xp_anomaly():
-    """異常經驗值速率案例：開放世界 XP/hr >= 5,000,000 -> 軌道 2 滿分 20 分"""
+    """異常經驗值速率案例：開放世界 5,500,000 XP/hr（4,000,000–6,999,999）-> 軌道 2 得 15 分"""
     provider = MockProvider()
     player = await provider.get_player_stats("case_xp_anomaly")
     report = AnalysisEngine.analyze(player)
@@ -105,8 +105,8 @@ async def test_case_xp_anomaly():
     sc = report.scoring
     track2 = next(t for t in sc.tracks if t.track_id == 2)
     assert track2.max_score == 20.0
-    assert track2.score == 20.0
-    assert sc.total_score == 20.0
+    assert track2.score == 15.0
+    assert sc.total_score == 15.0
     assert sc.risk_level == RiskLevel.CLEAN
 
 

@@ -101,7 +101,7 @@ def test_v21_rule3_exempted_by_skill_hit_inflation():
         hours=500.0,
         hs_per_hour=1350.0,
         true_hs_rate=0.8,
-        xp_per_hour=1_200_000.0,  # T2 = 8.0
+        xp_per_hour=2_200_000.0,  # T2 = 8.0
     )
     res = scorer.score_player(p)
     flags = {t.flag for t in res.filter_tags}
@@ -219,3 +219,41 @@ async def test_v21_case2_and_case7_whitelist_override_and_bot_schema_compat(monk
             assert isinstance(bot_data["risk"]["tracks"], list)
             assert isinstance(bot_data["risk"]["triggers"], list)
             assert bot_data["verification"]["is_whitelisted"] is True
+
+
+def test_track2_xp_rate_v21_thresholds_and_clean_banner():
+    """驗證開放世界經驗新門檻（200萬 +8 / 400萬 +15 / 700萬 +20）與 CLEAN 總評隱藏上方黃色警告條"""
+    scorer = AuditScorer()
+
+    # 2,575,981 XP/h 且其餘為 0 分 -> 8.0 分 CLEAN
+    p = _make_player("Andy77142026_sim", hours=100.0, hs_per_hour=100.0, xp_per_hour=2_575_981.0)
+    res = scorer.score_player(p)
+    assert res.total_score == 8.0
+    assert res.risk_level == RiskLevel.CLEAN
+    t2 = next(t for t in res.tracks if t.track_id == 2)
+    assert t2.score == 8.0
+    assert "正常基準：開放世界 < 2,000,000 XP/h" in t2.formula
+    assert any(a["code"] == "XP_PER_HOUR_WARN" for a in res.rate_alerts)
+
+    # < 2,000,000 XP/h -> 0 分
+    p_low = _make_player("LowXpAgent", hours=100.0, hs_per_hour=100.0, xp_per_hour=1_900_000.0)
+    r_low = scorer.score_player(p_low)
+    assert r_low.total_score == 0.0
+    assert not any(a["code"] == "XP_PER_HOUR_WARN" for a in r_low.rate_alerts)
+
+    # 4,500,000 XP/h -> 15 分 CLEAN
+    p_mid = _make_player("MidXpAgent", hours=100.0, hs_per_hour=100.0, xp_per_hour=4_500_000.0)
+    r_mid = scorer.score_player(p_mid)
+    assert r_mid.total_score == 15.0
+    assert r_mid.risk_level == RiskLevel.CLEAN
+
+    # 7,500,000 XP/h -> 20 分 + XP_PER_HOUR_CRITICAL
+    p_high = _make_player("HighXpAgent", hours=100.0, hs_per_hour=100.0, xp_per_hour=7_500_000.0)
+    r_high = scorer.score_player(p_high)
+    assert r_high.total_score == 20.0
+    assert any(a["code"] == "XP_PER_HOUR_CRITICAL" for a in r_high.rate_alerts)
+
+    # 驗證前端模板在 risk_level === 'CLEAN' 時過濾掉上方 XP_PER_HOUR_WARN 黃色警告條
+    from pathlib import Path
+    idx_html = Path("web/templates/index.html").read_text(encoding="utf-8")
+    assert "a.code === 'XP_PER_HOUR_WARN' && sc.risk_level === 'CLEAN'" in idx_html

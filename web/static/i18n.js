@@ -1389,7 +1389,7 @@
             }
             const owPh = Number(m.ow_xp_ph || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
             const clPh = Number(m.clan_xp_ph || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
-            let formula = `Baseline: Open World < 1,000,000 XP/h | Clan < 10,000,000 XP/h; Actual: OW ${owPh} XP/h | Clan ${clPh} XP/h (Track 2 Score: ${track.score}/${track.max_score})`;
+            let formula = `Baseline: Open World < 2,000,000 XP/h | Clan < 10,000,000 XP/h; Actual: OW ${owPh} XP/h | Clan ${clPh} XP/h (Track 2 Score: ${track.score}/${track.max_score})`;
             if (track.score > 0) {
                 const hasLoot = m.items_looted !== null && m.items_looted !== undefined;
                 const lootStr = hasLoot

@@ -2035,6 +2035,7 @@
             if (a.level !== 'CRITICAL' && a.level !== 'WARNING') return false;
             if (a.code === 'HEADSHOTS_PER_HOUR_CHEATER' && activeFlags.has('HEADSHOT_RATE_CHEATER')) return false;
             if (a.code === 'HEADSHOTS_PER_HOUR_SUSPECT' && activeFlags.has('HEADSHOT_RATE_SUSPECT')) return false;
+            if (a.code === 'XP_PER_HOUR_WARN' && sc.risk_level === 'CLEAN') return false;
             return true;
         });
         if (importantAlerts.length > 0) {

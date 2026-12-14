@@ -160,9 +160,9 @@ class AuditScorer:
                     "max_score": 20.0,
                     "min_playtime_hours": 10.0,
                     "open_world_xp_per_hour_tiers": [
-                        {"min_xp_per_hour": 5000000.0, "score": 20.0},
-                        {"min_xp_per_hour": 2500000.0, "score": 15.0},
-                        {"min_xp_per_hour": 1000000.0, "score": 8.0},
+                        {"min_xp_per_hour": 7000000.0, "score": 20.0},
+                        {"min_xp_per_hour": 4000000.0, "score": 15.0},
+                        {"min_xp_per_hour": 2000000.0, "score": 8.0},
                         {"min_xp_per_hour": 0.0, "score": 0.0},
                     ],
                     "clan_xp_per_hour_tiers": [
@@ -215,7 +215,7 @@ class AuditScorer:
                     "extreme_min": 1300.0,
                     "redline_min": 1600.0,
                 },
-                "xp_per_hour": {"warn": 1000000.0, "critical": 5000000.0},
+                "xp_per_hour": {"warn": 2000000.0, "critical": 7000000.0},
                 "daily_kills_warn": 5000,
             },
         }
@@ -396,8 +396,8 @@ class AuditScorer:
 
         # 2. 每小時開放世界經驗值異常偵測（註：每小時總命中僅供純展示參考，不觸發警報或加分）
         xp_cfg = cfg.get("xp_per_hour", {})
-        xp_warn = float(xp_cfg.get("warn", 1000000.0))
-        xp_crit = float(xp_cfg.get("critical", 5000000.0))
+        xp_warn = float(xp_cfg.get("warn", 2000000.0))
+        xp_crit = float(xp_cfg.get("critical", 7000000.0))
         xp_ph = player.xp_per_hour
         if xp_ph >= xp_crit:
             alerts.append({
@@ -583,9 +583,9 @@ class AuditScorer:
             for tier in t2_cfg.get(
                 "open_world_xp_per_hour_tiers",
                 [
-                    {"min_xp_per_hour": 5000000.0, "score": 20.0},
-                    {"min_xp_per_hour": 2500000.0, "score": 15.0},
-                    {"min_xp_per_hour": 1000000.0, "score": 8.0},
+                    {"min_xp_per_hour": 7000000.0, "score": 20.0},
+                    {"min_xp_per_hour": 4000000.0, "score": 15.0},
+                    {"min_xp_per_hour": 2000000.0, "score": 8.0},
                     {"min_xp_per_hour": 0.0, "score": 0.0},
                 ],
             ):
@@ -612,7 +612,7 @@ class AuditScorer:
                 else f"開放世界 {ow_xp_ph:,.0f} XP/h"
             )
             t2_formula = (
-                f"正常基準：開放世界 < 1,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；"
+                f"正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；"
                 f"實測：開放世界 {ow_xp_ph:,.0f} XP/h ({ow_score:.0f}分) ｜ "
                 f"戰隊 {clan_xp_ph:,.0f} XP/h ({clan_score:.0f}分)，取較高分: {t2_score:.0f}/{t2_max:.0f}"
             )

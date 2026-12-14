@@ -1485,7 +1485,7 @@ async def _execute_single_audit_for_platform(
             "hits_per_hour": {"name": "每小時武器命中數", "source": "SumHits / TotalAbsolutePlaytime", "mapped_to": "純展示參考（不計分，避免電工／氧化劑流派誤判）"},
             "critical_hits": {"name": "武器暴擊命中數 / 暴擊率", "source": "SumCriticalHits / SumHits", "mapped_to": "戰鬥分析指標"},
             "skill_kills": {"name": "技能擊殺數", "source": "SumSkillKills", "mapped_to": "戰鬥統計指標"},
-            "xp_ow": {"name": "開放世界經驗（總量 / 時均）", "source": "TotalXpOw / TotalAbsolutePlaytime", "mapped_to": "項目2異常經驗速率（100萬 +8 / 250萬 +15 / 500萬 +20）"},
+            "xp_ow": {"name": "開放世界經驗（總量 / 時均）", "source": "TotalXpOw / TotalAbsolutePlaytime", "mapped_to": "項目2異常經驗速率（200萬 +8 / 400萬 +15 / 700萬 +20）"},
         }
         if is_cached:
             _set_audit_response_cache(audit_lru_key, report_data)

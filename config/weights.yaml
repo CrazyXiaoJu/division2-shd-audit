@@ -61,11 +61,11 @@ tracks:
     max_score: 20.0
     min_playtime_hours: 10.0
     open_world_xp_per_hour_tiers:
-      - min_xp_per_hour: 5000000.0
+      - min_xp_per_hour: 7000000.0
         score: 20.0
-      - min_xp_per_hour: 2500000.0
+      - min_xp_per_hour: 4000000.0
         score: 15.0
-      - min_xp_per_hour: 1000000.0
+      - min_xp_per_hour: 2000000.0
         score: 8.0
       - min_xp_per_hour: 0.0
         score: 0.0
@@ -125,6 +125,6 @@ rate_detectors:
     extreme_min: 1300.0
     redline_min: 1600.0
   xp_per_hour:
-    warn: 1000000.0
-    critical: 5000000.0
+    warn: 2000000.0
+    critical: 7000000.0
   daily_kills_warn: 5000
