@@ -16,7 +16,7 @@ from pathlib import Path
 import re
 import secrets
 import time
-from typing import Deque, Dict, List, Optional, Set, Tuple
+from typing import Any, Deque, Dict, List, Optional, Set, Tuple
 from urllib.parse import quote, unquote, urlparse
 
 import aiosqlite
@@ -1262,6 +1262,58 @@ async def _execute_single_audit(
     )
 
 
+def _sanitize_public_raw_data(raw_data: Any) -> Dict[str, Any]:
+    """僅保留公開戰績核對所需之定義欄位與安全旗標，過濾 HTTP 錯誤本文、例外字串與未知欄位。"""
+    if not isinstance(raw_data, dict):
+        return {}
+    sanitized: Dict[str, Any] = {}
+    for key, val in raw_data.items():
+        if key in ("_stale_fallback", "is_simulated", "mock_case"):
+            if isinstance(val, (bool, str, int, float)):
+                sanitized[key] = val
+            continue
+        if isinstance(key, str) and ("/stats" in key or "/statscard" in key) and isinstance(val, dict):
+            clean_entry: Dict[str, Any] = {}
+            if isinstance(val.get("stats"), dict):
+                clean_stats: Dict[str, Any] = {}
+                for stat_k, stat_v in val["stats"].items():
+                    if isinstance(stat_v, dict) and "value" in stat_v:
+                        clean_stats[stat_k] = {"value": stat_v["value"]}
+                    elif isinstance(stat_v, (int, float, str, bool)):
+                        clean_stats[stat_k] = stat_v
+                clean_entry["stats"] = clean_stats
+            if isinstance(val.get("Statscards"), list):
+                clean_cards = []
+                for card in val["Statscards"]:
+                    if isinstance(card, dict):
+                        filtered_card = {
+                            ck: card[ck]
+                            for ck in ("statName", "displayName", "value", "unit", "category")
+                            if ck in card
+                        }
+                        if filtered_card:
+                            clean_cards.append(filtered_card)
+                clean_entry["Statscards"] = clean_cards
+            if isinstance(val.get("status_code"), int):
+                clean_entry["status_code"] = val["status_code"]
+            if isinstance(val.get("error_code"), str):
+                clean_entry["error_code"] = val["error_code"][:64]
+            if clean_entry:
+                sanitized[key] = clean_entry
+    return sanitized
+
+
+def _sanitize_public_report_payload(payload: dict) -> dict:
+    """確保單筆、批次與快取命中回傳的公開報告均套用一致的 raw_api_data / player.raw_data 過濾。"""
+    sanitized_raw = _sanitize_public_raw_data(payload.get("raw_api_data"))
+    if not sanitized_raw and isinstance(payload.get("player"), dict):
+        sanitized_raw = _sanitize_public_raw_data(payload["player"].get("raw_data"))
+    payload["raw_api_data"] = sanitized_raw
+    if isinstance(payload.get("player"), dict):
+        payload["player"]["raw_data"] = sanitized_raw or None
+    return payload
+
+
 async def _execute_single_audit_for_platform(
     request: Request,
     clean_name: str,
@@ -1397,7 +1449,7 @@ async def _execute_single_audit_for_platform(
         if not force_refresh and is_cached:
             audit_hit = _get_audit_response_cache(audit_lru_key)
             if audit_hit is not None:
-                return audit_hit
+                return _sanitize_public_report_payload(audit_hit)
 
         nicknames = await client.cache_db.get_nickname_history(player_stats.profile_id)
 
@@ -1474,7 +1526,10 @@ async def _execute_single_audit_for_platform(
             )
         except Exception:
             report_data["population_pr"] = None
-        report_data["raw_api_data"] = player_stats.raw_data or {}
+        sanitized_raw = _sanitize_public_raw_data(player_stats.raw_data)
+        report_data["raw_api_data"] = sanitized_raw
+        if isinstance(report_data.get("player"), dict):
+            report_data["player"]["raw_data"] = sanitized_raw or None
         report_data["field_mappings"] = {
             "pve_playtime_hours": {"name": "PvE遊玩時數", "source": "timeplayed / pve_time", "mapped_to": "項目2（經驗速率時數分母）"},
             "dz_playtime_hours": {"name": "暗區遊玩時數", "source": "timeplayed_darkzone", "mapped_to": "項目4（暗區擊殺速率分母）"},
@@ -1918,7 +1973,10 @@ async def api_update_weights(request: Request, req: WeightsUpdateRequest):
                 raise HTTPException(status_code=400, detail=f"{section} 必須為字典物件")
 
         scorer = get_scorer()
-        scorer.update_weights(parsed_yaml)
+        try:
+            scorer.update_weights(parsed_yaml)
+        except ValueError as ve:
+            raise HTTPException(status_code=400, detail=str(ve))
         clear_audit_response_cache()
         get_population_benchmark_cache().invalidate()
         try:

@@ -55,10 +55,21 @@ async def test_alert_logs_omit_url_body_and_error(monkeypatch, caplog, status):
     assert marker not in caplog.text
 
 
-async def test_public_reports_do_not_return_discord_id_but_preserve_raw_data(monkeypatch, tmp_path):
+async def test_public_reports_preserve_stats_but_filter_errors_and_private_fields(monkeypatch, tmp_path):
     _, db = _setup_test_env(monkeypatch, tmp_path)
     stats = MockProvider.MOCK_DATABASE["case_clean"].model_copy(deep=True)
-    stats.raw_data = {"private": "SYNTHETIC_RAW_MARKER"}
+    stats.raw_data = {
+        "private": "SYNTHETIC_RAW_MARKER",
+        "_stale_fallback": True,
+        "https://public-ubiservices.ubi.com/v1/profiles/pid/stats?spaceId=sp": {
+            "stats": {"SumNpcKills": {"value": "12345"}}
+        },
+        "https://public-ubiservices.ubi.com/v1/profiles/pid/statscard?spaceId=sp": {
+            "status_code": 503,
+            "text": "SYNTHETIC_503_BODY",
+            "error": "SYNTHETIC_TIMEOUT_EXCEPTION",
+        },
+    }
     await db.set_cached_player(stats)
     await db.complete_claim_profile(
         ubi_profile_id=stats.profile_id, ubi_username=stats.username,
@@ -78,7 +89,49 @@ async def test_public_reports_do_not_return_discord_id_but_preserve_raw_data(mon
             assert report["claim_status"]["is_claimed"]
             assert report["claim_status"]["claimed_by_discord"] is None
             assert "SYNTHETIC_DISCORD_USER" not in response.text
-            assert report["raw_api_data"] == {"private": "SYNTHETIC_RAW_MARKER"}
+            assert "SYNTHETIC_RAW_MARKER" not in response.text
+            assert "SYNTHETIC_503_BODY" not in response.text
+            assert "SYNTHETIC_TIMEOUT_EXCEPTION" not in response.text
+            raw_out = report["raw_api_data"]
+            assert raw_out["_stale_fallback"] is True
+            assert "private" not in raw_out
+            stats_key = "https://public-ubiservices.ubi.com/v1/profiles/pid/stats?spaceId=sp"
+            assert raw_out[stats_key]["stats"]["SumNpcKills"]["value"] == "12345"
+            card_key = "https://public-ubiservices.ubi.com/v1/profiles/pid/statscard?spaceId=sp"
+            assert raw_out[card_key]["status_code"] == 503
+            assert "text" not in raw_out[card_key]
+            assert "error" not in raw_out[card_key]
+
+
+async def test_ubi_provider_omits_503_body_and_exception_strings(monkeypatch, tmp_path):
+    from src.models import Platform
+    from src.providers.ubi_provider import UbiServicesProvider
+    from src.storage.cache_db import CacheDB
+
+    db = CacheDB(str(tmp_path / "ubi_prov.db"))
+    await db.init_db()
+    provider = UbiServicesProvider(cache_db=db)
+
+    def handler(request):
+        if "statscard" in str(request.url):
+            raise httpx.ReadTimeout("SYNTHETIC_TIMEOUT_DETAIL", request=request)
+        return httpx.Response(503, text="SYNTHETIC_503_DETAIL")
+
+    mock_http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(UbiServicesProvider, "client", property(lambda self: mock_http))
+    try:
+        extracted, combined_raw = await provider._fetch_stats_data(
+            profile_id="pid-1", ticket="t", session_id="s", platform=Platform.UPLAY
+        )
+    finally:
+        await mock_http.aclose()
+
+    assert extracted == {}
+    serialized = str(combined_raw)
+    assert "SYNTHETIC_503_DETAIL" not in serialized
+    assert "SYNTHETIC_TIMEOUT_DETAIL" not in serialized
+    assert any(v.get("status_code") == 503 and v.get("error_code") == "http_503" for v in combined_raw.values())
+    assert any(v.get("error_code") == "ReadTimeout" for v in combined_raw.values())
 
 
 async def test_weights_reload_refreshes_score_and_population(monkeypatch, tmp_path):
@@ -156,3 +209,54 @@ async def test_invalid_weight_sections_do_not_overwrite_file(monkeypatch, tmp_pa
         )
     assert response.status_code == 400
     assert path.read_bytes() == original
+
+
+async def test_nested_null_weight_returns_400_and_keeps_scores_intact(monkeypatch, tmp_path):
+    _, db = _setup_test_env(monkeypatch, tmp_path)
+    stats = MockProvider.MOCK_DATABASE["case_borderline"].model_copy(deep=True)
+    await db.set_cached_player(stats)
+    path = tmp_path / "current_nested.yaml"
+    shutil.copyfile(ROOT / "config" / "weights.yaml", path)
+    original = path.read_bytes()
+    monkeypatch.setattr(scoring, "_global_scorer", scoring.AuditScorer(str(path)))
+    bad = yaml.safe_load(path.read_text(encoding="utf-8"))
+    bad["tracks"]["track1_headshot_and_hits"]["headshots_per_hour"] = None
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        response = await client.post(
+            "/api/weights", json={"yaml": yaml.safe_dump(bad)},
+            headers={"X-Admin-Key": config.get_admin_sync_key()},
+        )
+        assert response.status_code == 400
+        assert path.read_bytes() == original
+        after = (await client.post("/api/audit", json={"username": stats.username, "platform": "uplay"})).json()
+        assert after["scoring"]["total_score"] == 10.0
+
+
+@pytest.mark.parametrize("first_platform", ["uplay", "psn"])
+async def test_benchmark_deduplicates_by_platform_and_profile_id(tmp_path, first_platform):
+    from src.models import Platform
+    from src.storage.cache_db import CacheDB
+
+    db = CacheDB(str(tmp_path / f"dedup_{first_platform}.db"))
+    await db.init_db()
+
+    shared_pid = "shared-pid-0001"
+    pc_stats = MockProvider.MOCK_DATABASE["case_clean"].model_copy(deep=True)
+    pc_stats.profile_id = shared_pid
+    pc_stats.platform = Platform.UPLAY
+    pc_stats.username = "SharedAgentPC"
+
+    psn_stats = MockProvider.MOCK_DATABASE["case_clean"].model_copy(deep=True)
+    psn_stats.profile_id = shared_pid
+    psn_stats.platform = Platform.PSN
+    psn_stats.username = "SharedAgentPSN"
+
+    ordered = [pc_stats, psn_stats] if first_platform == "uplay" else [psn_stats, pc_stats]
+    for item in ordered:
+        await db.set_cached_player(item)
+
+    players, _ = await db.get_latest_cached_players_for_benchmark()
+    platforms = {p.platform for p in players if p.profile_id == shared_pid}
+    assert platforms == {Platform.UPLAY, Platform.PSN}

@@ -83,16 +83,101 @@ class AuditScorer:
                 pass
         return yaml.safe_dump(self._weights, allow_unicode=True, sort_keys=False)
 
+    def validate_weights(self, new_weights: Dict[str, Any]) -> None:
+        """驗證權重結構、巢狀型別與數值範圍，並以合成樣本在記憶體中試算一次。"""
+        import copy
+        import math
+
+        if not isinstance(new_weights, dict):
+            raise ValueError("YAML 結構必須為頂層字典物件！")
+
+        required_sections = ("tracks", "filters", "risk_levels", "rate_detectors", "low_playtime_protection")
+        for section in required_sections:
+            if section in new_weights and not isinstance(new_weights[section], dict):
+                raise ValueError(f"{section} 必須為字典物件")
+
+        def _check_node(node: Any, path: str) -> None:
+            if node is None:
+                raise ValueError(f"設定欄位不可為 null: {path}")
+            if isinstance(node, bool):
+                return
+            if isinstance(node, (int, float)):
+                if not math.isfinite(float(node)):
+                    raise ValueError(f"設定數值必須為有限數: {path}")
+                return
+            if isinstance(node, str):
+                return
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    _check_node(v, f"{path}.{k}")
+                return
+            if isinstance(node, list):
+                for idx, item in enumerate(node):
+                    _check_node(item, f"{path}[{idx}]")
+                return
+            raise ValueError(f"不支援的設定型別: {path}")
+
+        for section in required_sections:
+            if section in new_weights:
+                _check_node(new_weights[section], section)
+
+        tracks = new_weights.get("tracks")
+        if isinstance(tracks, dict):
+            t1 = tracks.get("track1_headshot_and_hits")
+            if t1 is not None and not isinstance(t1, dict):
+                raise ValueError("tracks.track1_headshot_and_hits 必須為字典物件")
+            if isinstance(t1, dict):
+                for sub_key in ("headshots_per_hour", "hard_overrides"):
+                    if sub_key in t1 and not isinstance(t1[sub_key], dict):
+                        raise ValueError(f"tracks.track1_headshot_and_hits.{sub_key} 必須為字典物件")
+
+        from src.models import Platform
+
+        trial = copy.copy(self)
+        trial._weights = copy.deepcopy(new_weights)
+        sample_clean = PlayerStats(
+            username="DryRunClean",
+            profile_id="00000000-0000-0000-0000-000000000001",
+            platform=Platform.UPLAY,
+            total_playtime_hours=100.0,
+            pve_playtime_hours=100.0,
+            npc_kills=5000,
+            headshot_hits=10000,
+            weapon_hits=100000,
+            xp_ow=10_000_000,
+        )
+        sample_high = PlayerStats(
+            username="DryRunHigh",
+            profile_id="00000000-0000-0000-0000-000000000002",
+            platform=Platform.UPLAY,
+            total_playtime_hours=100.0,
+            pve_playtime_hours=100.0,
+            npc_kills=50000,
+            headshot_hits=170000,
+            weapon_hits=400000,
+            xp_ow=800_000_000,
+        )
+        try:
+            trial.score_player(sample_clean)
+            trial.score_player(sample_high)
+        except Exception as exc:
+            raise ValueError(f"權重設定試算失敗: {exc}") from exc
+
     def update_weights(self, new_weights: Dict[str, Any]) -> None:
-        """更新並寫入 weights.yaml 儲存設定"""
+        """驗證、試算並以原子寫入更新 weights.yaml 儲存設定"""
+        import os
+
+        self.validate_weights(new_weights)
         p = Path(self.config_path)
         if not p.is_absolute():
             base_dir = Path(__file__).resolve().parent.parent.parent
             p = base_dir / self.config_path
 
         p.parent.mkdir(parents=True, exist_ok=True)
-        with open(p, "w", encoding="utf-8") as f:
+        tmp_path = p.with_name(f".{p.name}.tmp")
+        with open(tmp_path, "w", encoding="utf-8") as f:
             yaml.safe_dump(new_weights, f, allow_unicode=True, sort_keys=False)
+        os.replace(tmp_path, p)
         self._weights = new_weights
 
     def _get_fallback_weights(self) -> Dict[str, Any]:

@@ -648,7 +648,7 @@ class CacheDB:
         async with self._connect() as db:
             async with db.execute(
                 """
-                SELECT profile_id, stats_json, updated_at
+                SELECT platform, profile_id, stats_json, updated_at
                 FROM player_cache
                 ORDER BY updated_at DESC
                 """
@@ -668,13 +668,15 @@ class CacheDB:
         blacklisted_ids = {str(r[0]).strip() for r in bl_rows if r and r[0]}
 
         def _parse_rows() -> List[PlayerStats]:
-            seen_pids = set()
+            seen_keys = set()
             parsed_players: List[PlayerStats] = []
-            for pid, stats_json, _ in rows:
+            for plat, pid, stats_json, _ in rows:
+                clean_plat = str(plat or "uplay").strip().lower()
                 clean_pid = str(pid or "").strip()
-                if not clean_pid or clean_pid in seen_pids:
+                dedup_key = (clean_plat, clean_pid)
+                if not clean_pid or dedup_key in seen_keys:
                     continue
-                seen_pids.add(clean_pid)
+                seen_keys.add(dedup_key)
                 try:
                     parsed_players.append(PlayerStats.model_validate(json.loads(stats_json)))
                 except Exception:

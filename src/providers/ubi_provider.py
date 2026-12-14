@@ -894,12 +894,12 @@ class UbiServicesProvider(StatsProvider):
                     await self.cache_db.trip_circuit_breaker(self._cb_query_key, QUERY_CIRCUIT_TIMEOUT_MINUTES, reason)
                     raise CircuitBreakerError(self._cb_query_key, QUERY_CIRCUIT_TIMEOUT_MINUTES * 60, reason)
                 else:
-                    combined_raw[url] = {"status_code": resp.status_code, "text": resp.text}
+                    combined_raw[url] = {"status_code": resp.status_code, "error_code": f"http_{resp.status_code}"}
             except (CircuitBreakerError, TicketExpiredError):
                 raise
             except Exception as e:
-                logger.warning("端點 %s 查詢例外: %s", url, e)
-                combined_raw[url] = {"error": str(e)}
+                logger.warning("端點 %s 查詢例外: %s", url, type(e).__name__)
+                combined_raw[url] = {"error_code": type(e).__name__}
 
         return extracted_stats, combined_raw
 

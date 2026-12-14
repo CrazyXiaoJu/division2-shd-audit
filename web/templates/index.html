@@ -5075,7 +5075,7 @@
                 currentReport.claim_status = {
                     is_claimed: true,
                     ubi_profile_id: _activeClaimPid,
-                    claimed_by_discord: window.SHD_DISCORD_AUTH?.state?.user?.discord_user_id || null,
+                    claimed_by_discord: null,
                     hide_system_tags: false,
                     is_clean_no_anomaly: currentReport.claim_status?.is_clean_no_anomaly ?? true,
                 };
