@@ -13,7 +13,8 @@ Environment="PYTHONUNBUFFERED=1"
 ExecStart=/opt/shd-audit/shd-audit/.venv/bin/uvicorn web.app:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 200 --proxy-headers --forwarded-allow-ips='127.0.0.1'
 Restart=always
 RestartSec=5
-MemoryMax=1536M
+CPUQuota=250%
+MemoryMax=1800M
 TimeoutStopSec=15
 StandardOutput=journal
 StandardError=journal

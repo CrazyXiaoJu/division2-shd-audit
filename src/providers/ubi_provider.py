@@ -646,12 +646,15 @@ class UbiServicesProvider(StatsProvider):
         platform: Platform = Platform.UPLAY,
         debug_raw: bool = False,
         force_refresh: bool = False,
+        write_cache: bool = True,
+        known_profile_id: Optional[str] = None,
     ) -> PlayerStats:
         """
-        獲取特工完整戰績數據（預設命中 4 小時快取；force_refresh=True 時強制直連 Ubisoft 並覆寫快取）
+        獲取特工完整戰績數據（預設命中 4 小時快取；force_refresh=True 時強制直連 Ubisoft 並覆寫快取；
+        write_cache=False 時為背景靜默模式：絕不觸碰公開快取，且若提供 known_profile_id 僅發起 1 次 stats 請求）
         """
-        # 1. 查詢本地 SQLite 快取（預設 TTL 4 小時；force_refresh 時繞過快取）
-        if not force_refresh:
+        # 1. 查詢本地 SQLite 快取（預設 TTL 4 小時；force_refresh 或 write_cache=False 時繞過快取）
+        if not force_refresh and write_cache:
             cached_result = await self.cache_db.get_cached_player(username, platform)
             if cached_result:
                 player_stats, updated_at = cached_result
@@ -668,14 +671,24 @@ class UbiServicesProvider(StatsProvider):
         ticket, session_id, app_id = await self.get_valid_session()
 
         user_id = ""
+        clean_known_pid = (known_profile_id or "").strip()
+        direct_stats_only = (not write_cache) and bool(clean_known_pid)
         for attempt in range(2):
             try:
-                profile_id, official_username, user_id = await self._fetch_profile(
-                    username, platform, ticket, session_id, app_id=app_id
-                )
-                stats_dict, raw_payload = await self._fetch_stats_data(
-                    profile_id, ticket, session_id, platform=platform, app_id=app_id
-                )
+                if direct_stats_only:
+                    # 靜默模式且已知 profile_id：嚴格限定 1 次 API 請求，遇 404 不回退打 _fetch_profile()
+                    profile_id = clean_known_pid
+                    official_username = username
+                    stats_dict, raw_payload = await self._fetch_stats_data(
+                        profile_id, ticket, session_id, platform=platform, app_id=app_id
+                    )
+                else:
+                    profile_id, official_username, user_id = await self._fetch_profile(
+                        username, platform, ticket, session_id, app_id=app_id
+                    )
+                    stats_dict, raw_payload = await self._fetch_stats_data(
+                        profile_id, ticket, session_id, platform=platform, app_id=app_id
+                    )
                 break
             except TicketExpiredError:
                 await self._invalidate_cached_session()
@@ -742,8 +755,9 @@ class UbiServicesProvider(StatsProvider):
             # 無《全境封鎖 2》遊玩紀錄之空帳號不寫入正常玩家快取／戰績列表
             return player_stats
 
-        # 7. 寫入快取與更名歷史
-        await self.cache_db.set_cached_player(player_stats)
+        # 7. 寫入快取與更名歷史（write_cache=False 時嚴格跳過，絕不更新 player_cache.updated_at）
+        if write_cache:
+            await self.cache_db.set_cached_player(player_stats)
         return player_stats
 
     async def _fetch_profile(

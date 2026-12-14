@@ -180,18 +180,34 @@ async def _background_weekly_health_reporter(client) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """應用程式生命週期管理"""
+    from src.core.bg_poller import run_bg_poller_loop
+
     logger.info("正在啟動 SHD-Audit Web 服務...")
     # 預熱 Scorer 與 Ubi Client
     get_scorer()
     client = get_ubi_client()
     await client.cache_db.init_db()
+    bg_stop_event = asyncio.Event()
     renew_task = asyncio.create_task(_background_session_renewer(client))
     weekly_task = asyncio.create_task(_background_weekly_health_reporter(client))
-    logger.info("SHD-Audit Web 核心模組就緒，伺服器已啟動（已啟用每 25 分鐘主動續票與每週一 09:00 健康簡報排程）。")
+    poller_task = asyncio.create_task(run_bg_poller_loop(client, bg_stop_event))
+    logger.info("SHD-Audit Web 核心模組就緒，伺服器已啟動（已啟用每 25 分鐘主動續票、每週一 09:00 健康簡報與低優先序監測排程）。")
 
     yield
 
     logger.info("正在關閉 SHD-Audit Web 服務與釋放連線資源...")
+    bg_stop_event.set()
+    try:
+        await asyncio.wait_for(poller_task, timeout=8.0)
+    except asyncio.TimeoutError:
+        poller_task.cancel()
+        try:
+            await poller_task
+        except asyncio.CancelledError:
+            pass
+    except asyncio.CancelledError:
+        pass
+
     renew_task.cancel()
     weekly_task.cancel()
     for task in (renew_task, weekly_task):

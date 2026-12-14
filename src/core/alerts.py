@@ -144,7 +144,7 @@ def build_channel_paused_embed(
             f"通道 `{channel_name}` 已連續登入／續期失敗 **{consecutive_failures}** 次，"
             "系統已立即標記為 **PAUSED** 並停止重試，防止觸發 Ubisoft 鎖帳風控。請人工檢查憑證！"
         ),
-        "color": COLOR_OUTAGE,
+        "color": COLOR_CREDENTIAL_ALERT,
         "fields": [
             {"name": "暫停通道", "value": f"`{channel_name}`", "inline": True},
             {"name": "狀態", "value": "PAUSED（已停止重試）", "inline": True},
@@ -306,6 +306,70 @@ class OwnerAlertNotifier:
         if sent:
             logger.info("已發送 SHD-Audit %s每週系統健康簡報至 Discord Webhook。", "[測試] " if is_test else "")
         return {"configured": True, "sent": sent}
+
+    async def notify_spotcheck_review_needed(
+        self,
+        target: Dict[str, Any],
+        eval_result: Dict[str, Any],
+    ) -> bool:
+        """白名單靜默抽檢命中紅燈時發送私密管理員通知（絕不自動撤銷白名單，由人工覆核拍板）。"""
+        if not self.is_configured:
+            return False
+        admin_url = f"{get_public_base_url()}/admin/reports"
+        username = str(target.get("username") or "未知特工")
+        platform = str(target.get("platform") or "uplay").upper()
+        d_pt = eval_result.get("delta_playtime_hours")
+        d_hs_ph = eval_result.get("delta_hs_per_hour")
+        d_hs_rate = eval_result.get("delta_hs_rate_pct")
+        rules = ", ".join(eval_result.get("triggered_rules") or []) or "RED_RULE"
+        embed = {
+            "title": f"🚨 SHD-Audit 白名單抽檢異常需人工覆核 (#{target.get('target_id', 'N/A')})",
+            "description": (
+                f"白名單特工 `{username}` ({platform}) 在靜默隨機抽檢區間觸發紅燈指標，"
+                f"已標記為 **NEEDS_REVIEW**（**系統未自動撤銷白名單**，請管理員核對全域事件日曆後人工拍板）。"
+            ),
+            "color": 0xEF4444,
+            "fields": [
+                {"name": "特工 ID", "value": f"`{username}` ({platform})", "inline": True},
+                {"name": "抽檢區間時數", "value": f"{d_pt}h", "inline": True},
+                {"name": "ΔHS/h · ΔHS%", "value": f"{d_hs_ph} / {d_hs_rate}%", "inline": True},
+                {"name": "命中規則", "value": f"`{rules}`", "inline": False},
+                {"name": "管理後台", "value": f"[開啟監測分頁覆核]({admin_url})", "inline": False},
+            ],
+            "footer": {"text": f"SHD-Audit Spot-Check Monitor · {_format_tw_time()}"},
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+        return await self._post_embed(embed)
+
+    async def notify_monitor_target_paused(
+        self,
+        target: Dict[str, Any],
+        consecutive_errors: int,
+        reason: str,
+    ) -> bool:
+        """監測目標因連續 404 (3 次) 或連續錯誤 (5 次) 自動熔斷 PAUSED 時通知管理員。"""
+        if not self.is_configured:
+            return False
+        admin_url = f"{get_public_base_url()}/admin/reports"
+        username = str(target.get("username") or "未知特工")
+        platform = str(target.get("platform") or "uplay").upper()
+        embed = {
+            "title": f"⏸️ SHD-Audit 監測目標自動暫停 (#{target.get('target_id', 'N/A')} · PAUSED)",
+            "description": (
+                f"監測目標 `{username}` ({platform}) 已連續失敗 **{consecutive_errors}** 次，"
+                "系統已自動切換為 **PAUSED** 停止背景輪詢以保護通道配額。"
+            ),
+            "color": COLOR_CREDENTIAL_ALERT,
+            "fields": [
+                {"name": "目標模式", "value": f"`{target.get('mode', '')}`", "inline": True},
+                {"name": "連續錯誤", "value": str(consecutive_errors), "inline": True},
+                {"name": "原因摘要", "value": f"```{str(reason or '')[:400]}```", "inline": False},
+                {"name": "管理後台", "value": f"[前往後台檢查]({admin_url})", "inline": False},
+            ],
+            "footer": {"text": f"SHD-Audit Monitor Circuit Breaker · {_format_tw_time()}"},
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+        return await self._post_embed(embed)
 
 
 def get_host_resource_snapshot(db_path: str) -> Dict[str, Any]:

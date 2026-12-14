@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import sqlite3
 import time
 from typing import Any, Deque, Dict, List, Optional, Set, Tuple
 from urllib.parse import quote, unquote, urlparse
@@ -641,6 +642,24 @@ async def _resolve_auth_identity(request: Request) -> Optional[dict]:
     admin_key = get_admin_sync_key()
     review_key = get_test_review_key()
     owner_sig = get_owner_display_name()
+
+    # 0. 反代安全的本機回環 CLI 權杖驗證（必須同時滿足 4 項條件才映射為 owner）
+    provided_internal = request.headers.get("X-Internal-Admin-Token", "").strip()
+    if provided_internal:
+        expected_internal = os.getenv("INTERNAL_ADMIN_TOKEN", "").strip()
+        client_host = request.client.host if request.client else ""
+        has_proxy_header = any(
+            h in request.headers for h in ("x-forwarded-for", "x-real-ip", "forwarded")
+        )
+        if (
+            expected_internal
+            and client_host in ("127.0.0.1", "::1")
+            and not has_proxy_header
+            and hmac.compare_digest(provided_internal, expected_internal)
+        ):
+            return {"role": "owner", "actor": "cli:internal_token", "key_id": None, "signature_name": owner_sig}
+        return None
+
     provided_header = request.headers.get("X-Admin-Key", "").strip()
 
     if provided_header:
@@ -2831,12 +2850,6 @@ async def api_admin_triage_report(request: Request, report_id: int, req: ReportT
     if not rep:
         raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
 
-    is_appeal_rep = str(rep.get("category") or "").strip() == WHITELIST_APPEAL_CATEGORY
-    if is_appeal_rep and req.record_type != "verified_clean":
-        raise HTTPException(
-            status_code=400,
-            detail="白名單申覆單僅能核准為「認證白名單 (verified_clean)」，嚴禁誤建檔為作弊或觀察名單！",
-        )
     updated = await client.cache_db.update_community_report_triage(
         report_id=report_id,
         triage_note=note,
@@ -2985,13 +2998,6 @@ async def api_admin_reject_report(request: Request, report_id: int, req: ReportR
     if not rep:
         raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
 
-    is_appeal_rep = str(rep.get("category") or "").strip() == WHITELIST_APPEAL_CATEGORY
-    if is_appeal_rep and req.record_type != "verified_clean":
-        raise HTTPException(
-            status_code=400,
-            detail="白名單申覆單僅能核准為「認證白名單 (verified_clean)」，嚴禁誤建檔為作弊或觀察名單！",
-        )
-
     targets = [rep]
     if req.reject_group:
         is_appeal_rep = str(rep.get("category") or "").strip() == WHITELIST_APPEAL_CATEGORY
@@ -3098,6 +3104,12 @@ async def api_admin_upsert_verified(request: Request, req: VerifiedRecordUpsertR
         verifier_name=verifier_name,
         verified_date=verified_date,
     )
+    if req.record_type != "verified_clean":
+        await client.cache_db.close_active_spotchecks_for_profile(
+            profile_id=profile_id,
+            platform=platform_str,
+            reason=f"認證分類已由 {ident['signature_name']} 變更為 {req.record_type}，自動終止白名單抽檢。",
+        )
     clear_share_card_cache()
     clear_audit_response_cache()
     await client.cache_db.append_admin_audit_log(
@@ -3122,6 +3134,12 @@ async def api_admin_delete_verified(request: Request, profile_id: str):
     deleted = await client.cache_db.delete_verified_record(profile_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="找不到對應的認證紀錄。")
+    # 跨表同步：撤銷白名單時同步關閉進行中的 WHITELIST_SPOTCHECK 抽檢任務，避免殭屍抽檢
+    await client.cache_db.close_active_spotchecks_for_profile(
+        profile_id=profile_id,
+        platform=(existing.get("platform") if existing else None),
+        reason=f"由 {ident['signature_name']} 透過認證名單管理介面撤銷白名單，自動終止抽檢。",
+    )
     clear_share_card_cache()
     clear_audit_response_cache()
     await client.cache_db.append_admin_audit_log(
@@ -4323,4 +4341,241 @@ async def api_claim_unbind_profile(request: Request, ubi_profile_id: str):
         "status": "ok",
         "unbound_profile_id": removed["ubi_profile_id"],
         "message": "已解除綁定特工檔案，您自行設定的自訂稱號與特效已一併清除。",
+    }
+
+
+# ==============================================================================
+# v2.2 後台近期活躍區間監測與白名單抽檢管理 API (/api/admin/monitoring/*)
+# ==============================================================================
+
+class MonitorTargetCreateRequest(BaseModel):
+    username: str
+    platform: str = "uplay"
+    mode: str = "SILENT_OBSERVE"
+    profile_id: Optional[str] = ""
+    admin_note: Optional[str] = ""
+    target_min_hours: Optional[float] = None
+    target_min_days: Optional[int] = None
+    target_distinct_active_days: Optional[int] = 5
+
+
+class MonitorDecisionRequest(BaseModel):
+    action: str  # approve_whitelist | extend_watch | reject_appeal | revoke_whitelist
+    admin_note: Optional[str] = ""
+    extra_hours: Optional[float] = 10.0
+    extra_days: Optional[int] = 7
+    cooldown_days: Optional[int] = None
+    verified_date: Optional[str] = ""
+
+
+@router.get("/api/admin/monitoring/targets")
+async def api_admin_list_monitoring_targets(
+    request: Request,
+    mode: Optional[str] = None,
+    status: Optional[str] = None,
+    q: Optional[str] = None,
+    limit: int = 200,
+):
+    """列出近期活躍區間監測目標（SILENT_OBSERVE 僅限 owner / senior_admin 可見）。"""
+    ident = await _require_reviewer_identity(request)
+    can_view_silent = ident["role"] in ("owner", "senior_admin")
+    clean_mode = (mode or "").strip().upper() or None
+    if clean_mode == "SILENT_OBSERVE" and not can_view_silent:
+        raise HTTPException(status_code=403, detail="僅站長與高階管理員可檢視靜默觀察 (SILENT_OBSERVE) 目標。")
+
+    client = get_ubi_client()
+    targets = await client.cache_db.list_monitored_targets(
+        mode=clean_mode,
+        status=(status or "").strip().upper() or None,
+        include_silent=can_view_silent,
+        search=(q or "").strip()[:100],
+        limit=limit,
+    )
+    needs_review_count = await client.cache_db.count_needs_review_targets(include_silent=can_view_silent)
+    return {
+        "role": ident["role"],
+        "actor": ident["actor"],
+        "signature_name": ident["signature_name"],
+        "targets": targets,
+        "needs_review_count": needs_review_count,
+        "total": len(targets),
+    }
+
+
+@router.post("/api/admin/monitoring/targets")
+async def api_admin_create_monitoring_target(request: Request, req: MonitorTargetCreateRequest):
+    """手動新增監測目標並鎖定 T0（僅限 owner / senior_admin，含本機回環 INTERNAL_ADMIN_TOKEN）。"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] not in ("owner", "senior_admin"):
+        raise HTTPException(status_code=403, detail="僅站長與高階管理員可新增監測目標！")
+
+    username = (req.username or "").strip()
+    if not username:
+        raise HTTPException(status_code=400, detail="請輸入目標特工名稱。")
+
+    platform_str = (req.platform or "uplay").strip().lower()
+    if platform_str not in ("uplay", "psn", "xbl"):
+        raise HTTPException(status_code=400, detail="無效的平台參數，僅支援 uplay / psn / xbl。")
+
+    mode_str = (req.mode or "SILENT_OBSERVE").strip().upper()
+    if mode_str not in ("SILENT_OBSERVE", "APPEAL_WATCH", "WHITELIST_SPOTCHECK"):
+        raise HTTPException(status_code=400, detail="無效的監測模式。")
+
+    client = get_ubi_client()
+    known_pid = (req.profile_id or "").strip() or None
+
+    # 1. 先於 DB 交易外執行靜默查詢取得 T0 基準（絕不觸碰公開快取；失敗回 503 不落庫）
+    try:
+        stats = await client.fetch_player_stats_silent(
+            username=username,
+            platform=Platform(platform_str),
+            profile_id=known_pid,
+        )
+    except PlayerNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"查無此特工 ({username} / {platform_str}): {exc}")
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"目前無法向 Ubisoft 取得 T0 基準數據，請稍後再試 ({type(exc).__name__})。",
+            headers={"Retry-After": "60"},
+        )
+
+    # 2. 單一 BEGIN IMMEDIATE 交易寫入 t0_lock 與 monitored_targets（撞唯一索引轉 409）
+    try:
+        created = await client.cache_db.create_monitored_target_atomic(
+            player=stats,
+            mode=mode_str,
+            enrolled_by=ident["signature_name"],
+            admin_note=(req.admin_note or "").strip(),
+            target_min_hours=req.target_min_hours,
+            target_min_days=req.target_min_days,
+            target_distinct_active_days=req.target_distinct_active_days or 5,
+        )
+    except sqlite3.IntegrityError:
+        raise HTTPException(
+            status_code=409,
+            detail=f"特工 {stats.username} ({platform_str}) 已存在進行中的監測任務。",
+        )
+
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="enroll_monitor_target",
+        target_username=stats.username,
+        target_profile_id=stats.profile_id,
+        summary=f"鎖定監測目標 #{created['target_id']}（模式：{mode_str}，T0=#{created['t0_snapshot_id']}）",
+    )
+    return {
+        "status": "ok",
+        "message": f"已鎖定 {stats.username} ({platform_str}) 的 T0 基準並加入監測佇列。",
+        "target": created,
+    }
+
+
+@router.get("/api/admin/monitoring/targets/{target_id}/snapshots")
+async def api_admin_get_monitoring_target_snapshots(request: Request, target_id: int):
+    """查看單一監測目標之完整快照時間線與累積 Delta（含 prior_t0_snapshot_id 申訴前基線對照）。"""
+    ident = await _require_reviewer_identity(request)
+    client = get_ubi_client()
+    tgt = await client.cache_db.get_monitored_target(target_id)
+    if not tgt:
+        raise HTTPException(status_code=404, detail="找不到該筆監測目標。")
+    if tgt["mode"] == "SILENT_OBSERVE" and ident["role"] not in ("owner", "senior_admin"):
+        raise HTTPException(status_code=403, detail="僅站長與高階管理員可存取靜默觀察目標之快照明細。")
+
+    t0_snap = await client.cache_db.get_snapshot_by_id(tgt["t0_snapshot_id"])
+    prior_t0_snap = (
+        await client.cache_db.get_snapshot_by_id(tgt["prior_t0_snapshot_id"])
+        if tgt.get("prior_t0_snapshot_id") is not None
+        else None
+    )
+    snapshots = await client.cache_db.get_snapshots_for_monitoring(
+        profile_id=tgt["profile_id"],
+        from_snapshot_id=tgt["t0_snapshot_id"],
+    )
+    return {
+        "target": tgt,
+        "t0_snapshot": t0_snap,
+        "prior_t0_snapshot": prior_t0_snap,
+        "snapshots": snapshots,
+    }
+
+
+@router.post("/api/admin/monitoring/targets/{target_id}/decision")
+async def api_admin_monitoring_decision(
+    request: Request,
+    target_id: int,
+    req: MonitorDecisionRequest,
+):
+    """人工審核決策（僅限 owner / senior_admin）：approve_whitelist / extend_watch / reject_appeal / revoke_whitelist。"""
+    ident = await _require_reviewer_identity(request)
+    if ident["role"] not in ("owner", "senior_admin"):
+        raise HTTPException(status_code=403, detail="僅站長與高階管理員可執行監測目標審核決策！")
+
+    action = (req.action or "").strip().lower()
+    if action not in ("approve_whitelist", "extend_watch", "reject_appeal", "revoke_whitelist"):
+        raise HTTPException(
+            status_code=400,
+            detail="無效的決策動作，僅支援 approve_whitelist / extend_watch / reject_appeal / revoke_whitelist。",
+        )
+
+    client = get_ubi_client()
+    tgt = await client.cache_db.get_monitored_target(target_id)
+    if not tgt:
+        raise HTTPException(status_code=404, detail="找不到該筆監測目標。")
+
+    note = (req.admin_note or "").strip()
+    if action == "approve_whitelist":
+        verified_date = _resolve_verified_date(req.verified_date)
+        updated = await client.cache_db.decide_approve_whitelist(
+            target_id=target_id,
+            actor=ident["actor"],
+            signature_name=ident["signature_name"],
+            admin_note=note,
+            verified_date=verified_date,
+        )
+        clear_share_card_cache()
+        clear_audit_response_cache()
+        msg = f"已核准 {tgt['username']} 進入認證白名單並啟動背景靜默抽檢。"
+    elif action == "extend_watch":
+        updated = await client.cache_db.decide_extend_watch(
+            target_id=target_id,
+            extra_hours=float(req.extra_hours if req.extra_hours is not None else 10.0),
+            extra_days=int(req.extra_days if req.extra_days is not None else 7),
+            actor=ident["actor"],
+            admin_note=note,
+        )
+        msg = f"已延長 {tgt['username']} 的觀察週期並恢復 ACTIVE 追蹤。"
+    elif action == "reject_appeal":
+        updated = await client.cache_db.decide_reject_appeal(
+            target_id=target_id,
+            actor=ident["actor"],
+            admin_note=note,
+            cooldown_days=req.cooldown_days,
+        )
+        msg = f"已駁回 {tgt['username']} 的白名單申訴並設定冷卻期。"
+    else:  # revoke_whitelist
+        updated = await client.cache_db.decide_revoke_whitelist(
+            target_id=target_id,
+            actor=ident["actor"],
+            admin_note=note,
+            cooldown_days=req.cooldown_days,
+        )
+        clear_share_card_cache()
+        clear_audit_response_cache()
+        msg = f"已撤銷 {tgt['username']} 的認證白名單資格並關閉抽檢任務。"
+
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action=f"monitor_{action}",
+        target_username=tgt["username"],
+        target_profile_id=tgt["profile_id"],
+        summary=f"監測目標 #{target_id} 執行 {action}" + (f"：{note[:120]}" if note else ""),
+    )
+    return {
+        "status": "ok",
+        "action": action,
+        "message": msg,
+        "target": updated,
     }

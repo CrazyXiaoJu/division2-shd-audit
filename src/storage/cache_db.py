@@ -6,7 +6,9 @@ SQLite 快取與資料持久化模組（基於 aiosqlite）
 import hashlib
 import json
 import os
+import random
 import re
+import sqlite3
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional, Tuple
@@ -14,6 +16,165 @@ import aiosqlite
 
 from src.models import PlayerStats, Platform
 from src.config import CACHE_DB_PATH, get_cache_ttl_minutes
+
+VALID_SNAPSHOT_SOURCE_TYPES = frozenset({
+    "passive_24h",
+    "t0_lock",
+    "appeal_poll",
+    "spot_check",
+    "manual",
+})
+PUBLIC_SNAPSHOT_SOURCE_TYPES = ("passive_24h", "manual")
+VALID_MONITOR_MODES = frozenset({"APPEAL_WATCH", "SILENT_OBSERVE", "WHITELIST_SPOTCHECK"})
+VALID_MONITOR_STATUSES = frozenset({
+    "ACTIVE",
+    "READY_FOR_REVIEW",
+    "NEEDS_REVIEW",
+    "CLOSED_APPROVED",
+    "REJECTED",
+    "PAUSED",
+})
+OPEN_MONITOR_STATUSES = ("ACTIVE", "READY_FOR_REVIEW", "NEEDS_REVIEW", "PAUSED")
+_SYS_RNG = random.SystemRandom()
+
+
+def utc_now_iso(dt: Optional[datetime] = None) -> str:
+    """統一輸出定長 UTC ISO-8601 字串 (YYYY-MM-DDTHH:MM:SSZ)，避免 +00:00 與 Z 混用導致 SQLite 排序誤判。"""
+    target = dt or datetime.now(timezone.utc)
+    if target.tzinfo is None:
+        target = target.replace(tzinfo=timezone.utc)
+    else:
+        target = target.astimezone(timezone.utc)
+    return target.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_utc_iso(raw: Optional[str]) -> Optional[datetime]:
+    """解析 UTC ISO 時間字串（相容 Z 與 +00:00 與舊版無時區字串）。"""
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def _extract_snapshot_fields(player: PlayerStats) -> Dict[str, Any]:
+    """從 PlayerStats 萃取寫入 player_snapshots 的標準化欄位。"""
+    total_pt = float(player.total_playtime_hours or 0.0)
+    dz_h = round(float(player.dz_playtime_sec or 0.0) / 3600.0, 2)
+    pve_h = float(player.pve_playtime_hours or 0.0)
+    if pve_h <= 0.0 and total_pt > 0.0:
+        pve_h = round(max(0.0, total_pt - dz_h), 2)
+    items_looted = int(player.items_looted) if player.items_looted is not None else None
+    return {
+        "pve_hours": pve_h,
+        "dz_hours": dz_h,
+        "hits": int(player.weapon_hits or 0),
+        "items_looted": items_looted,
+        "commendation": int(player.commendation_score or 0),
+        "crafted_exotics": int(player.crafted_exotics or 0),
+    }
+
+
+def _row_to_snapshot_dict(row) -> Dict[str, Any]:
+    """將 player_snapshots 查詢列轉為統一 dict，並對舊版 hits==0 快照執行 stats_json fallback。"""
+    (
+        snap_id,
+        profile_id,
+        username,
+        platform,
+        shd_level,
+        total_pt,
+        playtime_hours,
+        pve_hours,
+        dz_hours,
+        npc_kills,
+        pvp_kills,
+        headshots,
+        hits,
+        open_world_xp,
+        clan_xp,
+        items_looted,
+        commendation,
+        crafted_exotics,
+        source_type,
+        captured_at,
+        recorded_at,
+        stats_json,
+    ) = row
+
+    pt = float(playtime_hours or total_pt or 0.0)
+    hs = int(headshots or 0)
+    w_hits = int(hits or 0)
+    ow_xp = int(open_world_xp or 0)
+    cl_xp = int(clan_xp or 0)
+    pve_h = float(pve_hours or 0.0)
+    dz_h = float(dz_hours or 0.0)
+    comm = int(commendation or 0)
+    exotics = int(crafted_exotics or 0)
+    items_val = int(items_looted) if items_looted is not None else None
+    raw_json_str = str(stats_json or "{}")
+
+    if raw_json_str and raw_json_str != "{}":
+        needs_fallback = (w_hits <= 0) or (hs == 0) or (ow_xp == 0 and cl_xp == 0)
+        if needs_fallback:
+            try:
+                raw = json.loads(raw_json_str)
+                if w_hits <= 0:
+                    w_hits = int(raw.get("weapon_hits", 0) or 0)
+                if hs == 0:
+                    hs = int(raw.get("headshot_hits", 0) or 0)
+                if ow_xp == 0:
+                    ow_xp = int(raw.get("xp_ow", 0) or 0)
+                if cl_xp == 0:
+                    cl_xp = int(raw.get("clan_xp", 0) or 0)
+                if items_val is None and raw.get("items_looted") is not None:
+                    items_val = int(raw.get("items_looted"))
+                if comm == 0:
+                    comm = int(raw.get("commendation_score", 0) or 0)
+                if exotics == 0:
+                    exotics = int(raw.get("crafted_exotics", 0) or 0)
+                if dz_h == 0.0 and raw.get("dz_playtime_sec"):
+                    dz_h = round(float(raw.get("dz_playtime_sec") or 0.0) / 3600.0, 2)
+                if pve_h == 0.0:
+                    pve_h = float(raw.get("pve_playtime_hours") or 0.0) or round(max(0.0, pt - dz_h), 2)
+            except Exception:
+                pass
+
+    ts_raw = (captured_at or "").strip() or (recorded_at or "").strip()
+    dt = parse_utc_iso(ts_raw)
+    ts_norm = utc_now_iso(dt) if dt else ts_raw
+
+    return {
+        "id": int(snap_id),
+        "profile_id": str(profile_id or ""),
+        "username": str(username or ""),
+        "platform": str(platform or "uplay"),
+        "shd_level": int(shd_level or 0),
+        "playtime_hours": pt,
+        "total_playtime_hours": pt,
+        "pve_hours": pve_h,
+        "dz_hours": dz_h,
+        "npc_kills": int(npc_kills or 0),
+        "pvp_kills": int(pvp_kills or 0),
+        "headshots": hs,
+        "hits": w_hits,
+        "open_world_xp": ow_xp,
+        "clan_xp": cl_xp,
+        "items_looted": items_val,
+        "commendation": comm,
+        "crafted_exotics": exotics,
+        "source_type": str(source_type or "passive_24h"),
+        "captured_at": ts_norm,
+        "recorded_at": str(recorded_at or ts_norm),
+        "stats_json": raw_json_str,
+    }
 
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 VALID_NAME_STYLES = ("none", "solid", "gradient", "holographic")
@@ -148,9 +309,10 @@ class CacheDB:
 
     @asynccontextmanager
     async def _connect(self, timeout: float = 10.0):
-        """開啟 SQLite 連線並確保每次連線皆套用 busy_timeout=5000ms，降低高併發鎖表風險。"""
+        """開啟 SQLite 連線並確保每次連線皆套用 busy_timeout=5000ms 與 foreign_keys=ON。"""
         async with aiosqlite.connect(self.db_path, timeout=timeout) as db:
             await db.execute("PRAGMA busy_timeout=5000;")
+            await db.execute("PRAGMA foreign_keys = ON;")
             yield db
 
     async def init_db(self) -> None:
@@ -339,9 +501,84 @@ class CacheDB:
                 await db.execute("ALTER TABLE player_snapshots ADD COLUMN clan_xp INTEGER DEFAULT 0")
             if "captured_at" not in snap_cols:
                 await db.execute("ALTER TABLE player_snapshots ADD COLUMN captured_at TEXT DEFAULT ''")
+            if "pve_hours" not in snap_cols:
+                await db.execute("ALTER TABLE player_snapshots ADD COLUMN pve_hours REAL DEFAULT 0")
+            if "dz_hours" not in snap_cols:
+                await db.execute("ALTER TABLE player_snapshots ADD COLUMN dz_hours REAL DEFAULT 0")
+            if "hits" not in snap_cols:
+                await db.execute("ALTER TABLE player_snapshots ADD COLUMN hits INTEGER DEFAULT 0")
+            if "items_looted" not in snap_cols:
+                await db.execute("ALTER TABLE player_snapshots ADD COLUMN items_looted INTEGER")
+            if "commendation" not in snap_cols:
+                await db.execute("ALTER TABLE player_snapshots ADD COLUMN commendation INTEGER DEFAULT 0")
+            if "crafted_exotics" not in snap_cols:
+                await db.execute("ALTER TABLE player_snapshots ADD COLUMN crafted_exotics INTEGER DEFAULT 0")
+            if "source_type" not in snap_cols:
+                await db.execute("ALTER TABLE player_snapshots ADD COLUMN source_type TEXT NOT NULL DEFAULT 'passive_24h'")
             await db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_snapshots_profile_captured
                 ON player_snapshots(profile_id, captured_at)
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_snapshots_profile_source_captured
+                ON player_snapshots(profile_id, source_type, captured_at)
+            """)
+            await db.execute("""
+                CREATE TRIGGER IF NOT EXISTS trg_protect_audit_snapshots
+                BEFORE DELETE ON player_snapshots
+                WHEN OLD.source_type IN ('t0_lock', 'appeal_poll', 'spot_check', 'manual')
+                BEGIN
+                    SELECT RAISE(ABORT, 'Cannot delete protected audit snapshot');
+                END
+            """)
+
+            # 11. monitored_targets: v2.2 近期活躍區間監測、白名單觀察與發證後靜默抽檢任務表
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS monitored_targets (
+                    target_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    profile_id TEXT NOT NULL,
+                    platform TEXT NOT NULL CHECK (platform IN ('uplay', 'psn', 'xbl')),
+                    username TEXT NOT NULL,
+                    mode TEXT NOT NULL CHECK (mode IN ('APPEAL_WATCH', 'SILENT_OBSERVE', 'WHITELIST_SPOTCHECK')),
+                    status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (
+                        status IN ('ACTIVE', 'READY_FOR_REVIEW', 'NEEDS_REVIEW', 'CLOSED_APPROVED', 'REJECTED', 'PAUSED')
+                    ),
+                    t0_snapshot_id INTEGER NOT NULL REFERENCES player_snapshots(id),
+                    prior_t0_snapshot_id INTEGER REFERENCES player_snapshots(id),
+                    last_snapshot_id INTEGER NOT NULL REFERENCES player_snapshots(id),
+                    linked_report_id INTEGER,
+                    discord_user_id TEXT,
+                    target_min_hours REAL NOT NULL,
+                    target_min_days INTEGER NOT NULL,
+                    target_distinct_active_days INTEGER NOT NULL DEFAULT 5,
+                    active_days_count INTEGER NOT NULL DEFAULT 0,
+                    extended_count INTEGER NOT NULL DEFAULT 0,
+                    last_delta_json TEXT NOT NULL DEFAULT '{}',
+                    traffic_light TEXT NOT NULL DEFAULT 'PENDING' CHECK (
+                        traffic_light IN ('PENDING', 'GREEN', 'YELLOW', 'RED')
+                    ),
+                    consecutive_errors INTEGER NOT NULL DEFAULT 0,
+                    last_polled_at TEXT,
+                    next_poll_at TEXT NOT NULL,
+                    review_notified_at TEXT,
+                    approved_at TEXT,
+                    approved_by TEXT NOT NULL DEFAULT '',
+                    rejected_at TEXT,
+                    cooldown_until TEXT,
+                    enrolled_by TEXT NOT NULL DEFAULT '',
+                    admin_note TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            await db.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_monitored_open_profile
+                ON monitored_targets(profile_id, platform)
+                WHERE status IN ('ACTIVE', 'READY_FOR_REVIEW', 'NEEDS_REVIEW', 'PAUSED')
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_monitored_poll_queue
+                ON monitored_targets(status, next_poll_at)
             """)
             async with db.execute("PRAGMA table_info(community_reports)") as cur:
                 rep_cols = {row[1] for row in await cur.fetchall()}
@@ -690,26 +927,28 @@ class CacheDB:
         """寫入玩家查詢快取，並依 24 小時節流條件寫入歷史快照與更名紀錄"""
         await self.init_db()
         now_utc = datetime.now(timezone.utc)
-        now_str = now_utc.isoformat()
+        now_str = utc_now_iso(now_utc)
+        cache_now_str = now_utc.isoformat()
         platform_str = player.platform.value if isinstance(player.platform, Platform) else str(player.platform)
         stats_json = player.model_dump_json()
+        extra = _extract_snapshot_fields(player)
 
         async with self._connect() as db:
-            # 寫入快取表
+            # 寫入快取表（保留微秒精度以維持 audit LRU key 失效精確度）
             await db.execute("""
                 INSERT OR REPLACE INTO player_cache 
                 (profile_id, username_lower, platform, stats_json, updated_at)
                 VALUES (?, ?, ?, ?, ?)
-            """, (player.profile_id, player.username.lower(), platform_str, stats_json, now_str))
+            """, (player.profile_id, player.username.lower(), platform_str, stats_json, cache_now_str))
 
-            # 檢查距離上次快照是否超過 24 小時（0 時數／無戰績不寫入歷史快照；尚無快照或 >= 24h 才寫入新快照）
+            # 檢查距離上次公開快照是否超過 24 小時（0 時數／無戰績不寫入；僅看 passive_24h/manual，避免靜默輪詢干擾）
             should_capture = float(player.total_playtime_hours or 0.0) > 0.0
             if should_capture:
                 async with db.execute(
                     """
                     SELECT COALESCE(NULLIF(captured_at, ''), recorded_at) AS ts
                     FROM player_snapshots
-                    WHERE profile_id = ?
+                    WHERE profile_id = ? AND source_type IN ('passive_24h', 'manual')
                     ORDER BY ts DESC
                     LIMIT 1
                     """,
@@ -717,22 +956,18 @@ class CacheDB:
                 ) as cursor:
                     last_row = await cursor.fetchone()
                     if last_row and last_row[0]:
-                        try:
-                            last_dt = datetime.fromisoformat(last_row[0])
-                            if last_dt.tzinfo is None:
-                                last_dt = last_dt.replace(tzinfo=timezone.utc)
-                            if (now_utc - last_dt) < timedelta(hours=24):
-                                should_capture = False
-                        except Exception:
-                            pass
+                        last_dt = parse_utc_iso(last_row[0])
+                        if last_dt is not None and (now_utc - last_dt) < timedelta(hours=24):
+                            should_capture = False
 
             if should_capture:
                 await db.execute("""
                     INSERT INTO player_snapshots (
                         profile_id, username, platform, shd_level, total_playtime_hours,
                         npc_kills, pvp_kills, stats_json, recorded_at,
-                        playtime_hours, headshots, open_world_xp, clan_xp, captured_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        playtime_hours, headshots, open_world_xp, clan_xp, captured_at,
+                        pve_hours, dz_hours, hits, items_looted, commendation, crafted_exotics, source_type
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'passive_24h')
                 """, (
                     player.profile_id,
                     player.username,
@@ -748,6 +983,12 @@ class CacheDB:
                     player.xp_ow,
                     player.clan_xp,
                     now_str,
+                    extra["pve_hours"],
+                    extra["dz_hours"],
+                    extra["hits"],
+                    extra["items_looted"],
+                    extra["commendation"],
+                    extra["crafted_exotics"],
                 ))
 
             # 寫入或更新更名紀錄
@@ -769,22 +1010,24 @@ class CacheDB:
         self,
         player: PlayerStats,
         captured_at: Optional[datetime] = None,
-    ) -> None:
-        """明確寫入一筆玩家歷史快照（供測試或手動補錄使用）"""
+        source_type: str = "manual",
+    ) -> int:
+        """明確寫入一筆玩家歷史快照並回傳新寫入之 rowid（供測試、手動補錄或背景監測使用）"""
+        if source_type not in VALID_SNAPSHOT_SOURCE_TYPES:
+            raise ValueError(f"無效的 source_type: {source_type}")
         await self.init_db()
-        ts = (captured_at or datetime.now(timezone.utc))
-        if ts.tzinfo is None:
-            ts = ts.replace(tzinfo=timezone.utc)
-        ts_str = ts.isoformat()
+        ts_str = utc_now_iso(captured_at)
         platform_str = player.platform.value if isinstance(player.platform, Platform) else str(player.platform)
         stats_json = player.model_dump_json()
+        extra = _extract_snapshot_fields(player)
         async with self._connect() as db:
-            await db.execute("""
+            cursor = await db.execute("""
                 INSERT INTO player_snapshots (
                     profile_id, username, platform, shd_level, total_playtime_hours,
                     npc_kills, pvp_kills, stats_json, recorded_at,
-                    playtime_hours, headshots, open_world_xp, clan_xp, captured_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    playtime_hours, headshots, open_world_xp, clan_xp, captured_at,
+                    pve_hours, dz_hours, hits, items_looted, commendation, crafted_exotics, source_type
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 player.profile_id,
                 player.username,
@@ -800,8 +1043,86 @@ class CacheDB:
                 player.xp_ow,
                 player.clan_xp,
                 ts_str,
+                extra["pve_hours"],
+                extra["dz_hours"],
+                extra["hits"],
+                extra["items_looted"],
+                extra["commendation"],
+                extra["crafted_exotics"],
+                source_type,
             ))
             await db.commit()
+            return int(cursor.lastrowid)
+
+    async def get_public_snapshots(self, profile_id: str, limit: int = 60) -> List[dict]:
+        """公開快照專用查詢（強制白名單隔離：僅允許 passive_24h 與 manual，嚴禁洩漏靜默／申訴／抽檢快照）。"""
+        if not profile_id:
+            return []
+        await self.init_db()
+        safe_limit = max(1, min(int(limit or 60), 500))
+        async with self._connect() as db:
+            async with db.execute(
+                """
+                SELECT id, profile_id, username, platform, shd_level, total_playtime_hours,
+                       playtime_hours, pve_hours, dz_hours, npc_kills, pvp_kills,
+                       headshots, hits, open_world_xp, clan_xp, items_looted,
+                       commendation, crafted_exotics, source_type, captured_at, recorded_at, stats_json
+                FROM player_snapshots
+                WHERE profile_id = ? AND source_type IN ('passive_24h', 'manual')
+                ORDER BY COALESCE(NULLIF(captured_at, ''), recorded_at) DESC, id DESC
+                LIMIT ?
+                """,
+                (profile_id.strip(), safe_limit),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        # 轉為時間升序（最舊 → 最新）方便區間計算
+        return [_row_to_snapshot_dict(r) for r in reversed(rows)]
+
+    async def get_snapshot_by_id(self, snapshot_id: int) -> Optional[dict]:
+        """依 snapshot_id 讀取單筆快照（僅供內部監測與管理後台使用）。"""
+        await self.init_db()
+        async with self._connect() as db:
+            async with db.execute(
+                """
+                SELECT id, profile_id, username, platform, shd_level, total_playtime_hours,
+                       playtime_hours, pve_hours, dz_hours, npc_kills, pvp_kills,
+                       headshots, hits, open_world_xp, clan_xp, items_looted,
+                       commendation, crafted_exotics, source_type, captured_at, recorded_at, stats_json
+                FROM player_snapshots
+                WHERE id = ?
+                """,
+                (int(snapshot_id),),
+            ) as cursor:
+                row = await cursor.fetchone()
+        return _row_to_snapshot_dict(row) if row else None
+
+    async def get_snapshots_for_monitoring(
+        self,
+        profile_id: str,
+        from_snapshot_id: int,
+        limit: int = 500,
+    ) -> List[dict]:
+        """讀取指定起點快照（含）之後的所有快照，依時間升序排列（僅供內部監測引擎與管理後台使用）。"""
+        if not profile_id:
+            return []
+        await self.init_db()
+        safe_limit = max(1, min(int(limit or 500), 2000))
+        async with self._connect() as db:
+            async with db.execute(
+                """
+                SELECT id, profile_id, username, platform, shd_level, total_playtime_hours,
+                       playtime_hours, pve_hours, dz_hours, npc_kills, pvp_kills,
+                       headshots, hits, open_world_xp, clan_xp, items_looted,
+                       commendation, crafted_exotics, source_type, captured_at, recorded_at, stats_json
+                FROM player_snapshots
+                WHERE profile_id = ? AND id >= ?
+                ORDER BY COALESCE(NULLIF(captured_at, ''), recorded_at) ASC, id ASC
+                LIMIT ?
+                """,
+                (profile_id.strip(), int(from_snapshot_id), safe_limit),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [_row_to_snapshot_dict(r) for r in rows]
 
     async def compute_snapshot_delta(
         self,
@@ -822,7 +1143,7 @@ class CacheDB:
                        open_world_xp, clan_xp, stats_json,
                        COALESCE(NULLIF(captured_at, ''), recorded_at) AS ts
                 FROM player_snapshots
-                WHERE profile_id = ?
+                WHERE profile_id = ? AND source_type IN ('passive_24h', 'manual')
                 ORDER BY ts DESC
                 LIMIT 60
                 """,
@@ -963,7 +1284,7 @@ class CacheDB:
                 SELECT playtime_hours, total_playtime_hours, npc_kills,
                        COALESCE(NULLIF(captured_at, ''), recorded_at) AS ts
                 FROM player_snapshots
-                WHERE profile_id = ?
+                WHERE profile_id = ? AND source_type IN ('passive_24h', 'manual')
                 ORDER BY ts DESC
                 LIMIT 10
                 """,
@@ -1047,7 +1368,7 @@ class CacheDB:
             async with db.execute("""
                 SELECT username, shd_level, total_playtime_hours, npc_kills, pvp_kills, recorded_at
                 FROM player_snapshots
-                WHERE profile_id = ?
+                WHERE profile_id = ? AND source_type IN ('passive_24h', 'manual')
                 ORDER BY id DESC
                 LIMIT ?
             """, (profile_id, limit)) as cursor:
@@ -3031,6 +3352,778 @@ class CacheDB:
             "profiles": items,
             "total_matched": len(items),
         }
+
+    # ==========================================================================
+    # 11. v2.2 近期活躍區間監測、白名單觀察與靜默隨機抽檢 (monitored_targets)
+    # ==========================================================================
+
+    @staticmethod
+    def _row_to_monitored_target_dict(row) -> Dict[str, Any]:
+        (
+            target_id,
+            profile_id,
+            platform,
+            username,
+            mode,
+            status,
+            t0_snapshot_id,
+            prior_t0_snapshot_id,
+            last_snapshot_id,
+            linked_report_id,
+            discord_user_id,
+            target_min_hours,
+            target_min_days,
+            target_distinct_active_days,
+            active_days_count,
+            extended_count,
+            last_delta_json,
+            traffic_light,
+            consecutive_errors,
+            last_polled_at,
+            next_poll_at,
+            review_notified_at,
+            approved_at,
+            approved_by,
+            rejected_at,
+            cooldown_until,
+            enrolled_by,
+            admin_note,
+            created_at,
+            updated_at,
+        ) = row
+        try:
+            last_delta = json.loads(last_delta_json or "{}")
+            if not isinstance(last_delta, dict):
+                last_delta = {}
+        except Exception:
+            last_delta = {}
+        return {
+            "target_id": int(target_id),
+            "profile_id": str(profile_id),
+            "platform": str(platform),
+            "username": str(username),
+            "mode": str(mode),
+            "status": str(status),
+            "t0_snapshot_id": int(t0_snapshot_id),
+            "prior_t0_snapshot_id": int(prior_t0_snapshot_id) if prior_t0_snapshot_id is not None else None,
+            "last_snapshot_id": int(last_snapshot_id),
+            "linked_report_id": int(linked_report_id) if linked_report_id is not None else None,
+            "discord_user_id": str(discord_user_id) if discord_user_id is not None else None,
+            "target_min_hours": float(target_min_hours),
+            "target_min_days": int(target_min_days),
+            "target_distinct_active_days": int(target_distinct_active_days),
+            "active_days_count": int(active_days_count),
+            "extended_count": int(extended_count),
+            "last_delta_json": str(last_delta_json or "{}"),
+            "last_delta": last_delta,
+            "traffic_light": str(traffic_light),
+            "consecutive_errors": int(consecutive_errors or 0),
+            "last_polled_at": last_polled_at,
+            "next_poll_at": str(next_poll_at),
+            "review_notified_at": review_notified_at,
+            "approved_at": approved_at,
+            "approved_by": str(approved_by or ""),
+            "rejected_at": rejected_at,
+            "cooldown_until": cooldown_until,
+            "enrolled_by": str(enrolled_by or ""),
+            "admin_note": str(admin_note or ""),
+            "created_at": str(created_at),
+            "updated_at": str(updated_at),
+        }
+
+    _MONITORED_TARGET_SELECT_COLS = """
+        target_id, profile_id, platform, username, mode, status,
+        t0_snapshot_id, prior_t0_snapshot_id, last_snapshot_id,
+        linked_report_id, discord_user_id,
+        target_min_hours, target_min_days, target_distinct_active_days,
+        active_days_count, extended_count, last_delta_json, traffic_light,
+        consecutive_errors, last_polled_at, next_poll_at, review_notified_at,
+        approved_at, approved_by, rejected_at, cooldown_until,
+        enrolled_by, admin_note, created_at, updated_at
+    """
+
+    @staticmethod
+    def generate_random_watch_targets() -> Tuple[float, int]:
+        """產生隨機觀察目標：15.0~25.0 小時（取 1 位小數）與 14~25 天。"""
+        min_hours = round(_SYS_RNG.uniform(15.0, 25.0), 1)
+        min_days = _SYS_RNG.randint(14, 25)
+        return min_hours, min_days
+
+    @staticmethod
+    def generate_next_spotcheck_iso(now_dt: Optional[datetime] = None) -> str:
+        """依據 .env 設定的 SPOTCHECK_MIN_INTERVAL_DAYS / SPOTCHECK_MAX_INTERVAL_DAYS 產生隨機下次抽檢時間。"""
+        base = now_dt or datetime.now(timezone.utc)
+        if base.tzinfo is None:
+            base = base.replace(tzinfo=timezone.utc)
+        try:
+            min_days = max(1, int(os.getenv("SPOTCHECK_MIN_INTERVAL_DAYS", "14")))
+        except ValueError:
+            min_days = 14
+        try:
+            max_days = max(min_days, int(os.getenv("SPOTCHECK_MAX_INTERVAL_DAYS", "45")))
+        except ValueError:
+            max_days = max(min_days, 45)
+        days = _SYS_RNG.randint(min_days, max_days)
+        hours = _SYS_RNG.randint(0, 23)
+        minutes = _SYS_RNG.randint(0, 59)
+        return utc_now_iso(base + timedelta(days=days, hours=hours, minutes=minutes))
+
+    async def create_monitored_target_atomic(
+        self,
+        player: PlayerStats,
+        mode: str = "SILENT_OBSERVE",
+        enrolled_by: str = "",
+        admin_note: str = "",
+        linked_report_id: Optional[int] = None,
+        discord_user_id: Optional[str] = None,
+        target_min_hours: Optional[float] = None,
+        target_min_days: Optional[int] = None,
+        target_distinct_active_days: int = 5,
+        next_poll_at: Optional[str] = None,
+        captured_at: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """在單一 BEGIN IMMEDIATE 交易內寫入 t0_lock 快照並建立 monitored_targets（撞唯一索引會拋出 sqlite3.IntegrityError）。"""
+        if mode not in VALID_MONITOR_MODES:
+            raise ValueError(f"無效的監測模式: {mode}")
+        await self.init_db()
+        now_dt = captured_at or datetime.now(timezone.utc)
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        now_iso = utc_now_iso(now_dt)
+        platform_str = player.platform.value if isinstance(player.platform, Platform) else str(player.platform).strip().lower()
+        if platform_str not in ("uplay", "psn", "xbl"):
+            raise ValueError(f"無效的平台: {platform_str}")
+
+        rand_h, rand_d = self.generate_random_watch_targets()
+        min_h = round(float(target_min_hours), 1) if target_min_hours is not None else rand_h
+        min_d = int(target_min_days) if target_min_days is not None else rand_d
+        distinct_days = max(1, int(target_distinct_active_days or 5))
+
+        if next_poll_at:
+            poll_iso = utc_now_iso(parse_utc_iso(next_poll_at) or now_dt)
+        elif mode == "WHITELIST_SPOTCHECK":
+            poll_iso = self.generate_next_spotcheck_iso(now_dt)
+        else:
+            try:
+                watch_h = max(1, int(os.getenv("DELTA_WATCH_INTERVAL_HOURS", "24")))
+            except ValueError:
+                watch_h = 24
+            poll_iso = utc_now_iso(now_dt + timedelta(hours=watch_h))
+
+        stats_json = player.model_dump_json()
+        extra = _extract_snapshot_fields(player)
+
+        async with self._connect() as db:
+            await db.execute("BEGIN IMMEDIATE")
+            try:
+                snap_cur = await db.execute(
+                    """
+                    INSERT INTO player_snapshots (
+                        profile_id, username, platform, shd_level, total_playtime_hours,
+                        npc_kills, pvp_kills, stats_json, recorded_at,
+                        playtime_hours, headshots, open_world_xp, clan_xp, captured_at,
+                        pve_hours, dz_hours, hits, items_looted, commendation, crafted_exotics, source_type
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 't0_lock')
+                    """,
+                    (
+                        player.profile_id,
+                        player.username,
+                        platform_str,
+                        player.shd_level,
+                        player.total_playtime_hours,
+                        player.npc_kills,
+                        player.pvp_kills,
+                        stats_json,
+                        now_iso,
+                        player.total_playtime_hours,
+                        player.headshot_hits,
+                        player.xp_ow,
+                        player.clan_xp,
+                        now_iso,
+                        extra["pve_hours"],
+                        extra["dz_hours"],
+                        extra["hits"],
+                        extra["items_looted"],
+                        extra["commendation"],
+                        extra["crafted_exotics"],
+                    ),
+                )
+                t0_id = int(snap_cur.lastrowid)
+
+                tgt_cur = await db.execute(
+                    """
+                    INSERT INTO monitored_targets (
+                        profile_id, platform, username, mode, status,
+                        t0_snapshot_id, prior_t0_snapshot_id, last_snapshot_id,
+                        linked_report_id, discord_user_id,
+                        target_min_hours, target_min_days, target_distinct_active_days,
+                        active_days_count, extended_count, last_delta_json, traffic_light,
+                        consecutive_errors, last_polled_at, next_poll_at, review_notified_at,
+                        approved_at, approved_by, rejected_at, cooldown_until,
+                        enrolled_by, admin_note, created_at, updated_at
+                    ) VALUES (
+                        ?, ?, ?, ?, 'ACTIVE',
+                        ?, NULL, ?,
+                        ?, ?,
+                        ?, ?, ?,
+                        0, 0, '{}', 'PENDING',
+                        0, NULL, ?, NULL,
+                        NULL, '', NULL, NULL,
+                        ?, ?, ?, ?
+                    )
+                    """,
+                    (
+                        player.profile_id,
+                        platform_str,
+                        player.username,
+                        mode,
+                        t0_id,
+                        t0_id,
+                        linked_report_id,
+                        discord_user_id,
+                        min_h,
+                        min_d,
+                        distinct_days,
+                        poll_iso,
+                        enrolled_by.strip()[:80],
+                        admin_note.strip()[:500],
+                        now_iso,
+                        now_iso,
+                    ),
+                )
+                target_id = int(tgt_cur.lastrowid)
+                await db.commit()
+            except Exception:
+                await db.rollback()
+                raise
+
+        created = await self.get_monitored_target(target_id)
+        assert created is not None
+        return created
+
+    async def get_monitored_target(self, target_id: int) -> Optional[Dict[str, Any]]:
+        await self.init_db()
+        async with self._connect() as db:
+            async with db.execute(
+                f"SELECT {self._MONITORED_TARGET_SELECT_COLS} FROM monitored_targets WHERE target_id = ?",
+                (int(target_id),),
+            ) as cursor:
+                row = await cursor.fetchone()
+        return self._row_to_monitored_target_dict(row) if row else None
+
+    async def get_open_monitored_target(self, profile_id: str, platform: str) -> Optional[Dict[str, Any]]:
+        """查詢同一玩家目前進行中（ACTIVE / READY_FOR_REVIEW / NEEDS_REVIEW / PAUSED）的監測任務。"""
+        await self.init_db()
+        async with self._connect() as db:
+            async with db.execute(
+                f"""
+                SELECT {self._MONITORED_TARGET_SELECT_COLS}
+                FROM monitored_targets
+                WHERE profile_id = ? AND platform = ?
+                  AND status IN ('ACTIVE', 'READY_FOR_REVIEW', 'NEEDS_REVIEW', 'PAUSED')
+                LIMIT 1
+                """,
+                (profile_id.strip(), platform.strip().lower()),
+            ) as cursor:
+                row = await cursor.fetchone()
+        return self._row_to_monitored_target_dict(row) if row else None
+
+    async def get_latest_rejected_cooldown(self, profile_id: str, platform: str) -> Optional[str]:
+        """查詢玩家最近一次遭駁回申訴的 cooldown_until（若仍在冷卻期內）。"""
+        await self.init_db()
+        now_iso = utc_now_iso()
+        async with self._connect() as db:
+            async with db.execute(
+                """
+                SELECT cooldown_until
+                FROM monitored_targets
+                WHERE profile_id = ? AND platform = ?
+                  AND status = 'REJECTED'
+                  AND cooldown_until IS NOT NULL
+                  AND cooldown_until > ?
+                ORDER BY cooldown_until DESC
+                LIMIT 1
+                """,
+                (profile_id.strip(), platform.strip().lower(), now_iso),
+            ) as cursor:
+                row = await cursor.fetchone()
+        return str(row[0]) if row and row[0] else None
+
+    async def list_monitored_targets(
+        self,
+        mode: Optional[str] = None,
+        status: Optional[str] = None,
+        include_silent: bool = True,
+        search: str = "",
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        await self.init_db()
+        clauses = []
+        params: List[Any] = []
+        if not include_silent:
+            clauses.append("mode != 'SILENT_OBSERVE'")
+        if mode and mode.strip():
+            clauses.append("mode = ?")
+            params.append(mode.strip().upper())
+        if status and status.strip():
+            clauses.append("status = ?")
+            params.append(status.strip().upper())
+        if search and search.strip():
+            like = f"%{search.strip()}%"
+            clauses.append("(username LIKE ? COLLATE NOCASE OR profile_id LIKE ? COLLATE NOCASE)")
+            params.extend([like, like])
+        where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        safe_limit = max(1, min(int(limit or 200), 1000))
+        params.append(safe_limit)
+        async with self._connect() as db:
+            async with db.execute(
+                f"""
+                SELECT {self._MONITORED_TARGET_SELECT_COLS}
+                FROM monitored_targets
+                {where_sql}
+                ORDER BY
+                    CASE status
+                        WHEN 'NEEDS_REVIEW' THEN 0
+                        WHEN 'READY_FOR_REVIEW' THEN 1
+                        WHEN 'ACTIVE' THEN 2
+                        WHEN 'PAUSED' THEN 3
+                        ELSE 4
+                    END ASC,
+                    updated_at DESC
+                LIMIT ?
+                """,
+                params,
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [self._row_to_monitored_target_dict(r) for r in rows]
+
+    async def count_needs_review_targets(self, include_silent: bool = True) -> int:
+        await self.init_db()
+        sql = "SELECT COUNT(*) FROM monitored_targets WHERE status = 'NEEDS_REVIEW'"
+        if not include_silent:
+            sql += " AND mode != 'SILENT_OBSERVE'"
+        async with self._connect() as db:
+            async with db.execute(sql) as cursor:
+                row = await cursor.fetchone()
+        return int(row[0] or 0) if row else 0
+
+    async def get_due_monitored_targets(
+        self,
+        now_iso: Optional[str] = None,
+        limit: int = 20,
+    ) -> List[Dict[str, Any]]:
+        """取出已到期且為 ACTIVE 狀態的監測目標，按 next_poll_at 升序排列。"""
+        await self.init_db()
+        ts = now_iso or utc_now_iso()
+        safe_limit = max(1, min(int(limit or 20), 200))
+        async with self._connect() as db:
+            async with db.execute(
+                f"""
+                SELECT {self._MONITORED_TARGET_SELECT_COLS}
+                FROM monitored_targets
+                WHERE status = 'ACTIVE' AND next_poll_at <= ?
+                ORDER BY next_poll_at ASC
+                LIMIT ?
+                """,
+                (ts, safe_limit),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [self._row_to_monitored_target_dict(r) for r in rows]
+
+    async def postpone_monitored_target_stale_poll(
+        self,
+        target_id: int,
+        next_poll_at: str,
+        last_polled_at: Optional[str] = None,
+    ) -> None:
+        """Ubisoft API 舊快取（ΔPlaytime == 0）：不寫快照，僅延後 next_poll_at 並歸零連續錯誤。"""
+        await self.init_db()
+        now_iso = last_polled_at or utc_now_iso()
+        async with self._connect() as db:
+            await db.execute(
+                """
+                UPDATE monitored_targets
+                SET last_polled_at = ?,
+                    next_poll_at = ?,
+                    consecutive_errors = 0,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (now_iso, next_poll_at, now_iso, int(target_id)),
+            )
+            await db.commit()
+
+    async def update_monitored_target_after_poll(
+        self,
+        target_id: int,
+        new_snapshot_id: int,
+        active_days_count: int,
+        last_delta_json: str,
+        traffic_light: str,
+        new_status: str,
+        next_poll_at: str,
+        last_polled_at: Optional[str] = None,
+        review_notified_at: Optional[str] = None,
+        advance_t0_to_snapshot_id: Optional[int] = None,
+        latest_username: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """輪詢成功後更新監測任務狀態；若 advance_t0_to_snapshot_id 非空，執行清白抽檢起點推進並清除髒狀態。"""
+        await self.init_db()
+        now_iso = last_polled_at or utc_now_iso()
+        async with self._connect() as db:
+            if advance_t0_to_snapshot_id is not None:
+                # 清除髒狀態通則：t0 滾動推進時同步重設 traffic_light / last_delta_json / review_notified_at / consecutive_errors
+                await db.execute(
+                    """
+                    UPDATE monitored_targets
+                    SET t0_snapshot_id = ?,
+                        last_snapshot_id = ?,
+                        active_days_count = 0,
+                        last_delta_json = '{}',
+                        traffic_light = 'PENDING',
+                        status = ?,
+                        consecutive_errors = 0,
+                        last_polled_at = ?,
+                        next_poll_at = ?,
+                        review_notified_at = NULL,
+                        username = COALESCE(NULLIF(?, ''), username),
+                        updated_at = ?
+                    WHERE target_id = ?
+                    """,
+                    (
+                        int(advance_t0_to_snapshot_id),
+                        int(advance_t0_to_snapshot_id),
+                        new_status,
+                        now_iso,
+                        next_poll_at,
+                        (latest_username or "").strip(),
+                        now_iso,
+                        int(target_id),
+                    ),
+                )
+            else:
+                await db.execute(
+                    """
+                    UPDATE monitored_targets
+                    SET last_snapshot_id = ?,
+                        active_days_count = ?,
+                        last_delta_json = ?,
+                        traffic_light = ?,
+                        status = ?,
+                        consecutive_errors = 0,
+                        last_polled_at = ?,
+                        next_poll_at = ?,
+                        review_notified_at = COALESCE(?, review_notified_at),
+                        username = COALESCE(NULLIF(?, ''), username),
+                        updated_at = ?
+                    WHERE target_id = ?
+                    """,
+                    (
+                        int(new_snapshot_id),
+                        int(active_days_count),
+                        last_delta_json,
+                        traffic_light,
+                        new_status,
+                        now_iso,
+                        next_poll_at,
+                        review_notified_at,
+                        (latest_username or "").strip(),
+                        now_iso,
+                        int(target_id),
+                    ),
+                )
+            await db.commit()
+        return await self.get_monitored_target(target_id)
+
+    async def record_monitored_target_poll_error(
+        self,
+        target_id: int,
+        is_404: bool = False,
+        now_dt: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """記錄單筆輪詢錯誤、套用指數退避 min(6h * 2^(err-1), 7d)，並在 404>=3 或一般錯誤>=5 時熔斷為 PAUSED。"""
+        await self.init_db()
+        base = now_dt or datetime.now(timezone.utc)
+        if base.tzinfo is None:
+            base = base.replace(tzinfo=timezone.utc)
+        now_iso = utc_now_iso(base)
+
+        async with self._connect() as db:
+            await db.execute("BEGIN IMMEDIATE")
+            try:
+                async with db.execute(
+                    "SELECT status, consecutive_errors FROM monitored_targets WHERE target_id = ?",
+                    (int(target_id),),
+                ) as cursor:
+                    row = await cursor.fetchone()
+                if not row:
+                    await db.rollback()
+                    return {"found": False, "status": "", "consecutive_errors": 0, "newly_paused": False, "next_poll_at": now_iso}
+                prev_status = str(row[0])
+                new_err = int(row[1] or 0) + 1
+                backoff_hours = min(6 * (2 ** (new_err - 1)), 168)
+                next_poll_iso = utc_now_iso(base + timedelta(hours=backoff_hours))
+                should_pause = (is_404 and new_err >= 3) or (new_err >= 5)
+                new_status = "PAUSED" if should_pause else prev_status
+                newly_paused = should_pause and prev_status != "PAUSED"
+                await db.execute(
+                    """
+                    UPDATE monitored_targets
+                    SET consecutive_errors = ?,
+                        last_polled_at = ?,
+                        next_poll_at = ?,
+                        status = ?,
+                        updated_at = ?
+                    WHERE target_id = ?
+                    """,
+                    (new_err, now_iso, next_poll_iso, new_status, now_iso, int(target_id)),
+                )
+                await db.commit()
+            except Exception:
+                await db.rollback()
+                raise
+
+        return {
+            "found": True,
+            "status": new_status,
+            "consecutive_errors": new_err,
+            "newly_paused": newly_paused,
+            "next_poll_at": next_poll_iso,
+        }
+
+    async def is_profile_verified_clean(self, profile_id: str) -> bool:
+        """檢查指定 profile_id 目前於 verified_records 是否仍為 verified_clean 白名單。"""
+        rec = await self.get_verified_record_by_profile_id(profile_id)
+        return bool(rec and rec.get("record_type") == "verified_clean")
+
+    async def close_active_spotchecks_for_profile(
+        self,
+        profile_id: str,
+        platform: Optional[str] = None,
+        reason: str = "",
+    ) -> int:
+        """跨表同步：當白名單遭撤銷／改分類時，同步關閉進行中的 WHITELIST_SPOTCHECK 任務為 REJECTED。"""
+        await self.init_db()
+        now_iso = utc_now_iso()
+        clean_reason = (reason or "").strip()[:500]
+        async with self._connect() as db:
+            if platform and platform.strip():
+                cursor = await db.execute(
+                    """
+                    UPDATE monitored_targets
+                    SET status = 'REJECTED',
+                        rejected_at = COALESCE(rejected_at, ?),
+                        admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END,
+                        updated_at = ?
+                    WHERE profile_id = ? AND platform = ?
+                      AND mode = 'WHITELIST_SPOTCHECK'
+                      AND status IN ('ACTIVE', 'READY_FOR_REVIEW', 'NEEDS_REVIEW', 'PAUSED')
+                    """,
+                    (now_iso, clean_reason, clean_reason, now_iso, profile_id.strip(), platform.strip().lower()),
+                )
+            else:
+                cursor = await db.execute(
+                    """
+                    UPDATE monitored_targets
+                    SET status = 'REJECTED',
+                        rejected_at = COALESCE(rejected_at, ?),
+                        admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END,
+                        updated_at = ?
+                    WHERE profile_id = ?
+                      AND mode = 'WHITELIST_SPOTCHECK'
+                      AND status IN ('ACTIVE', 'READY_FOR_REVIEW', 'NEEDS_REVIEW', 'PAUSED')
+                    """,
+                    (now_iso, clean_reason, clean_reason, now_iso, profile_id.strip()),
+                )
+            await db.commit()
+            return int(cursor.rowcount or 0)
+
+    async def decide_approve_whitelist(
+        self,
+        target_id: int,
+        actor: str,
+        signature_name: str,
+        admin_note: str = "",
+        next_poll_at: Optional[str] = None,
+        verified_date: str = "",
+    ) -> Optional[Dict[str, Any]]:
+        """人工核准白名單：寫入 verified_records(verified_clean)、轉 WHITELIST_SPOTCHECK、維持 ACTIVE、COALESCE 推進 t0 並清髒狀態。"""
+        await self.init_db()
+        tgt = await self.get_monitored_target(target_id)
+        if not tgt:
+            return None
+        now_dt = datetime.now(timezone.utc)
+        now_iso = utc_now_iso(now_dt)
+        poll_iso = next_poll_at or self.generate_next_spotcheck_iso(now_dt)
+        v_date = verified_date or datetime.now(TW_TZ).strftime("%Y-%m-%d")
+        note = (admin_note or "").strip()[:500]
+        summary_text = note or "通過 SHD-Audit 近期活躍區間觀察，人工核准認證白名單。"
+
+        await self.upsert_verified_record(
+            profile_id=tgt["profile_id"],
+            current_username=tgt["username"],
+            platform=tgt["platform"],
+            record_type="verified_clean",
+            evidence_urls=[],
+            summary=summary_text,
+            merge_evidence=True,
+            updated_by=actor,
+            verifier_name=signature_name,
+            verified_date=v_date,
+        )
+
+        async with self._connect() as db:
+            await db.execute(
+                """
+                UPDATE monitored_targets
+                SET mode = 'WHITELIST_SPOTCHECK',
+                    status = 'ACTIVE',
+                    t0_snapshot_id = COALESCE(last_snapshot_id, t0_snapshot_id),
+                    last_snapshot_id = COALESCE(last_snapshot_id, t0_snapshot_id),
+                    active_days_count = 0,
+                    traffic_light = 'PENDING',
+                    last_delta_json = '{}',
+                    review_notified_at = NULL,
+                    consecutive_errors = 0,
+                    approved_at = ?,
+                    approved_by = ?,
+                    next_poll_at = ?,
+                    admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (now_iso, signature_name or actor, poll_iso, note, note, now_iso, int(target_id)),
+            )
+            await db.commit()
+        return await self.get_monitored_target(target_id)
+
+    async def decide_extend_watch(
+        self,
+        target_id: int,
+        extra_hours: float = 10.0,
+        extra_days: int = 7,
+        actor: str = "",
+        admin_note: str = "",
+        next_poll_at: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """延長觀察期：增加 target_min_hours/days、extended_count += 1、強制降回 ACTIVE 並套用清除髒狀態通則。"""
+        await self.init_db()
+        tgt = await self.get_monitored_target(target_id)
+        if not tgt:
+            return None
+        now_dt = datetime.now(timezone.utc)
+        now_iso = utc_now_iso(now_dt)
+        try:
+            watch_h = max(1, int(os.getenv("DELTA_WATCH_INTERVAL_HOURS", "24")))
+        except ValueError:
+            watch_h = 24
+        poll_iso = next_poll_at or utc_now_iso(now_dt + timedelta(hours=watch_h))
+        note = (admin_note or "").strip()[:500]
+        async with self._connect() as db:
+            await db.execute(
+                """
+                UPDATE monitored_targets
+                SET target_min_hours = ROUND(target_min_hours + ?, 1),
+                    target_min_days = target_min_days + ?,
+                    extended_count = extended_count + 1,
+                    status = 'ACTIVE',
+                    traffic_light = 'PENDING',
+                    last_delta_json = '{}',
+                    review_notified_at = NULL,
+                    consecutive_errors = 0,
+                    next_poll_at = ?,
+                    admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (float(extra_hours), int(extra_days), poll_iso, note, note, now_iso, int(target_id)),
+            )
+            await db.commit()
+        return await self.get_monitored_target(target_id)
+
+    async def decide_reject_appeal(
+        self,
+        target_id: int,
+        actor: str = "",
+        admin_note: str = "",
+        cooldown_days: Optional[int] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """駁回申訴：強制轉為 REJECTED、寫入 rejected_at 與 cooldown_until。"""
+        await self.init_db()
+        tgt = await self.get_monitored_target(target_id)
+        if not tgt:
+            return None
+        now_dt = datetime.now(timezone.utc)
+        now_iso = utc_now_iso(now_dt)
+        if cooldown_days is None:
+            try:
+                cooldown_days = max(1, int(os.getenv("APPEAL_COOLDOWN_DAYS", "30")))
+            except ValueError:
+                cooldown_days = 30
+        cooldown_iso = utc_now_iso(now_dt + timedelta(days=int(cooldown_days)))
+        note = (admin_note or "").strip()[:500]
+        async with self._connect() as db:
+            await db.execute(
+                """
+                UPDATE monitored_targets
+                SET status = 'REJECTED',
+                    rejected_at = ?,
+                    cooldown_until = ?,
+                    admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END,
+                    updated_at = ?
+                WHERE target_id = ?
+                """,
+                (now_iso, cooldown_iso, note, note, now_iso, int(target_id)),
+            )
+            await db.commit()
+        return await self.get_monitored_target(target_id)
+
+    async def decide_revoke_whitelist(
+        self,
+        target_id: int,
+        actor: str = "",
+        admin_note: str = "",
+        cooldown_days: Optional[int] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """人工撤銷白名單：同步刪除 verified_records 並關閉任務為 REJECTED（含冷卻期）。"""
+        await self.init_db()
+        tgt = await self.get_monitored_target(target_id)
+        if not tgt:
+            return None
+        now_dt = datetime.now(timezone.utc)
+        now_iso = utc_now_iso(now_dt)
+        if cooldown_days is None:
+            try:
+                cooldown_days = max(1, int(os.getenv("APPEAL_COOLDOWN_DAYS", "30")))
+            except ValueError:
+                cooldown_days = 30
+        cooldown_iso = utc_now_iso(now_dt + timedelta(days=int(cooldown_days)))
+        note = (admin_note or "").strip()[:500]
+        async with self._connect() as db:
+            await db.execute("BEGIN IMMEDIATE")
+            try:
+                await db.execute(
+                    "DELETE FROM verified_records WHERE profile_id = ?",
+                    (tgt["profile_id"],),
+                )
+                await db.execute(
+                    """
+                    UPDATE monitored_targets
+                    SET status = 'REJECTED',
+                        rejected_at = ?,
+                        cooldown_until = ?,
+                        admin_note = CASE WHEN ? != '' THEN ? ELSE admin_note END,
+                        updated_at = ?
+                    WHERE target_id = ?
+                    """,
+                    (now_iso, cooldown_iso, note, note, now_iso, int(target_id)),
+                )
+                await db.commit()
+            except Exception:
+                await db.rollback()
+                raise
+        return await self.get_monitored_target(target_id)
+
 
 
 

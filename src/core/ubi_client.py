@@ -111,6 +111,9 @@ class UbisoftClient:
         self._max_upstream_concurrency: int = max(1, env_conc)
         self._upstream_semaphore: Optional[asyncio.Semaphore] = None
         self._upstream_semaphore_loop: Optional[asyncio.AbstractEventLoop] = None
+        self._bg_poll_semaphore: Optional[asyncio.Semaphore] = None
+        self._bg_poll_semaphore_loop: Optional[asyncio.AbstractEventLoop] = None
+        self._active_interactive_queries: int = 0
         self._inflight_queries: Dict[Tuple[str, str], asyncio.Task] = {}
         self._negative_cache: OrderedDict[Tuple[str, str], Tuple[float, str]] = OrderedDict()
         self._negative_cache_ttl_seconds: float = float(NEGATIVE_CACHE_TTL_SECONDS)
@@ -370,6 +373,131 @@ class UbisoftClient:
             self._upstream_semaphore_loop = loop
         return self._upstream_semaphore
 
+    def _get_bg_poll_semaphore(self) -> asyncio.Semaphore:
+        """專用背景輪詢鎖：同時最多僅允許 1 筆背景靜默查詢。"""
+        loop = asyncio.get_running_loop()
+        if self._bg_poll_semaphore is None or self._bg_poll_semaphore_loop is not loop:
+            self._bg_poll_semaphore = asyncio.Semaphore(1)
+            self._bg_poll_semaphore_loop = loop
+        return self._bg_poll_semaphore
+
+    def get_pool_health_for_background(self) -> Tuple[bool, str]:
+        """
+        背景低優先輪詢健康閘門：
+        必須同時滿足：
+        1. 非 Mock 模式且非維護模式（有就緒通道）
+        2. 前景並發查詢數 <= BG_POLL_MAX_INTERACTIVE_INFLIGHT（預設 2）
+        3. 健康通道數 >= BG_POLL_MIN_HEALTHY_CHANNELS（預設 4）
+        """
+        is_env_mock = os.getenv("MOCK_MODE", "false").lower() in ("true", "1", "yes")
+        if self.use_mock or is_env_mock:
+            return False, "mock_mode"
+
+        try:
+            max_inflight = max(0, int(os.getenv("BG_POLL_MAX_INTERACTIVE_INFLIGHT", "2")))
+        except ValueError:
+            max_inflight = 2
+        if self._active_interactive_queries > max_inflight:
+            return False, f"interactive_busy:{self._active_interactive_queries}>{max_inflight}"
+
+        try:
+            min_healthy = max(1, int(os.getenv("BG_POLL_MIN_HEALTHY_CHANNELS", "4")))
+        except ValueError:
+            min_healthy = 4
+
+        healthy_count = 0
+        for prov in self._providers:
+            ch = prov.channel_name
+            if self.is_channel_paused(ch) or self.is_channel_in_cooldown(ch):
+                continue
+            st = prov.get_channel_status()
+            if bool(st.get("ready")):
+                healthy_count += 1
+
+        if healthy_count == 0:
+            return False, "maintenance_no_ready_channel"
+        if healthy_count < min_healthy:
+            return False, f"insufficient_healthy_channels:{healthy_count}<{min_healthy}"
+        return True, f"ok:{healthy_count}"
+
+    async def fetch_player_stats_silent(
+        self,
+        username: str,
+        platform: Platform = Platform.UPLAY,
+        profile_id: Optional[str] = None,
+    ) -> PlayerStats:
+        """
+        背景靜默單次查詢：
+        - 強制 write_cache=False（絕不更新 player_cache.updated_at）
+        - 繞過 Single-Flight 去重字典
+        - 絕不寫入 _negative_cache
+        - 遇 429 或錯誤立即更新該通道退避並中斷（不做多通道連環 Failover）
+        """
+        async with self._get_bg_poll_semaphore():
+            all_providers = self.get_channel_providers()
+            from src.config import get_ubi_verify_config
+            if get_ubi_verify_config().get("dedicate_channel") and len(all_providers) > 1:
+                verify_prov = self.get_verify_channel_provider()
+                if verify_prov is not None:
+                    all_providers = [p for p in all_providers if p.channel_name != verify_prov.channel_name]
+            providers = [
+                p for p in all_providers
+                if not self.is_channel_paused(p.channel_name) and not self.is_channel_in_cooldown(p.channel_name)
+            ]
+            if not providers:
+                raise CircuitBreakerError(
+                    "bg_silent_pool",
+                    900,
+                    "背景靜默輪詢無可用健康通道。",
+                )
+            pick_idx = self._rr_index % len(providers)
+            self._rr_index = (self._rr_index + 1) % len(providers)
+            provider = providers[pick_idx]
+            ch_name = provider.channel_name
+
+            try:
+                stats = await provider.get_player_stats(
+                    username=username,
+                    platform=platform,
+                    debug_raw=False,
+                    force_refresh=True,
+                    write_cache=False,
+                    known_profile_id=(profile_id or "").strip() or None,
+                )
+                self._consecutive_failures[ch_name] = 0
+                self._query_backoff_level[ch_name] = 0
+                self._query_cooldown_until.pop(ch_name, None)
+                return stats
+            except PlayerNotFoundError:
+                # 404 不計入通道異常、不寫入 _negative_cache、直接向上拋出給呼叫端處理
+                self._consecutive_failures[ch_name] = 0
+                raise
+            except (
+                CircuitBreakerError,
+                UbisoftAuthError,
+                CloudCredentialMaintenanceError,
+                UbisoftAPIError,
+                httpx.RequestError,
+            ) as err:
+                fail_cnt = self._consecutive_failures.get(ch_name, 0) + 1
+                self._consecutive_failures[ch_name] = fail_cnt
+                err_str = str(err)
+                is_429_or_timeout = (
+                    "429" in err_str
+                    or isinstance(err, (httpx.RequestError, CircuitBreakerError))
+                )
+                if is_429_or_timeout:
+                    lvl = self._query_backoff_level.get(ch_name, 0) + 1
+                    self._query_backoff_level[ch_name] = lvl
+                    cooldown_minutes = min(60, 15 * (2 ** (lvl - 1)))
+                    self._query_cooldown_until[ch_name] = time.monotonic() + (cooldown_minutes * 60)
+                    logger.warning(
+                        "[BG Silent] 通道 [%s] 遭遇 429 或超時，立即進入 %d 分鐘冷卻並中止本輪（不做 Failover）。",
+                        ch_name,
+                        cooldown_minutes,
+                    )
+                raise
+
     def get_negative_cached_error(self, platform: Platform, username: str) -> Optional[str]:
         """查詢記憶體 Negative Cache（僅存放上游明確確認查無此人之短時效紀錄）。"""
         key = self._normalize_single_flight_key(platform, username)
@@ -456,6 +584,7 @@ class UbisoftClient:
             return await asyncio.shield(existing_task)
 
         async def _run_upstream() -> PlayerStats:
+            self._active_interactive_queries += 1
             try:
                 async with self._get_upstream_semaphore():
                     return await self._query_upstream_player_stats(
@@ -464,6 +593,7 @@ class UbisoftClient:
                         debug_raw=debug_raw,
                     )
             finally:
+                self._active_interactive_queries = max(0, self._active_interactive_queries - 1)
                 if self._inflight_queries.get(sf_key) is asyncio.current_task():
                     self._inflight_queries.pop(sf_key, None)
 

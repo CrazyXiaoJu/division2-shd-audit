@@ -14,12 +14,15 @@ def pytest_configure(config):
     config.add_cleanup(patch.undo)
     patch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: False)
     for key in list(os.environ):
-        if key.startswith(("UBI_", "DISCORD_")) or key in {
+        if key.startswith(("UBI_", "DISCORD_", "BG_POLL", "SPOTCHECK_")) or key in {
             "ADMIN_SYNC_KEY", "TEST_REVIEW_KEY", "BOT_API_KEYS", "SESSION_SECRET",
             "OWNER_ALERT_WEBHOOK_URL", "CLOUD_SYNC_URL", "CACHE_DB_PATH",
             "MOCK_MODE", "DEPLOY_MODE", "WEIGHTS_CONFIG_PATH", "PUBLIC_BASE_URL",
+            "BG_POLLER_ENABLED", "INTERNAL_ADMIN_TOKEN", "DELTA_WATCH_INTERVAL_HOURS",
+            "APPEAL_COOLDOWN_DAYS",
         }:
             patch.delenv(key)
+    patch.setenv("BG_POLLER_ENABLED", "false")
 
 
 @pytest.fixture(autouse=True)
@@ -28,8 +31,16 @@ def isolate_runtime_files(monkeypatch, tmp_path):
     from src.core import browser_auth, ubi_client
 
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("BG_POLLER_ENABLED", "false")
     monkeypatch.setattr(ubi_client, "DATA_DIR", tmp_path / "data")
     monkeypatch.setattr(ubi_client, "_global_client", None)
+
+    async def _blocked_silent_fetch(self, username, platform=None, profile_id=None):
+        raise RuntimeError(
+            "Tests must explicitly mock fetch_player_stats_silent; real Ubisoft API calls are blocked in pytest."
+        )
+
+    monkeypatch.setattr(ubi_client.UbisoftClient, "fetch_player_stats_silent", _blocked_silent_fetch)
     manager = browser_auth.BrowserAuthManager
     monkeypatch.setattr(manager, "_resolve_env_file", staticmethod(lambda: tmp_path / ".env"))
     monkeypatch.setattr(manager, "try_sync_from_launcher", lambda self: False)
