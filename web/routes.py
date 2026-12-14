@@ -487,12 +487,16 @@ SESSION_COOKIE_NAME = "shd_session"
 ADMIN_COOKIE_NAME = "shd_admin_key"
 REVIEW_COOKIE_NAME = "shd_review_key"
 
-VALID_REPORT_CATEGORIES = {
+WHITELIST_APPEAL_CATEGORY = "核查結果申覆／白名單申請"
+
+CHEATER_REPORT_CATEGORIES = {
     "實戰外掛（自瞄／改射速／透視）",
     "確認坐掛車／外掛同夥",
     "異常刷經驗／代刷",
     "其他違規",
 }
+
+VALID_REPORT_CATEGORIES = CHEATER_REPORT_CATEGORIES | {WHITELIST_APPEAL_CATEGORY}
 
 VALID_RECORD_TYPES = {
     "confirmed_cheater",
@@ -1085,10 +1089,17 @@ async def page_weights(request: Request):
 
 
 @router.get("/report", response_class=HTMLResponse)
-async def page_report(request: Request, u: Optional[str] = None, p: Optional[str] = "uplay"):
-    """公開社群舉報作弊者頁面"""
+async def page_report(
+    request: Request,
+    u: Optional[str] = None,
+    p: Optional[str] = "uplay",
+    type: Optional[str] = None,
+):
+    """公開社群舉報／白名單申覆頁面"""
     ctx = _base_page_context(request, "report")
-    ctx.update({"init_user": u or "", "init_platform": (p or "uplay").lower()})
+    raw_type = (type or "").strip().lower()
+    init_type = "whitelist_appeal" if raw_type in ("whitelist_appeal", "appeal", "whitelist") else ""
+    ctx.update({"init_user": u or "", "init_platform": (p or "uplay").lower(), "init_type": init_type})
     return templates.TemplateResponse(
         request=request,
         name="report.html",
@@ -1977,10 +1988,16 @@ async def api_submit_community_report(request: Request, req: CommunityReportSubm
         reporter_ip_hash=ip_hash,
     )
     await get_owner_alert_notifier().notify_new_report(created)
+    is_appeal = req.category == WHITELIST_APPEAL_CATEGORY
     return {
         "status": "ok",
         "report_id": created["id"],
-        "message": "舉報已成功送出並進入待審佇列，需經管理員核實佐證後才會公開顯示。",
+        "is_appeal": is_appeal,
+        "message": (
+            "白名單申覆已成功送出並進入人工覆核佇列，經站長／高階管理員核實後將登錄為認證白名單。"
+            if is_appeal
+            else "舉報已成功送出並進入待審佇列，需經管理員核實佐證後才會公開顯示。"
+        ),
     }
 
 
@@ -2735,6 +2752,13 @@ async def api_admin_triage_report(request: Request, report_id: int, req: ReportT
     rep = await client.cache_db.get_community_report(report_id)
     if not rep:
         raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
+
+    is_appeal_rep = str(rep.get("category") or "").strip() == WHITELIST_APPEAL_CATEGORY
+    if is_appeal_rep and req.record_type != "verified_clean":
+        raise HTTPException(
+            status_code=400,
+            detail="白名單申覆單僅能核准為「認證白名單 (verified_clean)」，嚴禁誤建檔為作弊或觀察名單！",
+        )
     updated = await client.cache_db.update_community_report_triage(
         report_id=report_id,
         triage_note=note,
@@ -2771,6 +2795,13 @@ async def api_admin_approve_report(request: Request, report_id: int, req: Report
     if not rep:
         raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
 
+    is_appeal_rep = str(rep.get("category") or "").strip() == WHITELIST_APPEAL_CATEGORY
+    if is_appeal_rep and req.record_type != "verified_clean":
+        raise HTTPException(
+            status_code=400,
+            detail="白名單申覆單僅能核准為「認證白名單 (verified_clean)」，嚴禁誤建檔為作弊或觀察名單！",
+        )
+
     target_username = rep["target_username"]
     platform_str = rep["platform"]
     profile_id = (req.profile_id or "").strip() or rep.get("profile_id", "").strip()
@@ -2795,11 +2826,13 @@ async def api_admin_approve_report(request: Request, report_id: int, req: Report
         if existing_rec and existing_rec.get("record_type") == "verified_clean":
             raise HTTPException(status_code=403, detail="一般審核員無權覆寫既有的「人工複核白名單」紀錄！")
 
-    # 自動找出同目標之所有 pending 舉報並合併去重佐證網址
+    # 自動找出同目標之所有 pending 舉報／申覆（依分類嚴格隔離）並合併去重佐證網址
     group_pending = await client.cache_db.find_matching_pending_reports(
         profile_id=profile_id,
         target_username=target_username,
         platform=platform_str,
+        only_category=WHITELIST_APPEAL_CATEGORY if is_appeal_rep else None,
+        exclude_category=None if is_appeal_rep else WHITELIST_APPEAL_CATEGORY,
     )
     if not any(item["id"] == report_id for item in group_pending):
         group_pending.insert(0, rep)
@@ -2874,12 +2907,22 @@ async def api_admin_reject_report(request: Request, report_id: int, req: ReportR
     if not rep:
         raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
 
+    is_appeal_rep = str(rep.get("category") or "").strip() == WHITELIST_APPEAL_CATEGORY
+    if is_appeal_rep and req.record_type != "verified_clean":
+        raise HTTPException(
+            status_code=400,
+            detail="白名單申覆單僅能核准為「認證白名單 (verified_clean)」，嚴禁誤建檔為作弊或觀察名單！",
+        )
+
     targets = [rep]
     if req.reject_group:
+        is_appeal_rep = str(rep.get("category") or "").strip() == WHITELIST_APPEAL_CATEGORY
         group_pending = await client.cache_db.find_matching_pending_reports(
             profile_id=rep.get("profile_id", ""),
             target_username=rep["target_username"],
             platform=rep["platform"],
+            only_category=WHITELIST_APPEAL_CATEGORY if is_appeal_rep else None,
+            exclude_category=None if is_appeal_rep else WHITELIST_APPEAL_CATEGORY,
         )
         if group_pending:
             targets = group_pending
@@ -3466,7 +3509,7 @@ async def api_bot_submit_report(request: Request, req: BotReportSubmitRequest):
         raise HTTPException(status_code=422, detail="無效的 platform，僅支援 uplay / psn / xbl。")
 
     raw_category = (req.category or "").strip()
-    category = raw_category if raw_category in VALID_REPORT_CATEGORIES else "實戰外掛（自瞄／改射速／透視）"
+    category = raw_category if raw_category in CHEATER_REPORT_CATEGORIES else "實戰外掛（自瞄／改射速／透視）"
 
     # 沿用現有外部佐證網址嚴格檢核，格式錯誤回傳 422
     try:
@@ -3494,6 +3537,7 @@ async def api_bot_submit_report(request: Request, req: BotReportSubmitRequest):
         profile_id=resolved_profile_id,
         target_username=target_player,
         platform=platform_str,
+        exclude_category=WHITELIST_APPEAL_CATEGORY,
     )
 
     created = await client.cache_db.create_community_report(

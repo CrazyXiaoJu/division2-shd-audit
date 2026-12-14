@@ -666,3 +666,116 @@ def test_three_tier_rbac_boundaries(monkeypatch, tmp_path):
         # senior_admin 可正常撤銷已認證紀錄 -> 200
         assert tc_senior.delete("/api/admin/verified/rev-cheat-01").status_code == 200
         assert tc_senior.delete("/api/admin/verified/wl-senior-01").status_code == 200
+
+
+def test_whitelist_appeal_workflow_and_isolation(monkeypatch, tmp_path):
+    """驗證白名單申覆全流程：?type=whitelist_appeal 預選、400 防呆、403 reviewer 限制、同目標舉報隔離與前後端一致化"""
+    client, _ = _setup_test_env(monkeypatch, tmp_path, admin_key="appeal-owner-key")
+    monkeypatch.setenv("BOT_API_KEYS", "testbot:appeal-bot-key")
+    pid = "appeal-uuid-9999"
+
+    async def fake_get_stats(username, platform=Platform.UPLAY, mode="live", force_refresh=False):
+        return PlayerStats(
+            username="AppealVeteran",
+            profile_id=pid,
+            platform=platform,
+            total_playtime_hours=500.0,
+            headshot_hits=850000,  # 1700/h -> 原本 Rule 1 HIGH_RISK (85.0)
+            weapon_hits=4000000,
+            npc_kills=100000,
+        )
+
+    monkeypatch.setattr(client, "get_player_stats", fake_get_stats)
+
+    with TestClient(app) as tc:
+        # 1. /report?type=whitelist_appeal 預選申覆分類
+        r_page = tc.get("/report?type=whitelist_appeal")
+        assert r_page.status_code == 200
+        assert 'value="核查結果申覆／白名單申請" data-i18n="report.cat_whitelist_appeal" selected' in r_page.text
+
+        # 2. 送出白名單申覆
+        r_sub = tc.post(
+            "/api/reports",
+            json={
+                "target_username": "AppealVeteran",
+                "platform": "uplay",
+                "category": "核查結果申覆／白名單申請",
+                "evidence_urls": ["https://youtu.be/appeal_demo_01"],
+                "description": "主玩突擊步槍配重火力速刷傳奇副本，附上實戰手部錄影。",
+                "reporter_note": "AppealVeteran#1234",
+            },
+            headers={"X-Real-IP": "198.51.100.201"},
+        )
+        assert r_sub.status_code == 200
+        sub_data = r_sub.json()
+        assert sub_data["is_appeal"] is True
+        appeal_id = sub_data["report_id"]
+
+        # 3. 同目標透過 /api/bot/reports 提交作弊舉報 -> 必須與申覆嚴格隔離（不計入同組）
+        r_bot_rep = tc.post(
+            "/api/bot/reports",
+            json={
+                "target_player": "AppealVeteran",
+                "platform": "uplay",
+                "category": "實戰外掛（自瞄／改射速／透視）",
+                "evidence_url": "https://youtu.be/cheater_report_01",
+                "reason": "Bot 舉報測試",
+                "reporter_name": "ReporterA",
+            },
+            headers={"X-Bot-Api-Key": "appeal-bot-key"},
+        )
+        assert r_bot_rep.status_code == 200
+        assert r_bot_rep.json()["status"] == "created"
+        bot_rep_id = r_bot_rep.json()["report_id"]
+
+        # 4. owner 核發 reviewer 金鑰，驗證 reviewer 嘗試核准申覆為 verified_clean -> 403
+        assert tc.post("/api/admin/login", json={"admin_key": "appeal-owner-key"}).status_code == 200
+        rev_key_resp = tc.post(
+            "/api/admin/keys",
+            json={"label": "協審測試", "signature_name": "申覆測試員", "role": "reviewer"},
+        )
+        assert rev_key_resp.status_code == 200
+        rev_key = rev_key_resp.json()["raw_key"]
+
+        tc_rev = TestClient(app)
+        assert tc_rev.post("/api/admin/login", json={"admin_key": rev_key}).status_code == 200
+        assert tc_rev.post(
+            f"/api/admin/reports/{appeal_id}/approve",
+            json={"record_type": "verified_clean", "profile_id": pid},
+        ).status_code == 403
+
+        # 5. owner 嘗試將申覆單核准為 confirmed_cheater -> 400 防呆阻擋
+        bad_approve = tc.post(
+            f"/api/admin/reports/{appeal_id}/approve",
+            json={"record_type": "confirmed_cheater", "profile_id": pid},
+        )
+        assert bad_approve.status_code == 400
+
+        # 6. owner 核准申覆為 verified_clean -> 200，且不應誤合併同目標之作弊舉報單
+        ok_approve = tc.post(
+            f"/api/admin/reports/{appeal_id}/approve",
+            json={"record_type": "verified_clean", "profile_id": pid},
+        )
+        assert ok_approve.status_code == 200
+        app_data = ok_approve.json()
+        assert app_data["verified_record"]["record_type"] == "verified_clean"
+        assert app_data["merged_report_ids"] == [appeal_id]
+        assert bot_rep_id not in app_data["merged_report_ids"]
+
+        # 7. 驗證 /api/audit 與 /api/bot/player/ 皆回傳 is_whitelisted: True、CLEAN (0.0)
+        r_audit = tc.post("/api/audit", json={"username": "AppealVeteran", "platform": "uplay"})
+        assert r_audit.status_code == 200
+        assert r_audit.json()["scoring"]["is_whitelisted"] is True
+        assert r_audit.json()["scoring"]["risk_level"] == "CLEAN"
+        assert r_audit.json()["scoring"]["total_score"] == 0.0
+        assert r_audit.json()["scoring"]["raw_score"] == 85.0
+
+        r_bot = tc.get(
+            "/api/bot/player/AppealVeteran?platform=uplay",
+            headers={"X-Bot-Api-Key": "appeal-bot-key"},
+        )
+        assert r_bot.status_code == 200
+        assert r_bot.json()["risk"]["is_whitelisted"] is True
+        assert r_bot.json()["risk"]["risk_level"] == "CLEAN"
+        assert r_bot.json()["risk"]["total_score"] == 0.0
+        assert r_bot.json()["risk"]["raw_score"] == 85.0
