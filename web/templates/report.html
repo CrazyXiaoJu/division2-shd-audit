@@ -44,9 +44,40 @@
         <p id="report-success-detail" class="text-xs text-emerald-200/80"></p>
     </div>
 
+    <!-- 白名單申訴本人綁定閘門提示（僅切到白名單申訴且未登入／未綁定時顯示） -->
+    <div id="appeal-auth-gate-box" class="hidden hud-panel p-5 border-l-4 border-l-amber-500 bg-amber-950/30 space-y-3 text-sm sm:text-base">
+        <div class="font-bold text-amber-300 flex items-center space-x-2">
+            <i class="fa-solid fa-user-lock"></i>
+            <span id="appeal-gate-title" data-i18n="report.appeal_gate_login_title">白名單申訴需先登入 Discord 並綁定本人特工帳號</span>
+        </div>
+        <p id="appeal-gate-desc" data-i18n="report.appeal_gate_login_desc" class="text-slate-300 text-xs sm:text-sm leading-relaxed">
+            為防止惡意灌水與冒名申請，僅接受已登入 Discord 並完成 Ubisoft 好友驗證綁定的本人特工檔案提出白名單申訴。
+        </p>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <a id="appeal-gate-login-link" href="/auth/discord/login?next=%2Freport%3Ftype%3Dwhitelist_appeal"
+                class="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-[#5865F2] hover:bg-[#4752C4] text-white font-bold text-sm transition">
+                <i class="fa-brands fa-discord"></i>
+                <span data-i18n="report.appeal_gate_btn_login">使用 Discord 登入並返回申訴</span>
+            </a>
+            <button type="button" id="appeal-gate-bind-btn" onclick="window.SHD_DISCORD_AUTH?.openSettingsFromMenu ? window.SHD_DISCORD_AUTH.openSettingsFromMenu() : (window.location.href='/')"
+                class="hidden inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">
+                <i class="fa-solid fa-link"></i>
+                <span data-i18n="report.appeal_gate_btn_bind">前往綁定本人 Ubisoft 特工檔案</span>
+            </button>
+        </div>
+    </div>
+
     <!-- 舉報表單 -->
     <form id="report-form" class="hud-panel p-5 space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <!-- 已綁定本人特工檔案唯讀選單（僅白名單申訴且已綁定時顯示） -->
+        <div id="rep-claimed-wrap" class="hidden">
+            <label for="rep-claimed-select" data-i18n="report.appeal_lbl_claimed_select" class="block text-xs font-mono text-emerald-300 mb-1.5">選擇已綁定的本人特工檔案 *</label>
+            <select id="rep-claimed-select"
+                class="w-full px-4 py-2.5 bg-[#0d1322] border border-emerald-600/60 rounded-xl text-white text-sm font-agent-id focus:outline-none focus:border-emerald-400">
+            </select>
+        </div>
+
+        <div id="rep-manual-target-row" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="sm:col-span-2">
                 <label id="lbl-rep-username" for="rep-username" data-i18n="report.lbl_username" class="block text-xs font-mono text-gray-300 mb-1.5">被舉報特工ID *</label>
                 <input type="text" id="rep-username" required maxlength="64" value="{{ init_user }}" data-i18n-placeholder="report.ph_username" placeholder="輸入Ubisoft特工ID"
@@ -188,6 +219,99 @@
         setKey('lbl-rep-note', map.note);
         setKey('btn-submit-text', map.submit);
         setKey('report-success-title', map.success);
+
+        // 證據連結於白名單申訴模式改為選填，舉報作弊維持必填
+        const firstEvInput = document.querySelector('#evidence-rows .evidence-input');
+        if (firstEvInput) {
+            if (isAppeal) firstEvInput.removeAttribute('required');
+            else firstEvInput.setAttribute('required', 'required');
+        }
+
+        syncAppealAuthGate(isAppeal);
+    }
+
+    function syncAppealAuthGate(isAppeal) {
+        const gateBox = document.getElementById('appeal-auth-gate-box');
+        const gateTitle = document.getElementById('appeal-gate-title');
+        const gateDesc = document.getElementById('appeal-gate-desc');
+        const loginLink = document.getElementById('appeal-gate-login-link');
+        const bindBtn = document.getElementById('appeal-gate-bind-btn');
+        const claimedWrap = document.getElementById('rep-claimed-wrap');
+        const claimedSelect = document.getElementById('rep-claimed-select');
+        const userInput = document.getElementById('rep-username');
+        const platSelect = document.getElementById('rep-platform');
+        const submitBtn = document.getElementById('btn-submit-report');
+
+        if (loginLink) {
+            loginLink.href = `/auth/discord/login?next=${encodeURIComponent('/report?type=whitelist_appeal')}`;
+        }
+
+        if (!isAppeal) {
+            if (gateBox) gateBox.classList.add('hidden');
+            if (claimedWrap) claimedWrap.classList.add('hidden');
+            if (userInput) { userInput.readOnly = false; userInput.classList.remove('opacity-70', 'cursor-not-allowed'); }
+            if (platSelect) { platSelect.disabled = false; platSelect.classList.remove('opacity-70', 'cursor-not-allowed'); }
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove('opacity-50', 'cursor-not-allowed'); }
+            return;
+        }
+
+        const authState = (window.SHD_DISCORD_AUTH && window.SHD_DISCORD_AUTH.state) || { authenticated: false, claimed_profiles: [] };
+        const isAuthed = Boolean(authState.authenticated);
+        const claimed = Array.isArray(authState.claimed_profiles) ? authState.claimed_profiles : [];
+
+        if (!isAuthed) {
+            if (gateBox) gateBox.classList.remove('hidden');
+            if (loginLink) loginLink.classList.remove('hidden');
+            if (bindBtn) bindBtn.classList.add('hidden');
+            if (gateTitle) gateTitle.textContent = _rtr('report.appeal_gate_login_title');
+            if (gateDesc) gateDesc.textContent = _rtr('report.appeal_gate_login_desc');
+            if (claimedWrap) claimedWrap.classList.add('hidden');
+            if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('opacity-50', 'cursor-not-allowed'); }
+            return;
+        }
+
+        if (claimed.length === 0) {
+            if (gateBox) gateBox.classList.remove('hidden');
+            if (loginLink) loginLink.classList.add('hidden');
+            if (bindBtn) bindBtn.classList.remove('hidden');
+            if (gateTitle) gateTitle.textContent = _rtr('report.appeal_gate_bind_title');
+            if (gateDesc) gateDesc.textContent = _rtr('report.appeal_gate_bind_desc');
+            if (claimedWrap) claimedWrap.classList.add('hidden');
+            if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('opacity-50', 'cursor-not-allowed'); }
+            return;
+        }
+
+        // 已登入且已綁定本人特工檔案：自動帶入唯讀下拉選單
+        if (gateBox) gateBox.classList.add('hidden');
+        if (claimedWrap) claimedWrap.classList.remove('hidden');
+        if (claimedSelect) {
+            const prevVal = claimedSelect.value;
+            claimedSelect.innerHTML = claimed.map((cp, idx) => {
+                const label = `${cp.ubi_username} (${String(cp.platform || 'uplay').toUpperCase()})`;
+                return `<option value="${idx}">${label.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</option>`;
+            }).join('');
+            if (prevVal && Number(prevVal) < claimed.length) {
+                claimedSelect.value = prevVal;
+            }
+            const applySelectedClaim = () => {
+                const picked = claimed[Number(claimedSelect.value) || 0] || claimed[0];
+                if (picked) {
+                    if (userInput) {
+                        userInput.value = picked.ubi_username || '';
+                        userInput.readOnly = true;
+                        userInput.classList.add('opacity-70', 'cursor-not-allowed');
+                    }
+                    if (platSelect) {
+                        platSelect.value = (picked.platform || 'uplay').toLowerCase();
+                        platSelect.disabled = true;
+                        platSelect.classList.add('opacity-70', 'cursor-not-allowed');
+                    }
+                }
+            };
+            claimedSelect.onchange = applySelectedClaim;
+            applySelectedClaim();
+        }
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove('opacity-50', 'cursor-not-allowed'); }
     }
 
     function syncReportLang() {
@@ -196,11 +320,15 @@
     }
     document.getElementById('rep-category').addEventListener('change', syncReportMode);
     window.addEventListener('shd:langchange', syncReportLang);
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
         if (INIT_TYPE === 'whitelist_appeal') {
             document.getElementById('rep-category').value = WHITELIST_APPEAL_VAL;
         }
         syncReportLang();
+        if (window.SHD_DISCORD_AUTH && typeof window.SHD_DISCORD_AUTH.refresh === 'function') {
+            try { await window.SHD_DISCORD_AUTH.refresh(); } catch (_) {}
+            syncReportMode();
+        }
     });
 
     function _rtr(key, vars) {
@@ -235,8 +363,9 @@
         const urls = Array.from(document.querySelectorAll('.evidence-input'))
             .map(el => el.value.trim())
             .filter(v => v.length > 0);
+        const isAppealSubmit = document.getElementById('rep-category').value === WHITELIST_APPEAL_VAL;
 
-        if (urls.length === 0) {
+        if (!isAppealSubmit && urls.length === 0) {
             showToast(_rtr('report.toast_need_url'), 'error');
             return;
         }

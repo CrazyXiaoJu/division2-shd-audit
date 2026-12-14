@@ -686,6 +686,36 @@ def test_whitelist_appeal_workflow_and_isolation(monkeypatch, tmp_path):
         )
 
     monkeypatch.setattr(client, "get_player_stats", fake_get_stats)
+    monkeypatch.setenv("SESSION_SECRET", "appeal-workflow-session-secret")
+
+    import asyncio
+    from src.core.discord_auth import DISCORD_SESSION_COOKIE_NAME, sign_payload
+
+    async def _seed_appeal_binding():
+        await client.cache_db.init_db()
+        await client.cache_db.upsert_discord_user(
+            discord_user_id="dc-appeal-vet",
+            username="AppealVeteranDC",
+            global_name="AppealVeteran",
+            avatar="",
+            guild_id="g1",
+            guild_nickname="",
+        )
+        await client.cache_db.complete_claim_profile(
+            ubi_profile_id=pid,
+            ubi_username="AppealVeteran",
+            platform="uplay",
+            discord_user_id="dc-appeal-vet",
+            guild_id="g1",
+        )
+
+    asyncio.run(_seed_appeal_binding())
+
+    async def fake_silent_stats(username, platform=Platform.UPLAY, profile_id=None):
+        return await fake_get_stats(username, platform=platform)
+
+    monkeypatch.setattr(client, "fetch_player_stats_silent", fake_silent_stats)
+    dc_cookie = sign_payload({"uid": "dc-appeal-vet", "gid": "g1"}, ttl_seconds=3600)
 
     with TestClient(app) as tc:
         # 1. /report?type=whitelist_appeal 預選申覆分類
@@ -693,7 +723,8 @@ def test_whitelist_appeal_workflow_and_isolation(monkeypatch, tmp_path):
         assert r_page.status_code == 200
         assert 'value="核查結果申覆／白名單申請" data-i18n="report.cat_whitelist_appeal" selected' in r_page.text
 
-        # 2. 送出白名單申覆
+        # 2. 送出白名單申覆（具備 Discord 登入＋本人 Ubisoft 綁定）
+        tc.cookies.set(DISCORD_SESSION_COOKIE_NAME, dc_cookie)
         r_sub = tc.post(
             "/api/reports",
             json={

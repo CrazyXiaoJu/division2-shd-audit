@@ -266,3 +266,84 @@ async def test_smart_auto_platform_detection_web_and_bot(monkeypatch, tmp_path):
         assert body["player"]["platform"] == "xbl"
         assert set(["source", "player", "risk", "verification", "playstyle_tags", "population_pr", "snapshot_delta", "cache", "report_url"]).issubset(body.keys())
         assert calls == [("Dark Stars 96", "xbl")]
+
+
+@pytest.mark.asyncio
+async def test_bot_api_timeline_summary_additive_and_zero_leakage(monkeypatch, tmp_path):
+    """驗證 /api/bot/player/{username} 10+1 頂層欄位完全向下相容，timeline_summary 僅讀公開快照且零洩漏靜默監測。"""
+    from datetime import datetime, timedelta, timezone
+
+    client, db = _setup_test_env(monkeypatch, tmp_path, admin_key="bot-zero-leak-owner")
+    await db.init_db()
+    _reset_bot_limiters()
+    monkeypatch.setenv("BOT_API_KEYS", "anna:anna-zero-leak-key")
+
+    pid = "pid-bot-timeline-001"
+    p_base = PlayerStats(
+        username="TimelineAgent",
+        profile_id=pid,
+        platform=Platform.UPLAY,
+        total_playtime_hours=200.0,
+        headshot_hits=40000,
+        weapon_hits=400000,
+        npc_kills=20000,
+    )
+    p_secret_later = p_base.model_copy(update={
+        "total_playtime_hours": 225.0,
+        "headshot_hits": 70000,
+        "weapon_hits": 500000,
+        "npc_kills": 26000,
+    })
+
+    # 建立 SILENT_OBSERVE 任務與秘密快照（t0_lock + appeal_poll + spot_check）
+    t0_dt = datetime(2026, 3, 1, 0, 0, 0, tzinfo=timezone.utc)
+    await db.create_monitored_target_atomic(player=p_base, mode="SILENT_OBSERVE", enrolled_by="owner", captured_at=t0_dt)
+    await db.insert_player_snapshot(p_secret_later, captured_at=t0_dt + timedelta(days=5), source_type="appeal_poll")
+    await db.insert_player_snapshot(p_secret_later, captured_at=t0_dt + timedelta(days=10), source_type="spot_check")
+
+    async def fake_get_stats(username, platform=Platform.UPLAY, mode="live", force_refresh=False):
+        return p_secret_later
+
+    monkeypatch.setattr(client, "get_player_stats", fake_get_stats)
+    hdr = {"X-Bot-Api-Key": "anna-zero-leak-key"}
+
+    with TestClient(app) as tc:
+        # 1. 僅有秘密快照、無公開快照 -> timeline_summary 必須為 null，且絕不洩漏任何監測字樣
+        r1 = tc.get("/api/bot/player/TimelineAgent?platform=uplay", headers=hdr)
+        assert r1.status_code == 200
+        d1 = r1.json()
+        expected_keys = {
+            "source", "player", "risk", "verification", "playstyle_tags",
+            "population_pr", "snapshot_delta", "timeline_summary", "cache",
+            "report_url", "card_image_url",
+        }
+        assert set(d1.keys()) == expected_keys
+        assert d1["risk"]["risk_level"] in ("CLEAN", "WATCHLIST", "SUSPICIOUS", "HIGH_RISK")
+        assert d1["timeline_summary"] is None
+        for forbidden in ("SILENT_OBSERVE", "WHITELIST_SPOTCHECK", "APPEAL_WATCH", "next_poll_at", "last_polled_at", "traffic_light"):
+            assert forbidden not in r1.text
+
+        # 2. 寫入兩筆 >= 10h 的公開快照 (passive_24h) -> timeline_summary 正常輸出且 sample_points == 2（不受秘密快照膨脹）
+        await db.insert_player_snapshot(p_base, captured_at=t0_dt + timedelta(days=1), source_type="passive_24h")
+        p_pub_later = p_base.model_copy(update={
+            "total_playtime_hours": 212.0,
+            "headshot_hits": 43600,   # +3600 HS in 12h -> 300/h
+            "weapon_hits": 436000,    # +36000 Hits -> 3000/h, HS%=10%
+            "npc_kills": 21200,       # +1200 Kills -> 100/h
+        })
+        await db.insert_player_snapshot(p_pub_later, captured_at=t0_dt + timedelta(days=6), source_type="passive_24h")
+        web_routes.clear_audit_response_cache()
+
+        r2 = tc.get("/api/bot/player/TimelineAgent?platform=uplay", headers=hdr)
+        assert r2.status_code == 200
+        ts = r2.json()["timeline_summary"]
+        assert ts is not None
+        assert ts["delta_hours"] == 12.0
+        assert ts["delta_hs_per_hour"] == 300.0
+        assert ts["delta_hits_per_hour"] == 3000.0
+        assert ts["delta_hs_rate_pct"] == 10.0
+        assert ts["delta_kills_per_hour"] == 100.0
+        assert ts["sample_points"] == 2
+        for forbidden in ("SILENT_OBSERVE", "WHITELIST_SPOTCHECK", "APPEAL_WATCH", "next_poll_at", "last_polled_at"):
+            assert forbidden not in r2.text
+

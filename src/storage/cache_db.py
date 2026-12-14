@@ -4124,6 +4124,199 @@ class CacheDB:
                 raise
         return await self.get_monitored_target(target_id)
 
+    async def submit_whitelist_appeal_atomic(
+        self,
+        player: PlayerStats,
+        discord_user_id: str,
+        category: str,
+        evidence_urls: List[str],
+        description: str,
+        reporter_note: str,
+        reporter_ip_hash: str,
+        upgrade_silent_target_id: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """
+        單一 BEGIN IMMEDIATE 交易原子落庫：
+        1. 寫入新 t0_lock 快照
+        2. 建立 community_reports 申訴單
+        3. 新建或原地升級 SILENT_OBSERVE -> APPEAL_WATCH（備份 prior_t0_snapshot_id、重設 T0 與所有髒狀態）
+        並發連點撞 idx_monitored_open_profile 時會拋出 sqlite3.IntegrityError 交由路由轉 409。
+        """
+        await self.init_db()
+        now_dt = datetime.now(timezone.utc)
+        now_iso = utc_now_iso(now_dt)
+        platform_str = player.platform.value if isinstance(player.platform, Platform) else str(player.platform).strip().lower()
+        rand_h, rand_d = self.generate_random_watch_targets()
+        try:
+            watch_h = max(1, int(os.getenv("DELTA_WATCH_INTERVAL_HOURS", "24")))
+        except ValueError:
+            watch_h = 24
+        next_poll_iso = utc_now_iso(now_dt + timedelta(hours=watch_h))
+        stats_json = player.model_dump_json()
+        extra = _extract_snapshot_fields(player)
+        urls_json = json.dumps(evidence_urls or [], ensure_ascii=False)
+
+        async with self._connect() as db:
+            await db.execute("BEGIN IMMEDIATE")
+            try:
+                # 1. 寫入新 t0_lock 快照
+                snap_cur = await db.execute(
+                    """
+                    INSERT INTO player_snapshots (
+                        profile_id, username, platform, shd_level, total_playtime_hours,
+                        npc_kills, pvp_kills, stats_json, recorded_at,
+                        playtime_hours, headshots, open_world_xp, clan_xp, captured_at,
+                        pve_hours, dz_hours, hits, items_looted, commendation, crafted_exotics, source_type
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 't0_lock')
+                    """,
+                    (
+                        player.profile_id,
+                        player.username,
+                        platform_str,
+                        player.shd_level,
+                        player.total_playtime_hours,
+                        player.npc_kills,
+                        player.pvp_kills,
+                        stats_json,
+                        now_iso,
+                        player.total_playtime_hours,
+                        player.headshot_hits,
+                        player.xp_ow,
+                        player.clan_xp,
+                        now_iso,
+                        extra["pve_hours"],
+                        extra["dz_hours"],
+                        extra["hits"],
+                        extra["items_looted"],
+                        extra["commendation"],
+                        extra["crafted_exotics"],
+                    ),
+                )
+                t0_id = int(snap_cur.lastrowid)
+
+                # 2. 建立 community_reports 申訴單
+                rep_cur = await db.execute(
+                    """
+                    INSERT INTO community_reports (
+                        target_username, platform, profile_id, category,
+                        evidence_urls, description, reporter_note,
+                        reporter_ip_hash, status, admin_note, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', '', ?)
+                    """,
+                    (
+                        player.username,
+                        platform_str,
+                        player.profile_id,
+                        category,
+                        urls_json,
+                        description,
+                        reporter_note,
+                        reporter_ip_hash,
+                        now_iso,
+                    ),
+                )
+                report_id = int(rep_cur.lastrowid)
+
+                # 3. 新建或原地升級 SILENT_OBSERVE -> APPEAL_WATCH
+                upgraded = False
+                if upgrade_silent_target_id is not None:
+                    upd_cur = await db.execute(
+                        """
+                        UPDATE monitored_targets
+                        SET prior_t0_snapshot_id = t0_snapshot_id,
+                            t0_snapshot_id = ?,
+                            last_snapshot_id = ?,
+                            mode = 'APPEAL_WATCH',
+                            status = 'ACTIVE',
+                            linked_report_id = ?,
+                            discord_user_id = ?,
+                            username = ?,
+                            target_min_hours = ?,
+                            target_min_days = ?,
+                            target_distinct_active_days = 5,
+                            active_days_count = 0,
+                            extended_count = 0,
+                            last_delta_json = '{}',
+                            traffic_light = 'PENDING',
+                            consecutive_errors = 0,
+                            review_notified_at = NULL,
+                            next_poll_at = ?,
+                            updated_at = ?
+                        WHERE target_id = ?
+                          AND mode = 'SILENT_OBSERVE'
+                          AND status IN ('ACTIVE', 'READY_FOR_REVIEW', 'NEEDS_REVIEW', 'PAUSED')
+                        """,
+                        (
+                            t0_id,
+                            t0_id,
+                            report_id,
+                            str(discord_user_id),
+                            player.username,
+                            rand_h,
+                            rand_d,
+                            next_poll_iso,
+                            now_iso,
+                            int(upgrade_silent_target_id),
+                        ),
+                    )
+                    if upd_cur.rowcount and upd_cur.rowcount > 0:
+                        upgraded = True
+                        target_id = int(upgrade_silent_target_id)
+
+                if not upgraded:
+                    tgt_cur = await db.execute(
+                        """
+                        INSERT INTO monitored_targets (
+                            profile_id, platform, username, mode, status,
+                            t0_snapshot_id, prior_t0_snapshot_id, last_snapshot_id,
+                            linked_report_id, discord_user_id,
+                            target_min_hours, target_min_days, target_distinct_active_days,
+                            active_days_count, extended_count, last_delta_json, traffic_light,
+                            consecutive_errors, last_polled_at, next_poll_at, review_notified_at,
+                            approved_at, approved_by, rejected_at, cooldown_until,
+                            enrolled_by, admin_note, created_at, updated_at
+                        ) VALUES (
+                            ?, ?, ?, 'APPEAL_WATCH', 'ACTIVE',
+                            ?, NULL, ?,
+                            ?, ?,
+                            ?, ?, 5,
+                            0, 0, '{}', 'PENDING',
+                            0, NULL, ?, NULL,
+                            NULL, '', NULL, NULL,
+                            'self_appeal', '', ?, ?
+                        )
+                        """,
+                        (
+                            player.profile_id,
+                            platform_str,
+                            player.username,
+                            t0_id,
+                            t0_id,
+                            report_id,
+                            str(discord_user_id),
+                            rand_h,
+                            rand_d,
+                            next_poll_iso,
+                            now_iso,
+                            now_iso,
+                        ),
+                    )
+                    target_id = int(tgt_cur.lastrowid)
+
+                await db.commit()
+            except Exception:
+                await db.rollback()
+                raise
+
+        created_rep = await self.get_community_report(report_id)
+        return {
+            "report": created_rep,
+            "report_id": report_id,
+            "target_id": target_id,
+            "t0_snapshot_id": t0_id,
+            "upgraded_from_silent": upgraded,
+        }
+
 
 
 

@@ -46,6 +46,8 @@ from src.config import (
 )
 from src.core.alerts import get_owner_alert_notifier
 from src.core.benchmarks import detect_playstyle_tags, get_population_benchmark_cache
+from src.core.delta_monitor import compute_public_timeline_summary
+from src.storage.cache_db import parse_utc_iso
 from src.core.browser_auth import get_browser_auth_manager
 from src.core.card_renderer import (
     CARD_TEMPLATE_VERSION,
@@ -1514,6 +1516,14 @@ async def _execute_single_audit_for_platform(
             )
         except Exception:
             report_data["delta"] = None
+        try:
+            public_snaps = await client.cache_db.get_public_snapshots(player_stats.profile_id, limit=60)
+            pub_summary = compute_public_timeline_summary(public_snaps, min_hours=10.0)
+            report_data["recent_delta"] = (
+                {"has_window": True, **pub_summary} if pub_summary is not None else {"has_window": False}
+            )
+        except Exception:
+            report_data["recent_delta"] = {"has_window": False}
         verified_type_for_clean = None
         if isinstance(report_data.get("verified_record"), dict):
             verified_type_for_clean = report_data["verified_record"].get("record_type")
@@ -2031,7 +2041,7 @@ async def api_update_weights(request: Request, req: WeightsUpdateRequest):
 
 @router.post("/api/reports")
 async def api_submit_community_report(request: Request, req: CommunityReportSubmitRequest):
-    """訪客提交作弊者舉報（單 IP 每小時上限 3 筆，僅收外部佐證連結）"""
+    """訪客提交作弊者舉報（100% 匿名，單 IP 每小時上限 3 筆）或白名單申訴（Discord＋Ubisoft 本人綁定 7 步閘門）"""
     target_username = req.target_username.strip()
     if not target_username or len(target_username) > 64:
         raise HTTPException(status_code=400, detail="請輸入有效的 Ubisoft 特工 ID（1–64 字元）。")
@@ -2049,13 +2059,143 @@ async def api_submit_community_report(request: Request, req: CommunityReportSubm
     if len(description) > 500:
         raise HTTPException(status_code=400, detail="舉報說明不可超過 500 字。")
 
-    evidence_urls = _validate_evidence_urls(req.evidence_urls, require_at_least_one=True)
     reporter_note = (req.reporter_note or "").strip()[:60]
-
     client = get_ubi_client()
     client_ip = _extract_client_ip(request)
     ip_hash = _hash_reporter_ip(client_ip)
 
+    is_appeal = req.category == WHITELIST_APPEAL_CATEGORY
+
+    if is_appeal:
+        # === 白名單申訴 7 步防灌水與本人綁定閘門 ===
+        # 1. Discord OAuth2 Session (401)
+        discord_session = _get_discord_session(request)
+        if not discord_session or not str(discord_session.get("uid") or "").strip():
+            raise HTTPException(
+                status_code=401,
+                detail="白名單申訴需先透過 Discord 社群帳號登入並完成本人 Ubisoft 特工檔案綁定。",
+            )
+        discord_uid = str(discord_session["uid"]).strip()
+
+        # 2. 本人綁定比對 (403) -> 鎖定 DB 規範 (ubi_profile_id, platform, ubi_username)
+        claimed_profiles = await client.cache_db.get_claimed_profiles_for_user(discord_uid)
+        matched_claim = None
+        for cp in claimed_profiles:
+            cp_plat = str(cp.get("platform") or "").strip().lower()
+            cp_name = str(cp.get("ubi_username") or "").strip().lower()
+            if cp_plat == platform_str and cp_name == target_username.lower():
+                matched_claim = cp
+                break
+        if matched_claim is None:
+            raise HTTPException(
+                status_code=403,
+                detail="僅限針對您已透過 Discord 認領綁定之本人特工檔案提出白名單申訴。",
+            )
+        canonical_pid = str(matched_claim["ubi_profile_id"]).strip()
+        canonical_plat = str(matched_claim["platform"]).strip().lower()
+        canonical_username = str(matched_claim["ubi_username"]).strip()
+
+        # 3. 已白名單檢查 (409)
+        existing_vrec = await client.cache_db.get_verified_record_by_profile_id(canonical_pid)
+        if existing_vrec and existing_vrec.get("record_type") == "verified_clean":
+            raise HTTPException(
+                status_code=409,
+                detail="此特工檔案已在認證白名單中，無需重複申請。",
+            )
+
+        # 4. 重複申訴與靜默升級檢查（先判定 SILENT_OBSERVE 原地升級，絕不回 409；再阻擋其他進行中任務）
+        open_target = await client.cache_db.get_open_monitored_target(canonical_pid, canonical_plat)
+        upgrade_silent_target_id: Optional[int] = None
+        if open_target is not None:
+            if open_target["mode"] == "SILENT_OBSERVE":
+                upgrade_silent_target_id = int(open_target["target_id"])
+            else:
+                raise HTTPException(
+                    status_code=409,
+                    detail="此特工檔案目前已有進行中的白名單觀察或監測任務，請耐心等候觀察期完成。",
+                )
+
+        pending_appeals = await client.cache_db.find_matching_pending_reports(
+            profile_id=canonical_pid,
+            target_username=canonical_username,
+            platform=canonical_plat,
+            only_category=WHITELIST_APPEAL_CATEGORY,
+        )
+        if pending_appeals:
+            raise HTTPException(
+                status_code=409,
+                detail="此特工檔案已有待審中的白名單申訴案件，請勿重複提交。",
+            )
+
+        # 5. 駁回冷卻檢查 (429 + Retry-After)
+        cooldown_until = await client.cache_db.get_latest_rejected_cooldown(canonical_pid, canonical_plat)
+        if cooldown_until:
+            cd_dt = parse_utc_iso(cooldown_until)
+            retry_after = 86400
+            if cd_dt is not None:
+                retry_after = max(60, int((cd_dt - datetime.now(timezone.utc)).total_seconds()))
+            raise HTTPException(
+                status_code=429,
+                detail="您上次的白名單申訴遭駁回，目前仍在冷卻期內，請於冷卻期滿後再提出申請。",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+        # 6. 證據連結選填（文字說明 1–500 字已驗證）
+        evidence_urls = _validate_evidence_urls(req.evidence_urls, require_at_least_one=False)
+
+        # 7. 先於交易外取得 T0 數據（優先借用 <= 30 分鐘快取，否則打 fetch_player_stats_silent；失敗直回 503 不落庫）
+        t0_stats: Optional[PlayerStats] = None
+        fresh_cached = await client.cache_db.get_cached_player(
+            canonical_username, Platform(canonical_plat), ttl_minutes=30, allow_stale=False
+        )
+        if fresh_cached is not None:
+            t0_stats = fresh_cached[0]
+        else:
+            try:
+                t0_stats = await client.fetch_player_stats_silent(
+                    username=canonical_username,
+                    platform=Platform(canonical_plat),
+                    profile_id=canonical_pid,
+                )
+            except Exception:
+                raise HTTPException(
+                    status_code=503,
+                    detail="目前無法取得 Ubisoft 基準數據，請稍後再試（未寫入任何申訴紀錄）。",
+                    headers={"Retry-After": "60"},
+                )
+
+        # 確保寫入使用 DB 規範的 profile_id / platform
+        if t0_stats.profile_id != canonical_pid:
+            t0_stats = t0_stats.model_copy(update={"profile_id": canonical_pid, "username": canonical_username})
+
+        try:
+            atomic_res = await client.cache_db.submit_whitelist_appeal_atomic(
+                player=t0_stats,
+                discord_user_id=discord_uid,
+                category=req.category,
+                evidence_urls=evidence_urls,
+                description=description,
+                reporter_note=reporter_note,
+                reporter_ip_hash=ip_hash,
+                upgrade_silent_target_id=upgrade_silent_target_id,
+            )
+        except sqlite3.IntegrityError:
+            raise HTTPException(
+                status_code=409,
+                detail="此特工檔案已有進行中的白名單觀察任務，請勿重複提交。",
+            )
+
+        created = atomic_res["report"]
+        await get_owner_alert_notifier().notify_new_report(created)
+        return {
+            "status": "ok",
+            "report_id": atomic_res["report_id"],
+            "is_appeal": True,
+            "message": "白名單申覆已成功送出並鎖定觀察基準，後續將由系統追蹤近期活躍區間並交由管理員人工覆核。",
+        }
+
+    # === 舉報疑似外掛（cheat_report）：維持 100% 匿名、每小時 IP 上限 3 次、必填至少 1 條證據連結 ===
+    evidence_urls = _validate_evidence_urls(req.evidence_urls, require_at_least_one=True)
     recent_count = await client.cache_db.count_recent_reports_by_ip(ip_hash, window_seconds=3600)
     if recent_count >= 3:
         raise HTTPException(
@@ -2085,16 +2225,11 @@ async def api_submit_community_report(request: Request, req: CommunityReportSubm
         reporter_ip_hash=ip_hash,
     )
     await get_owner_alert_notifier().notify_new_report(created)
-    is_appeal = req.category == WHITELIST_APPEAL_CATEGORY
     return {
         "status": "ok",
         "report_id": created["id"],
-        "is_appeal": is_appeal,
-        "message": (
-            "白名單申覆已成功送出並進入人工覆核佇列，經站長／高階管理員核實後將登錄為認證白名單。"
-            if is_appeal
-            else "舉報已成功送出並進入待審佇列，需經管理員核實佐證後才會公開顯示。"
-        ),
+        "is_appeal": False,
+        "message": "舉報已成功送出並進入待審佇列，需經管理員核實佐證後才會公開顯示。",
     }
 
 
@@ -3416,6 +3551,12 @@ async def _execute_bot_query_for_platform(
         except Exception:
             snapshot_delta = None
 
+        try:
+            public_snaps = await client.cache_db.get_public_snapshots(player_stats.profile_id, limit=60)
+            timeline_summary = compute_public_timeline_summary(public_snaps, min_hours=10.0)
+        except Exception:
+            timeline_summary = None
+
         base_tags = detect_playstyle_tags(player_stats, scoring=sc)
         bot_vtype = verified_record.get("record_type") if verified_record else None
         playstyle_tags = await _merge_custom_and_playstyle_tags(
@@ -3551,6 +3692,7 @@ async def _execute_bot_query_for_platform(
             "playstyle_tags": playstyle_tags,
             "population_pr": population_pr,
             "snapshot_delta": snapshot_delta,
+            "timeline_summary": timeline_summary,
             "cache": {
                 "cached": is_cached,
                 "stale_fallback": is_stale_fallback,
@@ -3927,15 +4069,27 @@ class ClaimStyleUpdateRequest(BaseModel):
     hidden_system_tags: Optional[List[str]] = None
 
 
+_DISCORD_LOGIN_NEXT_RE = re.compile(r"^/(report|admin/reports)(\?type=whitelist_appeal)?$")
+
+
+def _sanitize_discord_login_next(raw_next: Optional[str]) -> str:
+    """嚴格白名單正則過濾 OAuth2 登入後導向路徑，徹底防堵 Open Redirect。"""
+    s = str(raw_next or "").strip()
+    if s and _DISCORD_LOGIN_NEXT_RE.fullmatch(s):
+        return s
+    return "/"
+
+
 @router.get("/auth/discord/login")
-async def auth_discord_login(request: Request):
+async def auth_discord_login(request: Request, next: Optional[str] = None):
     """導向 Discord OAuth2 授權頁（scope 僅限 identify guilds.members.read）"""
     cfg = get_discord_oauth_config()
     if not cfg.get("client_id") or not cfg.get("client_secret"):
         return RedirectResponse(url="/?discord_auth_error=not_configured", status_code=302)
 
+    safe_next = _sanitize_discord_login_next(next)
     state = secrets.token_urlsafe(24)
-    state_cookie = sign_payload({"state": state}, ttl_seconds=OAUTH_STATE_MAX_AGE_SECONDS)
+    state_cookie = sign_payload({"state": state, "next": safe_next}, ttl_seconds=OAUTH_STATE_MAX_AGE_SECONDS)
     authorize_url = build_discord_authorize_url(state)
     resp = RedirectResponse(url=authorize_url, status_code=302)
     resp.set_cookie(
@@ -4023,7 +4177,9 @@ async def auth_discord_callback(
         {"uid": discord_uid, "gid": matched_guild_id},
         ttl_seconds=SESSION_MAX_AGE_SECONDS,
     )
-    resp = RedirectResponse(url="/?discord_auth=ok", status_code=302)
+    safe_next = _sanitize_discord_login_next(state_payload.get("next"))
+    redirect_sep = "&" if "?" in safe_next else "?"
+    resp = RedirectResponse(url=f"{safe_next}{redirect_sep}discord_auth=ok", status_code=302)
     resp.delete_cookie(OAUTH_STATE_COOKIE_NAME, path="/")
     resp.set_cookie(
         key=DISCORD_SESSION_COOKIE_NAME,

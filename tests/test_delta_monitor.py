@@ -431,6 +431,21 @@ def test_internal_admin_token_proxy_guard_rbac_and_bugfixes(monkeypatch, tmp_pat
         assert r_check.json()["target"]["status"] == "REJECTED"
 
         # 8. 驗證 web/routes.py L2835 & L2989 修復：對白名單申訴單執行 triage 與 reject 不再拋 AttributeError
+        import asyncio
+        from src.core.discord_auth import DISCORD_SESSION_COOKIE_NAME, sign_payload
+
+        monkeypatch.setenv("SESSION_SECRET", "phase1-bugfix-sec")
+
+        async def _bind_bugcheck():
+            await db.upsert_discord_user(
+                discord_user_id="dc-bugcheck", username="bugcheck", global_name="BugCheck", avatar="", guild_id="", guild_nickname=""
+            )
+            await db.complete_claim_profile(
+                ubi_profile_id="pid-bugcheck", ubi_username="AppealBugCheck", platform="uplay", discord_user_id="dc-bugcheck", guild_id=""
+            )
+
+        asyncio.run(_bind_bugcheck())
+        tc.cookies.set(DISCORD_SESSION_COOKIE_NAME, sign_payload({"uid": "dc-bugcheck", "gid": ""}, ttl_seconds=3600))
         r_rep = tc.post(
             "/api/reports",
             json={
@@ -438,7 +453,7 @@ def test_internal_admin_token_proxy_guard_rbac_and_bugfixes(monkeypatch, tmp_pat
                 "platform": "uplay",
                 "category": "核查結果申覆／白名單申請",
                 "description": "測試申訴單初審與駁回",
-                "evidence_urls": ["https://youtu.be/appealcheck1"],
+                "evidence_urls": [],
             },
         )
         assert r_rep.status_code == 200
