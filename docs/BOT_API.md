@@ -26,6 +26,8 @@ X-Bot-Api-Key: <由 SHD-Audit 站長核發之專屬金鑰>
 
 ### `GET /api/bot/player/{username}`
 
+> **v2.1 100% 向下相容說明**：v2.1 僅於 `risk` 物件新增選用欄位（`is_whitelisted`、`raw_score`）與 `filter_tags` 代碼，所有既有欄位名稱、型別、`CLEAN / WATCHLIST / SUSPICIOUS / HIGH_RISK` enum 與回應結構完全不變。
+
 查詢指定《全境封鎖 2》特工的公開統計數據、四項判斷標準風險評分、社群認證狀態（白名單／黑名單）與近期快照趨勢。
 
 #### Path & Query 參數
@@ -77,16 +79,18 @@ curl -sS "https://your-domain.example/api/bot/player/AgentName_01?platform=auto&
   },
   "risk": {
     "total_score": 0.0,
+    "raw_score": 0.0,
+    "is_whitelisted": false,
     "risk_level": "CLEAN",
     "risk_label_zh": "正常",
     "tracks": [
       {
         "track_id": 1,
-        "name": "每小時爆頭數與真實爆頭率",
+        "name": "每小時爆頭數與爆頭表現",
         "score": 0.0,
-        "max_score": 40.0,
+        "max_score": 45.0,
         "indicator_value": "93.1 爆頭/h ｜ 18.2%",
-        "reason": "時均爆頭 93.1/hr (<=500 正常)；真實爆頭率 18.2% (正常)（判斷依據 1 得分: 0/40）"
+        "reason": "時均爆頭 93.1/hr (<600 正常)；真實爆頭率 18.24%（判斷依據 1 得分: 0/45）"
       }
     ],
     "triggers": [],
@@ -139,12 +143,15 @@ curl -sS "https://your-domain.example/api/bot/player/AgentName_01?platform=auto&
 | `player.avatar_url` | `string` | 官方 256×256 頭貼網址，可直接作為 Discord Embed `thumbnail` |
 | `player.level` | `int` | 角色等級（Level，非 SHD 手錶等級） |
 | `player.total_playtime_hours` / `pve_playtime_hours` / `dz_playtime_hours` | `float` | 總遊玩、PvE 與暗區時數（小時） |
-| `risk.total_score` | `float` | 綜合風險總分（`0.0` – `100.0`） |
-| `risk.risk_level` / `risk_label_zh` | `string` | `CLEAN`（正常）、`WATCHLIST`（觀察名單）、`SUSPICIOUS`（高度可疑）、`HIGH_RISK`（極高風險） |
+| `risk.total_score` | `float` | 綜合風險總分（`0.0` – `100.0`；白名單玩家覆寫為 `0.0`） |
+| `risk.raw_score` | `float` | 覆寫前原始計算分數（白名單玩家仍保留完整計算出的 `raw_score`） |
+| `risk.is_whitelisted` | `bool` | 是否套用 `WHITELIST_OVERRIDE` 認證白名單覆寫 |
+| `risk.risk_level` / `risk_label_zh` | `string` | `CLEAN`（`< 25` 正常）、`WATCHLIST`（`25–44.9` 數據偏高）、`SUSPICIOUS`（`45–64.9` 數據異常）、`HIGH_RISK`（`>= 65` 高風險）；白名單為 `認證白名單` |
 | `risk.tracks` | `array` | 四項主要判斷標準明細（`track_id` 1–4、得分、滿分、關鍵數值與原因） |
 | `risk.toxic_dz_filtered` | `bool` | 是否觸發「毒性暗區 PvE 誤記過濾器」（觸發時依據 4 自動歸零） |
 | `risk.data_integrity_anomaly` | `bool` | 是否觸發「爆頭擊殺倒掛／資料源異常」標記 |
-| `verification.status` | `string` | `none`、`verified_clean`（人工複核白名單）、`confirmed_cheater`（確認作弊者）、`cheater_companion`（外掛同夥）、`watchlist`（觀察名單） |
+| `risk.filter_tags` | `array` | 防誤判與特殊標記陣列（含 `SKILL_HIT_INFLATION`、`AFK_KILL_FARM`、`WHITELIST_OVERRIDE`、`EXTREME_XP_ANOMALY` 等代碼） |
+| `verification.status` | `string` | `none`、`verified_clean`（認證白名單）、`confirmed_cheater`（確認作弊者）、`cheater_companion`（外掛同夥）、`watchlist`（社群觀察名單） |
 | `verification.is_whitelisted` / `is_confirmed_blacklist` | `bool` | 快速判斷是否已人工確認清白或確認黑名單 |
 | `playstyle_tags` | `array` | 依戰績自動推斷之特工流派／資歷稱號（最多 18 項），並合併管理員頒發之「永久專屬稱號」（含 `code`、`label`、`description`、`color`，專屬稱號另含 `is_custom`、`badge_style`、`name_style` 等欄位） |
 | `population_pr` | `object \| null` | 與本站快取母體對比之玩家數據百分位排行（PR 值與樣本數） |
@@ -228,6 +235,6 @@ curl -sS -X POST "https://your-domain.example/api/bot/reports" \
 2. **預設不要帶 `refresh=true`**：一般查詢請保持預設 `refresh=false` 優先命中 4 小時快取（回應 < 100ms 且額度高達 60 次/分鐘）；僅在 Embed 底下附一顆「🔄 更新最新戰績」按鈕，讓使用者主動點擊時才帶 `refresh=true`。
 3. **Modal 彈窗提交舉報**：建議以 Slash Command 或查詢結果上的「🚩 舉報此特工」按鈕彈出 Discord Modal（收集 `target_player`、`evidence_url`、`reason`），並將 `interaction.user.name`（或 `f"{user.name} ({user.id})"`）帶入 `reporter_name`，回覆結果設為 `ephemeral=True` 保護舉報人隱私。
 4. **Embed 顏色建議**：
-   - 若 `verification.is_whitelisted == true`：綠色 `#10B981`（標註人工複核白名單與驗證日期）
-   - 若 `verification.is_confirmed_blacklist == true` 或 `risk.risk_level == "HIGH_RISK"`：紅色 `#EF4444`
-   - `SUSPICIOUS`：橘色 `#FF6B00`；`WATCHLIST`：琥珀色 `#F59E0B`；`CLEAN`：綠色 `#10B981`。
+   - 若 `verification.is_whitelisted == true` 或 `risk.is_whitelisted == true`：綠色 `#10B981`（標註「認證白名單」與驗證日期）
+   - 若 `verification.is_confirmed_blacklist == true` 或 `risk.risk_level == "HIGH_RISK"`：紅色 `#EF4444`（高風險）
+   - `SUSPICIOUS`（數據異常）：橘色 `#FF6B00`；`WATCHLIST`（數據偏高）：琥珀色 `#F59E0B`；`CLEAN`（正常）：綠色 `#10B981`。

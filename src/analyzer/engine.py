@@ -31,13 +31,14 @@ class AnalysisEngine:
         nickname_history: Optional[List[str]] = None,
         is_cached: bool = False,
         cache_updated_at: Optional[datetime] = None,
+        is_whitelisted: bool = False,
     ) -> AnalysisReport:
         """
         對特工戰績執行完整分析與四軌道評分
         """
         # 1. 執行四軌道評分與過濾
         scorer = get_scorer()
-        scoring_result = scorer.score_player(player)
+        scoring_result = scorer.score_player(player, is_whitelisted=is_whitelisted)
 
         # 2. 產出 Findings 明細
         findings = evaluate_rules_and_filters(player)

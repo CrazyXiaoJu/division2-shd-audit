@@ -16,11 +16,11 @@ class Platform(str, Enum):
 
 
 class RiskLevel(str, Enum):
-    """四級風險評定"""
-    CLEAN = "CLEAN"            # 0–24: 正常（Clean，綠標）
-    WATCHLIST = "WATCHLIST"    # 25–49: 數據偏高，建議人工複核（Watchlist，黃標）
-    SUSPICIOUS = "SUSPICIOUS"  # 50–74: 高度可疑（Suspicious，橘標）
-    HIGH_RISK = "HIGH_RISK"    # 75–100: 極高風險（High Risk，紅標）
+    """四級風險評定 (SHD-Audit v2.1)"""
+    CLEAN = "CLEAN"            # < 25.0: 正常（Clean，綠標）
+    WATCHLIST = "WATCHLIST"    # 25.0–44.9: 數據偏高（Watchlist，黃標）
+    SUSPICIOUS = "SUSPICIOUS"  # 45.0–64.9: 數據異常（Suspicious，橘標）
+    HIGH_RISK = "HIGH_RISK"    # >= 65.0: 高風險（High Risk，紅標）
 
 
 class FilterFlag(str, Enum):
@@ -32,6 +32,9 @@ class FilterFlag(str, Enum):
     LOW_PLAYTIME_EXEMPT = "LOW_PLAYTIME_EXEMPT"
     LOW_PLAYTIME_WATCHLIST = "LOW_PLAYTIME_WATCHLIST"
     EXTREME_XP_ANOMALY = "EXTREME_XP_ANOMALY"
+    SKILL_HIT_INFLATION = "SKILL_HIT_INFLATION"
+    AFK_KILL_FARM = "AFK_KILL_FARM"
+    WHITELIST_OVERRIDE = "WHITELIST_OVERRIDE"
 
 
 class FilterTag(BaseModel):
@@ -58,6 +61,8 @@ class TrackScore(BaseModel):
 class ScoringResult(BaseModel):
     """四軌道風險評分綜合結果"""
     total_score: float = 0.0
+    raw_score: float = 0.0
+    is_whitelisted: bool = False
     risk_level: RiskLevel = RiskLevel.CLEAN
     filter_tags: List[FilterTag] = Field(default_factory=list)
     tracks: List[TrackScore] = Field(default_factory=list)
@@ -362,4 +367,4 @@ class AnalysisReport(BaseModel):
     is_cached: bool = False
     cache_updated_at: Optional[datetime] = None
     query_time: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    disclaimer: str = "本工具為第三方統計分析，僅供異常風險提醒，不作為直接停權依據"
+    disclaimer: str = "Data: ProtoTrack.gg ｜ 第三方公開統計數據分析"

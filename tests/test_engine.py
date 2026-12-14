@@ -120,27 +120,28 @@ async def test_case_cheater_redline():
     assert report.scoring is not None
     sc = report.scoring
     track1 = next(t for t in sc.tracks if t.track_id == 1)
-    assert track1.score == 40.0
+    assert track1.score == 35.0
     assert sc.total_score >= 85.0
     assert sc.risk_level == RiskLevel.HIGH_RISK
 
 
 def test_headshot_rate_suspect_warning_wording():
-    """驗證 700–999/hr 觀察區警告標題與內文精簡且不重複"""
+    """驗證 700–999/hr 觀察區評分 (+20) 與速率提醒文案"""
     player = PlayerStats(
         username="SuspectHsAgent",
         profile_id="22222222-3333-4444-5555-666666666666",
         platform=Platform.UPLAY,
         total_playtime_hours=100.0,
-        headshot_hits=85000,   # 850.0 /hr -> 700–999/hr 觀察區
+        headshot_hits=85000,   # 850.0 /hr -> 700–999/hr 觀察區 (+20 分)
         weapon_hits=500000,    # 17.0% 正常爆頭率
         npc_kills=20000,
     )
     report = AnalysisEngine.analyze(player)
     assert report.scoring is not None
-    tag = next(t for t in report.scoring.filter_tags if t.flag == FilterFlag.HEADSHOT_RATE_SUSPECT)
-    assert tag.badge_text == "[爆頭速率偏高] 每小時爆頭達 850.0 次/小時（700–999/hr 觀察區，+30 分）"
-    assert tag.description == "此區間可能受舊版 T10 或 Y8S4 新 T4 高難度戰鬥升級影響，建議搭配其他指標與實戰表現人工複核。"
+    assert report.scoring.total_score == 20.0
+    assert report.scoring.risk_level == RiskLevel.CLEAN
+    alert = next(a for a in report.scoring.rate_alerts if a["code"] == "HEADSHOTS_PER_HOUR_SUSPECT")
+    assert "+20 分" in alert["formula"]
 
 
 # ==============================================================================
@@ -292,10 +293,9 @@ def test_web_routes_and_api(monkeypatch, tmp_path):
 
     resp_weights = client.get("/weights")
     assert resp_weights.status_code == 200
-    assert "四項主要判斷標準" in resp_weights.text
-    assert "500/hr" in resp_weights.text
+    assert "SHD-Audit v2.1" in resp_weights.text
+    assert "1,600 HS/h" in resp_weights.text
     assert "track1_headshot_and_hits:" in resp_weights.text
-    assert "real_hs_hit_rate_tiers:" in resp_weights.text
 
     # 2. 權重 API
     resp_get_w = client.get("/api/weights")

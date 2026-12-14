@@ -997,16 +997,25 @@ async def page_index(
             )
             if cached:
                 cached_stats, cached_updated_at = cached
-                report = AnalysisEngine.analyze(cached_stats)
+                og_vrec = await client.cache_db.get_verified_record_by_profile_id(cached_stats.profile_id)
+                if not og_vrec:
+                    og_vrec = await client.cache_db.find_verified_record_by_username(
+                        cached_stats.username, init_platform
+                    )
+                og_whitelisted = bool(og_vrec and og_vrec.get("record_type") == "verified_clean")
+                report = AnalysisEngine.analyze(cached_stats, is_whitelisted=og_whitelisted)
                 sc = report.scoring
                 risk_label_map = {
                     "CLEAN": ("正常", "#10B981"),
-                    "WATCHLIST": ("觀察", "#F59E0B"),
-                    "SUSPICIOUS": ("可疑", "#FF6B00"),
-                    "HIGH_RISK": ("高危", "#EF4444"),
+                    "WATCHLIST": ("數據偏高", "#F59E0B"),
+                    "SUSPICIOUS": ("數據異常", "#FF6B00"),
+                    "HIGH_RISK": ("高風險", "#EF4444"),
                 }
                 rk_key = sc.risk_level.value if sc else "CLEAN"
-                rk_label, rk_color = risk_label_map.get(rk_key, ("正常", "#FF6B00"))
+                if og_whitelisted:
+                    rk_label, rk_color = ("認證白名單", "#10B981")
+                else:
+                    rk_label, rk_color = risk_label_map.get(rk_key, ("正常", "#FF6B00"))
                 score_val = sc.total_score if sc else 0.0
                 updated_ts = int(cached_updated_at.timestamp()) if cached_updated_at else int(time.time())
                 card_img_url = f"{public_base}/api/card/{init_platform}/{quote(cached_stats.username, safe='')}.png?v={updated_ts}&tv={CARD_TEMPLATE_VERSION}"
@@ -1350,6 +1359,8 @@ async def _execute_single_audit_for_platform(
                 clean_name, platform_enum.value
             )
 
+        is_whitelisted = bool(verified_record and verified_record.get("record_type") == "verified_clean")
+
         is_stale_fallback = bool(
             isinstance(player_stats.raw_data, dict) and player_stats.raw_data.get("_stale_fallback")
         )
@@ -1365,6 +1376,7 @@ async def _execute_single_audit_for_platform(
             cache_updated_at.isoformat() if cache_updated_at else "",
             effective_mode,
             matched_via_old_name or "",
+            is_whitelisted,
         )
         if not force_refresh and is_cached:
             audit_hit = _get_audit_response_cache(audit_lru_key)
@@ -1379,10 +1391,13 @@ async def _execute_single_audit_for_platform(
                 nickname_history=nicknames,
                 is_cached=is_cached,
                 cache_updated_at=cache_updated_at,
+                is_whitelisted=is_whitelisted,
             )
             return rep, rep.model_dump(mode="json")
 
         report, report_data = await asyncio.to_thread(_analyze_and_dump_sync)
+        report_data["is_whitelisted"] = is_whitelisted
+        report_data["raw_score"] = report.scoring.raw_score if report.scoring else 0.0
         report_data["is_stale_fallback"] = is_stale_fallback
         report_data["force_refreshed"] = bool(force_refresh and not is_stale_fallback)
         refresh_rem = 0
@@ -2201,6 +2216,8 @@ def _is_clean_without_anomaly(sc, player_stats: Optional[PlayerStats], verified_
     """判斷玩家是否為完全正常（CLEAN 且無任何異常指標／異常名單標記），作為是否允許隱藏系統流派稱號的唯一依據"""
     if not sc:
         return False
+    if getattr(sc, "is_whitelisted", False) or str(verified_type or "").strip().lower() == "verified_clean":
+        return True
     rk_val = str(getattr(sc.risk_level, "value", sc.risk_level) or "").strip().upper()
     if rk_val != "CLEAN":
         return False
@@ -2208,7 +2225,7 @@ def _is_clean_without_anomaly(sc, player_stats: Optional[PlayerStats], verified_
         return False
     if player_stats is not None and _detect_hs_anomaly_level(sc, player_stats) is not None:
         return False
-    if verified_type and str(verified_type).strip().lower() not in ("", "whitelist"):
+    if verified_type and str(verified_type).strip().lower() not in ("", "whitelist", "verified_clean"):
         return False
     return True
 
@@ -3045,13 +3062,13 @@ async def api_admin_refresh_verified_names(request: Request):
 
 _BOT_RISK_LABELS_ZH = {
     "CLEAN": "正常",
-    "WATCHLIST": "觀察名單",
-    "SUSPICIOUS": "高度可疑",
-    "HIGH_RISK": "極高風險",
+    "WATCHLIST": "數據偏高",
+    "SUSPICIOUS": "數據異常",
+    "HIGH_RISK": "高風險",
 }
 
 _BOT_VERIFIED_LABELS_ZH = {
-    "verified_clean": "人工複核白名單",
+    "verified_clean": "認證白名單",
     "confirmed_cheater": "確認作弊者",
     "cheater_companion": "確認外掛同夥",
     "watchlist": "社群觀察名單",
@@ -3236,12 +3253,15 @@ async def _execute_bot_query_for_platform(
             if by_name:
                 verified_record = by_name
 
+        is_whitelisted = bool(verified_record and verified_record.get("record_type") == "verified_clean")
+
         report = await asyncio.to_thread(
             AnalysisEngine.analyze,
             player=player_stats,
             nickname_history=nicknames,
             is_cached=is_cached,
             cache_updated_at=cache_updated_at,
+            is_whitelisted=is_whitelisted,
         )
         sc = report.scoring
 
@@ -3285,13 +3305,17 @@ async def _execute_bot_query_for_platform(
             else ""
         )
         rk_code = sc.risk_level.value if sc else "CLEAN"
+        raw_score_val = sc.raw_score if sc else 0.0
         filter_tags = sc.filter_tags if sc else []
         flags_set = {t.flag.value for t in filter_tags}
-        triggers = [t.badge_text for t in filter_tags]
-        if sc and sc.tracks:
-            for trk in sc.tracks:
-                if trk.score > 0:
-                    triggers.append(f"依據 {trk.track_id} ({trk.name}): +{trk.score:.0f}/{trk.max_score:.0f}")
+        if is_whitelisted:
+            triggers = [f"[認證白名單] 經人工／實戰覆核排除（原始分數 {raw_score_val:.1f}）"]
+        else:
+            triggers = [t.badge_text for t in filter_tags]
+            if sc and sc.tracks:
+                for trk in sc.tracks:
+                    if trk.score > 0:
+                        triggers.append(f"依據 {trk.track_id} ({trk.name}): +{trk.score:.0f}/{trk.max_score:.0f}")
 
         if verified_record:
             v_type = verified_record.get("record_type", "")
@@ -3355,8 +3379,10 @@ async def _execute_bot_query_for_platform(
             },
             "risk": {
                 "total_score": sc.total_score if sc else 0.0,
+                "raw_score": raw_score_val,
+                "is_whitelisted": is_whitelisted,
                 "risk_level": rk_code,
-                "risk_label_zh": _BOT_RISK_LABELS_ZH.get(rk_code, "正常"),
+                "risk_label_zh": "認證白名單" if is_whitelisted else _BOT_RISK_LABELS_ZH.get(rk_code, "正常"),
                 "tracks": [
                     {
                         "track_id": t.track_id,
@@ -3601,23 +3627,25 @@ async def api_share_card_png(request: Request, platform: str, player: str):
                 _set_cached_card_png(fb_key, png, CARD_FALLBACK_CACHE_TTL_SECONDS)
             return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=300"})
 
-        report = await asyncio.to_thread(
-            AnalysisEngine.analyze,
-            player=player_stats,
-            is_cached=True,
-            cache_updated_at=updated_at,
-        )
-        sc = report.scoring
-        rk_code = sc.risk_level.value if sc else "CLEAN"
-        score_val = float(sc.total_score) if sc else 0.0
-        hs_anomaly = _detect_hs_anomaly_level(sc, player_stats)
-
         verified_record = await client.cache_db.get_verified_record_by_profile_id(player_stats.profile_id)
         if not verified_record:
             verified_record = await client.cache_db.find_verified_record_by_username(
                 player_stats.username, resolved_plat.value
             )
         verified_type = verified_record.get("record_type") if verified_record else None
+        is_whitelisted = bool(verified_type == "verified_clean")
+
+        report = await asyncio.to_thread(
+            AnalysisEngine.analyze,
+            player=player_stats,
+            is_cached=True,
+            cache_updated_at=updated_at,
+            is_whitelisted=is_whitelisted,
+        )
+        sc = report.scoring
+        rk_code = sc.risk_level.value if sc else "CLEAN"
+        score_val = float(sc.total_score) if sc else 0.0
+        hs_anomaly = None if is_whitelisted else _detect_hs_anomaly_level(sc, player_stats)
 
         base_tags = detect_playstyle_tags(player_stats, scoring=sc)
         is_clean_no_anomaly = _is_clean_without_anomaly(sc, player_stats, verified_type=verified_type)
@@ -3667,6 +3695,7 @@ async def api_share_card_png(request: Request, platform: str, player: str):
             playstyle_tags=playstyle_tags,
             hs_anomaly_level=hs_anomaly,
             verified_type=verified_type,
+            is_whitelisted=is_whitelisted,
             updated_at=updated_at,
             avatar_bytes=avatar_bytes,
             name_effect=card_name_effect,

@@ -5,7 +5,7 @@
 > Open-Source Cross-Platform (PC / PSN / Xbox) Agent Stats Audit & Anomaly Analysis Tool for *Tom Clancy's The Division 2*
 
 [![CI](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.0.0-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.0.0)
+[![Release](https://img.shields.io/badge/Version-v2.1.0-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.1.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -52,7 +52,7 @@ SHD-Audit includes an optional bottom-left interactive Tactical Guide widget on 
 
 ---
 
-## Modular Architecture Overview (v2.0.0)
+## Modular Architecture Overview (v2.1.0)
 
 ### 1. Core Out-of-the-Box Features
 Runs out of the box with a single Ubisoft credential—no Discord OAuth2 setup required:
@@ -74,7 +74,11 @@ Runs out of the box with a single Ubisoft credential—no Discord OAuth2 setup r
 
 ### Stats Lookup & Transparent Analysis
 - **Cross-Platform Auto-Detection (PC / PSN / Xbox)**: Both Single Audit (`/`) and Batch Scan (`/batch`) auto-detect platforms (checking the 4-hour cache first, skipping empty profiles, and masking PII if no platform has play history). Batch Scan also supports noise cleaning, deduplication, failed-target retry, CSV export, and a **1v1 Side-by-Side Compare Modal**.
-- **4-Track Public Scoring Rules & Key Metric `?` Tooltips**: Computes risk scores from [`config/weights.yaml`](config/weights.yaml) (Headshots: 40, XP Rate: 20, Kill Efficiency: 30, True PvP Anomaly: 10), with built-in **Toxic DZ PvE Filter**, **Headshot Kill Integrity Flag**, and objective `?` tooltips next to key stats.
+- **4-Track Public Scoring Rules (SHD-Audit v2.1) & Key Metric `?` Tooltips**: Computes risk scores from [`config/weights.yaml`](config/weights.yaml) (capped at `min(100.0, total)`: Headshot Performance 45, XP Rate 20, Kill Efficiency 30, True PvP Anomaly 10), with objective `?` tooltips next to key stats:
+  - **4-Tier Thresholds & Labels**: `CLEAN` (`< 25`), `WATCHLIST` (`25–44.9`), `SUSPICIOUS` (`45–64.9`), `HIGH_RISK` (`>= 65`), plus **Verified Whitelist** (`WHITELIST_OVERRIDE`, overrides score to `0.0` while preserving `raw_score`).
+  - **Track 1 Headshot Ladder (`headshots_per_hour`)**: `< 600: 0`, `600–699: 10`, `700–999: 20`, `1,000–1,299: 35`, `>= 1,300: 45`.
+  - **4 `HIGH_RISK (85.0)` Hard Overrides**: `>= 1,600 HS/h` single-track redline, `>= 1,000 HS/h` with (`HS% >= 30%` or `BS/HS < 2.0`), `>= 1,300 HS/h` with `T2+T3+T4 >= 8`, and `EXTREME_XP_ANOMALY`.
+  - **Anti-False-Positive & Special Flags**: Built-in `SKILL_HIT_INFLATION` (replacing `API_STAT_SKEW`, skill/oxidizer hit inflation; exempts Rule 3 only, never Rule 1), `AFK_KILL_FARM`, `WHITELIST_OVERRIDE`, plus **Toxic DZ PvE Filter** and **Headshot Kill Integrity Flag**.
 - **Population PR Benchmarks & 18 Playstyle Titles**: Calculates percentile ranks (PR) against the cached agent population and awards 18 playstyle, faction, and veteran titles (click any title to view its full trigger rules).
 - **Admin-Granted Permanent Custom Titles & Player ID Color Effects**: Admins can award and inline-edit (`PATCH`) permanent `profile_id`-bound custom titles—including 4 preset styles and **custom Solid, 2-Color Gradient, and 3-Color Holographic badges & ID effects**—persisted independently and synced across the web UI, PNG report, and social share card.
 - **Historical Snapshot Delta & Trends**: Throttles daily snapshots (`player_snapshots`) to surface `vs. N days ago` deltas (`delta`) and recent efficiency trends on the main card.
@@ -89,8 +93,8 @@ Runs out of the box with a single Ubisoft credential—no Discord OAuth2 setup r
 
 ### Reliability, Optional Scaling & Security
 - **4-Hour Cache, Single-Flight & Anti-Abuse Throttling**: Shared **4-hour (240-minute)** cache between web UI and `/api/bot/` with a 3-minute cooldown Force Refresh button, Single-Flight coalescing, `Semaphore(11)` upstream cap, per-IP rate limiting, 429/403 circuit breakers, and daily 30-day cache pruning (`PRAGMA optimize`).
-- **Out-of-the-Box Single Channel + Optional Multi-Channel Pool**: **A single Ubisoft credential works out of the box.** High-traffic sites can optionally configure `UBI_PROXY_URL` and `UBI_ACC2`–`UBI_ACC11` for round-robin balancing, failover, Layer-2 TOTP 2FA auto re-login, 25-minute `rm_v1` rotation, Discord Webhook alerts, and Monday 09:00 (UTC+8) weekly health reports.
-- **External Bot & Automation API**: Exposes `GET /api/bot/player/{username}` and `POST /api/bot/reports` for Discord bots or workflows, secured with isolated `X-Bot-Api-Key` auth and tiered rate limits (see [`docs/BOT_API.md`](docs/BOT_API.md)).
+- **Out-of-the-Box Single Channel + Optional Multi-Channel Pool**: **A single Ubisoft credential works out of the box.** High-traffic sites can optionally configure `UBI_PROXY_URL` and `UBI_ACC2`–`UBI_ACC12` for round-robin balancing, failover, Layer-2 TOTP 2FA auto re-login, 25-minute `rm_v1` rotation, Discord Webhook alerts, and Monday 09:00 (UTC+8) weekly health reports.
+- **External Bot & Automation API**: Exposes `GET /api/bot/player/{username}` and `POST /api/bot/reports` for Discord bots or workflows, secured with isolated `X-Bot-Api-Key` auth and tiered rate limits; v2.1 adds whitelist fields (`is_whitelisted`, `raw_score`) while remaining **100% backward compatible** (see [`docs/BOT_API.md`](docs/BOT_API.md)).
 - **Community Reports, RBAC Admin Panel & Cloud Hardening**: Supports public submissions (`/report`) with same-target grouping; `/admin/reports` enforces 4-tier RBAC (`owner`, `senior_admin`, `reviewer`, `triage_viewer`), verified-clean whitelists, rename tracking, and immutable audit logs. `DEPLOY_MODE=cloud` hides visitor login entry points and restricts `/auth` to `owner`.
 
 ---
@@ -183,7 +187,7 @@ division2-shd-audit/
 | `FORCE_REFRESH_COOLDOWN_SECONDS` | `180` | Per-agent manual Force Refresh cooldown in seconds (default: 3 minutes) |
 | `UBI_OUTBOUND_MIN_INTERVAL_SECONDS` | `3.0` | Global minimum interval between outbound Ubisoft API requests (seconds) |
 | `IP_RATE_LIMIT_PER_MINUTE` | `10` | Per-IP live lookup limit per minute (cache hits are unlimited) |
-| `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC11_*` | *(empty)* / `false` | Optional scaling: primary proxy & multi-account / multi-proxy pool (not required for single-node) |
+| `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC12_*` | *(empty)* / `false` | Optional scaling: primary proxy & multi-account / multi-proxy pool (not required for single-node) |
 | `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_REDIRECT_URI` | *(empty)* | Optional (v2.0): Discord OAuth2 login settings (`https://your-domain.example/auth/discord/callback`) |
 | `DISCORD_ALLOWED_GUILD_IDS` | *(empty)* | Optional (v2.0): Leave empty to allow all Discord users (`identify` scope only), or set comma-separated guild IDs |
 | `SESSION_SECRET` | *(empty)* | Optional (v2.0): `HttpOnly` session cookie HMAC secret (recommended 32-byte hex) |
@@ -230,7 +234,7 @@ Please read README.en.md and .env.example first, then ask me the following quest
   2. **Single-Instance Rotation Rule**: `rm_v1` is single-use rolling (issuing a new ticket immediately invalidates the previous one). **Never share the same Ubisoft account ticket across multiple running instances**, or they will invalidate each other.
 
 ### 3. Optional Scaling: Multi-Account Proxy Pool & External Bot / Automation Integration
-- **Multi-Channel Pool (Optional)**: Standard clan or personal deployments only need one credential. For high-concurrency public sites, optional `UBI_PROXY_URL` and `UBI_ACC2_*`–`UBI_ACC11_*` settings in `.env` let you attach extra accounts with dedicated SOCKS5 proxies, state files, and optional 2FA auto re-login (`TOTP_SECRET`) for round-robin balancing and instant failover while keeping `/health` limited to anonymous node numbers and region codes.
+- **Multi-Channel Pool (Optional)**: Standard clan or personal deployments only need one credential. For high-concurrency public sites, optional `UBI_PROXY_URL` and `UBI_ACC2_*`–`UBI_ACC12_*` settings in `.env` let you attach extra accounts with dedicated SOCKS5 proxies, state files, and optional 2FA auto re-login (`TOTP_SECRET`) for round-robin balancing and instant failover while keeping `/health` limited to anonymous node numbers and region codes.
 - **External Discord Bot / Automation Workflows**: Beyond the included `src/bot/discord_bot.py` example, you can integrate external Discord bots or automation tools (webhooks, n8n, etc.) via `GET /api/bot/player/{username}` and `POST /api/bot/reports` with isolated `X-Bot-Api-Key` permissions. See [`docs/BOT_API.md`](docs/BOT_API.md) for full specs.
 
 </details>
@@ -319,7 +323,9 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 
 ---
 
-## Disclaimer & License
+## Data Attribution, Credits & License
 
 - **Unofficial Project**: SHD-Audit is an unofficial open-source project and is not affiliated with, endorsed by, or connected to Ubisoft Entertainment or Massive Entertainment. All game titles, trademarks, and raw statistics belong to their respective owners.
-- **Reference Only**: All risk scores, population PR benchmarks, and playstyle titles are derived from public statistics and transparent thresholds. Results may be affected by game updates, high-difficulty modes, or official API counter quirks. **For research and community discussion only—never use a single automated score as sole proof for bans or accusations.**
+- **Targeted Loot Data Source**: Data: [ProtoTrack.gg](https://prototrack.gg/)
+- **Shooting Benchmark Reference**: [alexanderthegreat96/isac-ml](https://github.com/alexanderthegreat96/isac-ml) (MIT License, 178,543 shooting sample reference; shooting metrics only, excluding XP/loot/DZ)
+- **License**: [MIT License](LICENSE)

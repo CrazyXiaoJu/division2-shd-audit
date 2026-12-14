@@ -24,7 +24,7 @@ _PHOENIX_PATH = _PROJECT_ROOT / "web" / "static" / "shd-phoenix.png"
 _FONTS_DIR = _PROJECT_ROOT / "web" / "static" / "fonts"
 
 # 輕量記憶體 PNG 與頭貼快取（避免重複爬蟲與抓圖耗費 CPU/網路）
-CARD_TEMPLATE_VERSION = "4"
+CARD_TEMPLATE_VERSION = "5"
 _CARD_RENDER_VERSION = f"v{CARD_TEMPLATE_VERSION}"
 _PNG_CACHE_MAX = 256
 _AVATAR_CACHE_MAX = 256
@@ -143,13 +143,19 @@ def _draw_styled_username(
     grad_img = grad_row.resize((text_w, box_h), Image.Resampling.NEAREST)
     overlay.paste(grad_img, (xy[0], xy[1] - pad_top), mask)
 
-# 色彩定義
+# 色彩定義 (SHD-Audit v2.1)
 _RISK_STYLES: Dict[str, Tuple[str, str, Tuple[int, int, int]]] = {
     "CLEAN": ("正常 CLEAN", "各項核心數據皆位於正常基準區間", (16, 185, 129)),
-    "WATCHLIST": ("觀察 WATCHLIST", "部分數據偏高，建議納入觀察並人工複核", (245, 158, 11)),
-    "SUSPICIOUS": ("疑似異常 SUSPICIOUS", "多項指標明顯偏離正常玩家基準", (255, 107, 0)),
-    "HIGH_RISK": ("高風險 HIGH RISK", "偵測到極端異常數據，建議優先人工審查", (239, 68, 68)),
+    "WATCHLIST": ("數據偏高 WATCHLIST", "單項表現突出，常見於頂尖老手或農夫", (245, 158, 11)),
+    "SUSPICIOUS": ("數據異常 SUSPICIOUS", "單項大幅超標或多項指標偏離常態，建議人工覆核", (255, 107, 0)),
+    "HIGH_RISK": ("高風險 HIGH RISK", "觸發極端統計門檻或多項異常特徵", (239, 68, 68)),
 }
+
+_WHITELIST_STYLE: Tuple[str, str, Tuple[int, int, int]] = (
+    "認證白名單 WHITELISTED",
+    "經人工／實戰覆核排除",
+    (16, 185, 129),
+)
 
 _PLATFORM_LABELS: Dict[str, str] = {
     "uplay": "PC / UPLAY",
@@ -161,7 +167,7 @@ _VERIFIED_BADGES: Dict[str, Tuple[str, Tuple[int, int, int]]] = {
     "confirmed_cheater": ("人工複核：確認作弊", (239, 68, 68)),
     "cheater_companion": ("人工複核：外掛同夥", (239, 68, 68)),
     "watchlist": ("人工複核：觀察名單", (245, 158, 11)),
-    "verified_clean": ("人工複核：已排除", (16, 185, 129)),
+    "verified_clean": ("認證白名單", (16, 185, 129)),
 }
 
 
@@ -494,6 +500,7 @@ def render_share_card_png(
     playstyle_tags: Optional[List[Dict[str, Any]]] = None,
     hs_anomaly_level: Optional[str] = None,
     verified_type: Optional[str] = None,
+    is_whitelisted: bool = False,
     updated_at: Optional[datetime] = None,
     avatar_bytes: Optional[bytes] = None,
     name_effect: Optional[Dict[str, Any]] = None,
@@ -508,6 +515,7 @@ def render_share_card_png(
     has_avatar = "1" if avatar_bytes else "0"
     resolved_name_effect = _resolve_name_effect(playstyle_tags, fallback_name_effect=name_effect)
     effect_key = "|".join(resolved_name_effect) if resolved_name_effect else ""
+    wl_active = bool(is_whitelisted or verified_type == "verified_clean")
     cache_key = (
         _CARD_RENDER_VERSION,
         str(platform).lower(),
@@ -516,6 +524,7 @@ def render_share_card_png(
         str(risk_level),
         str(hs_anomaly_level or ""),
         str(verified_type or ""),
+        "1" if wl_active else "0",
         has_avatar,
         effect_key,
         ts_iso[:16],
@@ -560,7 +569,10 @@ def render_share_card_png(
     )
 
     rk_key = str(risk_level or "CLEAN").upper()
-    rk_label, rk_desc, rk_rgb = _RISK_STYLES.get(rk_key, _RISK_STYLES["CLEAN"])
+    if wl_active:
+        rk_label, rk_desc, rk_rgb = _WHITELIST_STYLE
+    else:
+        rk_label, rk_desc, rk_rgb = _RISK_STYLES.get(rk_key, _RISK_STYLES["CLEAN"])
     _draw_pill(
         draw,
         (next_x + 14, 120),
@@ -603,8 +615,8 @@ def render_share_card_png(
     lbl_color = (203, 213, 225, 255)
     val_color = (255, 255, 255, 255)
 
-    # 欄位 1（正常顯示稱號/功勳；若每小時爆頭異常則動態替換並高對比凸顯）
-    if hs_anomaly_level in ("cheater", "suspect"):
+    # 欄位 1（正常顯示稱號/功勳；若每小時爆頭異常且非白名單則動態替換並高對比凸顯）
+    if not wl_active and hs_anomaly_level in ("cheater", "suspect"):
         alert_rgb = (255, 77, 79) if hs_anomaly_level == "cheater" else (255, 107, 0)
         draw.rounded_rectangle(
             [622, 237, 878, 370],
@@ -666,7 +678,7 @@ def render_share_card_png(
 
     tz_taipei = timezone(timedelta(hours=8))
     ts_local = ts_obj.astimezone(tz_taipei) if ts_obj.tzinfo else ts_obj.replace(tzinfo=timezone.utc).astimezone(tz_taipei)
-    watermark = f"資料更新：{ts_local.strftime('%Y-%m-%d %H:%M')} (UTC+8)  |  shd-audit1.com"
+    watermark = f"資料更新：{ts_local.strftime('%Y-%m-%d %H:%M')} (UTC+8)  |  Data: ProtoTrack.gg  |  shd-audit1.com"
     wm_w = _measure_mixed_width(draw, watermark, 18, "medium")
     _draw_mixed_text(draw, (1150 - wm_w, 582), watermark, 18, weight="medium", fill=(168, 179, 197, 255))
 
@@ -731,7 +743,7 @@ def render_fallback_card_png(username: str, platform: str, message: str = "尚�
         fill=(203, 213, 225, 255),
     )
 
-    wm = "shd-audit1.com"
+    wm = "Data: ProtoTrack.gg  |  shd-audit1.com"
     wm_w = _measure_mixed_width(draw, wm, 18, "medium")
     _draw_mixed_text(draw, (1150 - wm_w, 582), wm, 18, weight="medium", fill=(168, 179, 197, 255))
 
