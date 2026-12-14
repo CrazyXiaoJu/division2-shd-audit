@@ -30,7 +30,10 @@ if [[ -f "$ENV_FILE" ]]; then
     set +a
 fi
 
-DB_PATH="${DB_PATH:-${APP_DIR}/shd_cache.db}"
+DB_PATH="${DB_PATH:-${CACHE_DB_PATH:-shd_cache.db}}"
+if [[ "$DB_PATH" != /* ]]; then
+    DB_PATH="${APP_DIR}/${DB_PATH}"
+fi
 R2_REMOTE="${R2_REMOTE:-r2}"
 R2_BUCKET="${R2_BUCKET:-shd-audit-backups}"
 R2_PREFIX="${R2_PREFIX:-daily}"
@@ -79,11 +82,13 @@ STAGE_DIR="${TMP_DIR}/payload"
 mkdir -p "$STAGE_DIR"
 
 # 1. SQLite 線上熱備份（不鎖死 WAL 寫入）
-if [[ -f "$DB_PATH" ]]; then
+if [[ -s "$DB_PATH" ]]; then
     echo "[INFO] Running SQLite hot backup: $DB_PATH"
     sqlite3 "$DB_PATH" ".backup '${STAGE_DIR}/shd_cache.db'"
 else
-    echo "[WARN] Database file not found, skipping DB backup: $DB_PATH" >&2
+    echo "[ERROR] Database missing or empty: $DB_PATH" >&2
+    send_failure_alert "Database missing or empty"
+    exit 1
 fi
 
 # 2. 納入 .env（若存在）

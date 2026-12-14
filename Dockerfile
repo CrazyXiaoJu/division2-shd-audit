@@ -16,6 +16,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY src/ ./src/
 COPY web/ ./web/
 COPY config/ ./config/
+COPY data/division2_zh_tw.json data/meta_loot.json ./data/
 COPY core/ ./core/
 COPY tests/ ./tests/
 COPY pytest.ini ./

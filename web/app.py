@@ -30,6 +30,8 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
+# HTTPX 的 INFO 請求紀錄包含完整網址，Webhook 路徑含有密鑰。
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("shd_audit.web")
 
 
@@ -203,7 +205,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="《全境封鎖 2》特工數據稽核系統 (SHD-Audit Web)",
     description="The Division 2 Agent Telemetry & Anomaly Audit Tool",
-    version="2.0.0",
+    version="2.1.1",
     lifespan=lifespan,
 )
 

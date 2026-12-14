@@ -119,7 +119,7 @@ def test_weekly_health_report_embed_and_owner_endpoint(monkeypatch, tmp_path):
         assert "玩家與資料庫統計" in embed_text
         assert "Bot API 與通道健康" in embed_text
         assert "主機資源快照" in embed_text
-        for forbidden in ("acc_1_jp", "acc_2_tw", "acc_3_jp2", "129.225.137.38", "161.33.38.189", "socks5"):
+        for forbidden in ("acc_1_jp", "acc_2_tw", "acc_3_jp2", "198.51.100.10", "198.51.100.20", "socks5"):
             assert forbidden not in embed_text
 
 

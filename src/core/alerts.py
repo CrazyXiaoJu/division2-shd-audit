@@ -235,14 +235,10 @@ class OwnerAlertNotifier:
                 resp = await client.post(webhook_url, json=payload)
             if 200 <= resp.status_code < 300:
                 return True
-            logger.warning(
-                "發送 Discord 告警失敗 (HTTP %s): %s",
-                resp.status_code,
-                (resp.text or "")[:160],
-            )
+            logger.warning("發送 Discord 告警失敗 (HTTP %s)", resp.status_code)
             return False
         except Exception as exc:
-            logger.warning("發送 Discord 告警發生例外（已忽略不影響主服務）: %s", exc)
+            logger.warning("發送 Discord 告警發生例外 (%s)", type(exc).__name__)
             return False
 
     async def notify_credential_outage(self, reason: str, force: bool = False) -> bool:

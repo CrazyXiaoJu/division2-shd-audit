@@ -48,20 +48,20 @@ def _make_player(
     )
 
 
-def test_v21_case1_soda032_clean_20():
-    """1. soda032（1,770.3h、927.5 HS/h、14.70% HS）-> CLEAN (20.0)"""
+def test_v21_case1_example_clean_20():
+    """1. ExampleClean20（1,770.3h、927.5 HS/h、14.70% HS）-> CLEAN (20.0)"""
     scorer = AuditScorer()
-    p = _make_player("soda032", hours=1770.3, hs_per_hour=927.5, true_hs_rate=14.70)
+    p = _make_player("ExampleClean20", hours=1770.3, hs_per_hour=927.5, true_hs_rate=14.70)
     res = scorer.score_player(p)
     assert res.risk_level == RiskLevel.CLEAN
     assert res.total_score == 20.0
     assert res.raw_score == 20.0
 
 
-def test_v21_case3_sharkstellar_watchlist_35():
-    """3. Sharkstellar（3,061.2h、1,076.5 HS/h、16.59% HS）-> WATCHLIST (35.0)"""
+def test_v21_case3_example_watchlist_35():
+    """3. ExampleWatchlist35（3,061.2h、1,076.5 HS/h、16.59% HS）-> WATCHLIST (35.0)"""
     scorer = AuditScorer()
-    p = _make_player("Sharkstellar", hours=3061.2, hs_per_hour=1076.5, true_hs_rate=16.59)
+    p = _make_player("ExampleWatchlist35", hours=3061.2, hs_per_hour=1076.5, true_hs_rate=16.59)
     res = scorer.score_player(p)
     assert res.risk_level == RiskLevel.WATCHLIST
     assert res.total_score == 35.0
@@ -71,16 +71,16 @@ def test_v21_case3_sharkstellar_watchlist_35():
 @pytest.mark.parametrize(
     "username,hs_ph,hs_rate,expect_skill_inflation",
     [
-        ("CePO4", 1610.2, 18.0, False),
-        ("MOTO-HAOGE74", 1668.4, 20.0, False),
-        ("Time_.Traveler", 3924.8, 0.56, True),
-        ("chong1958", 3935.2, 0.46, True),
+        ("ExampleRedlineA", 1610.2, 18.0, False),
+        ("ExampleRedlineB", 1668.4, 20.0, False),
+        ("ExampleSkillRedlineA", 3924.8, 0.56, True),
+        ("ExampleSkillRedlineB", 3935.2, 0.46, True),
     ],
 )
 def test_v21_case4_rule1_high_risk_85_and_skill_inflation_no_exempt(
     username, hs_ph, hs_rate, expect_skill_inflation
 ):
-    """4. CePO4 / MOTO-HAOGE74 / Time_.Traveler / chong1958 -> HIGH_RISK (85.0)，SKILL_HIT_INFLATION 不豁免 Rule 1"""
+    """4. ExampleRedline / ExampleSkillRedline -> HIGH_RISK (85.0)，SKILL_HIT_INFLATION 不豁免 Rule 1"""
     scorer = AuditScorer()
     p = _make_player(username, hours=1200.0, hs_per_hour=hs_ph, true_hs_rate=hs_rate)
     res = scorer.score_player(p)
@@ -111,11 +111,11 @@ def test_v21_rule3_exempted_by_skill_hit_inflation():
     assert res.risk_level == RiskLevel.SUSPICIOUS
 
 
-def test_v21_case5_afk_kill_farm_agentxxvi():
-    """5. AgentXXVI / AFK_KILL_FARM（kills/h >= 1000, loot < 0.05, true_hs_rate < 2.0）-> 至少 SUSPICIOUS (50.0)"""
+def test_v21_case5_afk_kill_farm_example():
+    """5. ExampleAfkFarm / AFK_KILL_FARM（kills/h >= 1000, loot < 0.05, true_hs_rate < 2.0）-> 至少 SUSPICIOUS (50.0)"""
     scorer = AuditScorer()
     p = _make_player(
-        "AgentXXVI",
+        "ExampleAfkFarm",
         hours=300.0,
         hs_per_hour=50.0,
         true_hs_rate=1.2,
@@ -129,11 +129,11 @@ def test_v21_case5_afk_kill_farm_agentxxvi():
     assert res.risk_level in (RiskLevel.SUSPICIOUS, RiskLevel.HIGH_RISK)
 
 
-def test_v21_case6_zyxa_extreme_xp_anomaly():
-    """6. Zyxa.-（EXTREME_XP_ANOMALY）-> HIGH_RISK (85.0)"""
+def test_v21_case6_extreme_xp_anomaly_example():
+    """6. ExampleExtremeXp（EXTREME_XP_ANOMALY）-> HIGH_RISK (85.0)"""
     scorer = AuditScorer()
     p = _make_player(
-        "Zyxa.-",
+        "ExampleExtremeXp",
         hours=100.0,
         hs_per_hour=120.0,
         true_hs_rate=12.0,
@@ -149,14 +149,14 @@ def test_v21_case6_zyxa_extreme_xp_anomaly():
 
 @pytest.mark.asyncio
 async def test_v21_case2_and_case7_whitelist_override_and_bot_schema_compat(monkeypatch, tmp_path):
-    """2 & 7. GXS_Shark / Dachiu_0608 / Zao_R 白名單覆寫一致性 + /api/bot/ schema 向下相容"""
+    """2 & 7. ExampleWhitelist01..03 白名單覆寫一致性 + /api/bot/ schema 向下相容"""
     db = CacheDB(str(tmp_path / "v21_whitelist.db"))
     await db.init_db()
 
     players = [
-        _make_player("GXS_Shark", hours=2000.0, hs_per_hour=1800.0, true_hs_rate=22.0, profile_id="aaaa1111-1111-1111-1111-111111111111"),
-        _make_player("Dachiu_0608", hours=1500.0, hs_per_hour=1700.0, true_hs_rate=25.0, profile_id="bbbb2222-2222-2222-2222-222222222222"),
-        _make_player("Zao_R", hours=1800.0, hs_per_hour=1650.0, true_hs_rate=20.0, profile_id="cccc3333-3333-3333-3333-333333333333"),
+        _make_player("ExampleWhitelist01", hours=2000.0, hs_per_hour=1800.0, true_hs_rate=22.0, profile_id="aaaa1111-1111-1111-1111-111111111111"),
+        _make_player("ExampleWhitelist02", hours=1500.0, hs_per_hour=1700.0, true_hs_rate=25.0, profile_id="bbbb2222-2222-2222-2222-222222222222"),
+        _make_player("ExampleWhitelist03", hours=1800.0, hs_per_hour=1650.0, true_hs_rate=20.0, profile_id="cccc3333-3333-3333-3333-333333333333"),
     ]
     for p in players:
         await db.set_cached_player(p)
@@ -226,7 +226,7 @@ def test_track2_xp_rate_v21_thresholds_and_clean_banner():
     scorer = AuditScorer()
 
     # 2,575,981 XP/h 且其餘為 0 分 -> 8.0 分 CLEAN
-    p = _make_player("Andy77142026_sim", hours=100.0, hs_per_hour=100.0, xp_per_hour=2_575_981.0)
+    p = _make_player("ExampleCleanXp08", hours=100.0, hs_per_hour=100.0, xp_per_hour=2_575_981.0)
     res = scorer.score_player(p)
     assert res.total_score == 8.0
     assert res.risk_level == RiskLevel.CLEAN
@@ -255,5 +255,5 @@ def test_track2_xp_rate_v21_thresholds_and_clean_banner():
 
     # 驗證前端模板在 risk_level === 'CLEAN' 時過濾掉上方 XP_PER_HOUR_WARN 黃色警告條
     from pathlib import Path
-    idx_html = Path("web/templates/index.html").read_text(encoding="utf-8")
+    idx_html = (Path(__file__).resolve().parents[1] / "web/templates/index.html").read_text(encoding="utf-8")
     assert "a.code === 'XP_PER_HOUR_WARN' && sc.risk_level === 'CLEAN'" in idx_html

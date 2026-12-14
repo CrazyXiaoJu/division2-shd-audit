@@ -87,21 +87,24 @@ fi
 echo "[4/6] 檢查 .env 與 data 目錄..."
 mkdir -p "${APP_DIR}/data"
 if [ ! -f "${APP_DIR}/.env" ]; then
-    cp "${APP_DIR}/.env.example" "${APP_DIR}/.env"
+    install -m 600 "${APP_DIR}/.env.example" "${APP_DIR}/.env"
     if grep -q '^DEPLOY_MODE=' "${APP_DIR}/.env"; then
         sed -i 's/^DEPLOY_MODE=.*/DEPLOY_MODE=cloud/' "${APP_DIR}/.env"
     else
         echo 'DEPLOY_MODE=cloud' >> "${APP_DIR}/.env"
     fi
-    RANDOM_KEY="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(24))')"
-    if grep -q '^ADMIN_SYNC_KEY=' "${APP_DIR}/.env"; then
-        sed -i "s/^ADMIN_SYNC_KEY=.*/ADMIN_SYNC_KEY=${RANDOM_KEY}/" "${APP_DIR}/.env"
-    else
-        echo "ADMIN_SYNC_KEY=${RANDOM_KEY}" >> "${APP_DIR}/.env"
+    .venv/bin/python - <<'PYTHON'
+import secrets
+from dotenv import set_key
+
+set_key(".env", "ADMIN_SYNC_KEY", secrets.token_urlsafe(32), quote_mode="never")
+PYTHON
+    chmod 600 "${APP_DIR}/.env"
+    if [ "$(id -u)" -eq 0 ]; then
+        chown "${SERVICE_USER}" "${APP_DIR}/.env"
     fi
     echo "[IMPORTANT] 已建立 ${APP_DIR}/.env (DEPLOY_MODE=cloud)"
-    echo "[IMPORTANT] 自動產生 ADMIN_SYNC_KEY=${RANDOM_KEY}"
-    echo "[IMPORTANT] 請將此金鑰填入家用電腦的 .env 作為一鍵同步金鑰！"
+    echo "[IMPORTANT] 已產生 ADMIN_SYNC_KEY，請於主機上安全讀取 .env，勿將金鑰貼入日誌或聊天。"
 fi
 
 # 5. 部署並啟動 systemd 服務

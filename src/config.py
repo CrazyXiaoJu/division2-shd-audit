@@ -21,9 +21,15 @@ def is_cloud_mode() -> bool:
     return get_deploy_mode() == "cloud"
 
 
+def _configured_secret(value: str) -> str:
+    """忽略先前 .env.example 的替換提示，避免直接複製後啟用公開值。"""
+    value = value.strip()
+    return "" if value.lower().startswith("replace-with-") else value
+
+
 def get_admin_sync_key() -> str:
     """取得雲端管理員同步與管理金鑰"""
-    return os.getenv("ADMIN_SYNC_KEY", "").strip()
+    return _configured_secret(os.getenv("ADMIN_SYNC_KEY", ""))
 
 
 def get_test_review_key() -> str:
@@ -69,7 +75,7 @@ def get_bot_api_keys() -> Dict[str, str]:
             continue
         name, secret = item.split(":", 1)
         clean_name = name.strip().lower()
-        clean_secret = secret.strip()
+        clean_secret = _configured_secret(secret)
         if clean_name and clean_secret:
             keys[clean_name] = clean_secret
     return keys
@@ -163,7 +169,7 @@ def get_discord_oauth_config() -> Dict[str, object]:
 
 def get_session_secret() -> str:
     """讀取 HttpOnly Session Cookie 簽章密鑰"""
-    return os.getenv("SESSION_SECRET", "").strip()
+    return _configured_secret(os.getenv("SESSION_SECRET", ""))
 
 
 def get_ubi_verify_config() -> Dict[str, object]:

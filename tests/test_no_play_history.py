@@ -152,13 +152,14 @@ async def test_ubi_provider_does_not_cache_empty_div2_account(monkeypatch, tmp_p
 
 def test_frontend_i18n_and_banner_assets():
     """確認 i18n.js 雙語文案與 base.html ?v= 快取參數已更新。"""
-    i18n_text = Path("web/static/i18n.js").read_text(encoding="utf-8")
+    root = Path(__file__).resolve().parents[1]
+    i18n_text = (root / "web/static/i18n.js").read_text(encoding="utf-8")
     assert "已找到此Ubisoft帳號，但該ID尚無任何《全境封鎖2》遊玩紀錄，請重新確認暱稱或平台是否輸入錯誤" in i18n_text
     assert "Ubisoft account found, but this ID has no The Division 2 play history. Please double-check the username or platform." in i18n_text
 
-    base_text = Path("web/templates/base.html").read_text(encoding="utf-8")
+    base_text = (root / "web/templates/base.html").read_text(encoding="utf-8")
     assert re.search(r"/static/i18n\.js\?v=\d{8}-\d+", base_text)
 
-    index_text = Path("web/templates/index.html").read_text(encoding="utf-8")
+    index_text = (root / "web/templates/index.html").read_text(encoding="utf-8")
     assert 'id="report-details-wrapper"' in index_text
     assert "isNoPlayHistory" in index_text

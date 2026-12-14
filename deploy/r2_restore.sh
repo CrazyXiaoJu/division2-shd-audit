@@ -41,7 +41,10 @@ if [[ -f "$ENV_FILE" ]]; then
     set +a
 fi
 
-DB_PATH="${DB_PATH:-${APP_DIR}/shd_cache.db}"
+DB_PATH="${DB_PATH:-${CACHE_DB_PATH:-shd_cache.db}}"
+if [[ "$DB_PATH" != /* ]]; then
+    DB_PATH="${APP_DIR}/${DB_PATH}"
+fi
 R2_REMOTE="${R2_REMOTE:-r2}"
 R2_BUCKET="${R2_BUCKET:-shd-audit-backups}"
 R2_PREFIX="${R2_PREFIX:-daily}"
@@ -99,14 +102,16 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 \
 
 tar -C "$EXTRACT_DIR" -xzf "$DECRYPTED_TAR"
 
-if [[ -f "${EXTRACT_DIR}/shd_cache.db" ]]; then
-    INTEGRITY="$(sqlite3 "${EXTRACT_DIR}/shd_cache.db" "PRAGMA integrity_check;")"
-    if [[ "$INTEGRITY" != "ok" ]]; then
-        echo "[ERROR] SQLite integrity check failed: $INTEGRITY" >&2
-        exit 1
-    fi
-    echo "[OK] SQLite integrity_check passed."
+if [[ ! -s "${EXTRACT_DIR}/shd_cache.db" ]]; then
+    echo "[ERROR] Missing or empty shd_cache.db in archive." >&2
+    exit 1
 fi
+INTEGRITY="$(sqlite3 "${EXTRACT_DIR}/shd_cache.db" "PRAGMA integrity_check;")"
+if [[ "$INTEGRITY" != "ok" ]]; then
+    echo "[ERROR] SQLite integrity check failed: $INTEGRITY" >&2
+    exit 1
+fi
+echo "[OK] SQLite integrity_check passed."
 
 if [[ "$DRY_RUN" == "true" ]]; then
     echo "[DRY-RUN] Decryption and integrity verification succeeded. Files inside archive:"

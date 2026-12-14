@@ -2620,60 +2620,6 @@ class CacheDB:
             await db.commit()
         return await self.get_claimed_profile(pid) or {}
 
-    async def unbind_claimed_profile(
-        self,
-        *,
-        ubi_profile_id: str,
-        discord_user_id: str,
-        cooldown_minutes: int = 10,
-    ) -> dict:
-        """
-        解除綁定指定的 Ubisoft Profile（僅限綁定本人操作）：
-        - 嚴格檢查擁有權
-        - 同一 Discord 使用者解綁後 cooldown_minutes（預設 10 分鐘）內不可連續反覆解綁
-        - 僅刪除 claimed_profiles 紀錄，絕不觸及管理員後台頒發之 custom_titles
-        """
-        await self.init_db()
-        pid = (ubi_profile_id or "").strip()
-        uid = (discord_user_id or "").strip()
-        existing = await self.get_claimed_profile(pid)
-        if not existing:
-            raise LookupError("找不到此 Ubisoft Profile 的綁定紀錄")
-        if existing["discord_user_id"] != uid:
-            raise PermissionError("僅限綁定本人解除此特工檔案綁定")
-
-        kv_key = f"claim_unbind_last:{uid}"
-        last_raw = await self.get_kv(kv_key)
-        now_dt = datetime.now(timezone.utc)
-        if last_raw:
-            try:
-                last_dt = datetime.fromisoformat(last_raw)
-                if last_dt.tzinfo is None:
-                    last_dt = last_dt.replace(tzinfo=timezone.utc)
-                elapsed = (now_dt - last_dt).total_seconds()
-                cooldown_sec = max(60, int(cooldown_minutes) * 60)
-                if elapsed < cooldown_sec:
-                    rem_min = max(1, int((cooldown_sec - elapsed + 59) // 60))
-                    raise RuntimeError(f"剛解除綁定過，請於 {rem_min} 分鐘後再試")
-            except RuntimeError:
-                raise
-            except Exception:
-                pass
-
-        async with self._connect() as db:
-            await db.execute(
-                "DELETE FROM claimed_profiles WHERE ubi_profile_id = ? AND discord_user_id = ?",
-                (pid, uid),
-            )
-            await db.execute(
-                "DELETE FROM claim_challenges WHERE discord_user_id = ? AND ubi_profile_id = ?",
-                (uid, pid),
-            )
-            await db.commit()
-
-        await self.set_kv(kv_key, now_dt.isoformat())
-        return existing
-
     async def get_claimed_profile(self, ubi_profile_id: str) -> Optional[dict]:
         """依 Ubisoft profile_id 讀取認領紀錄"""
         pid = (ubi_profile_id or "").strip()

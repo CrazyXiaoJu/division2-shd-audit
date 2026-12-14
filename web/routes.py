@@ -566,8 +566,13 @@ def _hash_admin_key(raw_key: str) -> str:
     return hashlib.sha256(raw_key.strip().encode("utf-8")).hexdigest()
 
 
+_PROCESS_ADMIN_SECRET = secrets.token_bytes(32)
+
+
 def _get_session_signing_secret() -> bytes:
-    secret = get_admin_sync_key() or get_test_review_key() or "shd-audit-fallback-signing-key"
+    secret = get_admin_sync_key()
+    if not secret:
+        return _PROCESS_ADMIN_SECRET
     return hashlib.sha256(f"shd-session-hmac:{secret}".encode("utf-8")).digest()
 
 
@@ -1455,7 +1460,8 @@ async def _execute_single_audit_for_platform(
         report_data["claim_status"] = {
             "is_claimed": bool(claimed_row),
             "ubi_profile_id": player_stats.profile_id,
-            "claimed_by_discord": claimed_row.get("discord_user_id") if claimed_row else None,
+            # 公開回應由訪客共用。持有者由登入後的個人檔案確認。
+            "claimed_by_discord": None,
             "hide_system_tags": bool(claimed_row.get("hide_system_tags")) if claimed_row else False,
             "hidden_system_tags": list(claimed_row.get("hidden_system_tags") or []) if claimed_row else [],
             "is_clean_no_anomaly": is_clean_no_anomaly,
@@ -1907,8 +1913,14 @@ async def api_update_weights(request: Request, req: WeightsUpdateRequest):
         if not isinstance(parsed_yaml, dict):
             raise HTTPException(status_code=400, detail="YAML 結構必須為頂層字典物件！")
 
+        for section in ("tracks", "filters", "risk_levels", "rate_detectors", "low_playtime_protection"):
+            if section in parsed_yaml and not isinstance(parsed_yaml[section], dict):
+                raise HTTPException(status_code=400, detail=f"{section} 必須為字典物件")
+
         scorer = get_scorer()
         scorer.update_weights(parsed_yaml)
+        clear_audit_response_cache()
+        get_population_benchmark_cache().invalidate()
         try:
             await get_ubi_client().cache_db.append_admin_audit_log(
                 actor_signature=get_owner_display_name(),
@@ -1921,6 +1933,8 @@ async def api_update_weights(request: Request, req: WeightsUpdateRequest):
         logger.info("weights.yaml 已透過 Web 介面成功更新並熱重載。")
         return {"status": "ok", "message": "權重已更新並即時套用！"}
 
+    except HTTPException:
+        raise
     except yaml.YAMLError as e:
         raise HTTPException(status_code=400, detail=f"YAML 語法錯誤: {str(e)}")
     except Exception as e:
