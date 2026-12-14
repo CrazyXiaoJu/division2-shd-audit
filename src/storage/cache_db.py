@@ -1302,8 +1302,11 @@ class CacheDB:
         profile_id: str,
         target_username: str,
         platform: Optional[str] = None,
+        *,
+        only_category: Optional[str] = None,
+        exclude_category: Optional[str] = None,
     ) -> List[dict]:
-        """查詢同目標（依 profile_id 或不分大小寫 target_username）之所有待審舉報"""
+        """查詢同目標（依 profile_id 或不分大小寫 target_username）之所有待審舉報／申覆（支援依分類隔離）"""
         await self.init_db()
         clean_pid = (profile_id or "").strip()
         clean_name = (target_username or "").strip().lower()
@@ -1324,6 +1327,11 @@ class CacheDB:
         matched: List[dict] = []
         for r in rows:
             rep = self._row_to_report_dict(r)
+            rep_cat = str(rep.get("category") or "").strip()
+            if only_category and rep_cat != only_category:
+                continue
+            if exclude_category and rep_cat == exclude_category:
+                continue
             if clean_pid and rep["profile_id"] and rep["profile_id"].strip() == clean_pid:
                 matched.append(rep)
                 continue

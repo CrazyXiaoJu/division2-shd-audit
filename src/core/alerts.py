@@ -79,15 +79,23 @@ def build_new_report_embed(
     report_id = report.get("id", "N/A")
     prefix = "[測試] " if is_test else ""
 
+    is_appeal = category == "核查結果申覆／白名單申請"
+    title_str = (
+        f"🛡️ {prefix}SHD-Audit 收到新的白名單申覆 (#{report_id})"
+        if is_appeal
+        else f"📋 {prefix}SHD-Audit 收到新的待審舉報 (#{report_id})"
+    )
+    embed_color = 0x10B981 if is_appeal else COLOR_NEW_REPORT
+
     return {
-        "title": f"📋 {prefix}SHD-Audit 收到新的待審舉報 (#{report_id})",
+        "title": title_str,
         "description": f"請前往管理員後台核實外部佐證連結：[開啟審核後台]({target_admin_url})",
-        "color": COLOR_NEW_REPORT,
+        "color": embed_color,
         "fields": [
             {"name": "目標特工 ID", "value": f"`{username}` ({platform})", "inline": True},
-            {"name": "違規分類", "value": category, "inline": True},
-            {"name": "舉報人備註", "value": reporter_note[:200], "inline": True},
-            {"name": "舉報情況說明", "value": description, "inline": False},
+            {"name": "提交類型" if is_appeal else "違規分類", "value": category, "inline": True},
+            {"name": "申請人備註" if is_appeal else "舉報人備註", "value": reporter_note[:200], "inline": True},
+            {"name": "申覆說明" if is_appeal else "舉報情況說明", "value": description, "inline": False},
         ],
         "footer": {"text": f"SHD-Audit Community Reports · {_format_tw_time()}"},
         "timestamp": datetime.now(timezone.utc).isoformat(),
