@@ -412,7 +412,9 @@ def test_verified_clean_whitelist_workflow(monkeypatch, tmp_path):
         assert q_data["verified_record"]["record_type"] == "verified_clean"
         assert q_data["verified_record"]["verifier_name"] == "站長阿橘"
         assert q_data["verified_record"]["verified_date"] == "2026-11-30"
-        assert q_data["scoring"]["total_score"] == 30.0  # 客觀數據未遭竄改
+        assert q_data["scoring"]["total_score"] == 0.0  # WHITELIST_OVERRIDE 覆寫為 0.0
+        assert q_data["scoring"]["raw_score"] == 20.0   # 保留完整計算出的 raw_score
+        assert q_data["scoring"]["is_whitelisted"] is True
 
         # 4. 撤銷白名單後即不再顯示
         assert tc.delete(f"/api/admin/verified/{pid}").status_code == 200

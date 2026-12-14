@@ -1960,22 +1960,30 @@
         // 人工認證黑名單卡片
         renderVerifiedRecordCard(report.verified_record, report.matched_via_old_name);
 
-        // 風險總評橫幅
+        // 風險總評橫幅（認證白名單優先覆寫右上角徽章與分數顯示）
+        const isWhitelisted = Boolean(
+            sc.is_whitelisted ||
+            report.is_whitelisted ||
+            (report.verified_record && report.verified_record.record_type === 'verified_clean')
+        );
         const RISK_MAP = {
             CLEAN: { label: _tr('index.risk_clean_label'), color: '#10b981', badge: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40', desc: _tr('index.risk_clean_desc') },
             WATCHLIST: { label: _tr('index.risk_watch_label'), color: '#f59e0b', badge: 'bg-amber-500/15 text-amber-300 border border-amber-500/40', desc: _tr('index.risk_watch_desc') },
             SUSPICIOUS: { label: _tr('index.risk_susp_label'), color: '#FF6B00', badge: 'bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50', desc: _tr('index.risk_susp_desc') },
             HIGH_RISK: { label: _tr('index.risk_high_label'), color: '#ef4444', badge: 'bg-red-500/15 text-red-300 border border-red-500/50', desc: _tr('index.risk_high_desc') }
         };
-        const rk = RISK_MAP[sc.risk_level] || RISK_MAP.CLEAN;
+        const rk = isWhitelisted
+            ? { label: _tr('index.risk_whitelist_label'), color: '#10b981', badge: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40', desc: _tr('index.risk_whitelist_desc') }
+            : (RISK_MAP[sc.risk_level] || RISK_MAP.CLEAN);
+        const displayScore = isWhitelisted ? 0.0 : Number(sc.total_score || 0);
         const badgeRisk = document.getElementById('badge-risk');
         badgeRisk.className = `px-2.5 py-0.5 text-sm font-bold rounded font-mono ${rk.badge}`;
         badgeRisk.textContent = rk.label;
-        document.getElementById('risk-score-value').textContent = sc.total_score.toFixed(1);
+        document.getElementById('risk-score-value').textContent = displayScore.toFixed(1);
         document.getElementById('risk-score-value').style.color = rk.color;
         document.getElementById('risk-description').textContent = rk.desc;
         const bar = document.getElementById('risk-progress-bar');
-        bar.style.width = `${Math.min(100, Math.max(2, sc.total_score))}%`;
+        bar.style.width = `${Math.min(100, Math.max(2, displayScore))}%`;
         bar.style.backgroundColor = rk.color;
 
         // 2. 前置過濾器與高嫌疑合併警報卡片（紅線右側直接顯示次/小時，不重複堆疊）
@@ -2033,14 +2041,23 @@
             rateBox.classList.remove('hidden');
             importantAlerts.forEach(a => {
                 const isCrit = a.level === 'CRITICAL';
+                const isXpWarn = a.code === 'XP_PER_HOUR_WARN';
+                const alertTitle = (isXpWarn && _isEn) ? 'High Open-World XP Rate' : a.title;
+                const alertVal = _isEn ? String(a.value || '').replace('XP/小時', 'XP/hr') : a.value;
+                const alertSubHtml = isXpWarn
+                    ? `<div class="text-sm opacity-90 mt-1 leading-relaxed">${_tr('index.t2_farmer_note')}</div>`
+                    : '';
                 const el = document.createElement('div');
-                el.className = `px-5 py-3.5 rounded border text-sm sm:text-base flex items-center justify-between gap-3 ${isCrit ? 'bg-red-950/35 border-red-500/60 text-red-200' : 'bg-amber-950/30 border-amber-500/50 text-amber-200'}`;
+                el.className = `px-5 py-3.5 rounded border text-sm sm:text-base flex ${isXpWarn ? 'flex-col sm:flex-row sm:items-start' : 'items-center'} justify-between gap-2 sm:gap-3 ${isCrit ? 'bg-red-950/35 border-red-500/60 text-red-200' : 'bg-amber-950/30 border-amber-500/50 text-amber-200'}`;
                 el.innerHTML = `
-                    <div class="flex items-center space-x-2.5 min-w-0">
-                        <i class="fa-solid ${isCrit ? 'fa-bolt text-red-400' : 'fa-gauge-high text-amber-400'} flex-shrink-0"></i>
-                        <span class="font-bold truncate">${a.title}</span>
+                    <div class="flex ${isXpWarn ? 'items-start space-x-3.5' : 'items-center space-x-2.5'} min-w-0">
+                        <i class="fa-solid ${isCrit ? 'fa-bolt text-red-400' : 'fa-gauge-high text-amber-400'} ${isXpWarn ? 'text-lg mt-0.5' : ''} flex-shrink-0"></i>
+                        <div class="min-w-0">
+                            <div class="font-bold ${isXpWarn ? '' : 'truncate'}">${alertTitle}</div>
+                            ${alertSubHtml}
+                        </div>
                     </div>
-                    <span class="font-mono text-sm sm:text-base font-bold tabular-nums whitespace-nowrap">${a.value}</span>
+                    <span class="font-mono text-sm sm:text-base font-bold tabular-nums whitespace-nowrap flex-shrink-0 ${isXpWarn ? 'self-end sm:self-start' : ''}">${alertVal}</span>
                 `;
                 rateBox.appendChild(el);
             });
@@ -2063,6 +2080,7 @@
                 : (Number(trk.track_id) === 2 ? ` ${buildTipBadgeHtml('index.tip_xp', true, true)}` : '');
             let track2SubHtml = '';
             let track2BlindspotHtml = '';
+            let track2FarmerNoteHtml = '';
             if (Number(trk.track_id) === 2 && trk.meta) {
                 const m = trk.meta;
                 const owXpStr = Number(m.ow_xp || 0).toLocaleString('en-US');
@@ -2080,13 +2098,15 @@
                 }
                 let killXpLine = '';
                 if (m.xp_per_kill === null || m.xp_per_kill === undefined) {
-                    killXpLine = _isEn ? 'Avg XP / NPC Kill: No NPC kills recorded' : '平均每擊殺 1 名 NPC：無擊殺紀錄';
+                    killXpLine = _isEn ? 'Avg XP per NPC kill: No NPC kills recorded' : '平均每擊殺 1 名 NPC：無擊殺紀錄';
                 } else {
                     const v = Number(m.xp_per_kill);
                     const fmtV = _isEn
-                        ? (v >= 1e6 ? `~${(v / 1e6).toFixed(2)}M XP / kill` : (v >= 1e3 ? `~${(v / 1e3).toFixed(1)}K XP / kill` : `${Math.round(v).toLocaleString('en-US')} XP / kill`))
+                        ? (v >= 1e6 ? `~${(v / 1e6).toFixed(2)}M XP/kill` : (v >= 1e3 ? `~${(v / 1e3).toFixed(1)}K XP/kill` : `~${Math.round(v).toLocaleString('en-US')} XP/kill`))
                         : (v >= 1e8 ? `約${(v / 1e8).toFixed(2)}億 XP / 擊殺` : (v >= 1e4 ? `約${(v / 1e4).toFixed(1)}萬 XP / 擊殺` : `約${Math.round(v).toLocaleString('en-US')} XP / 擊殺`));
-                    killXpLine = _isEn ? `Avg XP / NPC Kill: ${fmtV}` : `平均每擊殺 1 名 NPC：${fmtV}`;
+                    killXpLine = _isEn
+                        ? `Avg XP per NPC kill: ${fmtV} (incl. activity completion XP)`
+                        : `平均每擊殺 1 名 NPC：${fmtV}（含事件結算均攤）`;
                 }
                 track2SubHtml = `
                     <div class="text-xs font-mono text-slate-300/90 space-y-1 text-right leading-snug">
@@ -2097,6 +2117,9 @@
                 if (m.no_clan_xp) {
                     track2BlindspotHtml = `<div class="text-xs font-mono italic text-slate-400/90 mt-1">${_tr('index.t2_no_clan_note')}</div>`;
                 }
+            }
+            if (Number(trk.track_id) === 2 && Number(trk.score) > 0) {
+                track2FarmerNoteHtml = `<div class="text-xs font-sans text-slate-400/85 leading-relaxed mt-1.5">${_tr('index.t2_farmer_note')}</div>`;
             }
             card.innerHTML = `
                 <div class="flex items-start justify-between gap-3">
@@ -2116,7 +2139,7 @@
                     <span class="text-xl sm:text-2xl text-slate-100 font-bold text-right">${locTrk.indicator}</span>
                 </div>
                 ${track2SubHtml}
-                <div class="text-sm font-mono text-slate-400 leading-relaxed pt-2 border-t border-white/10">${locTrk.formula}${track2BlindspotHtml}</div>
+                <div class="text-sm font-mono text-slate-400 leading-relaxed pt-2 border-t border-white/10">${locTrk.formula}${track2BlindspotHtml}${track2FarmerNoteHtml}</div>
             `;
             tracksCards.appendChild(card);
         });
@@ -2157,9 +2180,9 @@
         document.getElementById('rate-hs-ph').textContent = `${hsPh.toFixed(1)} /h`;
         document.getElementById('rate-hsk-ph').textContent = _tr('index.rate_hsk_ph', { val: (p.headshot_kills_per_hour || 0).toFixed(1) });
         const hsBadge = document.getElementById('badge-hs-ph');
-        if (hsPh >= 1000) { hsBadge.textContent = _tr('index.hs_status_redline'); hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-red-600 text-white font-bold'; }
-        else if (hsPh >= 700) { hsBadge.textContent = _tr('index.hs_status_suspicious'); hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-amber-500/20 text-amber-300 border border-amber-500/40'; }
-        else if (hsPh > 500) { hsBadge.textContent = _tr('index.hs_status_high'); hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-white/10 text-slate-200'; }
+        if (hsPh >= 1600) { hsBadge.textContent = _tr('index.hs_status_redline'); hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-red-600 text-white font-bold'; }
+        else if (hsPh >= 1000) { hsBadge.textContent = _tr('index.hs_status_suspicious'); hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-amber-500/20 text-amber-300 border border-amber-500/40'; }
+        else if (hsPh >= 600) { hsBadge.textContent = _tr('index.hs_status_high'); hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-white/10 text-slate-200'; }
         else { hsBadge.textContent = _tr('index.hs_status_normal'); hsBadge.className = 'px-2 py-0.5 text-xs rounded bg-emerald-500/15 text-emerald-300'; }
 
         document.getElementById('rate-kills-ph').textContent = `${(p.kills_per_hour || 0).toFixed(1)} /h`;
@@ -2756,6 +2779,11 @@
             const scoreBoxH = HEADER_H - 44;
             _drawHudCard(ctx, scoreBoxX, scoreBoxY, scoreBoxW, scoreBoxH, BG_INSET, BORDER_CARD, false);
 
+            const isPngWhitelisted = Boolean(
+                sc.is_whitelisted ||
+                currentReport.is_whitelisted ||
+                (currentReport.verified_record && currentReport.verified_record.record_type === 'verified_clean')
+            );
             const rkMap = _isEnPng ? {
                 CLEAN:      { text: 'CLEAN',      color: '#10B981', bg: 'rgba(16,185,129,0.18)' },
                 WATCHLIST:  { text: 'WATCHLIST',  color: '#F59E0B', bg: 'rgba(245,158,11,0.18)' },
@@ -2763,11 +2791,13 @@
                 HIGH_RISK:  { text: 'HIGH RISK',  color: '#EF4444', bg: 'rgba(239,68,68,0.22)' },
             } : {
                 CLEAN:      { text: '正常 CLEAN',      color: '#10B981', bg: 'rgba(16,185,129,0.18)' },
-                WATCHLIST:  { text: '觀察名單',        color: '#F59E0B', bg: 'rgba(245,158,11,0.18)' },
-                SUSPICIOUS: { text: '高度可疑',        color: '#FF6B00', bg: 'rgba(255,107,0,0.20)' },
-                HIGH_RISK:  { text: '極高風險',        color: '#EF4444', bg: 'rgba(239,68,68,0.22)' },
+                WATCHLIST:  { text: '數據偏高',        color: '#F59E0B', bg: 'rgba(245,158,11,0.18)' },
+                SUSPICIOUS: { text: '數據異常',        color: '#FF6B00', bg: 'rgba(255,107,0,0.20)' },
+                HIGH_RISK:  { text: '高風險',          color: '#EF4444', bg: 'rgba(239,68,68,0.22)' },
             };
-            const rk = rkMap[sc.risk_level] || rkMap.CLEAN;
+            const rk = isPngWhitelisted
+                ? { text: _isEnPng ? 'WHITELISTED' : '認證白名單', color: '#10B981', bg: 'rgba(16,185,129,0.18)' }
+                : (rkMap[sc.risk_level] || rkMap.CLEAN);
 
             ctx.font = `700 13px ${SANS}`;
             ctx.fillStyle = '#94A3B8';
@@ -2910,9 +2940,7 @@
             ctx.fillStyle = '#64748B';
             ctx.fillText(_isEnPng ? `Audited: ${tsStr}` : `查詢時間：${tsStr} (UTC+8)`, PAD, footY);
 
-            const srcText = _isEnPng
-                ? 'shd-audit1.com  |  Unofficial third-party stats analysis · For reference only'
-                : 'shd-audit1.com  ｜  非官方第三方戰績統計分析，僅供技術研究與社群參考';
+            const srcText = 'Data: ProtoTrack.gg  ｜  shd-audit1.com';
             const srcW = ctx.measureText(srcText).width;
             ctx.fillText(srcText, W - PAD - srcW, footY);
 
@@ -3564,9 +3592,9 @@
             }
             : {
                 CLEAN: '🟢 正常 (CLEAN)',
-                WATCHLIST: '🟡 觀察名單 (WATCHLIST)',
-                SUSPICIOUS: '🟠 高度可疑 (SUSPICIOUS)',
-                HIGH_RISK: '🔴 極高風險 (HIGH_RISK)'
+                WATCHLIST: '🟡 數據偏高 (WATCHLIST)',
+                SUSPICIOUS: '🟠 數據異常 (SUSPICIOUS)',
+                HIGH_RISK: '🔴 高風險 (HIGH_RISK)'
             };
         const platMap = { uplay: 'PC', psn: 'PSN', xbl: 'Xbox' };
         const riskText = riskMap[sc.risk_level] || (isEn ? '🟢 CLEAN' : '🟢 正常');
@@ -3691,7 +3719,7 @@
         } else {
             md += `🕒 查詢時間：${tsStr}\n`;
             md += `🔗 報告直達：${directUrl}\n`;
-            md += `※ 非官方第三方統計分析，與 Ubisoft / Massive 無關，數據僅供技術研究與社群參考。`;
+            md += `Data: ProtoTrack.gg (https://prototrack.gg/) ｜ shd-audit1.com`;
         }
 
         navigator.clipboard.writeText(md)

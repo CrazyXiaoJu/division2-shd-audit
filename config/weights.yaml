@@ -1,11 +1,12 @@
-# 《全境封鎖 2》特工數據稽核系統 (SHD-Audit) 四項主要判斷標準權重設定檔
-# 滿分 100 分（判斷依據 1: 40 / 判斷依據 2: 20 / 判斷依據 3: 30 / 判斷依據 4: 10；功勳與每小時總命中僅顯示不計分）
-# 支援網頁端即時檢視與熱重載 (Hot Reload)
+# 《全境封鎖 2》特工數據稽核系統 (SHD-Audit) v2.1 四項主要判斷標準權重設定檔
+# 總分上限 min(100.0, total)；支援網頁端即時檢視與熱重載 (Hot Reload)
+
+version: "2.1"
 
 low_playtime_protection:
   enabled: true
   tier1_exempt_hours: 10.0       # 第一階（< 10h）：完全豁免風險評分，呈現時數過短／樣本不足說明
-  tier2_watchlist_hours: 30.0    # 第二階（10 <= hours < 30h）：指標照常計算顯示，停用 85 分紅線並將上限壓在 WATCHLIST
+  tier2_watchlist_hours: 30.0    # 第二階（10 <= hours < 30h）：一般常規加總上限壓在 WATCHLIST (< 45.0)，不覆蓋硬覆寫規則
 
 filters:
   toxic_dz_pve:
@@ -18,29 +19,42 @@ filters:
     enabled: true
     hsk_to_total_ratio_threshold: 1.0
 
+  skill_hit_inflation:
+    enabled: true
+    max_true_hs_rate: 1.5        # true_hs_rate < 1.5%
+    min_bs_to_hs_ratio: 100.0    # bs_to_hs_ratio > 100.0（電工／氧化劑命中膨脹特徵，僅豁免 Rule 3，絕不豁免 Rule 1）
+
+  afk_kill_farm:
+    enabled: true
+    min_kills_per_hour: 1000.0
+    max_loot_to_kill_ratio: 0.05 # 5.0%
+    max_true_hs_rate: 2.0        # true_hs_rate < 2.0%
+    floor_score: 50.0            # 至少拉升至 SUSPICIOUS (50.0)，不降級已觸發之 HIGH_RISK
+
 tracks:
   track1_headshot_and_hits:
-    name: "每小時爆頭數與真實爆頭率"
-    max_score: 40.0
+    name: "每小時爆頭數與爆頭表現"
+    max_score: 45.0
     min_playtime_hours: 10.0
     min_weapon_hits: 10000
     headshots_per_hour:
-      normal_max: 500.0
-      borderline_min: 500.01
-      borderline_max: 699.99
-      borderline_score: 10.0
-      suspect_min: 700.0
-      suspect_max: 999.99
-      suspect_score: 30.0
-      cheater_min: 1000.0
-      cheater_floor_score: 85.0
-    real_hs_hit_rate_tiers:
-      - min_rate: 40.0
-        score: 15.0
-      - min_rate: 25.0
-        score: 8.0
-      - min_rate: 0.0
-        score: 0.0
+      normal_max: 599.99         # < 600: 0 分
+      tier_600_min: 600.0        # 600–699: 10 分
+      tier_600_score: 10.0
+      tier_700_min: 700.0        # 700–999: 20 分
+      tier_700_score: 20.0
+      tier_1000_min: 1000.0      # 1,000–1,299: 35 分（不再疊加 true_hs_rate 額外加分）
+      tier_1000_score: 35.0
+      tier_1300_min: 1300.0      # >= 1,300: 45 分
+      tier_1300_score: 45.0
+    hard_overrides:
+      floor_score: 85.0
+      rule1_hs_per_hour_min: 1600.0                     # Rule 1: hs_per_hour >= 1600.0（不受 SKILL_HIT_INFLATION 豁免）
+      rule2_hs_per_hour_min: 1000.0                     # Rule 2: hs_per_hour >= 1000.0 且 (true_hs_rate >= 30.0 或 bs_to_hs_ratio < 2.0)
+      rule2_true_hs_rate_min: 30.0
+      rule2_bs_to_hs_ratio_max: 2.0
+      rule3_hs_per_hour_min: 1300.0                     # Rule 3: hs_per_hour >= 1300.0 且 t2+t3+t4 >= 8.0（觸發 SKILL_HIT_INFLATION 時豁免）
+      rule3_other_tracks_min: 8.0
 
   track2_xp_rate:
     name: "異常經驗值獲取速率"
@@ -95,19 +109,21 @@ tracks:
         score: 0.0
 
 risk_levels:
-  clean_max: 24.0
-  watchlist_max: 49.0
-  suspicious_max: 74.0
-  high_risk_min: 75.0
+  clean_lt: 25.0       # CLEAN: < 25.0
+  watchlist_lt: 45.0   # WATCHLIST: 25.0 – 44.9
+  suspicious_lt: 65.0  # SUSPICIOUS: 45.0 – 64.9
+  high_risk_min: 65.0  # HIGH_RISK: >= 65.0
 
 rate_detectors:
   enabled: true
   min_playtime_hours: 10.0
   headshots_per_hour:
-    normal_max: 500.0
-    borderline_min: 500.01
+    normal_max: 599.99
+    borderline_min: 600.0
     suspect_min: 700.0
-    cheater_min: 1000.0
+    high_min: 1000.0
+    extreme_min: 1300.0
+    redline_min: 1600.0
   xp_per_hour:
     warn: 1000000.0
     critical: 5000000.0

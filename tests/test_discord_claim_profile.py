@@ -346,10 +346,10 @@ async def test_claim_profile_verify_style_allowlist_xss_and_admin_priority(monke
             total_playtime_hours=1600.0,
             npc_kills=800000,
             headshot_kills=750000,
-            weapon_hits=1000000,
-            headshot_hits=900000,
+            weapon_hits=1500000,
+            headshot_hits=1200000,  # 750/h -> +20
             shd_level=80000,
-            xp_ow=900000000,
+            xp_ow=1800000000,       # 1.125M/h -> +8, 總分 28 (WATCHLIST)
         )
 
         async def fake_anom_stats(username, platform=Platform.UPLAY, mode="live", force_refresh=False):

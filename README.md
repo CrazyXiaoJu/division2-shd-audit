@@ -5,7 +5,7 @@
 > 《全境封鎖 2》（Tom Clancy's The Division 2）跨平台戰績查詢與透明化異常數據分析工具
 
 [![CI](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.0.0-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.0.0)
+[![Release](https://img.shields.io/badge/Version-v2.1.0-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.1.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -52,7 +52,7 @@
 
 ---
 
-## 開源自架模組總覽（v2.0.0）
+## 開源自架模組總覽（v2.1.0）
 
 SHD-Audit 採「核心開箱即用＋進階模組依需啟用」設計，自架者可視社群需求決定是否開啟會員綁定功能：
 
@@ -83,7 +83,11 @@ SHD-Audit 採「核心開箱即用＋進階模組依需啟用」設計，自架�
 
 ### 戰績查詢與透明化分析
 - **跨平台自動偵測查詢（PC / PSN / Xbox）**：單人查詢與批次掃描皆支援自動偵測跨平台（優先命中 4 小時快取，無紀錄平台自動跳過並於全平台空紀錄時遮罩個資）。批次掃描（`/batch`）另提供名單自動清洗去重、失敗重試、CSV 匯出與 **1v1 並排對照視窗**。
-- **四項公開判斷標準與關鍵指標 `?` 說明**：依 [`config/weights.yaml`](config/weights.yaml) 計算風險分（爆頭 40、XP 速率 20、擊殺效率 30、PvP 異常 10），內建「毒性暗區 PvE 誤記過濾器」與「爆頭擊殺倒掛標記」，並在主要數據旁提供 `?` 客觀說明氣泡。
+- **四項公開判斷標準（SHD-Audit v2.1）與關鍵指標 `?` 說明**：依 [`config/weights.yaml`](config/weights.yaml) 計算風險分（總分上限 `min(100.0, total)`：爆頭表現 45、XP 速率 20、擊殺效率 30、PvP 異常 10），並在主要數據旁提供 `?` 客觀說明氣泡：
+  - **四級分數線與標籤**：`CLEAN`（`< 25` 正常）、`WATCHLIST`（`25–44.9` 數據偏高）、`SUSPICIOUS`（`45–64.9` 數據異常）、`HIGH_RISK`（`>= 65` 高風險），以及 **認證白名單**（`WHITELIST_OVERRIDE`，覆寫總分並保留原始分 `raw_score`）。
+  - **Track 1 爆頭階梯（`headshots_per_hour`）**：`< 600: 0`、`600–699: 10`、`700–999: 20`、`1,000–1,299: 35`、`>= 1,300: 45`。
+  - **4 條 `HIGH_RISK (85.0)` 硬覆寫**：`>= 1,600 HS/h` 單軌紅線、`>= 1,000 HS/h` 且（`HS% >= 30%` 或 `BS/HS < 2.0`）、`>= 1,300 HS/h` 且 `T2+T3+T4 >= 8`、`EXTREME_XP_ANOMALY`。
+  - **防誤判與特殊標記**：內建 `SKILL_HIT_INFLATION`（取代舊 `API_STAT_SKEW`，電工／氧化劑命中膨脹特徵，僅豁免 Rule 3、絕不豁免 Rule 1）、`AFK_KILL_FARM`、`WHITELIST_OVERRIDE`，並保留「毒性暗區 PvE 誤記過濾器」與「爆頭擊殺倒掛標記」。
 - **母體百分位排行與 18 項特工流派稱號**：以本站快取母體計算各項核心指標的 PR 百分位，並自動頒發 18 項流派、派系與資歷稱號（點擊可檢視完整觸發條件）。
 - **管理員「永久專屬稱號」與 ID 顏色特效**：管理員可為特定 `profile_id` 核發與線上編輯永久專屬稱號，支援四款預設樣式與**自訂純色／雙色漸層／三色全息徽章及 ID 特效**，獨立保存並同步套用於網頁、PNG 戰報與社群分享卡。
 - **歷史快照增量與區間趨勢**：每日節流紀錄特工快照（`player_snapshots`），自動比對前次紀錄顯示「較 N 天前」增量（`delta`）與近期效率趨勢。
@@ -98,8 +102,8 @@ SHD-Audit 採「核心開箱即用＋進階模組依需啟用」設計，自架�
 
 ### 穩定性、選配擴充與安全權限
 - **4 小時快取、Single-Flight 與防風控節流**：網頁與 `/api/bot/` 共用 **4 小時（240 分鐘）** 快取，提供 3 分鐘冷卻的強制更新按鈕；內建 Single-Flight 併發合併、`Semaphore(11)` 上游限流、單 IP 限流、429/403 雙向熔斷與每日 30 天陳年快取清理（`PRAGMA optimize`）。
-- **開箱即用單通道＋選配多通道憑證池**：**預設單組 Ubisoft 憑證即可開箱運作**；高並發站點可選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2`–`UBI_ACC11` 輪詢分流、Failover、2FA TOTP 自動補登與 25 分鐘 `rm_v1` 主動續票，並支援 Discord Webhook 異常告警與每週一 09:00 (UTC+8) 健康簡報。
-- **外部 Bot 與自動化串接 API**：提供 `GET /api/bot/player/{username}` 與 `POST /api/bot/reports` 供 Discord Bot 或自動化工作流串接，採獨立 `X-Bot-Api-Key` 驗證與分層限流，與管理權限完全隔離（詳見 [`docs/BOT_API.md`](docs/BOT_API.md)）。
+- **開箱即用單通道＋選配多通道憑證池**：**預設單組 Ubisoft 憑證即可開箱運作**；高並發站點可選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2`–`UBI_ACC12` 輪詢分流、Failover、2FA TOTP 自動補登與 25 分鐘 `rm_v1` 主動續票，並支援 Discord Webhook 異常告警與每週一 09:00 (UTC+8) 健康簡報。
+- **外部 Bot 與自動化串接 API**：提供 `GET /api/bot/player/{username}` 與 `POST /api/bot/reports` 供 Discord Bot 或自動化工作流串接，採獨立 `X-Bot-Api-Key` 驗證與分層限流，與管理權限完全隔離；v2.1 新增白名單欄位（`is_whitelisted`、`raw_score`），維持 **100% 向下相容**（詳見 [`docs/BOT_API.md`](docs/BOT_API.md)）。
 - **社群舉報、多層權限後台與雲端收斂**：支援公開舉報（`/report`）與自動歸併；後台（`/admin/reports`）具備 `owner`、`senior_admin`、`reviewer`、`triage_viewer` 四層 RBAC、人工白名單、改名追蹤與不可竄改稽核日誌。`DEPLOY_MODE=cloud` 時自動隱藏訪客登入入口並鎖定 `/auth` 僅限站長使用。
 
 ---
@@ -241,7 +245,7 @@ division2-shd-audit/
   2. **單一實例滾動原則**：`rm_v1` 為單次消耗滾動機制（換發新票後舊票立即作廢），**切勿讓多個環境或主機同時共用同一組帳號票券**，以免互相覆蓋失效。
 
 ### 3. 進階選配：多帳號／多代理憑證池與外部 Bot／自動化串接
-- **多通道憑證池（選配，非自架必備）**：一般個人或戰隊自架使用預設單組憑證即可；若公開站點有較高並發需求（例如線上示範站依公開流量另行擴充），可於 `.env` 選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2_*`–`UBI_ACC11_*`，為額外帳號設定獨立的 SOCKS5 代理、獨立狀態檔與選配 2FA 自動補登（`TOTP_SECRET`）。系統會自動輪詢分流、異常瞬間 Failover，並在 `/health` 僅回報匿名節點狀態與地區代碼。
+- **多通道憑證池（選配，非自架必備）**：一般個人或戰隊自架使用預設單組憑證即可；若公開站點有較高並發需求（例如線上示範站依公開流量另行擴充），可於 `.env` 選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2_*`–`UBI_ACC12_*`，為額外帳號設定獨立的 SOCKS5 代理、獨立狀態檔與選配 2FA 自動補登（`TOTP_SECRET`）。系統會自動輪詢分流、異常瞬間 Failover，並在 `/health` 僅回報匿名節點狀態與地區代碼。
 - **外部 Discord Bot／自動化工作流串接**：除內建範例 `src/bot/discord_bot.py` 外，推薦透過專屬 REST API（`GET /api/bot/player/{username}`、`POST /api/bot/reports`）整合至外部 Discord Bot 或自動化工作流（如 Webhook／n8n 等），支援查詢、舉報提交與獨立金鑰權限隔離。完整規格請參閱 [`docs/BOT_API.md`](docs/BOT_API.md)。
 
 </details>
@@ -330,7 +334,9 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 
 ---
 
-## 免責聲明與授權
+## 資料來源、致謝與授權
 
 - **非官方聲明**：本專案為非官方開源專案，與 Ubisoft Entertainment 及 Massive Entertainment 無任何合作或從屬關係。所有遊戲名稱、商標與原始統計資料權利均歸原廠所有。
-- **數據僅供參考**：所有風險評分、母體 PR 排行與流派稱號皆基於公開統計資料與透明門檻推算，可能受遊戲改版、高難度模式或官方 API 統計延遲／誤差影響，**僅供個人研究與社群討論參考，請勿將單一數值作為封鎖、公審或處分依據**。
+- **目標掉落資料來源**：Data: [ProtoTrack.gg](https://prototrack.gg/)
+- **射擊統計基準參考**：[alexanderthegreat96/isac-ml](https://github.com/alexanderthegreat96/isac-ml)（MIT License，178,543 筆射擊樣本參考；僅含射擊指標，不含 XP、掉寶與暗區數據）
+- **開源授權**：[MIT License](LICENSE)
