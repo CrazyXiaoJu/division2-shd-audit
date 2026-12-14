@@ -274,7 +274,7 @@ def test_web_routes_and_api(monkeypatch, tmp_path):
     # 1. 頁面訪問與乾淨介面確認（含 ?username=...&platform=... 自動查詢參數）
     resp_index = client.get("/?username=TestAgent_01&platform=psn")
     assert resp_index.status_code == 200
-    assert "輸入 Ubisoft 特工 ID" in resp_index.text
+    assert "輸入Ubisoft特工ID" in resp_index.text
     assert '"TestAgent_01"' in resp_index.text
     assert '"psn"' in resp_index.text
     assert "/?username=${encodeURIComponent(p.username)}" in resp_index.text

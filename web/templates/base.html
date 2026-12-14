@@ -19,7 +19,7 @@
     </script>
     <style>html.i18n-pending body { opacity: 0; }</style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}{{ (og.title if og else '《全境封鎖 2》特工數據稽核系統 (SHD-Audit)') }}{% endblock %}</title>
+    <title>{% block title %}{{ (og.title if og else '《全境封鎖2》特工數據稽核系統 (SHD-Audit)') }}{% endblock %}</title>
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="{{ (og.site_name if og else 'SHD-Audit') }}">
     <meta property="og:title" content="{{ (og.title if og else 'SHD-Audit｜全境封鎖 2 戰績稽核系統') }}">
@@ -938,7 +938,7 @@
             },
         };
     </script>
-    <script src="/static/i18n.js?v=20261214-214"></script>
+    <script src="/static/i18n.js?v=20261214-215"></script>
     <script src="/static/agent_card.js?v=20261210-6"></script>
     {% block head %}{% endblock %}
 </head>
@@ -953,7 +953,7 @@
                     <img src="/static/ANNA.webp" alt="A.N.N.A." class="anna-only w-8 h-8 lg:w-9 lg:h-9 2xl:w-10 2xl:h-10 object-contain flex-shrink-0">
                     <div class="leading-tight whitespace-nowrap">
                         <span class="text-base sm:text-lg lg:text-[20px] 2xl:text-[22px] font-black tracking-wider text-white">SHD<span class="text-[#FF6B00]">·AUDIT</span></span>
-                        <span data-i18n="site.subtitle" class="hidden 2xl:block text-[12px] font-semibold text-slate-400 font-mono tracking-widest uppercase">全境封鎖 2 戰績稽核</span>
+                        <span data-i18n="site.subtitle" class="hidden 2xl:block text-[12px] font-semibold text-slate-400 font-mono tracking-widest uppercase">全境封鎖2戰績稽核</span>
                     </div>
                 </a>
 
@@ -1020,7 +1020,7 @@
                         <a id="nav-discord-login-btn" href="/auth/discord/login"
                             class="h-9 lg:h-[42px] 2xl:h-[44px] px-3 xl:px-3.5 rounded border border-[#5865F2]/60 bg-[#5865F2]/15 hover:bg-[#5865F2] text-[#A5B4FC] hover:text-white text-xs xl:text-[13.5px] font-bold transition flex items-center gap-1.5 whitespace-nowrap">
                             <i class="fa-brands fa-discord text-sm"></i>
-                            <span class="hidden sm:inline">Discord 登入</span>
+                            <span class="hidden sm:inline">Discord登入</span>
                         </a>
                         <button type="button" id="nav-discord-user-btn" onclick="window.SHD_DISCORD_AUTH?.toggleMenu(event)" aria-haspopup="true" aria-expanded="false"
                             class="hidden h-9 lg:h-[42px] 2xl:h-[44px] px-3 xl:px-3.5 rounded border border-[#5865F2]/70 bg-[#5865F2]/20 hover:bg-[#5865F2]/35 text-white text-xs xl:text-[13.5px] font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
@@ -1160,9 +1160,9 @@
             <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start text-center md:text-left">
                 <!-- 左側：非官方與研究免責聲明 -->
                 <div class="md:col-span-7 space-y-1.5">
-                    <p data-i18n="footer.disclaimer" class="text-slate-400">非官方聲明：本專案為非官方開源專案，與 Ubisoft Entertainment 及 Massive Entertainment 無任何合作或從屬關係。所有遊戲名稱、商標與原始統計資料權利均歸原廠所有。</p>
+                    <p data-i18n="footer.disclaimer" class="text-slate-400">非官方聲明：本專案為非官方開源專案，與Ubisoft Entertainment及Massive Entertainment無任何合作或從屬關係，所有遊戲名稱、商標與原始統計資料權利均歸原廠所有</p>
                     <p class="text-slate-500">
-                        <span data-i18n="footer.disclaimer_2">資料來源與署名：遊戲戰績與目標掉落資料彙整自 Ubisoft 公開統計與 Data: ProtoTrack.gg（https://prototrack.gg/）。</span>
+                        <span data-i18n="footer.disclaimer_2">資料來源與署名：遊戲戰績與目標掉落資料彙整自Ubisoft公開統計與 Data: ProtoTrack.gg（https://prototrack.gg/）</span>
                         <a href="https://prototrack.gg/" target="_blank" rel="noopener noreferrer" class="text-slate-300 hover:text-[#FF6B00] underline ml-1 font-mono">Data: ProtoTrack.gg</a>
                     </p>
                 </div>
@@ -1171,7 +1171,7 @@
                 <div class="md:col-span-5 md:border-l md:border-white/10 md:pl-5 space-y-2 text-sm">
                     <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 text-slate-300">
                         <i class="fa-brands fa-github text-base text-white"></i>
-                        <span data-i18n="footer.opensource">本專案已於 GitHub 開放原始碼：</span>
+                        <span data-i18n="footer.opensource">本專案已於GitHub開放原始碼：</span>
                         <a href="https://github.com/CrazyXiaoJu/division2-shd-audit" target="_blank" rel="noopener noreferrer"
                             class="text-[#FF6B00] hover:underline font-mono font-semibold">
                             CrazyXiaoJu/division2-shd-audit
@@ -1665,10 +1665,10 @@
                     <span class="font-mono text-xs text-slate-400">2026-12-12</span>
                 </div>
                 <ul class="space-y-2.5 text-[14px] sm:text-[15px] leading-relaxed text-slate-200 list-disc pl-5">
-                    <li data-i18n="changelog.v200_1">新增 Discord 登入與特工檔案綁定系統</li>
+                    <li data-i18n="changelog.v200_1">新增Discord登入與特工檔案綁定系統</li>
                     <li data-i18n="changelog.v200_2">戰績頁新增自訂稱號特效入口與自助解除綁定</li>
-                    <li data-i18n="changelog.v200_3">全面開放名稱與稱號特效（每人最多自訂 3 組稱號）</li>
-                    <li data-i18n="changelog.v200_4">分流通道擴充至 12 個並支援自動輪詢驗證</li>
+                    <li data-i18n="changelog.v200_3">全面開放名稱與稱號特效（每人最多自訂3組稱號）</li>
+                    <li data-i18n="changelog.v200_4">分流通道擴充至12個並支援自動輪詢驗證</li>
                     <li data-i18n="changelog.v200_5">風險計分權重升級：新增異常經驗值增速偵測與極端刷分覆寫判定</li>
                     <li data-i18n="changelog.v200_6">導覽列與綁定視窗版面優化與多項細節修復</li>
                 </ul>
@@ -1681,10 +1681,10 @@
                     <span class="font-mono text-xs text-slate-400">2026-12-03</span>
                 </div>
                 <ul class="space-y-2.5 text-[14px] sm:text-[15px] leading-relaxed text-slate-200 list-disc pl-5">
-                    <li data-i18n="changelog.v100_1">UI 優化及自定義稱號功能發布</li>
+                    <li data-i18n="changelog.v100_1">UI優化及自定義稱號功能發布</li>
                     <li data-i18n="changelog.v100_2">新增每日與每週掉落訊息</li>
                     <li data-i18n="changelog.v100_3">增加英文介面支援</li>
-                    <li data-i18n="changelog.v100_4">分流通道擴充至 9 個</li>
+                    <li data-i18n="changelog.v100_4">分流通道擴充至9個</li>
                 </ul>
             </div>
         </div>
@@ -1716,7 +1716,7 @@
                         </button>
                     </div>
                 </div>
-                <p id="shd-guide-speech" class="text-[15px] leading-relaxed min-h-[52px]">輸入特工 ID 即可開始查核。</p>
+                <p id="shd-guide-speech" class="text-[15px] leading-relaxed min-h-[52px]">輸入特工ID即可開始查核</p>
                 <!-- 待機狀態快捷協助按鈕 -->
                 <div id="shd-guide-actions-idle" class="grid grid-cols-3 gap-2 pt-1">
                     <button type="button" id="shd-guide-btn-search-help" class="shd-guide-action-btn rounded text-[13.5px] font-mono font-bold whitespace-nowrap cursor-pointer">查不到人？</button>

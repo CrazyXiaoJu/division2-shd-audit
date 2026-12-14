@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}SHD-Audit v2.1 評分標準與權重設定 - SHD-Audit{% endblock %}
+{% block title %}SHD-Audit v2.1計分規則與門檻 - SHD-Audit{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
@@ -46,7 +46,7 @@
         <button type="button" data-wtab="titles" onclick="switchWeightsTab('titles', true)" role="tab" aria-selected="false"
             class="weights-subtab-btn shrink-0 px-4 py-2.5 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 text-slate-300 hover:text-white hover:bg-white/5">
             <i class="fa-solid fa-award text-[#FF6B00]"></i>
-            <span data-i18n="weights.tab_titles">18 項流派稱號</span>
+            <span data-i18n="weights.tab_titles">18項流派稱號</span>
         </button>
         <button type="button" data-wtab="preview" onclick="switchWeightsTab('preview', true)" role="tab" aria-selected="false"
             class="weights-subtab-btn shrink-0 px-4 py-2.5 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 text-slate-300 hover:text-white hover:bg-white/5">
@@ -344,7 +344,7 @@
                         <span data-i18n="weights.acc4_title">5. 完整設定檔（config/weights.yaml）</span>
                     </span>
                     <span class="flex items-center space-x-3">
-                        <span data-i18n="{{ 'weights.yaml_ro' if (is_cloud and not is_admin) else 'weights.yaml_rw' }}" class="text-sm font-mono text-slate-400">{{ 'YAML 唯讀' if (is_cloud and not is_admin) else 'YAML 熱重載' }}</span>
+                        <span data-i18n="{{ 'weights.yaml_ro' if (is_cloud and not is_admin) else 'weights.yaml_rw' }}" class="text-sm font-mono text-slate-400">{{ 'YAML唯讀' if (is_cloud and not is_admin) else 'YAML熱重載' }}</span>
                         <i class="fa-solid fa-chevron-down text-slate-400 text-sm transition-transform group-open:rotate-180"></i>
                     </span>
                 </summary>
@@ -359,8 +359,8 @@
     <!-- Tab 2：特工流派稱號與觸發條件總覽（共 18 項） -->
     <div id="weights-titles-catalog" data-wtab-panel="titles" class="hidden hud-panel p-6 sm:p-8 space-y-7">
         <div class="border-b border-white/10 pb-4 space-y-1.5">
-            <h2 data-i18n="index.modal_titles_heading" class="text-xl sm:text-2xl font-black text-white tracking-wide">特工流派稱號與觸發條件總覽（共 18 項）</h2>
-            <p data-i18n="index.modal_titles_sub" class="text-sm sm:text-base text-slate-300">所有特工玩法稱號僅供風格與成就展示，皆不列入作弊風險扣分。</p>
+            <h2 data-i18n="index.modal_titles_heading" class="text-xl sm:text-2xl font-black text-white tracking-wide">特工流派稱號與觸發條件總覽（共18項）</h2>
+            <p data-i18n="index.modal_titles_sub" class="text-sm sm:text-base text-slate-300">所有特工流派稱號僅供風格與成就展示，不計入風險評分</p>
         </div>
         <div id="weights-titles-grid" class="space-y-7 text-base"></div>
     </div>
@@ -373,7 +373,7 @@
                     <span>專屬稱號特效與名字顏色預覽</span>
                 </h2>
                 <p data-i18n="weights.cosmetic_notice" class="text-sm sm:text-base text-[#FF6B00] font-medium">
-                    純視覺特效展示，不影響風險評分；Discord社群成員可透過Discord登入並綁定特工檔案後，直接於戰績頁面自行設定套用。
+                    純視覺特效展示，不影響風險評分；Discord社群成員可透過Discord登入並綁定特工檔案後，直接於戰績頁面自行設定套用
                 </p>
             </div>
             <button type="button" id="cosmetic-copy-btn" onclick="copyCosmeticConfig()"

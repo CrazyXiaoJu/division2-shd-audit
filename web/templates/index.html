@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ og.title if og else 'SHD-Audit｜全境封鎖 2 戰績稽核系統' }}{% endblock %}
+{% block title %}{{ og.title if og else 'SHD-Audit｜全境封鎖2戰績稽核系統' }}{% endblock %}
 {% block main_max_w %}max-w-[1280px] min-[1440px]:max-w-[1680px]{% endblock %}
 
 {% block head %}
@@ -457,7 +457,7 @@
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
                     <i class="fa-solid fa-user text-base"></i>
                 </div>
-                <input type="text" id="username" name="username" required data-i18n-placeholder="index.input_placeholder" placeholder="輸入 Ubisoft 特工 ID（支援 PC / PSN / Xbox）"
+                <input type="text" id="username" name="username" required data-i18n-placeholder="index.input_placeholder" placeholder="輸入Ubisoft特工ID（支援PC / PSN / Xbox）"
                     class="hud-input w-full h-[54px] pl-11 pr-4 text-base sm:text-lg font-agent-id placeholder-slate-500">
             </div>
 
@@ -501,15 +501,15 @@
             <div class="flex items-center space-x-2">
                 <i class="fa-solid fa-circle-info text-[#FF6B00]/80"></i>
                 {% if is_cloud %}
-                <span data-i18n="index.cloud_hint">公開免登入查詢已啟用，直連Ubisoft官方統計，戰績每4小時自動更新（亦可手動刷新）。</span>
+                <span data-i18n="index.cloud_hint">公開免登入查詢已啟用，直連Ubisoft官方統計，戰績每4小時自動更新（亦可手動刷新）</span>
                 {% else %}
-                <span>直連 Ubisoft 官方統計與 SQLite 快取；若尚未授權請先完成本機驗證。</span>
+                <span>直連Ubisoft官方統計與SQLite快取；若尚未授權請先完成本機驗證</span>
                 {% endif %}
             </div>
             <button type="button" onclick="openTitlesCatalogModal()"
                 class="text-xs sm:text-sm font-mono font-bold text-[#FF6B00] hover:underline flex items-center space-x-1.5 cursor-pointer">
                 <i class="fa-solid fa-award"></i>
-                <span data-i18n="index.btn_titles_catalog">18 項稱號說明</span>
+                <span data-i18n="index.btn_titles_catalog">18項稱號說明</span>
             </button>
         </div>
     </div>
@@ -550,7 +550,7 @@
 
             <div class="flex-grow min-w-0 text-center sm:text-left space-y-2">
                 <div class="text-xs font-mono font-bold tracking-widest uppercase">
-                    <span class="anna-hide text-[#FF6B00]/90" data-i18n="index.loading_ring_shd">SHD CORE // ISAC 戰術核心掃描</span>
+                    <span class="anna-hide text-[#FF6B00]/90" data-i18n="index.loading_ring_shd">SHD CORE // ISAC戰術核心掃描</span>
                     <span class="anna-only text-red-400" data-i18n="index.loading_ring_anna">ANNA CORE // 叛變網路戰術解析</span>
                 </div>
                 <div class="flex items-baseline justify-center sm:justify-start gap-3">
@@ -609,7 +609,7 @@
                 <i class="fa-solid fa-circle-info text-sky-400 text-xl mt-0.5 flex-shrink-0"></i>
                 <div class="space-y-1.5 min-w-0">
                     <div id="platform-hint-msg" data-i18n="index.platform_no_stats" class="font-bold text-base text-sky-100 leading-relaxed">
-                        已找到此 Ubisoft 帳號，但該 ID 尚無任何《全境封鎖 2》遊玩紀錄，請重新確認暱稱或平台是否輸入錯誤。
+                        已找到此Ubisoft帳號，但該ID尚無任何《全境封鎖2》遊玩紀錄，請重新確認暱稱或平台是否輸入錯誤
                     </div>
                     <div id="platform-hint-links" class="hidden flex flex-wrap items-center gap-2 pt-1"></div>
                 </div>
@@ -702,7 +702,7 @@
                             <button type="button" onclick="copyDiscordReport()"
                                 class="min-h-[42px] px-3.5 sm:px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 rounded text-sm font-bold transition flex items-center space-x-2">
                                 <i class="fa-brands fa-discord text-indigo-400"></i>
-                                <span data-i18n="index.btn_copy_md">複製 Discord 報告</span>
+                                <span data-i18n="index.btn_copy_md">複製Discord報告</span>
                             </button>
                             <button type="button" id="btn-export-png" onclick="generateReportImage()"
                                 class="min-h-[42px] px-3.5 sm:px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 rounded text-sm font-bold transition flex items-center space-x-2">
@@ -733,7 +733,7 @@
                             <span id="quick-playtime-shd" class="text-sm font-mono text-slate-300 tabular-nums"></span>
                             <span class="metric-tip-wrap">
                                 <button type="button" class="metric-tip-btn" aria-label="Playtime info" onclick="toggleMetricTip(event, this)">?</button>
-                                <span class="metric-tip-pop" data-i18n="index.tip_playtime">直連 Ubisoft 官方遊戲內 API，僅計算特工實際在線遊玩時數，不含主選單、角色畫面或主機掛機時間；因此通常會低於 PS5／Xbox 系統或 Ubisoft Connect 顯示的總啟動時數。</span>
+                                <span class="metric-tip-pop" data-i18n="index.tip_playtime">直連Ubisoft官方遊戲內API，僅計算特工實際在線遊玩時數，不含主選單、角色畫面或主機掛機時間；因此通常會低於PS5／Xbox系統或Ubisoft Connect顯示的總啟動時數</span>
                             </span>
                         </div>
                     </div>
@@ -778,7 +778,7 @@
                 <!-- 左欄：名稱 ID 特效 + 系統流派稱號顯示設定 -->
                 <div class="space-y-5 min-w-0">
                     <div class="hud-inset p-4 sm:p-5 rounded-lg space-y-4">
-                        <div class="text-base font-bold text-white border-b border-white/10 pb-2">名稱 ID 特效</div>
+                        <div class="text-base font-bold text-white border-b border-white/10 pb-2">名稱ID特效</div>
                         <input type="hidden" id="claim-edit-name-style" value="none">
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="claim-name-modes">
                             <button type="button" data-cnmode="none" onclick="setInlineNameMode('none')" class="claim-nmode-btn p-3 min-h-[46px] rounded-lg border text-left transition cursor-pointer">
@@ -835,7 +835,7 @@
                         </div>
                         <div id="claim-system-tags-list" class="flex flex-wrap gap-2.5 pt-0.5"></div>
                         <p class="text-xs text-slate-400">
-                            僅於戰績正常時生效，數據異常時將強制公開顯示所有判定標籤；管理員頒發之專屬稱號不受影響。
+                            僅於戰績正常時生效，數據異常時將強制公開顯示所有判定標籤；管理員頒發之專屬稱號不受影響
                         </p>
                     </div>
                 </div>
@@ -958,13 +958,13 @@
             <!-- Tab 1：玩家數據排行對比 -->
             <div id="atab-panel-pr" class="space-y-4">
                 <div id="pr-metrics-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono tabular-nums"></div>
-                <p data-i18n="index.pr_note" class="text-xs sm:text-sm text-slate-400">※ 僅與同平台正常玩家母體（總時數 ≥ 30h）比對；白線為中間水準、黃線為前 5% 高手門檻，此區僅供參考不計入風險評分。</p>
+                <p data-i18n="index.pr_note" class="text-xs sm:text-sm text-slate-400">※ 僅與同平台正常玩家樣本（總時數 ≥ 30h）比對；白線為中間水準、黃線為前5% 門檻，此區僅供參考不計入風險評分</p>
             </div>
 
             <!-- Tab 2：近期活躍紀錄（純中性歷史效率紀錄，無警示、不計分） -->
             <div id="atab-panel-delta" class="hidden space-y-4">
                 <div id="delta-empty-state" data-i18n="index.delta_empty" class="hidden hud-inset p-4 text-sm text-slate-400 font-mono">
-                    尚無近期活躍區間資料。
+                    尚無近期活躍區間資料
                 </div>
                 <div id="delta-content-wrap" class="hidden space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-mono text-slate-300 tabular-nums">
@@ -981,7 +981,7 @@
                             <div id="delta-hs-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
                         </div>
                         <div class="hud-inset p-4 space-y-1">
-                            <div data-i18n="index.delta_kills" class="text-sm text-slate-400">區間時均 NPC 擊殺</div>
+                            <div data-i18n="index.delta_kills" class="text-sm text-slate-400">近期每小時擊殺</div>
                             <div id="delta-kills-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
                         </div>
                     </div>
@@ -1012,7 +1012,7 @@
                         <div id="rate-hsk-ph" class="text-sm text-slate-400">爆頭擊殺: 0.0 /h</div>
                     </div>
                     <div class="hud-inset p-4 space-y-1.5">
-                        <div id="lbl-rate-kills" class="text-sm text-slate-400">每小時 NPC 擊殺</div>
+                        <div id="lbl-rate-kills" class="text-sm text-slate-400">每小時NPC擊殺</div>
                         <div id="rate-kills-ph" class="text-2xl font-black text-white">0.0 /h</div>
                         <div id="rate-daily-kills" class="text-sm text-slate-400">今日擊殺: 0</div>
                     </div>
@@ -1058,9 +1058,9 @@
                 <!-- 原始 JSON 檢視 -->
                 <div class="hud-inset overflow-hidden">
                     <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between text-sm font-mono">
-                        <span class="text-slate-300"><i class="fa-solid fa-code text-[#FF6B00] mr-2"></i><span data-i18n="index.details_json">原始 API JSON 數據</span></span>
+                        <span class="text-slate-300"><i class="fa-solid fa-code text-[#FF6B00] mr-2"></i><span data-i18n="index.details_json">原始API JSON數據</span></span>
                         <button type="button" onclick="copyRawJson()" class="text-slate-200 hover:text-[#FF6B00] transition">
-                            <i class="fa-solid fa-copy mr-1"></i><span data-i18n="index.copy_json">複製 JSON</span>
+                            <i class="fa-solid fa-copy mr-1"></i><span data-i18n="index.copy_json">複製JSON</span>
                         </button>
                     </div>
                     <pre id="raw-json-output" class="p-4 text-sm font-mono text-slate-300 overflow-x-auto max-h-80 bg-[#090C10]"></pre>
@@ -1081,7 +1081,7 @@
     <div class="hud-panel w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
         <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3">
             <div>
-                <h3 id="titles-modal-heading" data-i18n="index.modal_titles_heading" class="text-lg sm:text-xl font-black text-white">特工流派稱號與觸發條件總覽（共 18 項）</h3>
+                <h3 id="titles-modal-heading" data-i18n="index.modal_titles_heading" class="text-lg sm:text-xl font-black text-white">特工流派稱號與觸發條件總覽（共18項）</h3>
                 <p id="titles-modal-sub" data-i18n="index.modal_titles_sub" class="text-xs sm:text-sm text-slate-400 mt-0.5"></p>
             </div>
             <button type="button" onclick="closeTitlesCatalogModal()" class="w-9 h-9 rounded border border-white/15 bg-[#0C1016] hover:border-[#FF6B00] text-slate-300 hover:text-white flex items-center justify-center flex-shrink-0 cursor-pointer">
@@ -1695,7 +1695,7 @@
                 const localizedNoStats = _tr('index.platform_no_stats');
                 phMsg.textContent = (localizedNoStats && localizedNoStats !== 'index.platform_no_stats')
                     ? localizedNoStats
-                    : ((report.platform_hint && report.platform_hint.message) || '已找到此 Ubisoft 帳號，但該 ID 尚無任何《全境封鎖 2》遊玩紀錄，請重新確認暱稱或平台是否輸入錯誤。');
+                    : ((report.platform_hint && report.platform_hint.message) || '已找到此Ubisoft帳號，但該ID尚無任何《全境封鎖2》遊玩紀錄，請重新確認暱稱或平台是否輸入錯誤');
             }
             if (phLinks) {
                 phLinks.textContent = '';
@@ -4242,7 +4242,7 @@
         <div class="p-6 space-y-5 max-h-[84vh] overflow-y-auto text-base">
             <!-- 未登入提示 -->
             <div id="claim-step-login" class="hidden space-y-4 text-center py-6">
-                <p class="text-base text-slate-300 leading-relaxed">請先透過指定Discord社群帳號登入，即可驗證並綁定您的Ubisoft特工檔案。</p>
+                <p class="text-base text-slate-300 leading-relaxed">請先透過指定Discord社群帳號登入，即可驗證並綁定您的Ubisoft特工檔案</p>
                 <a href="/auth/discord/login"
                     class="inline-flex items-center gap-2.5 px-6 py-3 rounded-lg bg-[#5865F2] hover:bg-[#4752C4] text-white font-bold text-base transition">
                     <i class="fa-brands fa-discord text-xl"></i>
@@ -4288,7 +4288,7 @@
                             </button>
                         </div>
                         <div class="text-xs sm:text-sm text-sky-200 bg-sky-950/50 border border-sky-400/35 rounded-lg px-3 py-2 leading-relaxed" id="claim-console-hint">
-                            ⚠️ 若為 PlayStation / Xbox 玩家，請務必透過「遊戲內 Ubisoft Connect 選單或 Ubisoft Connect 網頁版」搜尋該驗證帳號並送出好友邀請，勿使用 PSN / Xbox 主機好友系統。
+                            ⚠️ 若為PlayStation / Xbox玩家，請務必透過「遊戲內Ubisoft Connect選單或Ubisoft Connect網頁版」搜尋該驗證帳號並送出好友邀請，勿使用PSN / Xbox主機好友系統
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                             <span class="font-mono text-sm text-amber-300">效期：10分鐘</span>
@@ -5043,7 +5043,7 @@
             if (consoleHintEl) {
                 consoleHintEl.textContent = isEn
                     ? '⚠️ For PlayStation / Xbox players: please search for the verification account and send the friend request via the in-game Ubisoft Connect overlay or Ubisoft Connect web, NOT via the PSN / Xbox console friend system.'
-                    : '⚠️ 若為 PlayStation / Xbox 玩家，請務必透過「遊戲內 Ubisoft Connect 選單或 Ubisoft Connect 網頁版」搜尋該驗證帳號並送出好友邀請，勿使用 PSN / Xbox 主機好友系統。';
+                    : '⚠️ 若為PlayStation / Xbox玩家，請務必透過「遊戲內Ubisoft Connect選單或Ubisoft Connect網頁版」搜尋該驗證帳號並送出好友邀請，勿使用PSN / Xbox主機好友系統';
             }
             document.getElementById('claim-challenge-box').classList.remove('hidden');
         } catch (e) {

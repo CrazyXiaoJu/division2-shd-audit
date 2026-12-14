@@ -23,14 +23,14 @@
         </div>
         <ul class="space-y-1.5 leading-relaxed list-disc list-inside text-slate-300">
             <li>
-                <strong data-i18n="report.guide_img_label" class="text-white">截圖證據</strong><span data-i18n="report.guide_img_p1">：請先上傳至免費圖床（如 </span><a href="https://imgur.com/upload" target="_blank" rel="noopener noreferrer" class="underline text-sky-300 hover:text-sky-200 font-bold">Imgur</a>, <a href="https://imgbb.com/" target="_blank" rel="noopener noreferrer" class="underline text-sky-300 hover:text-sky-200 font-bold">ImgBB</a><span data-i18n="report.guide_img_p2">）後貼上圖片連結。</span>
-                <span data-i18n="report.guide_img_warn" class="text-red-300 font-bold">※ 請勿貼 Discord 圖片連結（cdn.discordapp.com），該連結數小時後會過期失效！</span>
+                <strong data-i18n="report.guide_img_label" class="text-white">截圖證據</strong><span data-i18n="report.guide_img_p1">：請先上傳至免費圖床（如 </span><a href="https://imgur.com/upload" target="_blank" rel="noopener noreferrer" class="underline text-sky-300 hover:text-sky-200 font-bold">Imgur</a>, <a href="https://imgbb.com/" target="_blank" rel="noopener noreferrer" class="underline text-sky-300 hover:text-sky-200 font-bold">ImgBB</a><span data-i18n="report.guide_img_p2">）後貼上圖片連結</span>
+                <span data-i18n="report.guide_img_warn" class="text-red-300 font-bold">※ 請勿貼Discord圖片連結（cdn.discordapp.com），該連結數小時後會過期失效！</span>
             </li>
             <li>
-                <strong data-i18n="report.guide_vid_label" class="text-white">影片證據</strong><span data-i18n="report.guide_vid_p1">：請上傳至 </span><a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer" class="underline text-sky-300 hover:text-sky-200 font-bold" data-i18n="report.guide_vid_yt">YouTube（設為「不公開 Unlisted」）</a><span data-i18n="report.guide_vid_or"> 或 </span><a href="https://streamable.com/" target="_blank" rel="noopener noreferrer" class="underline text-sky-300 hover:text-sky-200 font-bold">Streamable</a><span data-i18n="report.guide_vid_p2"> 後貼上影片網址。</span>
+                <strong data-i18n="report.guide_vid_label" class="text-white">影片證據</strong><span data-i18n="report.guide_vid_p1">：請上傳至 </span><a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer" class="underline text-sky-300 hover:text-sky-200 font-bold" data-i18n="report.guide_vid_yt">YouTube（設為「不公開Unlisted」）</a><span data-i18n="report.guide_vid_or"> 或 </span><a href="https://streamable.com/" target="_blank" rel="noopener noreferrer" class="underline text-sky-300 hover:text-sky-200 font-bold">Streamable</a><span data-i18n="report.guide_vid_p2">後貼上影片網址</span>
             </li>
             <li>
-                <strong data-i18n="report.guide_spam_label" class="text-white">防灌水保護</strong><span data-i18n="report.guide_spam_p1">：同一 IP 每小時最多可送出 </span><b data-i18n="report.guide_spam_limit" class="tabular-nums">3 筆</b><span data-i18n="report.guide_spam_p2">舉報，送出後將進入待審佇列由管理員審核。</span>
+                <strong data-i18n="report.guide_spam_label" class="text-white">防灌水保護</strong><span data-i18n="report.guide_spam_p1">：同一IP每小時最多可送出</span><b data-i18n="report.guide_spam_limit" class="tabular-nums">3筆</b><span data-i18n="report.guide_spam_p2">舉報，送出後將由管理員人工審核</span>
             </li>
         </ul>
     </div>
@@ -48,8 +48,8 @@
     <form id="report-form" class="hud-panel p-5 space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="sm:col-span-2">
-                <label id="lbl-rep-username" for="rep-username" data-i18n="report.lbl_username" class="block text-xs font-mono text-gray-300 mb-1.5">被舉報特工 ID *</label>
-                <input type="text" id="rep-username" required maxlength="64" value="{{ init_user }}" data-i18n-placeholder="report.ph_username" placeholder="輸入 Ubisoft 特工 ID"
+                <label id="lbl-rep-username" for="rep-username" data-i18n="report.lbl_username" class="block text-xs font-mono text-gray-300 mb-1.5">被舉報特工ID *</label>
+                <input type="text" id="rep-username" required maxlength="64" value="{{ init_user }}" data-i18n-placeholder="report.ph_username" placeholder="輸入Ubisoft特工ID"
                     class="w-full px-4 py-2.5 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 text-sm font-agent-id focus:outline-none focus:border-orange-500">
             </div>
             <div>
@@ -98,14 +98,14 @@
                 <label id="lbl-rep-desc" for="rep-desc" data-i18n="report.lbl_desc" class="block text-xs font-mono text-gray-300">情況說明（時間點、副本／暗區地點、異常行為描述）*</label>
                 <span id="desc-counter" class="text-[11px] font-mono text-gray-500">0 / 500</span>
             </div>
-            <textarea id="rep-desc" rows="4" required maxlength="500" data-i18n-placeholder="report.ph_desc" placeholder="請簡述發生地點、時間點與具體外掛行為（限 500 字內）"
+            <textarea id="rep-desc" rows="4" required maxlength="500" data-i18n-placeholder="report.ph_desc" placeholder="請簡述發生地點、時間點與具體外掛行為（限500字內）"
                 class="w-full px-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 text-sm focus:outline-none focus:border-orange-500"></textarea>
         </div>
 
         <!-- 舉報人暱稱（選填） -->
         <div>
             <label id="lbl-rep-note" for="rep-note" data-i18n="report.lbl_note" class="block text-xs font-mono text-gray-300 mb-1.5">舉報人暱稱或聯絡備註（選填）</label>
-            <input type="text" id="rep-note" maxlength="60" data-i18n-placeholder="report.ph_note" placeholder="選填，例如 Discord ID 或匿名留空"
+            <input type="text" id="rep-note" maxlength="60" data-i18n-placeholder="report.ph_note" placeholder="選填，例如Discord ID或匿名留空"
                 class="w-full px-4 py-2.5 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 text-sm focus:outline-none focus:border-orange-500">
         </div>
 

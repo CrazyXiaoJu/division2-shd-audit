@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}批次 ID 掃描與異常篩選 - SHD-Audit{% endblock %}
+{% block title %}批次ID掃描與異常篩選 - SHD-Audit{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
@@ -13,10 +13,10 @@
                     <span data-i18n="batch.heading">批次特工名單掃描與指標比對</span>
                 </h1>
                 <p data-i18n="batch.subheading" class="text-sm sm:text-base text-slate-400 mt-1">
-                    逐格輸入特工 ID，或於任一欄位直接貼上多行名單（自動依行拆分填入），依序遵守 API 節流與快取機制。
+                    逐格輸入特工ID，或直接貼上多行名單（自動依行拆分填入），掃描將依序查詢並套用4小時快取
                 </p>
                 <p class="text-xs sm:text-sm text-slate-500 mt-1 font-mono">
-                    <span data-i18n="batch.prefix_hint_1">※ 選填前綴強制指定平台：輸入 </span><span class="text-slate-300">psn:ID</span>、<span class="text-slate-300">xbl:ID</span>、<span class="text-slate-300">pc:ID</span><span data-i18n="batch.prefix_hint_2">（不分大小寫）即可覆蓋預設平台。</span>
+                    <span data-i18n="batch.prefix_hint_1">※ 選填前綴強制指定平台：輸入 </span><span class="text-slate-300">psn:ID</span>、<span class="text-slate-300">xbl:ID</span>、<span class="text-slate-300">pc:ID</span><span data-i18n="batch.prefix_hint_2">（不分大小寫）即可覆蓋預設平台</span>
                 </p>
             </div>
             <div class="flex items-center space-x-2 flex-shrink-0">
@@ -101,17 +101,17 @@
             <button type="button" id="btn-compare-1v1" onclick="openCompareModal()" disabled
                 class="px-4 py-2 bg-[#0C1016] text-slate-400 border border-white/15 rounded text-sm font-bold transition flex items-center space-x-2 whitespace-nowrap cursor-not-allowed">
                 <i class="fa-solid fa-scale-balanced"></i>
-                <span id="compare-1v1-label">⚖️ 1v1 並排對照 (0/2)</span>
+                <span id="compare-1v1-label">⚖️ 1v1並排對照 (0/2)</span>
             </button>
             <button type="button" id="btn-retry-failed" onclick="retryFailedTargets()"
                 class="hidden px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] rounded text-sm font-black transition flex items-center space-x-2 whitespace-nowrap">
                 <i class="fa-solid fa-arrows-rotate"></i>
-                <span id="retry-failed-label">重新掃描失敗目標（0 筆）</span>
+                <span id="retry-failed-label">重新掃描失敗目標（0筆）</span>
             </button>
             <button type="button" onclick="exportCSV()"
                 class="px-4 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 rounded text-sm font-bold transition flex items-center space-x-2 whitespace-nowrap">
                 <i class="fa-solid fa-file-csv text-base"></i>
-                <span data-i18n="batch.btn_export_csv">匯出 CSV</span>
+                <span data-i18n="batch.btn_export_csv">匯出CSV</span>
             </button>
         </div>
     </div>
@@ -139,7 +139,7 @@
                 <tbody id="batch-tbody" class="divide-y divide-white/5 text-slate-200">
                     <tr id="empty-row">
                         <td colspan="12" data-i18n="batch.empty" class="text-center py-12 text-slate-400 font-mono text-sm">
-                            尚無掃描數據，請在上方欄位輸入或貼上特工 ID 後點擊「開始批次掃描」
+                            尚無掃描數據，請在上方欄位輸入或貼上特工ID後點擊「開始批次掃描」
                         </td>
                     </tr>
                 </tbody>
@@ -155,8 +155,8 @@
             <div class="flex items-center space-x-2.5">
                 <img src="/static/shd-phoenix.png" alt="SHD" class="w-7 h-7 object-contain">
                 <div>
-                    <h3 data-i18n="batch.cmp_title" class="text-xl font-black text-white tracking-wide">SHD-Audit｜1v1 特工戰績並排對照</h3>
-                    <p class="text-xs font-mono text-slate-400">{{ public_base_url or 'http://localhost:8000' }}<span data-i18n="batch.cmp_sub_suffix"> · 專為 Discord 社群討論截圖優化</span></p>
+                    <h3 data-i18n="batch.cmp_title" class="text-xl font-black text-white tracking-wide">SHD-Audit｜1v1特工戰績並排對照</h3>
+                    <p class="text-xs font-mono text-slate-400">{{ public_base_url or 'http://localhost:8000' }}<span data-i18n="batch.cmp_sub_suffix"> · 專為Discord社群討論截圖優化</span></p>
                 </div>
             </div>
             <button type="button" onclick="closeCompareModal()" class="w-9 h-9 rounded bg-[#0C1016] hover:bg-white/10 text-slate-300 hover:text-white border border-white/15 flex items-center justify-center">
