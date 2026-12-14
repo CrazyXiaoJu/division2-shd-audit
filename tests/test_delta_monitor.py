@@ -453,3 +453,31 @@ def test_internal_admin_token_proxy_guard_rbac_and_bugfixes(monkeypatch, tmp_pat
             json={"admin_note": "駁回測試"},
             headers=own_hdr,
         ).status_code == 200
+
+
+def test_admin_reports_phase2_ui_taipei_time_and_delta_monitor_tab(monkeypatch, tmp_path):
+    """驗證 Phase 2 後台頁面：formatTaipeiTime 全頁覆蓋、無舊版 toLocaleString、警示橫幅與監測分頁元素齊全。"""
+    _setup_test_env(monkeypatch, tmp_path, admin_key="owner-phase2-ui")
+    with TestClient(app) as tc:
+        assert tc.post("/api/admin/login", json={"admin_key": "owner-phase2-ui"}).status_code == 200
+        resp = tc.get("/admin/reports")
+        assert resp.status_code == 200
+        html = resp.text
+
+        # 1. 安全版 formatTaipeiTime() 存在，且既有 8 處舊版 toLocaleString('zh-TW', {hour12:false}) 已全數清除
+        assert "function formatTaipeiTime(raw)" in html
+        assert "Number.isNaN(d.getTime())" in html
+        assert "(UTC+8)" in html
+        assert "toLocaleString('zh-TW', {hour12:false})" not in html
+
+        # 2. 置頂警示橫幅與監測分頁元素齊全
+        assert 'id="spotcheck-alert-banner"' in html
+        assert 'id="tab-btn-delta-monitor"' in html
+        assert 'id="tab-panel-delta-monitor"' in html
+        assert 'id="dm-enroll-form"' in html
+        assert "prior_t0_snapshot" in html
+        assert "approve_whitelist" in html
+        assert "extend_watch" in html
+        assert "reject_appeal" in html
+        assert "revoke_whitelist" in html
+

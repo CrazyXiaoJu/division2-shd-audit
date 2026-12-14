@@ -58,11 +58,37 @@
             </div>
         </div>
 
+        <!-- 全域置頂警示橫幅：白名單抽檢異常需人工覆核 (NEEDS_REVIEW) -->
+        <div id="spotcheck-alert-banner" class="hidden rounded-lg border border-red-500/70 bg-red-950/60 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="flex h-9 w-9 items-center justify-center rounded-full bg-red-500/20 text-red-400 border border-red-500/50 flex-shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </span>
+                <div class="min-w-0">
+                    <div class="text-sm sm:text-base font-black text-red-200">
+                        白名單靜默抽檢異常警示：目前有 <span id="spotcheck-alert-count" class="font-mono text-red-300 underline">0</span> 筆案件待人工覆核 (NEEDS_REVIEW)
+                    </div>
+                    <div class="text-xs sm:text-sm text-red-300/80">
+                        系統絕不自動撤銷白名單，請前往「近期活躍監測」核對全域事件日曆與區間數據後人工拍板。
+                    </div>
+                </div>
+            </div>
+            <button type="button" onclick="jumpToNeedsReview()"
+                class="px-4 py-2 rounded bg-red-600 hover:bg-red-500 text-white text-sm font-black transition whitespace-nowrap">
+                立即前往覆核 →
+            </button>
+        </div>
+
         <!-- SHD 戰術分頁切換列（Tab Bar） -->
         <div class="hud-panel p-2 flex flex-wrap items-center gap-2 text-sm sm:text-base font-bold">
             <button type="button" id="tab-btn-reviews" onclick="switchAdminTab('reviews')"
                 class="px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]">
                 <span data-i18n="admin.tab_reviews">⚖️ 舉報審核與名單管理</span>
+            </button>
+            <button type="button" id="tab-btn-delta-monitor" onclick="switchAdminTab('delta-monitor')"
+                class="px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
+                <span>📈 近期活躍監測 / 白名單觀察</span>
+                <span id="tab-badge-needs-review" class="hidden px-1.5 py-0.5 rounded-full bg-red-600 text-white text-xs font-mono font-black">0</span>
             </button>
             <button type="button" id="tab-btn-v2-overview" onclick="switchAdminTab('v2-overview')"
                 class="{% if auth_role not in ['owner', 'senior_admin', 'reviewer'] %}hidden {% endif %}px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
@@ -169,6 +195,100 @@
             <div id="verified-list" class="space-y-4 text-base"></div>
         </div>
         </div><!-- /tab-panel-reviews -->
+
+        <!-- 分頁：近期活躍監測 / 白名單觀察 (v2.2 Delta Monitor) -->
+        <div id="tab-panel-delta-monitor" class="hidden space-y-6">
+            <!-- 一鍵新增靜默觀察 / 監測目標表單（僅 owner / senior_admin 可見） -->
+            <div id="dm-enroll-section" class="{% if auth_role not in ['owner', 'senior_admin'] %}hidden {% endif %}hud-panel p-6 sm:p-7 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
+                        <i class="fa-solid fa-crosshairs text-[#FF6B00]"></i>
+                        <span>一鍵新增監測目標（即時鎖定 T0 基準）</span>
+                    </h2>
+                    <span class="text-xs font-mono text-slate-400">靜默查詢不觸碰公開快取 · 僅 owner / senior_admin 可操作</span>
+                </div>
+                <form id="dm-enroll-form" class="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+                    <div class="md:col-span-3">
+                        <label class="block text-xs font-mono text-slate-400 mb-1">特工名稱 (Username) *</label>
+                        <input type="text" id="dm-username" required maxlength="64" placeholder="例如：sierra.seven117"
+                            class="hud-input w-full h-[44px] px-3 text-sm sm:text-base font-agent-id">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-mono text-slate-400 mb-1">平台</label>
+                        <select id="dm-platform" class="hud-input w-full h-[44px] px-3 text-sm sm:text-base">
+                            <option value="uplay">PC (Ubisoft)</option>
+                            <option value="psn">PlayStation (PSN)</option>
+                            <option value="xbl">Xbox (XBL)</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-mono text-slate-400 mb-1">監測模式</label>
+                        <select id="dm-mode" class="hud-input w-full h-[44px] px-3 text-sm sm:text-base">
+                            <option value="SILENT_OBSERVE">靜默觀察 (SILENT)</option>
+                            <option value="APPEAL_WATCH">申訴觀察 (APPEAL)</option>
+                            <option value="WHITELIST_SPOTCHECK">白名單抽檢 (SPOTCHECK)</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-mono text-slate-400 mb-1">Profile ID（選填）</label>
+                        <input type="text" id="dm-profile-id" maxlength="64" placeholder="留空自動查詢"
+                            class="hud-input w-full h-[44px] px-3 text-sm font-mono">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block text-xs font-mono text-slate-400 mb-1">內部備註（選填）</label>
+                        <input type="text" id="dm-note" maxlength="300" placeholder="例如：零號樣本／觀察高爆頭趨勢"
+                            class="hud-input w-full h-[44px] px-3 text-sm sm:text-base">
+                    </div>
+                    <div class="md:col-span-12 flex justify-end">
+                        <button type="submit" id="dm-enroll-submit"
+                            class="h-[44px] px-6 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] text-sm sm:text-base font-black rounded transition flex items-center space-x-2">
+                            <i class="fa-solid fa-lock"></i>
+                            <span>鎖定 T0 並加入監測</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 篩選列與監測目標卡片清單 -->
+            <div class="hud-panel p-6 sm:p-7 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
+                            <i class="fa-solid fa-chart-line text-emerald-400"></i>
+                            <span>近期活躍區間監測佇列（紅黃綠三燈號半自動審核）</span>
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                            所有時間均以台灣時間 (UTC+8) 顯示；系統僅計算區間 Delta 並亮燈，核准與撤銷一律由管理員人工拍板。
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="dm-filter-mode" onchange="loadMonitoringTargets()" class="hud-input h-[40px] px-3 text-sm">
+                            <option value="">全部模式</option>
+                            <option value="APPEAL_WATCH">申訴觀察 (APPEAL_WATCH)</option>
+                            <option value="WHITELIST_SPOTCHECK">白名單抽檢 (SPOTCHECK)</option>
+                            <option id="dm-filter-mode-silent" value="SILENT_OBSERVE" class="{% if auth_role not in ['owner', 'senior_admin'] %}hidden{% endif %}">靜默觀察 (SILENT_OBSERVE)</option>
+                        </select>
+                        <select id="dm-filter-status" onchange="loadMonitoringTargets()" class="hud-input h-[40px] px-3 text-sm">
+                            <option value="">全部狀態</option>
+                            <option value="NEEDS_REVIEW">🚨 需覆核 (NEEDS_REVIEW)</option>
+                            <option value="READY_FOR_REVIEW">✅ 待決策 (READY_FOR_REVIEW)</option>
+                            <option value="ACTIVE">🟢 追蹤中 (ACTIVE)</option>
+                            <option value="PAUSED">⏸️ 已暫停 (PAUSED)</option>
+                            <option value="REJECTED">❌ 已結案/駁回 (REJECTED)</option>
+                        </select>
+                        <input type="text" id="dm-filter-search" placeholder="搜尋特工 ID..." onkeydown="if(event.key==='Enter'){event.preventDefault();loadMonitoringTargets();}"
+                            class="hud-input h-[40px] px-3 text-sm w-44">
+                        <button type="button" onclick="loadMonitoringTargets()"
+                            class="h-[40px] px-4 rounded bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 text-sm font-bold transition">
+                            重新整理
+                        </button>
+                    </div>
+                </div>
+                <div id="dm-targets-list" class="space-y-4">
+                    <div class="text-slate-500 font-mono text-sm py-4">點擊分頁後自動載入監測佇列...</div>
+                </div>
+            </div>
+        </div><!-- /tab-panel-delta-monitor -->
 
         <!-- 分頁：V2.0 綁定與營運統計總覽（唯讀，至少 reviewer 以上可見） -->
         <div id="tab-panel-v2-overview" class="hidden space-y-6">
@@ -760,7 +880,12 @@
         update_weights: '更新權重設定',
         grant_custom_title: '頒發永久專屬稱號',
         update_custom_title: '編輯永久專屬稱號',
-        revoke_custom_title: '移除永久專屬稱號'
+        revoke_custom_title: '移除永久專屬稱號',
+        enroll_monitor_target: '鎖定監測目標 (T0)',
+        monitor_approve_whitelist: '監測核准白名單',
+        monitor_extend_watch: '延長監測觀察期',
+        monitor_reject_appeal: '駁回白名單申訴',
+        monitor_revoke_whitelist: '撤銷白名單資格'
     };
 
     function switchAdminTab(tabName) {
@@ -772,7 +897,7 @@
         if (tabName === 'owner-keys' && !isOwner) tabName = 'reviews';
         currentAdminTab = tabName;
 
-        const tabs = ['reviews', 'v2-overview', 'custom-titles', 'audit-logs', 'owner-keys'];
+        const tabs = ['reviews', 'delta-monitor', 'v2-overview', 'custom-titles', 'audit-logs', 'owner-keys'];
         tabs.forEach(t => {
             const panel = document.getElementById(`tab-panel-${t}`);
             const btn = document.getElementById(`tab-btn-${t}`);
@@ -786,6 +911,7 @@
             }
         });
         applyRolePermissionsUI(currentAuthRole);
+        if (tabName === 'delta-monitor') loadMonitoringTargets();
         if (tabName === 'v2-overview') loadV2Overview();
         if (tabName === 'custom-titles') loadCustomTitles();
         if (tabName === 'audit-logs') loadAuditLogs();
@@ -1367,7 +1493,7 @@
                         </div>
                         ${t.description ? `<div class="text-slate-300 text-sm">${esc(t.description)}</div>` : ''}
                         <div class="text-xs font-mono text-slate-400">
-                            頒發者：${esc(t.granted_by || '管理員')} · ${new Date(t.created_at).toLocaleString('zh-TW', {hour12:false})}
+                            頒發者：${esc(t.granted_by || '管理員')} · ${formatTaipeiTime(t.created_at)}
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -1510,7 +1636,7 @@
                 <div class="hud-inset p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div class="space-y-1 min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-mono text-xs text-slate-400 tabular-nums">${new Date(l.created_at).toLocaleString('zh-TW', {hour12:false})}</span>
+                            <span class="font-mono text-xs text-slate-400 tabular-nums">${formatTaipeiTime(l.created_at)}</span>
                             ${roleBadgeHtml(l.actor_role)}
                             <span class="text-white font-bold">${esc(l.actor_signature)}</span>
                             <span class="px-2 py-0.5 rounded bg-white/10 text-slate-200 font-mono text-xs">${ACTION_LABELS[l.action] || esc(l.action)}</span>
@@ -1573,6 +1699,18 @@
         const tabOwnerBtn = document.getElementById('tab-btn-owner-keys');
         if (tabOwnerBtn) tabOwnerBtn.classList.toggle('hidden', !isOwner);
 
+        const dmEnrollSec = document.getElementById('dm-enroll-section');
+        if (dmEnrollSec) dmEnrollSec.classList.toggle('hidden', !canWhitelist);
+        const dmSilentOpt = document.getElementById('dm-filter-mode-silent');
+        if (dmSilentOpt) {
+            dmSilentOpt.classList.toggle('hidden', !canWhitelist);
+            dmSilentOpt.disabled = !canWhitelist;
+            const dmFilterMode = document.getElementById('dm-filter-mode');
+            if (!canWhitelist && dmFilterMode && dmFilterMode.value === 'SILENT_OBSERVE') {
+                dmFilterMode.value = '';
+            }
+        }
+
         const manualSec = document.getElementById('manual-verified-section');
         if (manualSec) manualSec.classList.toggle('hidden', isTriage);
 
@@ -1597,6 +1735,37 @@
         const mm = String(d.getMonth() + 1).padStart(2, '0');
         const dd = String(d.getDate()).padStart(2, '0');
         return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function formatTaipeiTime(raw) {
+        if (raw === null || raw === undefined) return '-';
+        let s = String(raw).trim();
+        if (!s) return '-';
+        if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(s)) {
+            s = s.replace(' ', 'T');
+        }
+        if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+            s += 'Z';
+        }
+        const d = new Date(s);
+        if (Number.isNaN(d.getTime())) return '-';
+        try {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Taipei',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+            }).formatToParts(d);
+            const map = {};
+            parts.forEach(p => { map[p.type] = p.value; });
+            const hh = map.hour === '24' ? '00' : map.hour;
+            return `${map.year}-${map.month}-${map.day} ${hh}:${map.minute} (UTC+8)`;
+        } catch (_) {
+            return '-';
+        }
     }
 
     function formatDateSlash(dateStr) {
@@ -1697,6 +1866,10 @@
             document.getElementById('stat-verified').textContent = data.verified_count || 0;
             renderReports(data.reports || []);
             renderVerified(data.verified_records || []);
+            refreshSpotcheckBanner();
+            if (currentAdminTab === 'delta-monitor') {
+                loadMonitoringTargets();
+            }
             if (currentAuthRole === 'owner') {
                 loadAdminKeys();
             }
@@ -1753,7 +1926,7 @@
                 const hiddenCount = (p.hidden_system_tags || []).length;
                 const hideNote = p.hide_system_tags ? '隱藏全部流派' : (hiddenCount > 0 ? `隱藏 ${hiddenCount} 項流派` : '公開流派');
                 const effectSummary = `名稱:${esc(p.name_effect_style || 'none')} / 稱號:${esc(p.title_effect_style || 'gold')} / ${esc(hideNote)}`;
-                const verifiedAt = p.verified_at ? esc(String(p.verified_at).slice(0, 19).replace('T', ' ')) : '—';
+                const verifiedAt = esc(formatTaipeiTime(p.verified_at));
                 const profileHref = `/?username=${encodeURIComponent(p.ubi_username || '')}&platform=${encodeURIComponent(p.platform || 'uplay')}`;
                 return `
                     <tr class="hover:bg-white/[0.02]">
@@ -1801,8 +1974,8 @@
                         <span class="text-white font-bold">${esc(k.label)}</span>
                         <span class="px-2 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-500/40 text-xs sm:text-sm">簽名：${esc(k.signature_name || k.label)}</span>
                         <span class="text-slate-300">${esc(k.key_prefix)}...</span>
-                        <span class="text-slate-400">建立: ${(k.created_at || '').slice(0,10)}</span>
-                        <span class="text-slate-400">最後使用: ${k.last_used_at ? new Date(k.last_used_at).toLocaleString('zh-TW', {hour12:false}) : '尚未使用'}</span>
+                        <span class="text-slate-400">建立: ${formatTaipeiTime(k.created_at)}</span>
+                        <span class="text-slate-400">最後使用: ${k.last_used_at ? formatTaipeiTime(k.last_used_at) : '尚未使用'}</span>
                     </div>
                     ${k.is_active ? `<button type="button" onclick="revokeAdminKey(${k.id})" class="h-[42px] px-4 bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-500/50 text-sm font-bold">停用／撤銷</button>` : ''}
                 </div>
@@ -1926,7 +2099,7 @@
                             <div class="p-2.5 rounded bg-[#0C1016] border border-white/5 space-y-1">
                                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-400">
                                     <span>#${item.id} · ${esc(item.category)}</span>
-                                    <span>${new Date(item.created_at).toLocaleString('zh-TW', {hour12:false})}</span>
+                                    <span>${formatTaipeiTime(item.created_at)}</span>
                                 </div>
                                 <div class="text-slate-200">${esc(item.description)}</div>
                                 ${item.reporter_note ? `<div class="text-slate-400 text-xs">${isAppeal ? '申請人備註' : '舉報人備註'}：${esc(item.reporter_note)}</div>` : ''}
@@ -1993,7 +2166,7 @@
                             <span class="text-slate-400 font-mono uppercase text-sm">(${esc(r.platform)})</span>
                             <span class="px-2.5 py-0.5 rounded text-sm ${catBadgeClass}">${esc(r.category)}</span>
                         </div>
-                        <span class="text-slate-400 font-mono text-sm tabular-nums">${new Date(r.created_at).toLocaleString('zh-TW', {hour12:false})}</span>
+                        <span class="text-slate-400 font-mono text-sm tabular-nums">${formatTaipeiTime(r.created_at)}</span>
                     </div>
                     <div class="text-slate-200 text-base leading-relaxed">${esc(r.description)}</div>
                     <div class="space-y-1 text-sm sm:text-base">${urlsHtml}</div>
@@ -2023,7 +2196,7 @@
                             <span class="text-slate-400 font-mono uppercase text-sm">(${esc(r.platform)})</span>
                             <span class="px-2.5 py-0.5 rounded text-sm bg-red-950/60 text-red-300 border border-red-500/40">${esc(r.category)}</span>
                         </div>
-                        <span class="text-slate-400 font-mono text-sm tabular-nums">${new Date(r.created_at).toLocaleString('zh-TW', {hour12:false})}</span>
+                        <span class="text-slate-400 font-mono text-sm tabular-nums">${formatTaipeiTime(r.created_at)}</span>
                     </div>
                     <div class="text-slate-200 text-base leading-relaxed">${esc(r.description)}</div>
                     <div class="space-y-1 text-sm">${urlsHtml}</div>
@@ -2208,6 +2381,397 @@
             btn.innerHTML = oldHtml;
         }
     }
+
+    // =========================================================================
+    // v2.2 近期活躍區間監測 / 白名單觀察 (Delta Monitor Tab)
+    // =========================================================================
+    const DM_MODE_LABELS = {
+        APPEAL_WATCH: { text: '申訴觀察', cls: 'bg-sky-950/70 text-sky-300 border-sky-500/50' },
+        SILENT_OBSERVE: { text: '靜默觀察', cls: 'bg-purple-950/70 text-purple-300 border-purple-500/50' },
+        WHITELIST_SPOTCHECK: { text: '白名單抽檢', cls: 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50' },
+    };
+    const DM_STATUS_LABELS = {
+        ACTIVE: { text: '追蹤中', cls: 'bg-sky-950/60 text-sky-300 border-sky-600/50' },
+        READY_FOR_REVIEW: { text: '待人工決策', cls: 'bg-amber-950/70 text-amber-300 border-amber-500/60' },
+        NEEDS_REVIEW: { text: '🚨 需立即覆核', cls: 'bg-red-950/80 text-red-200 border-red-500/80 font-black' },
+        CLOSED_APPROVED: { text: '已核准結案', cls: 'bg-emerald-950/60 text-emerald-300 border-emerald-600/50' },
+        REJECTED: { text: '已駁回／結案', cls: 'bg-slate-800 text-slate-400 border-slate-600' },
+        PAUSED: { text: '⏸️ 已暫停', cls: 'bg-orange-950/70 text-orange-300 border-orange-500/60' },
+    };
+    const DM_LIGHT_BADGES = {
+        GREEN: { icon: '🟢', label: 'GREEN · 達標無異常', cls: 'bg-emerald-950/70 text-emerald-300 border-emerald-500/70' },
+        YELLOW: { icon: '🟡', label: 'YELLOW · 需人工核對', cls: 'bg-amber-950/70 text-amber-300 border-amber-500/70' },
+        RED: { icon: '🔴', label: 'RED · 命中紅燈規則', cls: 'bg-red-950/80 text-red-200 border-red-500/80' },
+        PENDING: { icon: '⚪', label: 'PENDING · 收集樣本中', cls: 'bg-slate-800/80 text-slate-300 border-slate-600' },
+    };
+
+    function updateSpotcheckBanner(count) {
+        const n = Number(count || 0);
+        const banner = document.getElementById('spotcheck-alert-banner');
+        const countEl = document.getElementById('spotcheck-alert-count');
+        const tabBadge = document.getElementById('tab-badge-needs-review');
+        if (countEl) countEl.textContent = String(n);
+        if (banner) banner.classList.toggle('hidden', n <= 0);
+        if (tabBadge) {
+            tabBadge.textContent = String(n);
+            tabBadge.classList.toggle('hidden', n <= 0);
+        }
+    }
+
+    async function refreshSpotcheckBanner() {
+        try {
+            const resp = await fetch('/api/admin/monitoring/targets?status=NEEDS_REVIEW&limit=1');
+            if (!resp.ok) return;
+            const data = await resp.json();
+            updateSpotcheckBanner(data.needs_review_count || 0);
+        } catch (_) {}
+    }
+
+    function jumpToNeedsReview() {
+        const modeEl = document.getElementById('dm-filter-mode');
+        const statusEl = document.getElementById('dm-filter-status');
+        const searchEl = document.getElementById('dm-filter-search');
+        if (modeEl) modeEl.value = '';
+        if (statusEl) statusEl.value = 'NEEDS_REVIEW';
+        if (searchEl) searchEl.value = '';
+        switchAdminTab('delta-monitor');
+    }
+
+    function _fmtNum(val, digits = 1, suffix = '') {
+        if (val === null || val === undefined || Number.isNaN(Number(val))) return '-';
+        return Number(val).toLocaleString('en-US', {
+            minimumFractionDigits: digits,
+            maximumFractionDigits: digits,
+        }) + suffix;
+    }
+
+    function _fmtInt(val) {
+        if (val === null || val === undefined || Number.isNaN(Number(val))) return '-';
+        return Math.round(Number(val)).toLocaleString('en-US');
+    }
+
+    function _calcSnapRates(snap) {
+        if (!snap) return null;
+        const pt = Number(snap.playtime_hours || snap.total_playtime_hours || 0);
+        const hs = Number(snap.headshots || 0);
+        const hits = Number(snap.hits || 0);
+        const kills = Number(snap.npc_kills || 0);
+        const xp = Math.max(Number(snap.open_world_xp || 0), Number(snap.clan_xp || 0));
+        return {
+            pt,
+            hs_ph: pt > 0 ? hs / pt : null,
+            hits_ph: pt > 0 ? hits / pt : null,
+            hs_pct: hits > 0 ? (hs / hits) * 100 : null,
+            kills_ph: pt > 0 ? kills / pt : null,
+            xp_ph: pt > 0 ? xp / pt : null,
+        };
+    }
+
+    async function loadMonitoringTargets() {
+        const box = document.getElementById('dm-targets-list');
+        if (!box) return;
+        const mode = (document.getElementById('dm-filter-mode')?.value || '').trim();
+        const status = (document.getElementById('dm-filter-status')?.value || '').trim();
+        const q = (document.getElementById('dm-filter-search')?.value || '').trim();
+        const params = new URLSearchParams();
+        if (mode) params.set('mode', mode);
+        if (status) params.set('status', status);
+        if (q) params.set('q', q);
+
+        try {
+            const resp = await fetch(`/api/admin/monitoring/targets?${params.toString()}`);
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                box.innerHTML = `<div class="text-red-400 font-mono py-4">${esc(data.detail || '無法讀取監測目標')}</div>`;
+                return;
+            }
+            updateSpotcheckBanner(data.needs_review_count || 0);
+            renderMonitoringTargets(data.targets || []);
+        } catch (err) {
+            box.innerHTML = `<div class="text-red-400 font-mono py-4">載入失敗：${esc(err.message)}</div>`;
+        }
+    }
+
+    function renderMonitoringTargets(targets) {
+        const box = document.getElementById('dm-targets-list');
+        if (!box) return;
+        if (!targets.length) {
+            box.innerHTML = '<div class="text-slate-500 font-mono py-6 text-center">目前無符合條件的監測目標。</div>';
+            return;
+        }
+        const canDecide = (currentAuthRole === 'owner' || currentAuthRole === 'senior_admin');
+
+        box.innerHTML = targets.map(t => {
+            const d = t.last_delta || {};
+            const modeMeta = DM_MODE_LABELS[t.mode] || { text: t.mode, cls: 'bg-slate-800 text-slate-300 border-slate-600' };
+            const statusMeta = DM_STATUS_LABELS[t.status] || { text: t.status, cls: 'bg-slate-800 text-slate-300 border-slate-600' };
+            const lightMeta = DM_LIGHT_BADGES[t.traffic_light] || DM_LIGHT_BADGES.PENDING;
+
+            const dPt = Number(d.delta_playtime_hours || 0);
+            const targetH = Number(t.target_min_hours || 20);
+            const pctH = Math.min(100, Math.max(0, targetH > 0 ? Math.round((dPt / targetH) * 100) : 0));
+
+            const elapsedD = Number(d.elapsed_days || 0);
+            const targetD = Number(t.target_min_days || 14);
+            const pctD = Math.min(100, Math.max(0, targetD > 0 ? Math.round((elapsedD / targetD) * 100) : 0));
+
+            const activeD = Number(t.active_days_count || d.active_days_count || 0);
+            const targetAD = Number(t.target_distinct_active_days || 5);
+            const pctAD = Math.min(100, Math.max(0, targetAD > 0 ? Math.round((activeD / targetAD) * 100) : 0));
+
+            const flags = Array.isArray(d.flags) ? d.flags : [];
+            const rules = Array.isArray(d.triggered_rules) ? d.triggered_rules : [];
+            const badgesHtml = [
+                ...rules.map(r => `<span class="px-2 py-0.5 rounded bg-red-950/80 text-red-200 border border-red-500/70 text-xs font-mono font-bold">${esc(r)}</span>`),
+                ...flags.map(f => `<span class="px-2 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-500/50 text-xs font-mono">${esc(f)}</span>`),
+            ].join('');
+
+            const isSpotcheck = t.mode === 'WHITELIST_SPOTCHECK';
+            const isClosed = (t.status === 'REJECTED' || t.status === 'CLOSED_APPROVED');
+            const progressHtml = isSpotcheck ? `
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono">
+                    <div class="p-2.5 rounded bg-[#090C10]/80 border border-white/10">
+                        <div class="text-slate-400">抽檢累積時數</div>
+                        <div class="text-white font-bold text-sm mt-0.5">${_fmtNum(dPt, 1, 'h')}</div>
+                    </div>
+                    <div class="p-2.5 rounded bg-[#090C10]/80 border border-white/10">
+                        <div class="text-slate-400">區間 ΔHS/h · ΔHS%</div>
+                        <div class="text-white font-bold text-sm mt-0.5">${_fmtNum(d.delta_hs_per_hour, 1)} / ${_fmtNum(d.delta_hs_rate_pct, 2, '%')}</div>
+                    </div>
+                    <div class="p-2.5 rounded bg-[#090C10]/80 border border-white/10">
+                        <div class="text-slate-400">核准白名單時間</div>
+                        <div class="text-emerald-300 font-bold text-xs mt-0.5">${formatTaipeiTime(t.approved_at)}</div>
+                    </div>
+                </div>
+            ` : `
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-slate-300"><span>區間時數</span><span>${_fmtNum(dPt, 1)} / ${_fmtNum(targetH, 1)}h (${pctH}%)</span></div>
+                        <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-[#FF6B00]" style="width:${pctH}%"></div></div>
+                    </div>
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-slate-300"><span>觀察天數</span><span>${_fmtNum(elapsedD, 1)} / ${targetD}天 (${pctD}%)</span></div>
+                        <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-sky-500" style="width:${pctD}%"></div></div>
+                    </div>
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-slate-300"><span>有效活躍日</span><span>${activeD} / ${targetAD}天 (${pctAD}%)</span></div>
+                        <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pctAD}%"></div></div>
+                    </div>
+                </div>
+            `;
+
+            const decisionHtml = (canDecide && !isClosed) ? `
+                <div class="pt-3 border-t border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                    <input type="text" id="dm-decision-note-${t.target_id}" value="${esc(t.admin_note || '')}" maxlength="300"
+                        placeholder="填寫管理員決策備註（選填）" class="hud-input flex-grow h-[38px] px-3 text-xs sm:text-sm">
+                    <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+                        ${!isSpotcheck ? `
+                            <button type="button" onclick="submitMonitorDecision(${t.target_id}, 'approve_whitelist')"
+                                class="h-[38px] px-3.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold transition">
+                                核准白名單
+                            </button>
+                            <button type="button" onclick="submitMonitorDecision(${t.target_id}, 'extend_watch')"
+                                class="h-[38px] px-3.5 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-bold transition">
+                                延長觀察 (+10h/+7d)
+                            </button>
+                            <button type="button" onclick="submitMonitorDecision(${t.target_id}, 'reject_appeal')"
+                                class="h-[38px] px-3.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs sm:text-sm font-bold transition">
+                                駁回申訴
+                            </button>
+                        ` : `
+                            <button type="button" onclick="submitMonitorDecision(${t.target_id}, 'revoke_whitelist')"
+                                class="h-[38px] px-3.5 rounded bg-red-700 hover:bg-red-600 text-white text-xs sm:text-sm font-bold transition">
+                                撤銷白名單
+                            </button>
+                        `}
+                    </div>
+                </div>
+            ` : '';
+
+            const profileHref = `/?username=${encodeURIComponent(t.username || '')}&platform=${encodeURIComponent(t.platform || 'uplay')}`;
+            const borderHighlight = t.status === 'NEEDS_REVIEW'
+                ? 'border-l-4 border-l-red-500'
+                : (t.traffic_light === 'RED' ? 'border-l-4 border-l-red-500/80' : (t.traffic_light === 'GREEN' ? 'border-l-4 border-l-emerald-500' : ''));
+
+            return `
+                <div class="hud-inset p-5 space-y-3.5 ${borderHighlight}">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded border text-xs sm:text-sm font-bold ${lightMeta.cls}">${lightMeta.icon} ${lightMeta.label}</span>
+                            <span class="px-2 py-0.5 rounded border text-xs font-mono font-bold ${modeMeta.cls}">${modeMeta.text}</span>
+                            <span class="px-2 py-0.5 rounded border text-xs font-mono ${statusMeta.cls}">${statusMeta.text}</span>
+                            <a href="${profileHref}" target="_blank" rel="noopener noreferrer"
+                                class="text-white hover:text-[#FF6B00] font-black text-lg font-agent-id transition">
+                                #${t.target_id} ${esc(t.username)}
+                            </a>
+                            <span class="text-xs font-mono uppercase text-slate-400">(${esc(t.platform)} · ${esc((t.profile_id || '').slice(0, 8))}…)</span>
+                            ${t.prior_t0_snapshot_id ? '<span class="px-2 py-0.5 rounded bg-purple-950/70 text-purple-200 border border-purple-500/50 text-xs font-mono">含申訴前靜默基線</span>' : ''}
+                            ${t.extended_count > 0 ? `<span class="px-2 py-0.5 rounded bg-amber-950/50 text-amber-300 border border-amber-500/40 text-xs font-mono">已延長 ${t.extended_count} 次</span>` : ''}
+                        </div>
+                        <button type="button" onclick="toggleMonitorSnapshots(${t.target_id})"
+                            class="px-3 py-1.5 rounded bg-sky-950/60 hover:bg-sky-900/80 text-sky-200 border border-sky-500/50 text-xs font-bold transition">
+                            展開生涯 vs 區間對比表 ▾
+                        </button>
+                    </div>
+
+                    ${progressHtml}
+
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono text-slate-400">
+                        <span>建立：${formatTaipeiTime(t.created_at)}</span>
+                        <span>上次輪詢：${formatTaipeiTime(t.last_polled_at)}</span>
+                        <span>下次排程：${formatTaipeiTime(t.next_poll_at)}</span>
+                        ${t.consecutive_errors > 0 ? `<span class="text-orange-300">連續錯誤：${t.consecutive_errors}</span>` : ''}
+                        ${t.enrolled_by ? `<span>登錄者：${esc(t.enrolled_by)}</span>` : ''}
+                    </div>
+
+                    ${badgesHtml ? `<div class="flex flex-wrap gap-1.5">${badgesHtml}</div>` : ''}
+                    ${t.admin_note ? `<div class="text-xs sm:text-sm text-slate-300 bg-[#090C10]/60 border border-white/5 rounded px-3 py-2">備註：${esc(t.admin_note)}</div>` : ''}
+
+                    <div id="dm-detail-${t.target_id}" class="hidden rounded-lg bg-[#090C10]/90 border border-white/10 p-4 space-y-3 text-xs sm:text-sm"></div>
+
+                    ${decisionHtml}
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function toggleMonitorSnapshots(targetId) {
+        const box = document.getElementById(`dm-detail-${targetId}`);
+        if (!box) return;
+        if (!box.classList.contains('hidden')) {
+            box.classList.add('hidden');
+            return;
+        }
+        box.classList.remove('hidden');
+        box.innerHTML = '<div class="text-slate-400 font-mono">正在載入 T0 基準與快照時間線...</div>';
+
+        try {
+            const resp = await fetch(`/api/admin/monitoring/targets/${targetId}/snapshots`);
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                box.innerHTML = `<div class="text-red-400 font-mono">${esc(data.detail || '無法載入快照明細')}</div>`;
+                return;
+            }
+            const t = data.target || {};
+            const d = t.last_delta || {};
+            const t0 = data.t0_snapshot || null;
+            const priorT0 = data.prior_t0_snapshot || null;
+            const snaps = data.snapshots || [];
+
+            const t0Rates = _calcSnapRates(t0);
+            const priorRates = _calcSnapRates(priorT0);
+
+            const priorHeader = priorRates ? '<th class="py-2 px-3 text-right text-purple-300">申訴前靜默基線 (prior T0)</th>' : '';
+            const mkRow = (label, lifeVal, deltaVal, priorVal) => `
+                <tr class="border-t border-white/10">
+                    <td class="py-2 px-3 font-bold text-slate-200">${label}</td>
+                    <td class="py-2 px-3 text-right font-mono text-slate-300">${lifeVal}</td>
+                    <td class="py-2 px-3 text-right font-mono font-bold text-[#FF6B00]">${deltaVal}</td>
+                    ${priorRates ? `<td class="py-2 px-3 text-right font-mono text-purple-300">${priorVal}</td>` : ''}
+                </tr>
+            `;
+
+            const tableHtml = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="text-xs font-mono text-slate-400 border-b border-white/15">
+                                <th class="py-2 px-3">五項核心指標</th>
+                                <th class="py-2 px-3 text-right">生涯基準 (T0 · ${t0 ? _fmtNum(t0.playtime_hours, 1, 'h') : '-'})</th>
+                                <th class="py-2 px-3 text-right">近期區間 Delta (${_fmtNum(d.delta_playtime_hours, 1, 'h')})</th>
+                                ${priorHeader}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${mkRow('時均爆頭 (HS/h)', _fmtNum(t0Rates?.hs_ph, 1), _fmtNum(d.delta_hs_per_hour, 1), _fmtNum(priorRates?.hs_ph, 1))}
+                            ${mkRow('時均武器命中 (Hits/h)', _fmtNum(t0Rates?.hits_ph, 1), _fmtNum(d.delta_hits_per_hour, 1), _fmtNum(priorRates?.hits_ph, 1))}
+                            ${mkRow('爆頭命中率 (HS%)', _fmtNum(t0Rates?.hs_pct, 2, '%'), _fmtNum(d.delta_hs_rate_pct, 2, '%'), _fmtNum(priorRates?.hs_pct, 2, '%'))}
+                            ${mkRow('時均 NPC 擊殺 (Kills/h)', _fmtNum(t0Rates?.kills_ph, 1), _fmtNum(d.delta_kills_per_hour, 1), _fmtNum(priorRates?.kills_ph, 1))}
+                            ${mkRow('時均經驗 (XP/h)', _fmtInt(t0Rates?.xp_ph), _fmtInt(d.delta_xp_per_hour), _fmtInt(priorRates?.xp_ph))}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            const snapRowsHtml = snaps.slice(-10).reverse().map(s => `
+                <div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-t border-white/5 text-xs font-mono text-slate-300">
+                    <span>#${s.id} [${esc(s.source_type)}] · ${formatTaipeiTime(s.captured_at)}</span>
+                    <span>時數 ${_fmtNum(s.playtime_hours, 2, 'h')} ｜ HS ${_fmtInt(s.headshots)} ｜ Hits ${_fmtInt(s.hits)} ｜ Kills ${_fmtInt(s.npc_kills)}</span>
+                </div>
+            `).join('');
+
+            box.innerHTML = `
+                ${tableHtml}
+                <div class="pt-2 border-t border-white/10">
+                    <div class="text-xs font-mono text-slate-400 mb-1">近期快照紀錄（共 ${snaps.length} 筆，顯示最新 10 筆）</div>
+                    ${snapRowsHtml || '<div class="text-slate-500 font-mono text-xs">尚無後續快照</div>'}
+                </div>
+            `;
+        } catch (err) {
+            box.innerHTML = `<div class="text-red-400 font-mono">載入明細失敗：${esc(err.message)}</div>`;
+        }
+    }
+
+    async function submitMonitorDecision(targetId, action) {
+        const labels = {
+            approve_whitelist: '核准白名單並啟動背景隨機抽檢',
+            extend_watch: '延長觀察期 (+10h / +7天)',
+            reject_appeal: '駁回申訴並設定冷卻期',
+            revoke_whitelist: '撤銷白名單資格並終止抽檢',
+        };
+        if (!confirm(`確定要對監測目標 #${targetId} 執行「${labels[action] || action}」嗎？`)) return;
+        const note = (document.getElementById(`dm-decision-note-${targetId}`)?.value || '').trim();
+        try {
+            const resp = await fetch(`/api/admin/monitoring/targets/${targetId}/decision`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action, admin_note: note }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.detail || '操作失敗');
+            showToast(data.message || '已完成審核決策', 'success');
+            loadMonitoringTargets();
+            loadAdminData();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    }
+
+    document.getElementById('dm-enroll-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('dm-enroll-submit');
+        const oldHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>正在鎖定 T0 基準...</span>';
+        }
+        try {
+            const payload = {
+                username: document.getElementById('dm-username').value.trim(),
+                platform: document.getElementById('dm-platform').value,
+                mode: document.getElementById('dm-mode').value,
+                profile_id: document.getElementById('dm-profile-id').value.trim(),
+                admin_note: document.getElementById('dm-note').value.trim(),
+            };
+            const resp = await fetch('/api/admin/monitoring/targets', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.detail || '鎖定 T0 失敗');
+            showToast(data.message || '已鎖定 T0 並加入監測', 'success');
+            document.getElementById('dm-enroll-form').reset();
+            loadMonitoringTargets();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = oldHtml;
+            }
+        }
+    });
 
     document.addEventListener('DOMContentLoaded', () => {
         syncSignatureFields();
