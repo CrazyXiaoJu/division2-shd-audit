@@ -1470,22 +1470,22 @@ async def _execute_single_audit_for_platform(
             report_data["population_pr"] = None
         report_data["raw_api_data"] = player_stats.raw_data or {}
         report_data["field_mappings"] = {
-            "pve_playtime_hours": {"name": "PvE 遊玩時數", "source": "timeplayed / pve_time", "mapped_to": "軌道 2 (擊殺速率時數母數)"},
-            "dz_playtime_hours": {"name": "暗區遊玩時數", "source": "timeplayed_darkzone", "mapped_to": "軌道 4 (暗區擊殺速率分母)"},
-            "npc_kills": {"name": "NPC 總擊殺數", "source": "SumNpcKills + SumPveKills", "mapped_to": "軌道 2 (每小時擊殺速率分子)"},
-            "pvp_kills": {"name": "暗區 PvP 擊殺數", "source": "SumDzKills + SumPvpKills", "mapped_to": "防誤判過濾器 1 (毒性暗區比值) / 軌道 4"},
-            "dz_xp": {"name": "暗區經驗值", "source": "TotalXpDz", "mapped_to": "防誤判過濾器 1 (毒性暗區比值 DZ_XP/PVP)"},
-            "headshot_kills": {"name": "爆頭擊殺數", "source": "headshotKills", "mapped_to": "防誤判過濾器 2 (爆頭倒掛比值 HSK/Total)"},
-            "weapon_hits": {"name": "武器總命中數", "source": "SumHits", "mapped_to": "判斷依據 1 (真實爆頭命中率分母)"},
-            "headshot_hits": {"name": "爆頭命中數", "source": "SumHeadShots", "mapped_to": "判斷依據 1 / 每小時爆頭紅線判定"},
-            "shd_level": {"name": "角色等級 (Level)", "source": "LatestLevel.rankType.NormalXP", "mapped_to": "基本資料純顯示"},
-            "commendation_score": {"name": "功勳總分", "source": "LatestCommendationScore", "mapped_to": "基本資料純顯示（不列入作弊評分）"},
-            "headshots_per_hour": {"name": "每小時爆頭次數", "source": "SumHeadShots / TotalAbsolutePlaytime", "mapped_to": "判斷依據 1（<=500 正常 / 501–699 +10 / 700–999 +30 嫌疑 / >=1000 作弊紅線）"},
-            "kills_per_hour": {"name": "每小時 NPC 擊殺數", "source": "(SumNpcKills+SumPveKills) / TotalAbsolutePlaytime", "mapped_to": "判斷依據 3（501–1,000 +10 / >1,000 +20）"},
+            "pve_playtime_hours": {"name": "PvE遊玩時數", "source": "timeplayed / pve_time", "mapped_to": "項目2（經驗速率時數分母）"},
+            "dz_playtime_hours": {"name": "暗區遊玩時數", "source": "timeplayed_darkzone", "mapped_to": "項目4（暗區擊殺速率分母）"},
+            "npc_kills": {"name": "NPC總擊殺數", "source": "SumNpcKills + SumPveKills", "mapped_to": "項目3（每小時擊殺速率分子）"},
+            "pvp_kills": {"name": "暗區PvP擊殺數", "source": "SumDzKills + SumPvpKills", "mapped_to": "毒性暗區PvE過濾器 / 項目4"},
+            "dz_xp": {"name": "暗區經驗值", "source": "TotalXpDz", "mapped_to": "毒性暗區PvE過濾器"},
+            "headshot_kills": {"name": "爆頭擊殺數", "source": "headshotKills", "mapped_to": "爆頭擊殺倒掛計數檢查"},
+            "weapon_hits": {"name": "武器總命中數", "source": "SumHits", "mapped_to": "項目1（真實爆頭命中率分母）"},
+            "headshot_hits": {"name": "爆頭命中數", "source": "SumHeadShots", "mapped_to": "項目1 / 每小時爆頭判定"},
+            "shd_level": {"name": "角色等級(Level)", "source": "LatestLevel.rankType.NormalXP", "mapped_to": "基本資料純顯示"},
+            "commendation_score": {"name": "功勳總分", "source": "LatestCommendationScore", "mapped_to": "基本資料純顯示（不列入風險評分）"},
+            "headshots_per_hour": {"name": "每小時爆頭次數", "source": "SumHeadShots / TotalAbsolutePlaytime", "mapped_to": "項目1（<600正常 / 600–699 +10 / 700–999 +20 / 1,000–1,299 +35 / >=1,300 +45 / >=1,600高風險）"},
+            "kills_per_hour": {"name": "每小時NPC擊殺數", "source": "(SumNpcKills+SumPveKills) / TotalAbsolutePlaytime", "mapped_to": "項目3（501–1,000 +10 / >1,000 +20）"},
             "hits_per_hour": {"name": "每小時武器命中數", "source": "SumHits / TotalAbsolutePlaytime", "mapped_to": "純展示參考（不計分，避免電工／氧化劑流派誤判）"},
             "critical_hits": {"name": "武器暴擊命中數 / 暴擊率", "source": "SumCriticalHits / SumHits", "mapped_to": "戰鬥分析指標"},
             "skill_kills": {"name": "技能擊殺數", "source": "SumSkillKills", "mapped_to": "戰鬥統計指標"},
-            "xp_ow": {"name": "開放世界經驗 (總量 / 時均)", "source": "TotalXpOw / TotalAbsolutePlaytime", "mapped_to": "判斷依據 2 異常經驗速率（100萬 +8 / 250萬 +15 / 500萬 +20）"},
+            "xp_ow": {"name": "開放世界經驗（總量 / 時均）", "source": "TotalXpOw / TotalAbsolutePlaytime", "mapped_to": "項目2異常經驗速率（100萬 +8 / 250萬 +15 / 500萬 +20）"},
         }
         if is_cached:
             _set_audit_response_cache(audit_lru_key, report_data)
@@ -3352,7 +3352,7 @@ async def _execute_bot_query_for_platform(
         filter_tags = sc.filter_tags if sc else []
         flags_set = {t.flag.value for t in filter_tags}
         if is_whitelisted:
-            triggers = [f"[認證白名單] 經人工／實戰覆核排除（原始分數 {raw_score_val:.1f}）"]
+            triggers = [f"[認證白名單] 經人工／實戰覆核排除（原計算分數{raw_score_val:.1f}分）"]
         else:
             triggers = [t.badge_text for t in filter_tags]
             if sc and sc.tracks:

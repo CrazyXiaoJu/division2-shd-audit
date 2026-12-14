@@ -443,7 +443,7 @@
                     <i class="fa-solid fa-satellite-dish text-[#FF6B00] text-2xl"></i>
                     <span data-i18n="index.heading">特工戰績查詢與數據稽核</span>
                 </h1>
-                <p data-i18n="index.subheading" class="text-sm sm:text-base text-slate-400 mt-1">直連 Ubisoft Connect 取得官方統計，依前置過濾器與四項主要判斷標準計算風險評分。</p>
+                <p data-i18n="index.subheading" class="text-sm sm:text-base text-slate-400 mt-1">直連Ubisoft官方戰績，依防誤判過濾與四項主要判斷標準計算風險評分</p>
             </div>
             {% if not is_cloud %}
             <a href="/auth" class="text-sm text-[#FF6B00] hover:underline font-mono font-bold whitespace-nowrap">
@@ -579,7 +579,7 @@
                 <div id="loading-progress-bar" class="h-full bg-[#FF6B00] transition-all duration-150 ease-out isac-bar-fill" style="width: 1%;"></div>
             </div>
             <div class="flex items-center justify-between text-sm font-mono text-slate-400">
-                <span class="anna-hide" data-i18n="index.loading_bar_shd">ISAC // SHD 戰術稽核分析流程</span>
+                <span class="anna-hide" data-i18n="index.loading_bar_shd">ISAC // SHD戰術數據分析</span>
                 <span class="anna-only text-red-400/90" data-i18n="index.loading_bar_anna">ANNA // 叛變網路戰術解析</span>
                 <span id="loading-target-name" class="font-agent-id text-slate-300 font-semibold"></span>
             </div>
@@ -2466,7 +2466,7 @@
                     ['Sharp / Surv. Kills', `${fmtNum(p.sharpshooter_kills)} / ${fmtNum(p.survivalist_kills)}`],
                 ],
                 analysis: [
-                    ['Weapon Hits (SumHits)', fmtNum(p.weapon_hits)],
+                    ['Weapon Hits', fmtNum(p.weapon_hits)],
                     ['Headshot Hits', fmtNum(p.headshot_hits)],
                     ['Real Headshot Rate', `${(p.real_hs_hit_rate || 0).toFixed(2)}%`, 'index.tip_hs'],
                     ['Crit Hits / Crit Rate', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`, 'index.tip_crit'],
@@ -2520,8 +2520,8 @@
                 ['精準 / 生存專家擊殺', `${fmtNum(p.sharpshooter_kills)} / ${fmtNum(p.survivalist_kills)}`],
             ],
             analysis: [
-                ['武器總命中 (SumHits)', fmtNum(p.weapon_hits)],
-                ['爆頭命中 (SumHeadShots)', fmtNum(p.headshot_hits)],
+                ['武器總命中', fmtNum(p.weapon_hits)],
+                ['爆頭命中', fmtNum(p.headshot_hits)],
                 ['真實爆頭命中率', `${(p.real_hs_hit_rate || 0).toFixed(2)}%`, 'index.tip_hs'],
                 ['暴擊命中 / 暴擊率', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`, 'index.tip_crit'],
                 ['打身 / 爆頭比', (p.bs_to_hs_ratio || 0).toFixed(2)],

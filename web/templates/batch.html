@@ -91,7 +91,7 @@
             <label class="flex items-center space-x-2.5 text-slate-200 cursor-pointer select-none">
                 <input type="checkbox" id="filter-hsk-overflow" onchange="applyFilters()"
                     class="w-4 h-4 rounded bg-[#0C1016] border-white/20 text-[#FF6B00] focus:ring-0 cursor-pointer">
-                <span data-i18n="batch.filter_hsk" class="font-medium text-amber-300">只顯示 Headshot Kills &gt; Total Kills (爆頭倒掛)</span>
+                <span data-i18n="batch.filter_hsk" class="font-medium text-amber-300">只顯示爆頭擊殺 &gt; 總擊殺計數異常</span>
             </label>
             <span class="text-slate-600">|</span>
             <span class="text-slate-400 font-mono tabular-nums"><span data-i18n="batch.total_count_label">總筆數:</span> <span id="table-total-count" class="text-white font-bold">0</span></span>
@@ -124,16 +124,16 @@
                     <tr>
                         <th data-i18n="batch.th_compare" data-i18n-title="batch.th_compare_title" class="px-3 py-3.5 text-center w-11" title="勾選 2 位特工進行 1v1 對照">對照</th>
                         <th class="sticky left-0 z-10 bg-[#0C1016] px-4 py-3.5 cursor-pointer hover:text-white border-r border-white/10" onclick="sortTable(0)"><span data-i18n="batch.th_player">Player</span> <i class="fa-solid fa-sort ml-1"></i></th>
-                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(1)"><span data-i18n="batch.th_playtime">Playtime</span> <i class="fa-solid fa-sort ml-1"></i></th>
-                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(2)"><span data-i18n="batch.th_npc_kills">NPC Kills</span> <i class="fa-solid fa-sort ml-1"></i></th>
-                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(3)"><span data-i18n="batch.th_pvp_kills">PVP Kills</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(1)"><span data-i18n="batch.th_playtime">時數</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(2)"><span data-i18n="batch.th_npc_kills">NPC擊殺</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(3)"><span data-i18n="batch.th_pvp_kills">PvP擊殺</span> <i class="fa-solid fa-sort ml-1"></i></th>
                         <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(4)"><span data-i18n="batch.th_hsh">HS/h</span> <i class="fa-solid fa-sort ml-1"></i></th>
                         <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(5)"><span data-i18n="batch.th_killsh">Kills/h</span> <i class="fa-solid fa-sort ml-1"></i></th>
                         <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(6)"><span data-i18n="batch.th_hsk_pct">HSK / Total (%)</span> <i class="fa-solid fa-sort ml-1"></i></th>
                         <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(7)"><span data-i18n="batch.th_hs_hit">HS Hit %</span> <i class="fa-solid fa-sort ml-1"></i></th>
                         <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(8)"><span data-i18n="batch.th_dz_ratio">DZ XP / PVP</span> <i class="fa-solid fa-sort ml-1"></i></th>
                         <th data-i18n="batch.th_flags" class="px-4 py-3.5">異常標籤</th>
-                        <th class="px-4 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(10)"><span data-i18n="batch.th_score">Risk Score</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="px-4 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(10)"><span data-i18n="batch.th_score">風險分</span> <i class="fa-solid fa-sort ml-1"></i></th>
                     </tr>
                 </thead>
                 <tbody id="batch-tbody" class="divide-y divide-white/5 text-slate-200">

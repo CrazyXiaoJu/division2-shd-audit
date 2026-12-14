@@ -24,7 +24,7 @@ _PHOENIX_PATH = _PROJECT_ROOT / "web" / "static" / "shd-phoenix.png"
 _FONTS_DIR = _PROJECT_ROOT / "web" / "static" / "fonts"
 
 # 輕量記憶體 PNG 與頭貼快取（避免重複爬蟲與抓圖耗費 CPU/網路）
-CARD_TEMPLATE_VERSION = "5"
+CARD_TEMPLATE_VERSION = "6"
 _CARD_RENDER_VERSION = f"v{CARD_TEMPLATE_VERSION}"
 _PNG_CACHE_MAX = 256
 _AVATAR_CACHE_MAX = 256
@@ -164,9 +164,9 @@ _PLATFORM_LABELS: Dict[str, str] = {
 }
 
 _VERIFIED_BADGES: Dict[str, Tuple[str, Tuple[int, int, int]]] = {
-    "confirmed_cheater": ("人工複核：確認作弊", (239, 68, 68)),
-    "cheater_companion": ("人工複核：外掛同夥", (239, 68, 68)),
-    "watchlist": ("人工複核：觀察名單", (245, 158, 11)),
+    "confirmed_cheater": ("人工覆核：確認作弊", (239, 68, 68)),
+    "cheater_companion": ("人工覆核：外掛同夥", (239, 68, 68)),
+    "watchlist": ("人工覆核：觀察名單", (245, 158, 11)),
     "verified_clean": ("認證白名單", (16, 185, 129)),
 }
 
@@ -627,7 +627,7 @@ def render_share_card_png(
         )
         draw.rounded_rectangle([645, 268, 655, 334], radius=4, fill=(*alert_rgb, 255))
         c1_label = "每小時爆頭數（異常）"
-        c1_val = f"{headshots_per_hour:,.0f} 爆頭/h"
+        c1_val = f"{headshots_per_hour:,.0f}次/h"
         c1_lbl_color = (*alert_rgb, 255)
         c1_val_color = (*alert_rgb, 255)
     else:
@@ -693,7 +693,7 @@ def render_share_card_png(
     return png_bytes
 
 
-def render_fallback_card_png(username: str, platform: str, message: str = "尚無快取戰績資料，請點擊連結進行即時稽核") -> bytes:
+def render_fallback_card_png(username: str, platform: str, message: str = "尚無此特工的查詢紀錄，請點擊連結立即查詢") -> bytes:
     """查無快取或空帳號時回傳乾淨的 1200x630 預設提示卡（絕不回傳 500）"""
     canvas = _get_base_template()
     overlay = Image.new("RGBA", (1200, 630), (0, 0, 0, 0))
@@ -732,7 +732,7 @@ def render_fallback_card_png(username: str, platform: str, message: str = "尚�
     )
 
     _draw_mixed_text(draw, (78, 316), message, 26, weight="bold", fill=(226, 232, 240, 255))
-    fb_sub = "前往 shd-audit1.com 取得最新 Ubisoft 官方統計與四項風險評估"
+    fb_sub = "前往shd-audit1.com查看最新Ubisoft官方統計與風險評估"
     fb_sub_size = _fit_mixed_size(draw, fb_sub, max_width=468, start_size=19, min_size=15, weight="medium")
     _draw_mixed_text(
         draw,

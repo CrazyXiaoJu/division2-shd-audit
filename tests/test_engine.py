@@ -141,7 +141,7 @@ def test_headshot_rate_suspect_warning_wording():
     assert report.scoring.total_score == 20.0
     assert report.scoring.risk_level == RiskLevel.CLEAN
     alert = next(a for a in report.scoring.rate_alerts if a["code"] == "HEADSHOTS_PER_HOUR_SUSPECT")
-    assert "+20 分" in alert["formula"]
+    assert "+20分" in alert["formula"]
 
 
 # ==============================================================================
@@ -294,7 +294,7 @@ def test_web_routes_and_api(monkeypatch, tmp_path):
     resp_weights = client.get("/weights")
     assert resp_weights.status_code == 200
     assert "SHD-Audit v2.1" in resp_weights.text
-    assert "1,600 HS/h" in resp_weights.text
+    assert "1,600爆頭" in resp_weights.text
     assert "track1_headshot_and_hits:" in resp_weights.text
 
     # 2. 權重 API

@@ -9,10 +9,10 @@
         <div>
             <h1 class="text-2xl sm:text-3xl font-black text-white tracking-wide flex items-center space-x-2.5">
                 <i class="fa-solid fa-sliders text-[#FF6B00] text-2xl"></i>
-                <span data-i18n="weights.heading">SHD-Audit v2.1 評分標準與權重設定</span>
+                <span data-i18n="weights.heading">SHD-Audit v2.1計分規則與門檻</span>
             </h1>
             <p data-i18n="weights.subheading" class="text-base text-slate-300 leading-relaxed mt-2">
-                綜合風險評分上限為 100 分（爆頭表現 45 分／經驗速率 20 分／擊殺與掉寶效率 30 分／真實暗區 PvP 10 分），依序套用 6 步判定與豁免流程得出最終分級。
+                風險總分最高100分（爆頭45分／經驗效率20分／刷怪與撿寶30分／暗區PvP 10分），再跑過6步驟算出最終分級
             </p>
         </div>
         <div class="flex items-center space-x-2.5">
@@ -62,12 +62,12 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3.5">
                 <div class="flex items-center space-x-2.5">
                     <i class="fa-solid fa-swatchbook text-[#FF6B00] text-xl"></i>
-                    <h2 data-i18n="weights.overview_title" class="text-xl sm:text-2xl font-bold text-white tracking-wide">10 秒分級色卡總覽（SHD-Audit v2.1）</h2>
+                    <h2 data-i18n="weights.overview_title" class="text-xl sm:text-2xl font-bold text-white tracking-wide">分級一覽（SHD-Audit v2.1）</h2>
                 </div>
                 <a href="/report?type=whitelist_appeal"
                     class="inline-flex items-center space-x-2 px-4 py-2.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-sm sm:text-base font-bold transition">
                     <i class="fa-solid fa-shield-halved"></i>
-                    <span data-i18n="weights.appeal_btn">白名單申覆／人工覆核入口</span>
+                    <span data-i18n="weights.appeal_btn">申請白名單／人工審查</span>
                     <i class="fa-solid fa-arrow-right text-xs"></i>
                 </a>
             </div>
@@ -80,7 +80,7 @@
                         <span class="font-mono text-xs px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 whitespace-nowrap shrink-0">&lt; 25.0</span>
                     </div>
                     <div data-i18n="weights.card_clean_sub" class="text-xs sm:text-sm text-slate-400 font-medium">(Clean)</div>
-                    <p data-i18n="weights.card_clean_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">各項核心數據皆位於正常基準區間。</p>
+                    <p data-i18n="weights.card_clean_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">各項數據都在正常範圍內</p>
                 </div>
 
                 <!-- 數據偏高 -->
@@ -90,7 +90,7 @@
                         <span class="font-mono text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 whitespace-nowrap shrink-0">25.0 – 44.9</span>
                     </div>
                     <div data-i18n="weights.card_watch_sub" class="text-xs sm:text-sm text-slate-400 font-medium">(Watchlist)</div>
-                    <p data-i18n="weights.card_watch_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">單項表現突出，常見於頂尖老手或農夫。</p>
+                    <p data-i18n="weights.card_watch_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">單項數據偏高，高手或農夫常見</p>
                 </div>
 
                 <!-- 數據異常 -->
@@ -100,7 +100,7 @@
                         <span class="font-mono text-xs px-2 py-0.5 rounded bg-[#FF6B00]/15 text-[#FF6B00] whitespace-nowrap shrink-0">45.0 – 64.9</span>
                     </div>
                     <div data-i18n="weights.card_susp_sub" class="text-xs sm:text-sm text-slate-400 font-medium">(Suspicious)</div>
-                    <p data-i18n="weights.card_susp_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">單項大幅超標或多項指標偏離常態，建議人工覆核。</p>
+                    <p data-i18n="weights.card_susp_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">單項破表或多項數據異常，建議人工查看</p>
                 </div>
 
                 <!-- 高風險 -->
@@ -110,17 +110,17 @@
                         <span class="font-mono text-xs px-2 py-0.5 rounded bg-red-500/15 text-red-300 whitespace-nowrap shrink-0">&gt;= 65.0</span>
                     </div>
                     <div data-i18n="weights.card_high_sub" class="text-xs sm:text-sm text-slate-400 font-medium">(High Risk)</div>
-                    <p data-i18n="weights.card_high_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">觸發極端統計門檻或多項異常特徵。</p>
+                    <p data-i18n="weights.card_high_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">踩到極端紅線，或同時有多項明顯異常</p>
                 </div>
 
                 <!-- 認證白名單 -->
                 <div class="hud-inset p-4 sm:p-5 border-t-2 border-t-teal-400 space-y-2 bg-emerald-950/20">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <span data-i18n="weights.card_wl_title" class="font-bold text-teal-300 text-lg whitespace-nowrap">認證白名單</span>
-                        <span data-i18n="weights.card_wl_badge" class="font-mono text-xs px-2 py-0.5 rounded bg-teal-500/15 text-teal-300 whitespace-nowrap shrink-0">0.0 覆寫</span>
+                        <span data-i18n="weights.card_wl_badge" class="font-mono text-xs px-2 py-0.5 rounded bg-teal-500/15 text-teal-300 whitespace-nowrap shrink-0">歸零顯示</span>
                     </div>
                     <div data-i18n="weights.card_wl_sub" class="text-xs sm:text-sm text-slate-400 font-medium">(Verified Whitelist)</div>
-                    <p data-i18n="weights.card_wl_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">經人工／實戰覆核排除（保留原始分數紀錄，不計入風險統計）。</p>
+                    <p data-i18n="weights.card_wl_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">看過實戰確認沒問題（後台仍留原分數，但不算進異常統計）</p>
                 </div>
             </div>
         </div>
@@ -132,26 +132,26 @@
                 <summary class="px-6 py-4 cursor-pointer list-none flex items-center justify-between text-white font-bold text-lg sm:text-xl select-none hover:bg-white/[0.02] transition">
                     <span class="flex items-center space-x-2.5">
                         <i class="fa-solid fa-compass text-[#FF6B00]"></i>
-                        <span data-i18n="weights.acc1_title">1. 判定標準</span>
+                        <span data-i18n="weights.acc1_title">1. 核心計分規則</span>
                     </span>
                     <i class="fa-solid fa-chevron-down text-slate-400 text-sm transition-transform group-open:rotate-180"></i>
                 </summary>
                 <div class="px-6 pb-6 pt-3 border-t border-white/10 grid grid-cols-1 md:grid-cols-2 gap-4 text-base text-slate-200 leading-relaxed">
                     <div class="hud-inset p-4 sm:p-5 space-y-2 border-l-2 border-l-red-500">
-                        <div data-i18n="weights.acc1_c1_title" class="font-bold text-red-300 text-base sm:text-lg">每小時 1,600 爆頭單軌紅線 (1,600 HS/h Hard Redline)</div>
-                        <p data-i18n="weights.acc1_c1_desc">每小時爆頭次數達 1,600 次以上時，直接判定為高風險（保底 85 分），且不受電工或氧化劑命中膨脹保護豁免。</p>
+                        <div data-i18n="weights.acc1_c1_title" class="font-bold text-red-300 text-base sm:text-lg">每小時1,600爆頭硬紅線</div>
+                        <p data-i18n="weights.acc1_c1_desc">達1,600次以上直接列為高風險、至少85分，電工或氧化劑流派也不放行</p>
                     </div>
                     <div class="hud-inset p-4 sm:p-5 space-y-2 border-l-2 border-l-amber-500">
-                        <div data-i18n="weights.acc1_c2_title" class="font-bold text-amber-300 text-base sm:text-lg">爆頭頻率計分階梯 (Headshots/hr Tiers)</div>
-                        <p data-i18n="weights.acc1_c2_desc">未滿 600 次為 0 分；600–699 次為 10 分；700–999 次為 20 分；1,000–1,299 次為 35 分（不再重複疊加爆頭率加分）；1,300 次以上為 45 分。</p>
+                        <div data-i18n="weights.acc1_c2_title" class="font-bold text-amber-300 text-base sm:text-lg">每小時爆頭給分標準</div>
+                        <p data-i18n="weights.acc1_c2_desc">未滿600次0分、600–699次10分、700–999次20分、1,000–1,299次35分不重複加爆頭率、1,300次以上45分</p>
                     </div>
                     <div class="hud-inset p-4 sm:p-5 space-y-2 border-l-2 border-l-sky-500">
-                        <div data-i18n="weights.acc1_c3_title" class="font-bold text-sky-300 text-base sm:text-lg">電工／氧化劑命中膨脹保護 (Skill Hit Protection)</div>
-                        <p data-i18n="weights.acc1_c3_desc">當武器爆頭率低於 1.5% 且身體命中為爆頭命中的 100 倍以上（常見於技能或氧化劑流派大量跳字），僅會豁免 1,300 爆頭的複合高風險判定，但絕不豁免每小時 1,600 爆頭單軌紅線。</p>
+                        <div data-i18n="weights.acc1_c3_title" class="font-bold text-sky-300 text-base sm:text-lg">電工／氧化劑防誤判機制</div>
+                        <p data-i18n="weights.acc1_c3_desc">爆頭率&lt;1.5%且身體命中為爆頭100倍以上時，跳過1,300爆頭連帶高風險判定，但過1,600硬紅線仍照判</p>
                     </div>
                     <div class="hud-inset p-4 sm:p-5 space-y-2 border-l-2 border-l-[#FF6B00]">
-                        <div data-i18n="weights.acc1_c4_title" class="font-bold text-[#FF6B00] text-base sm:text-lg">掛機刷怪保底判定 (AFK Kill Farm)</div>
-                        <p data-i18n="weights.acc1_c4_desc">當每小時 NPC 擊殺達 1,000 隻以上、掉寶拾取率 &lt; 5.0% 且武器爆頭率低於 2.0% 時，總分至少拉升至 50 分（數據異常），但不會降級已觸發的高風險判定。</p>
+                        <div data-i18n="weights.acc1_c4_title" class="font-bold text-[#FF6B00] text-base sm:text-lg">掛機刷怪起跳判定</div>
+                        <p data-i18n="weights.acc1_c4_desc">每小時殺1,000隻以上、撿寶率&lt;5.0%且爆頭率&lt;2.0%時，至少從50分「數據異常」起跳，不降級高風險</p>
                     </div>
                 </div>
             </details>
@@ -161,106 +161,106 @@
                 <summary class="px-6 py-4 cursor-pointer list-none flex items-center justify-between text-white font-bold text-lg sm:text-xl select-none hover:bg-white/[0.02] transition">
                     <span class="flex items-center space-x-2.5">
                         <i class="fa-solid fa-table-list text-amber-400"></i>
-                        <span data-i18n="weights.acc_ref_title">2. 實戰數據參考（公開樣本與常見流派對照）</span>
+                        <span data-i18n="weights.acc_ref_title">2. 實戰數據參考</span>
                     </span>
                     <i class="fa-solid fa-chevron-down text-slate-400 text-sm transition-transform group-open:rotate-180"></i>
                 </summary>
                 <div class="px-6 pb-6 pt-3 border-t border-white/10 space-y-6 text-sm sm:text-base text-slate-200 leading-relaxed">
-                    <!-- 表一：178,543 筆公開射擊樣本區間對照表 -->
+                    <!-- 表一：178,543筆公開射擊樣本區間對照表 -->
                     <div class="space-y-3">
-                        <h3 data-i18n="weights.t1_ref_heading" class="text-base sm:text-lg font-bold text-white">表一：178,543 筆公開射擊樣本區間對照表</h3>
+                        <h3 data-i18n="weights.t1_ref_heading" class="text-base sm:text-lg font-bold text-white">表一：178,543筆公開射擊樣本區間對照表</h3>
                         <p data-i18n="weights.t1_ref_intro" class="text-slate-300">
-                            以下統計取自 alexanderthegreat96/isac-ml 公開的 178,543 筆玩家射擊樣本，用來說明為何 1,000 僅列為數據偏高、1,600 才劃為高風險紅線：
+                            以下統計取自alexanderthegreat96/isac-ml公開的178,543筆玩家射擊樣本，用來說明為何1,000僅列為數據偏高、1,600才劃為高風險紅線
                         </p>
                         <div class="overflow-x-auto rounded border border-white/10 bg-[#090C10]/80">
                             <table class="w-full text-left border-collapse min-w-[620px] tabular-nums">
                                 <thead>
                                     <tr class="border-b border-white/10 bg-[#0C1016] text-slate-300 text-xs sm:text-sm font-bold">
                                         <th data-i18n="weights.t1_col_hs" class="px-4 py-3">每小時爆頭數區間</th>
-                                        <th data-i18n="weights.t1_col_rate" class="px-4 py-3">樣本內違規比例（直接均算 ／ 系統加權）</th>
-                                        <th data-i18n="weights.t1_col_action" class="px-4 py-3">SHD-Audit v2.1 對應處理</th>
+                                        <th data-i18n="weights.t1_col_rate" class="px-4 py-3">樣本內標記異常比例（原始／加權）</th>
+                                        <th data-i18n="weights.t1_col_action" class="px-4 py-3">SHD-Audit v2.1對應處理</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-white/5 text-sm sm:text-[15px]">
                                     <tr class="hover:bg-white/[0.02]">
                                         <td data-i18n="weights.t1_r1_hs" class="px-4 py-3 font-mono font-bold text-emerald-300">&lt; 700</td>
-                                        <td data-i18n="weights.t1_r1_rate" class="px-4 py-3 text-slate-300">約 0.4%（加權 0.6%）</td>
-                                        <td data-i18n="weights.t1_r1_act" class="px-4 py-3 text-emerald-300">0–20 分（正常範圍為主）</td>
+                                        <td data-i18n="weights.t1_r1_rate" class="px-4 py-3 text-slate-300">約0.4%（加權0.6%）</td>
+                                        <td data-i18n="weights.t1_r1_act" class="px-4 py-3 text-emerald-300">0–20分（正常範圍為主）</td>
                                     </tr>
                                     <tr class="hover:bg-white/[0.02]">
                                         <td data-i18n="weights.t1_r2_hs" class="px-4 py-3 font-mono font-bold text-emerald-300">700 – 999</td>
-                                        <td data-i18n="weights.t1_r2_rate" class="px-4 py-3 text-slate-300">約 18.0%（加權 39.1%）</td>
-                                        <td data-i18n="weights.t1_r2_act" class="px-4 py-3 text-slate-200">20 分（純單項老手維持正常）</td>
+                                        <td data-i18n="weights.t1_r2_rate" class="px-4 py-3 text-slate-300">約18.0%（加權39.1%）</td>
+                                        <td data-i18n="weights.t1_r2_act" class="px-4 py-3 text-slate-200">20分（純單項老手維持正常）</td>
                                     </tr>
                                     <tr class="hover:bg-white/[0.02]">
                                         <td data-i18n="weights.t1_r3_hs" class="px-4 py-3 font-mono font-bold text-amber-300">1,000 – 1,299</td>
-                                        <td data-i18n="weights.t1_r3_rate" class="px-4 py-3 text-slate-300">約 44.5%（加權 63.2%）</td>
-                                        <td data-i18n="weights.t1_r3_act" class="px-4 py-3 text-amber-300">35 分（亮黃燈「數據偏高」，不直接判紅）</td>
+                                        <td data-i18n="weights.t1_r3_rate" class="px-4 py-3 text-slate-300">約44.5%（加權63.2%）</td>
+                                        <td data-i18n="weights.t1_r3_act" class="px-4 py-3 text-amber-300">35分（亮黃燈「數據偏高」，不直接判紅）</td>
                                     </tr>
                                     <tr class="hover:bg-white/[0.02]">
                                         <td data-i18n="weights.t1_r4_hs" class="px-4 py-3 font-mono font-bold text-[#FF6B00]">1,300 – 1,599</td>
-                                        <td data-i18n="weights.t1_r4_rate" class="px-4 py-3 text-slate-300">約 51.4%（加權 66.6%）</td>
-                                        <td data-i18n="weights.t1_r4_act" class="px-4 py-3 text-[#FF6B00]">45 分（視其他異常指標連動判定）</td>
+                                        <td data-i18n="weights.t1_r4_rate" class="px-4 py-3 text-slate-300">約51.4%（加權66.6%）</td>
+                                        <td data-i18n="weights.t1_r4_act" class="px-4 py-3 text-[#FF6B00]">45分（視其他異常指標連動判定）</td>
                                     </tr>
                                     <tr class="hover:bg-white/[0.02]">
                                         <td data-i18n="weights.t1_r5_hs" class="px-4 py-3 font-mono font-bold text-red-400">&gt;= 1,600</td>
-                                        <td data-i18n="weights.t1_r5_rate" class="px-4 py-3 text-slate-300">約 58.6% – 80.3%（加權 70.6% – 83.1%）</td>
-                                        <td data-i18n="weights.t1_r5_act" class="px-4 py-3 text-red-300 font-bold">85 分（觸發單軌紅線「高風險」）</td>
+                                        <td data-i18n="weights.t1_r5_rate" class="px-4 py-3 text-slate-300">約58.6% – 80.3%（加權70.6% – 83.1%）</td>
+                                        <td data-i18n="weights.t1_r5_act" class="px-4 py-3 text-red-300 font-bold">85分（直接亮紅燈「高風險」）</td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
                     </div>
 
-                    <!-- 表二：6 種常見流派與異常型態實測範例（去識別化） -->
+                    <!-- 表二：6種常見玩法與異常範例（已隱藏ID） -->
                     <div class="space-y-3">
-                        <h3 data-i18n="weights.t2_ref_heading" class="text-base sm:text-lg font-bold text-white">表二：6 種常見流派與異常型態實測範例（去識別化）</h3>
+                        <h3 data-i18n="weights.t2_ref_heading" class="text-base sm:text-lg font-bold text-white">表二：6種常見玩法與異常範例（已隱藏ID）</h3>
                         <div class="overflow-x-auto rounded border border-white/10 bg-[#090C10]/80">
                             <table class="w-full text-left border-collapse min-w-[760px] tabular-nums">
                                 <thead>
                                     <tr class="border-b border-white/10 bg-[#0C1016] text-slate-300 text-xs sm:text-sm font-bold">
-                                        <th data-i18n="weights.t2_col_type" class="px-4 py-3">流派／型態（不含真實 ID）</th>
+                                        <th data-i18n="weights.t2_col_type" class="px-4 py-3">流派／型態（不含真實ID）</th>
                                         <th data-i18n="weights.t2_col_feat" class="px-4 py-3">關鍵數據特徵</th>
-                                        <th data-i18n="weights.t2_col_res" class="px-4 py-3">v2.1 評分與分級</th>
+                                        <th data-i18n="weights.t2_col_res" class="px-4 py-3">v2.1評分與分級</th>
                                         <th data-i18n="weights.t2_col_why" class="px-4 py-3">判定原因</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-white/5 text-sm sm:text-[15px]">
                                     <tr class="hover:bg-white/[0.02]">
                                         <td data-i18n="weights.t2_r1_type" class="px-4 py-3 font-bold text-white whitespace-nowrap">單刷傳奇硬核老手</td>
-                                        <td data-i18n="weights.t2_r1_feat" class="px-4 py-3 text-slate-300">3,000+ 小時 ／ 1,076 爆頭/時 ／ 真實爆頭率 16.6%</td>
-                                        <td data-i18n="weights.t2_r1_res" class="px-4 py-3 text-amber-300 font-bold whitespace-nowrap">35 分｜數據偏高 (Watchlist)</td>
+                                        <td data-i18n="weights.t2_r1_feat" class="px-4 py-3 text-slate-300">3,000+小時 ／ 1,076爆頭/時 ／ 真實爆頭率16.6%</td>
+                                        <td data-i18n="weights.t2_r1_res" class="px-4 py-3 text-amber-300 font-bold whitespace-nowrap">35分｜數據偏高(Watchlist)</td>
                                         <td data-i18n="weights.t2_r1_why" class="px-4 py-3 text-slate-300">僅每小時爆頭破千、其餘指標正常，給予安全緩衝不誤判紅燈</td>
                                     </tr>
                                     <tr class="hover:bg-white/[0.02]">
                                         <td data-i18n="weights.t2_r2_type" class="px-4 py-3 font-bold text-white whitespace-nowrap">氧化劑／電工技能流</td>
-                                        <td data-i18n="weights.t2_r2_feat" class="px-4 py-3 text-slate-300">1,170+ 小時 ／ 859 爆頭/時 ／ 真實爆頭率 0.41% ／ 身爆比 241.8</td>
+                                        <td data-i18n="weights.t2_r2_feat" class="px-4 py-3 text-slate-300">1,170+小時 ／ 859爆頭/時 ／ 真實爆頭率0.41% ／ 身爆比241.8</td>
                                         <td data-i18n="weights.t2_r2_res" class="px-4 py-3 text-sky-300 font-bold whitespace-nowrap">保護生效｜不列入高風險</td>
-                                        <td data-i18n="weights.t2_r2_why" class="px-4 py-3 text-slate-300">大量技能跳字拉高命中總數，系統自動辨識為電工命中膨脹並豁免複合紅線</td>
+                                        <td data-i18n="weights.t2_r2_why" class="px-4 py-3 text-slate-300">大量技能跳字拉高命中總數，系統自動辨識為電工流派並跳過複合紅線</td>
                                     </tr>
                                     <tr class="hover:bg-white/[0.02]">
                                         <td data-i18n="weights.t2_r3_type" class="px-4 py-3 font-bold text-white whitespace-nowrap">一槍流傳統狙擊手</td>
-                                        <td data-i18n="weights.t2_r3_feat" class="px-4 py-3 text-slate-300">真實爆頭率 &gt;= 30% ／ 每小時爆頭 &lt; 600 ／ 單殺爆頭 &lt;= 1.5</td>
-                                        <td data-i18n="weights.t2_r3_res" class="px-4 py-3 text-emerald-300 font-bold whitespace-nowrap">0–10 分｜正常 (Clean)</td>
+                                        <td data-i18n="weights.t2_r3_feat" class="px-4 py-3 text-slate-300">真實爆頭率&gt;=30% ／ 每小時爆頭&lt;600 ／ 單殺爆頭&lt;=1.5</td>
+                                        <td data-i18n="weights.t2_r3_res" class="px-4 py-3 text-emerald-300 font-bold whitespace-nowrap">0–10分｜正常(Clean)</td>
                                         <td data-i18n="weights.t2_r3_why" class="px-4 py-3 text-slate-300">槍法精準但每小時擊殺與爆頭總量仍在正常範圍，不會被誤傷</td>
                                     </tr>
                                     <tr class="hover:bg-white/[0.02]">
                                         <td data-i18n="weights.t2_r4_type" class="px-4 py-3 font-bold text-white whitespace-nowrap">掛機刷怪腳本型態</td>
-                                        <td data-i18n="weights.t2_r4_feat" class="px-4 py-3 text-slate-300">每小時擊殺 &gt;= 1,000 ／ 掉寶拾取率 &lt; 5.0% ／ 真實爆頭率 &lt; 2.0%</td>
-                                        <td data-i18n="weights.t2_r4_res" class="px-4 py-3 text-[#FF6B00] font-bold whitespace-nowrap">50 分｜數據異常 (Suspicious)</td>
-                                        <td data-i18n="weights.t2_r4_why" class="px-4 py-3 text-slate-300">極高擊殺卻幾乎不撿戰利品且極少爆頭，觸發掛機刷怪保底警示</td>
+                                        <td data-i18n="weights.t2_r4_feat" class="px-4 py-3 text-slate-300">每小時擊殺&gt;=1,000 ／ 掉寶拾取率&lt;5.0% ／ 真實爆頭率&lt;2.0%</td>
+                                        <td data-i18n="weights.t2_r4_res" class="px-4 py-3 text-[#FF6B00] font-bold whitespace-nowrap">50分｜數據異常(Suspicious)</td>
+                                        <td data-i18n="weights.t2_r4_why" class="px-4 py-3 text-slate-300">極高擊殺卻幾乎不撿戰利品且極少爆頭，至少從50分起跳警示</td>
                                     </tr>
                                     <tr class="hover:bg-white/[0.02]">
-                                        <td data-i18n="weights.t2_r5_type" class="px-4 py-3 font-bold text-white whitespace-nowrap">極端單軌爆頭異常</td>
-                                        <td data-i18n="weights.t2_r5_feat" class="px-4 py-3 text-slate-300">2,800+ 小時 ／ 1,610+ 爆頭/時</td>
-                                        <td data-i18n="weights.t2_r5_res" class="px-4 py-3 text-red-400 font-bold whitespace-nowrap">85 分｜高風險 (High Risk)</td>
-                                        <td data-i18n="weights.t2_r5_why" class="px-4 py-3 text-slate-300">超過每小時 1,600 爆頭紅線，直接觸發高風險判定</td>
+                                        <td data-i18n="weights.t2_r5_type" class="px-4 py-3 font-bold text-white whitespace-nowrap">極端單項爆頭異常</td>
+                                        <td data-i18n="weights.t2_r5_feat" class="px-4 py-3 text-slate-300">2,800+小時 ／ 1,610+爆頭/時</td>
+                                        <td data-i18n="weights.t2_r5_res" class="px-4 py-3 text-red-400 font-bold whitespace-nowrap">85分｜高風險(High Risk)</td>
+                                        <td data-i18n="weights.t2_r5_why" class="px-4 py-3 text-slate-300">超過每小時1,600爆頭硬紅線，直接判為高風險</td>
                                     </tr>
                                     <tr class="hover:bg-white/[0.02]">
                                         <td data-i18n="weights.t2_r6_type" class="px-4 py-3 font-bold text-white whitespace-nowrap">極端經驗值異常</td>
                                         <td data-i18n="weights.t2_r6_feat" class="px-4 py-3 text-slate-300">開放世界每小時經驗值達千萬級</td>
-                                        <td data-i18n="weights.t2_r6_res" class="px-4 py-3 text-red-400 font-bold whitespace-nowrap">85 分｜高風險 (High Risk)</td>
-                                        <td data-i18n="weights.t2_r6_why" class="px-4 py-3 text-slate-300">觸發極端經驗值異常規則，直接列為高風險</td>
+                                        <td data-i18n="weights.t2_r6_res" class="px-4 py-3 text-red-400 font-bold whitespace-nowrap">85分｜高風險(High Risk)</td>
+                                        <td data-i18n="weights.t2_r6_why" class="px-4 py-3 text-slate-300">觸發極端經驗值異常條件，直接列為高風險</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -269,79 +269,79 @@
                 </div>
             </details>
 
-            <!-- Accordion 3：3. 資料與參考來源 -->
+            <!-- Accordion 3：3. 資料來源 -->
             <details class="hud-panel group">
                 <summary class="px-6 py-4 cursor-pointer list-none flex items-center justify-between text-white font-bold text-lg sm:text-xl select-none hover:bg-white/[0.02] transition">
                     <span class="flex items-center space-x-2.5">
                         <i class="fa-solid fa-database text-sky-400"></i>
-                        <span data-i18n="weights.acc2_title">3. 資料與參考來源 (Data &amp; References)</span>
+                        <span data-i18n="weights.acc2_title">3. 資料來源</span>
                     </span>
                     <i class="fa-solid fa-chevron-down text-slate-400 text-sm transition-transform group-open:rotate-180"></i>
                 </summary>
                 <div class="px-6 pb-6 pt-3 border-t border-white/10 space-y-3.5 text-base text-slate-200 leading-relaxed">
                     <div class="hud-inset p-4 sm:p-5 space-y-1.5">
                         <div class="font-bold text-white text-base sm:text-lg">Ubisoft API</div>
-                        <p data-i18n="weights.acc2_ubi_desc">即時特工戰績數據（遊玩時數、爆頭命中、武器命中、NPC 擊殺、經驗值、拾取數、暗區與衝突戰統計）。</p>
+                        <p data-i18n="weights.acc2_ubi_desc">即時特工戰績數據（遊玩時數、爆頭命中、武器命中、NPC擊殺、經驗值、拾取數、暗區與衝突戰統計）</p>
                     </div>
                     <div class="hud-inset p-4 sm:p-5 space-y-1.5">
                         <div class="font-bold text-white text-base sm:text-lg">
                             <a href="https://prototrack.gg/" target="_blank" rel="noopener noreferrer" class="text-[#FF6B00] hover:underline">ProtoTrack.gg</a>
                         </div>
-                        <p data-i18n="weights.acc2_proto_desc">目標掉落與每週作戰任務資料來源（Data: ProtoTrack.gg）。</p>
+                        <p data-i18n="weights.acc2_proto_desc">目標掉落與每週作戰任務資料來源（Data: ProtoTrack.gg）</p>
                     </div>
                     <div class="hud-inset p-4 sm:p-5 space-y-1.5">
                         <div class="font-bold text-white text-base sm:text-lg">
                             <a href="https://github.com/alexanderthegreat96/isac-ml" target="_blank" rel="noopener noreferrer" class="text-[#FF6B00] hover:underline">alexanderthegreat96/isac-ml</a>
                             <span class="text-slate-300 font-normal text-sm ml-1">(MIT License)</span>
                         </div>
-                        <p data-i18n="weights.acc2_isac_desc">178,543 筆射擊樣本分佈校準參考；註：該資料集僅含射擊指標，不含經驗值（XP）、掉寶（Loot）與暗區（DZ）數據。</p>
+                        <p data-i18n="weights.acc2_isac_desc">178,543筆公開射擊樣本，用來抓爆頭門檻；僅含射擊數據，不含經驗、掉寶與暗區</p>
                     </div>
                 </div>
             </details>
 
-            <!-- Accordion 3：3. 評分與豁免流程（6 步判定順序） -->
+            <!-- Accordion 4：4. 計分順序（共6步） -->
             <details class="hud-panel group">
                 <summary class="px-6 py-4 cursor-pointer list-none flex items-center justify-between text-white font-bold text-lg sm:text-xl select-none hover:bg-white/[0.02] transition">
                     <span class="flex items-center space-x-2.5">
                         <i class="fa-solid fa-filter text-emerald-400"></i>
-                        <span data-i18n="weights.acc3_title">4. 評分與豁免流程（6 步判定順序） (6-Step Pipeline)</span>
+                        <span data-i18n="weights.acc3_title">4. 計分順序（共6步）</span>
                     </span>
                     <i class="fa-solid fa-chevron-down text-slate-400 text-sm transition-transform group-open:rotate-180"></i>
                 </summary>
                 <div class="px-6 pb-6 pt-3 border-t border-white/10 space-y-3 text-base text-slate-200 leading-relaxed tabular-nums">
                     <div class="hud-inset p-4 sm:p-5 space-y-1">
-                        <div data-i18n="weights.acc3_s1_title" class="font-bold text-teal-300 text-base sm:text-lg">步驟 1：認證白名單最優先 (Verified Whitelist)</div>
-                        <p data-i18n="weights.acc3_s1_desc">特工若已登錄於認證白名單，後端會完整保留原本計算出的原始分數紀錄，並將對外顯示的風險等級覆寫為「正常（0.0 分）」，且不計入異常統計。</p>
+                        <div data-i18n="weights.acc3_s1_title" class="font-bold text-teal-300 text-base sm:text-lg">步驟1：認證白名單優先</div>
+                        <p data-i18n="weights.acc3_s1_desc">玩家在認證白名單內時，後台仍會保留原本算出的分數，對外顯示一律歸零為「正常(0.0分)」，也不算進異常統計</p>
                     </div>
                     <div class="hud-inset p-4 sm:p-5 space-y-1">
-                        <div data-i18n="weights.acc3_s2_title" class="font-bold text-sky-300 text-base sm:text-lg">步驟 2：未滿 10 小時豁免 (Low Playtime Exempt)</div>
-                        <p data-i18n="weights.acc3_s2_desc">全帳號總遊玩時數未滿 10 小時，因累積樣本數過少，直接豁免所有風險計分並顯示為「正常（0.0 分）」。</p>
+                        <div data-i18n="weights.acc3_s2_title" class="font-bold text-sky-300 text-base sm:text-lg">步驟2：未滿10小時不計分</div>
+                        <p data-i18n="weights.acc3_s2_desc">全帳號總遊玩時數未滿10小時，樣本數還太少，直接不計分並顯示「正常(0.0分)」</p>
                     </div>
                     <div class="hud-inset p-4 sm:p-5 space-y-1">
-                        <div data-i18n="weights.acc3_s3_title" class="font-bold text-red-300 text-base sm:text-lg">步驟 3：四項高風險強制判定 (High-Risk Overrides)</div>
-                        <p data-i18n="weights.acc3_s3_desc">符合以下任一條件即直接列為「高風險（保底 85 分）」：(1) 每小時爆頭達 1,600 次以上；(2) 每小時爆頭達 1,000 次以上，且武器爆頭率達 30% 以上或身體／爆頭命中比低於 2.0；(3) 每小時爆頭達 1,300 次以上且其餘三項指標合計達 8 分以上（觸發電工保護時豁免此條）；(4) 長期極端經驗值異常（遊玩 PvE 滿 50 小時、每小時經驗達 1,200 萬以上，且擊殺極低或單殺經驗異常過高）。</p>
+                        <div data-i18n="weights.acc3_s3_title" class="font-bold text-red-300 text-base sm:text-lg">步驟3：四項直接判高風險條件</div>
+                        <p data-i18n="weights.acc3_s3_desc">符合任一項直接列為「高風險（至少85分）」：(1)每小時爆頭達1,600次以上；(2)每小時爆頭達1,000次以上，且爆頭率達30%以上或身爆比低於2.0；(3)每小時爆頭達1,300次以上且其餘三項合計達8分以上（觸發電工保護時跳過此條）；(4)長期極端經驗異常（遊玩PvE滿50小時、每小時經驗達1,200萬以上，且擊殺極低或單殺經驗異常過高）</p>
                     </div>
                     <div class="hud-inset p-4 sm:p-5 space-y-1">
-                        <div data-i18n="weights.acc3_s4_title" class="font-bold text-sky-300 text-base sm:text-lg">步驟 4：電工／氧化劑命中膨脹保護 (Skill Hit Protection)</div>
-                        <p data-i18n="weights.acc3_s4_desc">於步驟 3 複合判定前先行檢查：若武器爆頭率低於 1.5% 且身體命中為爆頭命中的 100 倍以上，自動豁免上述第 (3) 條複合判定，避免技能流派誤判。</p>
+                        <div data-i18n="weights.acc3_s4_title" class="font-bold text-sky-300 text-base sm:text-lg">步驟4：電工／氧化劑防誤判</div>
+                        <p data-i18n="weights.acc3_s4_desc">在步驟3複合判定前先檢查：爆頭率低於1.5%且身體命中為爆頭100倍以上時，自動跳過上面第(3)條複合判定，避免技能流派被誤傷</p>
                     </div>
                     <div class="hud-inset p-4 sm:p-5 space-y-1">
-                        <div data-i18n="weights.acc3_s5_title" class="font-bold text-[#FF6B00] text-base sm:text-lg">步驟 5：掛機刷怪保底判定 (AFK Kill Farm)</div>
-                        <p data-i18n="weights.acc3_s5_desc">每小時 NPC 擊殺達 1,000 隻以上、掉寶拾取率 &lt; 5.0% 且武器爆頭率低於 2.0% 時，總分至少拉升至 50 分（數據異常）；若已觸發高風險則維持高風險不降級。</p>
+                        <div data-i18n="weights.acc3_s5_title" class="font-bold text-[#FF6B00] text-base sm:text-lg">步驟5：掛機刷怪起跳判定</div>
+                        <p data-i18n="weights.acc3_s5_desc">每小時NPC擊殺達1,000隻以上、掉寶拾取率&lt;5.0%且爆頭率低於2.0%時，總分至少從50分（數據異常）起跳；已判高風險者維持高風險</p>
                     </div>
                     <div class="hud-inset p-4 sm:p-5 space-y-1">
-                        <div data-i18n="weights.acc3_s6_title" class="font-bold text-amber-300 text-base sm:text-lg">步驟 6：10–30 小時低時數上限 (10–30h Playtime Cap)</div>
-                        <p data-i18n="weights.acc3_s6_desc">總遊玩時數介於 10 至 30 小時之間時，一般常規加總分數上限壓在 44.9 分（最高僅列為數據偏高）；但若觸發步驟 3 或步驟 5 的強制判定，仍不受此上限覆蓋。</p>
+                        <div data-i18n="weights.acc3_s6_title" class="font-bold text-amber-300 text-base sm:text-lg">步驟6：新手期（10–30小時）封頂</div>
+                        <p data-i18n="weights.acc3_s6_desc">總遊玩時數在10至30小時之間時，一般項目加總最高壓在44.9分（數據偏高）；但若踩到步驟3或步驟5的條件，仍不受此封頂影響</p>
                     </div>
                 </div>
             </details>
 
-            <!-- Accordion 4：4. 完整權重設定（唯讀折疊） -->
+            <!-- Accordion 5：5. 完整設定檔（config/weights.yaml） -->
             <details class="hud-panel group overflow-hidden">
                 <summary class="px-6 py-4 cursor-pointer list-none flex items-center justify-between text-white font-bold text-lg sm:text-xl select-none hover:bg-white/[0.02] transition">
                     <span class="flex items-center space-x-2.5">
                         <i class="fa-solid fa-file-code text-[#FF6B00]"></i>
-                        <span data-i18n="weights.acc4_title">5. 完整權重設定 (config/weights.yaml)</span>
+                        <span data-i18n="weights.acc4_title">5. 完整設定檔（config/weights.yaml）</span>
                     </span>
                     <span class="flex items-center space-x-3">
                         <span data-i18n="{{ 'weights.yaml_ro' if (is_cloud and not is_admin) else 'weights.yaml_rw' }}" class="text-sm font-mono text-slate-400">{{ 'YAML 唯讀' if (is_cloud and not is_admin) else 'YAML 熱重載' }}</span>
