@@ -914,16 +914,15 @@ async def get_daily_targeted_loot():
 # ==============================================================================
 
 @router.get("/health")
-async def health_check():
-    """Oracle Cloud 24/7 健康檢查端點：回傳運行狀態、記憶體估算、匿名化多通道健康狀態與快取數量（絕不暴露 IP、地區或內部代號）"""
+async def health_check(request: Request):
+    """健康檢查端點：公開請求僅回傳必要健康狀態；帶管理員憑證（X-Admin-Key / INTERNAL_ADMIN_TOKEN / 管理員 Session）才回傳詳細遙測與節點狀態"""
     auth_mgr = get_browser_auth_manager()
     auth_status = auth_mgr.get_status()
     client = get_ubi_client()
-    cached_count = await client.cache_db.get_cache_count()
     internal_channels = client.get_channels_health()
 
     _KNOWN_REGIONS = {"JP", "TW", "SG", "HK", "KR", "US", "EU"}
-    public_channels = []
+    admin_channels = []
     for idx, (ch_name, ch_info) in enumerate(internal_channels.items(), start=1):
         is_online = bool(ch_info.get("ready"))
         region_code = None
@@ -934,7 +933,7 @@ async def health_check():
                 break
         if region_code is None and 3 <= idx <= 9:
             region_code = "JP"
-        public_channels.append(
+        admin_channels.append(
             {
                 "id": idx,
                 "label": f"節點 {idx:02d}",
@@ -944,31 +943,44 @@ async def health_check():
             }
         )
 
-    total_channels = len(public_channels)
-    online_channels = sum(1 for ch in public_channels if ch["online"])
+    total_channels = len(admin_channels)
+    online_channels = sum(1 for ch in admin_channels if ch["online"])
 
     cloud = is_cloud_mode()
     any_ready = online_channels > 0 or bool(auth_status.get("is_authenticated"))
     overall_status = "degraded" if (cloud and not any_ready) else "ok"
+    app_version = getattr(request.app, "version", None) or "2.2.0"
 
-    return {
+    payload = {
         "status": overall_status,
+        "version": app_version,
         "deploy_mode": get_deploy_mode(),
-        "uptime_seconds": round(time.monotonic() - _PROCESS_START_MONOTONIC, 1),
-        "memory_rss_mb": _get_memory_rss_mb(),
         "credential_valid": any_ready,
-        "credential_remaining_seconds": max(
-            [int(auth_status.get("remaining_seconds", 0))]
-            + [int(ch.get("remaining_seconds", 0)) for ch in internal_channels.values()]
-        ),
-        "has_remember_me": bool(auth_status.get("has_remember_me", False)) or any(
-            bool(ch.get("has_remember_me")) for ch in internal_channels.values()
-        ),
-        "channels": public_channels,
+        "channels_active": online_channels,
         "channels_online": online_channels,
         "channels_total": total_channels,
-        "cached_players": cached_count,
     }
+
+    identity = await _resolve_auth_identity(request)
+    if identity is not None:
+        cached_count = await client.cache_db.get_cache_count()
+        payload.update(
+            {
+                "uptime_seconds": round(time.monotonic() - _PROCESS_START_MONOTONIC, 1),
+                "memory_rss_mb": _get_memory_rss_mb(),
+                "credential_remaining_seconds": max(
+                    [int(auth_status.get("remaining_seconds", 0))]
+                    + [int(ch.get("remaining_seconds", 0)) for ch in internal_channels.values()]
+                ),
+                "has_remember_me": bool(auth_status.get("has_remember_me", False)) or any(
+                    bool(ch.get("has_remember_me")) for ch in internal_channels.values()
+                ),
+                "channels": admin_channels,
+                "cached_players": cached_count,
+            }
+        )
+
+    return payload
 
 
 # ==============================================================================

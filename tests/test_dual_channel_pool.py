@@ -90,28 +90,62 @@ async def test_dual_channel_round_robin_and_seamless_failover(monkeypatch, tmp_p
 
 
 def test_health_exposes_channel_status_without_secrets(monkeypatch, tmp_path):
-    """驗證 /health 回報匿名化通道狀態 (通道 1 / 通道 2)，且絕不暴露內部代號、地區、IP 或密鑰"""
+    """驗證 /health 公開請求僅回傳必要健康狀態；帶管理員金鑰或 INTERNAL_ADMIN_TOKEN 才回傳詳細遙測與匿名化通道，且絕不暴露內部代號、IP 或密鑰"""
     acc2_file = tmp_path / "local_session_acc2.json"
     monkeypatch.setenv("UBI_ACC2_ENABLED", "true")
     monkeypatch.setenv("UBI_ACC2_PROXY_URL", "socks5://127.0.0.1:10810")
     monkeypatch.setenv("UBI_ACC2_SESSION_PATH", str(acc2_file))
     monkeypatch.setenv("UBI_ACC2_REMEMBER_ME_TICKET", "super-secret-rm-token-xyz")
+    monkeypatch.setenv("INTERNAL_ADMIN_TOKEN", "internal-health-token-xyz")
 
     _setup_test_env(monkeypatch, tmp_path, admin_key="health-test-key")
     with TestClient(app) as tc:
-        r = tc.get("/health")
-        assert r.status_code == 200
-        text = r.text
-        data = r.json()
+        # 1. 未驗證公開請求：只含最小健康狀態，不含遙測或節點明細
+        r_pub = tc.get("/health")
+        assert r_pub.status_code == 200
+        pub_data = r_pub.json()
+        assert pub_data["status"] in ("ok", "degraded")
+        assert pub_data["version"] == "2.2.0"
+        assert pub_data["channels_total"] == 2
+        assert pub_data["channels_active"] == pub_data["channels_online"]
+        for hidden_key in (
+            "uptime_seconds",
+            "memory_rss_mb",
+            "credential_remaining_seconds",
+            "has_remember_me",
+            "channels",
+            "cached_players",
+        ):
+            assert hidden_key not in pub_data
+
+        # 2. 帶管理員金鑰：回傳完整遙測與匿名化通道明細
+        r_admin = tc.get("/health", headers={"X-Admin-Key": "health-test-key"})
+        assert r_admin.status_code == 200
+        text = r_admin.text
+        data = r_admin.json()
         assert "channels" in data
         assert isinstance(data["channels"], list)
         assert data["channels_total"] == 2
         assert [c["label"] for c in data["channels"]] == ["節點 01", "節點 02"]
         assert all(c["status"] in ("online", "degraded") for c in data["channels"])
         assert all(isinstance(c["online"], bool) for c in data["channels"])
-        # 嚴格確認不含任何內部通道代號、地區代碼、代理位址、IP 或機密字串
+        for telemetry_key in (
+            "uptime_seconds",
+            "memory_rss_mb",
+            "credential_remaining_seconds",
+            "has_remember_me",
+            "cached_players",
+        ):
+            assert telemetry_key in data
+        # 嚴格確認不含任何內部通道代號、代理位址、IP 或機密字串
         for forbidden in ("acc_1_jp", "acc_2_tw", "acc_3_jp2", "10810", "socks5", "super-secret-rm-token-xyz"):
             assert forbidden not in text
+
+        # 3. 錯誤金鑰降級為公開回應（不暴露遙測）
+        r_bad = tc.get("/health", headers={"X-Admin-Key": "wrong-key"})
+        assert r_bad.status_code == 200
+        assert "channels" not in r_bad.json()
+        assert "cached_players" not in r_bad.json()
 
 
 @pytest.mark.asyncio

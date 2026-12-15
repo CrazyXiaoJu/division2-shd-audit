@@ -938,7 +938,7 @@
             },
         };
     </script>
-    <script src="/static/i18n.js?v=20261214-215"></script>
+    <script src="/static/i18n.js?v=20261216-220"></script>
     <script src="/static/agent_card.js?v=20261210-6"></script>
     {% block head %}{% endblock %}
 </head>
@@ -1020,7 +1020,7 @@
                         <a id="nav-discord-login-btn" href="/auth/discord/login"
                             class="h-9 lg:h-[42px] 2xl:h-[44px] px-3 xl:px-3.5 rounded border border-[#5865F2]/60 bg-[#5865F2]/15 hover:bg-[#5865F2] text-[#A5B4FC] hover:text-white text-xs xl:text-[13.5px] font-bold transition flex items-center gap-1.5 whitespace-nowrap">
                             <i class="fa-brands fa-discord text-sm"></i>
-                            <span class="hidden sm:inline">Discord登入</span>
+                            <span class="hidden sm:inline" data-i18n="nav.discord_login">Discord登入</span>
                         </a>
                         <button type="button" id="nav-discord-user-btn" onclick="window.SHD_DISCORD_AUTH?.toggleMenu(event)" aria-haspopup="true" aria-expanded="false"
                             class="hidden h-9 lg:h-[42px] 2xl:h-[44px] px-3 xl:px-3.5 rounded border border-[#5865F2]/70 bg-[#5865F2]/20 hover:bg-[#5865F2]/35 text-white text-xs xl:text-[13.5px] font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
@@ -1635,7 +1635,7 @@
         class="changelog-tab fixed left-0 bottom-6 top-auto sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 z-40 py-2.5 px-1.5 text-xs sm:py-4 sm:px-2.5 sm:text-sm md:text-[15px] rounded-r font-mono tracking-wider text-slate-200 hover:text-white transition flex items-center gap-1.5 sm:gap-2 cursor-pointer select-none">
         <span class="w-2 h-2 rounded-full bg-[#FF6B00] inline-block flex-shrink-0"></span>
         <span data-i18n="changelog.tab">更新日誌</span>
-        <span class="text-[#FF6B00] font-bold">V2.0.0</span>
+        <span class="text-[#FF6B00] font-bold">V2.2.0</span>
     </button>
 
     <!-- 更新日誌背景遮罩（點擊外部自動收合） -->
@@ -1649,7 +1649,7 @@
             <div class="flex items-center gap-2.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-[#FF6B00] inline-block"></span>
                 <h2 data-i18n="changelog.title" class="text-base font-bold tracking-wide text-slate-100">系統更新日誌</h2>
-                <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40">V2.0.0</span>
+                <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40">V2.2.0</span>
             </div>
             <button type="button" onclick="closeChangelogDrawer()" aria-label="Close"
                 class="w-8 h-8 rounded border border-white/15 hover:border-[#FF6B00]/60 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer">
@@ -1658,10 +1658,24 @@
         </div>
 
         <div class="flex-1 overflow-y-auto p-5 space-y-5 text-[15px] leading-[1.7]">
-            <!-- V2.0.0 更新內容 -->
+            <!-- V2.2.0 更新內容 -->
             <div class="rounded border border-[#FF6B00]/35 bg-[#FF6B00]/[0.04] p-4 space-y-3">
                 <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
-                    <span class="font-mono font-bold text-base text-[#FF6B00]">V2.0.0</span>
+                    <span class="font-mono font-bold text-base text-[#FF6B00]">V2.2.0</span>
+                    <span class="font-mono text-xs text-slate-400">2026-12-16</span>
+                </div>
+                <ul class="space-y-2.5 text-[14px] sm:text-[15px] leading-relaxed text-slate-200 list-disc pl-5">
+                    <li data-i18n="changelog.v220_1">新增近期活躍區間快照與時間軸監測架構（Smart Deduplication 防重複寫入）</li>
+                    <li data-i18n="changelog.v220_2">升級白名單申訴流程：需透過 Discord 登入與本人 Ubisoft 帳號綁定驗證</li>
+                    <li data-i18n="changelog.v220_3">新增背景低優先序輪詢與白名單隨機抽檢排程（全參數環境變數化）</li>
+                    <li data-i18n="changelog.v220_4">收斂公開 /health 健康端點遙測資訊並修復中英文介面翻譯細節</li>
+                </ul>
+            </div>
+
+            <!-- V2.0.0 更新內容 -->
+            <div class="rounded border border-white/10 bg-white/[0.02] p-4 space-y-3">
+                <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+                    <span class="font-mono font-bold text-base text-slate-300">V2.0.0</span>
                     <span class="font-mono text-xs text-slate-400">2026-12-12</span>
                 </div>
                 <ul class="space-y-2.5 text-[14px] sm:text-[15px] leading-relaxed text-slate-200 list-disc pl-5">

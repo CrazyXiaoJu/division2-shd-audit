@@ -5,7 +5,7 @@
 > Open-Source Cross-Platform (PC / PSN / Xbox) Agent Stats Audit & Anomaly Analysis Tool for *Tom Clancy's The Division 2*
 
 [![CI](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.1.0-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.1.0)
+[![Release](https://img.shields.io/badge/Version-v2.2.0-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.2.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -52,7 +52,7 @@ SHD-Audit includes an optional bottom-left interactive Tactical Guide widget on 
 
 ---
 
-## Modular Architecture Overview (v2.1.0)
+## Modular Architecture Overview (v2.2.0)
 
 ### 1. Core Out-of-the-Box Features
 Runs out of the box with a single Ubisoft credential—no Discord OAuth2 setup required:
@@ -81,7 +81,7 @@ Runs out of the box with a single Ubisoft credential—no Discord OAuth2 setup r
   - **Anti-False-Positive & Special Flags**: Built-in `SKILL_HIT_INFLATION` (replacing `API_STAT_SKEW`, skill/oxidizer hit inflation; exempts Rule 3 only, never Rule 1), `AFK_KILL_FARM`, `WHITELIST_OVERRIDE`, plus **Toxic DZ PvE Filter** and **Headshot Kill Integrity Flag**.
 - **Population PR Benchmarks & 18 Playstyle Titles**: Calculates percentile ranks (PR) against the cached agent population and awards 18 playstyle, faction, and veteran titles (click any title to view its full trigger rules).
 - **Admin-Granted Permanent Custom Titles & Player ID Color Effects**: Admins can award and inline-edit (`PATCH`) permanent `profile_id`-bound custom titles—including 4 preset styles and **custom Solid, 2-Color Gradient, and 3-Color Holographic badges & ID effects**—persisted independently and synced across the web UI, PNG report, and social share card.
-- **Historical Snapshot Delta & Trends**: Throttles daily snapshots (`player_snapshots`) to surface `vs. N days ago` deltas (`delta`) and recent efficiency trends on the main card.
+- **Historical Snapshot Deltas, Recent Activity Monitoring & Background Poller (v2.2.0)**: Records `player_snapshots` with smart deduplication and `monitored_targets` to track recent activity deltas and efficiency trends; includes an optional low-priority `bg_poller` scheduler and randomized whitelist spotcheck framework (all intervals, jitter, backoff, and spotcheck windows are env-configurable and disabled by default). Public queries and `/api/bot/` strictly filter to `passive_24h` and `manual` snapshots.
 
 ### Visuals, Report Export & Interactive UX
 - **Traditional Chinese Default + Manual English Switch**: Defaults to `zh-TW` with a navbar `繁中 | EN` switcher and shareable `?lang=en` URLs across all 4 public pages, drawers, modals, and toasts.
@@ -89,13 +89,13 @@ Runs out of the box with a single Ubisoft credential—no Discord OAuth2 setup r
 - **Daily Escalation Targeted Loot Sidebar (`★ META` Highlights)**: Sticky right sidebar on `>= 1440px` screens (collapsible on `< 1440px`), locally caching ProtoTrack.gg data and icons aligned to the `16:00 UTC+8` daily reset while highlighting curated **★ META** gear from `data/meta_loot.json`.
 - **Bilingual PNG Report Preview Modal & `1200×630` Social Share Card**: Client-side Canvas renders a high-resolution PNG report preview (clipboard copy/download) and bilingual Discord Markdown summary; backend Pillow (`/api/card/{platform}/{player}.png`) generates `1200×630` Open Graph cards with real avatar compositing and dynamic anomaly slot replacement.
 - **Dual Tactical Loading Animations & 3 Visual Themes**: Dark / Light mode toggle, randomized SHD Ring / ISAC Bar loading animations, and the **A.N.N.A. Rogue Terminal** theme (charcoal black + tactical crimson, keeping `CLEAN` ratings emerald green and supported in PNG report exports).
-- **Anonymized Service Channel Indicator & 3-Tier Maintenance Banner**: Displays live node health in the navbar and auto-toggles the 3-tier maintenance banner (previewable via `?preview_channel_status=partial|offline`); `/health` exposes only anonymous node numbers and region codes, never IPs.
+- **Anonymized Service Channel Indicator & 3-Tier Maintenance Banner**: Displays live channel health in the navbar and auto-toggles the 3-tier maintenance banner (previewable via `?preview_channel_status=partial|offline`); public `/health` returns only minimal health status (`status`, `version`, `channels_active`, `channels_total`), while detailed telemetry, cache counts, and anonymized node lists require an admin key or `INTERNAL_ADMIN_TOKEN`.
 
 ### Reliability, Optional Scaling & Security
 - **4-Hour Cache, Single-Flight & Anti-Abuse Throttling**: Shared **4-hour (240-minute)** cache between web UI and `/api/bot/` with a 3-minute cooldown Force Refresh button, Single-Flight coalescing, `Semaphore(11)` upstream cap, per-IP rate limiting, 429/403 circuit breakers, and daily 30-day cache pruning (`PRAGMA optimize`).
 - **Out-of-the-Box Single Channel + Optional Multi-Channel Pool**: **A single Ubisoft credential works out of the box.** High-traffic sites can optionally configure `UBI_PROXY_URL` and `UBI_ACC2`–`UBI_ACC12` for round-robin balancing, failover, Layer-2 TOTP 2FA auto re-login, 25-minute `rm_v1` rotation, Discord Webhook alerts, and Monday 09:00 (UTC+8) weekly health reports.
-- **External Bot & Automation API**: Exposes `GET /api/bot/player/{username}` and `POST /api/bot/reports` for Discord bots or workflows, secured with isolated `X-Bot-Api-Key` auth and tiered rate limits; v2.1 adds whitelist fields (`is_whitelisted`, `raw_score`) while remaining **100% backward compatible** (see [`docs/BOT_API.md`](docs/BOT_API.md)).
-- **Community Reports, RBAC Admin Panel & Cloud Hardening**: Supports public submissions (`/report`) with same-target grouping; `/admin/reports` enforces 4-tier RBAC (`owner`, `senior_admin`, `reviewer`, `triage_viewer`), verified-clean whitelists, rename tracking, and immutable audit logs. `DEPLOY_MODE=cloud` hides visitor login entry points and restricts `/auth` to `owner`.
+- **External Bot & Automation API**: Exposes `GET /api/bot/player/{username}` and `POST /api/bot/reports` for Discord bots or workflows, secured with isolated `X-Bot-Api-Key` auth and tiered rate limits; v2.2 preserves **100% backward compatibility** for all existing keys and rating enums while adding `timeline_summary` filtered to `passive_24h`/`manual` snapshots (see [`docs/BOT_API.md`](docs/BOT_API.md)).
+- **Community Reports, Appeal Auth Gate, RBAC Admin Panel & Cloud Hardening**: Supports public submissions (`/report`) with same-target grouping, and requires Discord login + bound Ubisoft profile verification for whitelist appeals; `/admin/reports` enforces 4-tier RBAC (`owner`, `senior_admin`, `reviewer`, `triage_viewer`), verified-clean whitelists & monitoring management, rename tracking, and immutable audit logs. `DEPLOY_MODE=cloud` hides visitor login entry points and restricts `/auth` to `owner`.
 
 ---
 
@@ -194,6 +194,8 @@ division2-shd-audit/
 | `UBI_VERIFY_CHANNEL_INDEX` / `UBI_VERIFY_DEDICATE_CHANNEL` | *(empty)* / `false` | Optional (v2.0): Randomly dispatches from healthy channels when empty, or pins/dedicates a specific channel |
 | `CLAIM_MAX_PROFILES_PER_USER` | `1` | Optional (v2.0): Maximum Ubisoft profiles a single Discord account can claim |
 | `ENABLE_TACTICAL_GUIDE` | `false` | Optional: enable the desktop bottom-left Tactical Guide widget (Kestrel / Warden); disabled by default |
+| `BG_POLLER_ENABLED` | `false` | Optional (v2.2): enable low-priority background poller & whitelist spotcheck scheduler (all intervals, jitter & backoff configurable in `.env.example`) |
+| `INTERNAL_ADMIN_TOKEN` | *(empty)* | Optional (v2.2): loopback-only CLI admin token (`127.0.0.1`/`::1` without proxy headers; disabled when empty) |
 
 ---
 
@@ -234,7 +236,7 @@ Please read README.en.md and .env.example first, then ask me the following quest
   2. **Single-Instance Rotation Rule**: `rm_v1` is single-use rolling (issuing a new ticket immediately invalidates the previous one). **Never share the same Ubisoft account ticket across multiple running instances**, or they will invalidate each other.
 
 ### 3. Optional Scaling: Multi-Account Proxy Pool & External Bot / Automation Integration
-- **Multi-Channel Pool (Optional)**: Standard clan or personal deployments only need one credential. For high-concurrency public sites, optional `UBI_PROXY_URL` and `UBI_ACC2_*`–`UBI_ACC12_*` settings in `.env` let you attach extra accounts with dedicated SOCKS5 proxies, state files, and optional 2FA auto re-login (`TOTP_SECRET`) for round-robin balancing and instant failover while keeping `/health` limited to anonymous node numbers and region codes.
+- **Multi-Channel Pool (Optional)**: Standard clan or personal deployments only need one credential. For high-concurrency public sites, optional `UBI_PROXY_URL` and `UBI_ACC2_*`–`UBI_ACC12_*` settings in `.env` let you attach extra accounts with dedicated SOCKS5 proxies, state files, and optional 2FA auto re-login (`TOTP_SECRET`) for round-robin balancing and instant failover, while keeping public `/health` limited to minimal health status and gating detailed node telemetry behind admin auth.
 - **External Discord Bot / Automation Workflows**: Beyond the included `src/bot/discord_bot.py` example, you can integrate external Discord bots or automation tools (webhooks, n8n, etc.) via `GET /api/bot/player/{username}` and `POST /api/bot/reports` with isolated `X-Bot-Api-Key` permissions. See [`docs/BOT_API.md`](docs/BOT_API.md) for full specs.
 
 </details>
@@ -326,6 +328,6 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 ## Data Attribution, Credits & License
 
 - **Unofficial Project**: SHD-Audit is an unofficial open-source project and is not affiliated with, endorsed by, or connected to Ubisoft Entertainment or Massive Entertainment. All game titles, trademarks, and raw statistics belong to their respective owners.
-- **Targeted Loot Data Source**: Data: [ProtoTrack.gg](https://prototrack.gg/)
+- **Daily / Weekly Targeted Loot & Guide Widget Data Source**: [ProtoTrack.gg](https://prototrack.gg/) (targeted loot & guide widget data only; not used for player stats)
 - **Shooting Benchmark Reference**: [alexanderthegreat96/isac-ml](https://github.com/alexanderthegreat96/isac-ml) (MIT License, 178,543 shooting sample reference; shooting metrics only, excluding XP/loot/DZ)
 - **License**: [MIT License](LICENSE)

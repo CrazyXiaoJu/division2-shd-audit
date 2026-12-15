@@ -8,7 +8,7 @@ build/
 
 # Environments & Secrets (嚴禁提交機密設定與金鑰)
 .env
-.env.*
+.env*
 !.env.example
 *_handoff.md
 anna_api_handoff.md
@@ -16,12 +16,14 @@ anna_api_handoff.md
 *.pem
 *.p12
 *.pfx
+*session*
+*cookie*
 .venv/
 venv/
 env/
 ENV/
 
-# SQLite Databases, WAL files, Backups, Logs & Sample CSVs
+# SQLite Databases, WAL files, Backups, Logs & Exports
 *.db
 *.db-wal
 *.db-shm
@@ -31,6 +33,13 @@ ENV/
 backups/
 *.bak
 *.gz
+*.tar
+*.tar.gz
+*.zip
+*.sql
+*.dump
+*.tmp
+*.export*
 *.log
 logs/
 *.csv

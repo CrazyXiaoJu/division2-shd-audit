@@ -62,6 +62,7 @@
             'nav.channel_online': '線上',
             'nav.channel_offline': '異常',
             'nav.go_auth': '前往本機驗證設定 →',
+            'nav.discord_login': 'Discord登入',
             'nav.theme_light': '切換為淺色模式',
             'nav.theme_dark': '切換為深色模式',
             'nav.mobile_theme_light': '切換淺色模式',
@@ -84,6 +85,10 @@
             'changelog.tab': '更新日誌',
             'changelog.title': '系統更新日誌',
             'claim.confirm_name': '確認名稱',
+            'changelog.v220_1': '新增近期活躍區間快照與時間軸監測架構（Smart Deduplication 防重複寫入）',
+            'changelog.v220_2': '升級白名單申訴流程：需透過 Discord 登入與本人 Ubisoft 帳號綁定驗證',
+            'changelog.v220_3': '新增背景低優先序輪詢與白名單隨機抽檢排程（全參數環境變數化）',
+            'changelog.v220_4': '收斂公開 /health 健康端點遙測資訊並修復中英文介面翻譯細節',
             'changelog.v200_1': '新增Discord登入與特工檔案綁定系統',
             'changelog.v200_2': '戰績頁新增自訂稱號特效入口與自助解除綁定',
             'changelog.v200_3': '全面開放名稱與稱號特效（每人最多自訂3組稱號）',
@@ -629,6 +634,7 @@
             'nav.channel_online': 'Online',
             'nav.channel_offline': 'Degraded',
             'nav.go_auth': 'Open Local Auth Setup →',
+            'nav.discord_login': 'Discord Login',
             'nav.theme_light': 'Switch to Light Mode',
             'nav.theme_dark': 'Switch to Dark Mode',
             'nav.mobile_theme_light': 'Switch to Light Mode',
@@ -651,6 +657,10 @@
             'changelog.tab': 'Changelog',
             'changelog.title': 'System Changelog',
             'claim.confirm_name': 'Confirm Name',
+            'changelog.v220_1': 'Added recent activity snapshots and delta timeline monitoring with smart deduplication',
+            'changelog.v220_2': 'Upgraded whitelist appeal flow with Discord login and Ubisoft profile binding gate',
+            'changelog.v220_3': 'Added low-priority background poller and whitelist spotcheck scheduler (env-configurable)',
+            'changelog.v220_4': 'Hardened public /health telemetry and fixed bilingual i18n copy & raw key fallbacks',
             'changelog.v200_1': 'Added Discord login and agent profile binding system',
             'changelog.v200_2': 'Added inline custom title/effect editor and self-service unbind on stats page',
             'changelog.v200_3': 'Unlocked all name and title badge effects (up to 3 custom titles per user)',
@@ -1517,15 +1527,27 @@
         document.documentElement.setAttribute('lang', currentLang);
         scope.querySelectorAll('[data-i18n]').forEach(el => {
             const key = el.getAttribute('data-i18n');
-            if (key) el.textContent = t(key);
+            if (!key) return;
+            const translated = t(key);
+            if (translated !== key || !el.textContent.trim()) {
+                el.textContent = translated;
+            }
         });
         scope.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
             const key = el.getAttribute('data-i18n-placeholder');
-            if (key) el.setAttribute('placeholder', t(key));
+            if (!key) return;
+            const translated = t(key);
+            if (translated !== key || !el.getAttribute('placeholder')) {
+                el.setAttribute('placeholder', translated);
+            }
         });
         scope.querySelectorAll('[data-i18n-title]').forEach(el => {
             const key = el.getAttribute('data-i18n-title');
-            if (key) el.setAttribute('title', t(key));
+            if (!key) return;
+            const translated = t(key);
+            if (translated !== key || !el.getAttribute('title')) {
+                el.setAttribute('title', translated);
+            }
         });
         scope.querySelectorAll('[data-lang-opt]').forEach(btn => {
             const opt = btn.getAttribute('data-lang-opt');

@@ -3861,7 +3861,15 @@ class CacheDB:
                     return {"found": False, "status": "", "consecutive_errors": 0, "newly_paused": False, "next_poll_at": now_iso}
                 prev_status = str(row[0])
                 new_err = int(row[1] or 0) + 1
-                backoff_hours = min(6 * (2 ** (new_err - 1)), 168)
+                try:
+                    base_backoff_h = max(1, int(os.getenv("BG_POLL_ERROR_BACKOFF_BASE_HOURS", "6")))
+                except ValueError:
+                    base_backoff_h = 6
+                try:
+                    max_backoff_h = max(base_backoff_h, int(os.getenv("BG_POLL_ERROR_BACKOFF_MAX_HOURS", "168")))
+                except ValueError:
+                    max_backoff_h = max(base_backoff_h, 168)
+                backoff_hours = min(base_backoff_h * (2 ** (new_err - 1)), max_backoff_h)
                 next_poll_iso = utc_now_iso(base + timedelta(hours=backoff_hours))
                 should_pause = (is_404 and new_err >= 3) or (new_err >= 5)
                 new_status = "PAUSED" if should_pause else prev_status

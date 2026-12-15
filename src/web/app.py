@@ -1,5 +1,5 @@
 """
-FastAPI 應用程式主入口 (web/app.py)
+FastAPI 應用程式相容入口 (src/web/app.py，歷史相容用；正式主入口為 web/app.py)
 《全境封鎖 2》特工數據稽核網頁工具 (SHD-Audit Web)
 """
 
@@ -45,7 +45,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="《全境封鎖 2》特工數據稽核系統 (SHD-Audit Web)",
     description="The Division 2 Agent Telemetry & Anomaly Audit Tool",
-    version="2.0.0",
+    version="2.2.0",
     lifespan=lifespan,
 )
 

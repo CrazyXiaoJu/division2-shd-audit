@@ -146,9 +146,19 @@ def test_health_endpoint_maps_node_12_tw_region(monkeypatch, tmp_path):
     )
     import web.routes as routes_mod
     monkeypatch.setattr(routes_mod, "get_ubi_client", lambda: fake_client)
+    monkeypatch.setenv("ADMIN_SYNC_KEY", "node-12-admin-key")
 
     with TestClient(app) as tc:
-        resp = tc.get("/health")
+        # 公開請求不暴露節點與地區
+        pub_resp = tc.get("/health")
+        assert pub_resp.status_code == 200
+        pub_data = pub_resp.json()
+        assert "channels" not in pub_data
+        assert pub_data["channels_total"] == 12
+        assert pub_data["channels_active"] == 12
+
+        # 帶管理員金鑰才回傳節點與地區標示，且不洩漏內部代號
+        resp = tc.get("/health", headers={"X-Admin-Key": "node-12-admin-key"})
         assert resp.status_code == 200
         data = resp.json()
         ch_by_id = {c["id"]: c for c in data["channels"]}

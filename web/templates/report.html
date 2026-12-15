@@ -263,8 +263,14 @@
             if (gateBox) gateBox.classList.remove('hidden');
             if (loginLink) loginLink.classList.remove('hidden');
             if (bindBtn) bindBtn.classList.add('hidden');
-            if (gateTitle) gateTitle.textContent = _rtr('report.appeal_gate_login_title');
-            if (gateDesc) gateDesc.textContent = _rtr('report.appeal_gate_login_desc');
+            if (gateTitle) {
+                gateTitle.setAttribute('data-i18n', 'report.appeal_gate_login_title');
+                gateTitle.textContent = _rtr('report.appeal_gate_login_title');
+            }
+            if (gateDesc) {
+                gateDesc.setAttribute('data-i18n', 'report.appeal_gate_login_desc');
+                gateDesc.textContent = _rtr('report.appeal_gate_login_desc');
+            }
             if (claimedWrap) claimedWrap.classList.add('hidden');
             if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('opacity-50', 'cursor-not-allowed'); }
             return;
@@ -274,8 +280,14 @@
             if (gateBox) gateBox.classList.remove('hidden');
             if (loginLink) loginLink.classList.add('hidden');
             if (bindBtn) bindBtn.classList.remove('hidden');
-            if (gateTitle) gateTitle.textContent = _rtr('report.appeal_gate_bind_title');
-            if (gateDesc) gateDesc.textContent = _rtr('report.appeal_gate_bind_desc');
+            if (gateTitle) {
+                gateTitle.setAttribute('data-i18n', 'report.appeal_gate_bind_title');
+                gateTitle.textContent = _rtr('report.appeal_gate_bind_title');
+            }
+            if (gateDesc) {
+                gateDesc.setAttribute('data-i18n', 'report.appeal_gate_bind_desc');
+                gateDesc.textContent = _rtr('report.appeal_gate_bind_desc');
+            }
             if (claimedWrap) claimedWrap.classList.add('hidden');
             if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('opacity-50', 'cursor-not-allowed'); }
             return;
@@ -331,8 +343,32 @@
         }
     });
 
+    const _REPORT_GATE_FALLBACK = {
+        'zh-TW': {
+            'report.appeal_gate_login_title': '白名單申訴需先登入 Discord 並綁定本人特工帳號',
+            'report.appeal_gate_login_desc': '為防止惡意灌水與冒名申請，僅接受已登入 Discord 並完成 Ubisoft 好友驗證綁定的本人特工檔案提出白名單申訴。',
+            'report.appeal_gate_btn_login': '使用 Discord 登入並返回申訴',
+            'report.appeal_gate_bind_title': '尚未綁定本人 Ubisoft 特工檔案',
+            'report.appeal_gate_bind_desc': '您已登入 Discord，請先前往完成本人 Ubisoft 帳號認領綁定後，即可送出白名單申訴。',
+            'report.appeal_gate_btn_bind': '前往綁定本人 Ubisoft 特工檔案',
+        },
+        en: {
+            'report.appeal_gate_login_title': 'Discord Login & Ubisoft Profile Binding Required',
+            'report.appeal_gate_login_desc': 'To prevent spam and impersonation, whitelist appeals are only accepted for Ubisoft profiles bound to your Discord account.',
+            'report.appeal_gate_btn_login': 'Login with Discord & Return to Appeal',
+            'report.appeal_gate_bind_title': 'No Bound Ubisoft Profile Found',
+            'report.appeal_gate_bind_desc': 'You are logged into Discord. Please bind your Ubisoft profile first before submitting a whitelist appeal.',
+            'report.appeal_gate_btn_bind': 'Bind My Ubisoft Profile',
+        },
+    };
+
     function _rtr(key, vars) {
-        return window.SHD_I18N ? window.SHD_I18N.t(key, vars) : key;
+        if (window.SHD_I18N && typeof window.SHD_I18N.t === 'function') {
+            const val = window.SHD_I18N.t(key, vars);
+            if (val && val !== key) return val;
+        }
+        const lang = (window.SHD_I18N && window.SHD_I18N.lang === 'en') ? 'en' : 'zh-TW';
+        return (_REPORT_GATE_FALLBACK[lang] && _REPORT_GATE_FALLBACK[lang][key]) || key;
     }
 
     function addEvidenceRow() {

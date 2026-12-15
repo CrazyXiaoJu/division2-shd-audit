@@ -208,12 +208,14 @@ def test_cloud_mode_guest_access_protection_and_sync_session(monkeypatch, tmp_pa
         assert tc.post("/api/auth/service-account", json={"email": "a@b.com", "password": "pw"}).status_code == 403
         assert tc.post("/api/weights", json={"yaml": "tracks: {}"}).status_code == 403
 
-        # 3. 尚未同步憑證前，/health 顯示 degraded
+        # 3. 尚未同步憑證前，/health 公開回應顯示 degraded 且不暴露遙測；帶管理員金鑰才回傳記憶體遙測
         h1 = tc.get("/health").json()
         assert h1["deploy_mode"] == "cloud"
         assert h1["credential_valid"] is False
         assert h1["status"] == "degraded"
-        assert h1["memory_rss_mb"] >= 0
+        assert "memory_rss_mb" not in h1
+        h1_admin = tc.get("/health", headers={"X-Admin-Key": "oracle-sync-secret"}).json()
+        assert h1_admin["memory_rss_mb"] >= 0
 
         # 4. /api/admin/sync-session 驗證金鑰並寫入雲端 session
         bad_sync = tc.post(
@@ -240,7 +242,9 @@ def test_cloud_mode_guest_access_protection_and_sync_session(monkeypatch, tmp_pa
         h2 = tc.get("/health").json()
         assert h2["credential_valid"] is True
         assert h2["status"] == "ok"
-        assert "has_remember_me" in h2
+        assert "has_remember_me" not in h2
+        h2_admin = tc.get("/health", headers={"X-Admin-Key": "oracle-sync-secret"}).json()
+        assert "has_remember_me" in h2_admin
 
 
 @pytest.mark.asyncio

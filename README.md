@@ -5,7 +5,7 @@
 > 《全境封鎖 2》（Tom Clancy's The Division 2）跨平台戰績查詢與透明化異常數據分析工具
 
 [![CI](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.1.3-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.1.3)
+[![Release](https://img.shields.io/badge/Version-v2.2.0-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.2.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -52,7 +52,7 @@
 
 ---
 
-## 開源自架模組總覽（v2.1.0）
+## 開源自架模組總覽（v2.2.0）
 
 SHD-Audit 採「核心開箱即用＋進階模組依需啟用」設計，自架者可視社群需求決定是否開啟會員綁定功能：
 
@@ -90,7 +90,7 @@ SHD-Audit 採「核心開箱即用＋進階模組依需啟用」設計，自架�
   - **防誤判與特殊標記**：內建 `SKILL_HIT_INFLATION`（取代舊 `API_STAT_SKEW`，電工／氧化劑命中膨脹特徵，僅豁免 Rule 3、絕不豁免 Rule 1）、`AFK_KILL_FARM`、`WHITELIST_OVERRIDE`，並保留「毒性暗區 PvE 誤記過濾器」與「爆頭擊殺倒掛標記」。
 - **母體百分位排行與 18 項特工流派稱號**：以本站快取母體計算各項核心指標的 PR 百分位，並自動頒發 18 項流派、派系與資歷稱號（點擊可檢視完整觸發條件）。
 - **管理員「永久專屬稱號」與 ID 顏色特效**：管理員可為特定 `profile_id` 核發與線上編輯永久專屬稱號，支援四款預設樣式與**自訂純色／雙色漸層／三色全息徽章及 ID 特效**，獨立保存並同步套用於網頁、PNG 戰報與社群分享卡。
-- **歷史快照增量與區間趨勢**：每日節流紀錄特工快照（`player_snapshots`），自動比對前次紀錄顯示「較 N 天前」增量（`delta`）與近期效率趨勢。
+- **歷史快照增量、近期活躍區間監測與背景低優先序輪詢（v2.2.0）**：透過 `player_snapshots`（Smart Deduplication 智慧去重）與 `monitored_targets` 追蹤近期活躍區間增量（`delta`）與效率趨勢；可選配啟用 `bg_poller` 背景低優先序輪詢與白名單隨機抽檢（輪詢週期、jitter、退避與抽檢區間全由環境變數控制，預設關閉），公開查詢與 `/api/bot/` 嚴格維持僅讀取 `passive_24h` 與 `manual` 快照。
 
 ### 視覺呈現、戰報匯出與互動體驗
 - **繁體中文預設／English 雙語切換**：預設繁體中文，導覽列支援 `繁中 | EN` 切換與 `?lang=en` 分享連結，全站四個公開分頁與彈窗、通知皆完整雙語化。
@@ -98,13 +98,13 @@ SHD-Audit 採「核心開箱即用＋進階模組依需啟用」設計，自架�
 - **今日戰鬥升級目標掉落（Escalation Targeted Loot）**：於 `>= 1440px` 寬螢幕右側固定顯示（窄螢幕收合），本機快取 ProtoTrack.gg 資料與圖標，對齊每日 `16:00 UTC+8` 重置倒數並以 `data/meta_loot.json` 標記 **★ 熱門（META）** 裝備。
 - **PNG 戰報預覽彈窗與 `1200×630` 社群預覽分享卡（雙語同步）**：純前端 Canvas 一鍵生成高解析度 PNG 戰報預覽（支援剪貼簿複製／下載）與雙語 Discord Markdown 摘要；後端 Pillow（`/api/card/{platform}/{player}.png`）同步產出 `1200×630` 動態 Open Graph 分享卡，支援真實頭貼合成與異常警示欄位替換。
 - **雙款戰術讀取動畫與三種視覺主題**：支援深色／淺色模式、SHD 圓環／ISAC 長條雙款讀取動畫，以及 **A.N.N.A. 叛變終端主題**（冷炭黑＋戰術朱紅，正常評級維持翠綠防誤判，PNG 戰報亦可同步套用）。
-- **匿名化服務通道指示器與 3 狀態維護橫幅**：導覽列即時顯示節點健康狀態並自動切換「全部在線／部分離線／全部離線」橫幅（支援 `?preview_channel_status=partial|offline` 預覽）；公開 `/health` 僅輸出匿名編號與地區代碼，絕不暴露 IP。
+- **匿名化服務通道指示器與 3 狀態維護橫幅**：導覽列即時顯示節點健康狀態並自動切換「全部在線／部分離線／全部離線」橫幅（支援 `?preview_channel_status=partial|offline` 預覽）；公開 `/health` 僅回傳必要健康狀態（`status`、`version`、`channels_active`、`channels_total`），詳細遙測、快取數與匿名節點列表需驗證管理員金鑰或 `INTERNAL_ADMIN_TOKEN` 才回傳。
 
 ### 穩定性、選配擴充與安全權限
 - **4 小時快取、Single-Flight 與防風控節流**：網頁與 `/api/bot/` 共用 **4 小時（240 分鐘）** 快取，提供 3 分鐘冷卻的強制更新按鈕；內建 Single-Flight 併發合併、`Semaphore(11)` 上游限流、單 IP 限流、429/403 雙向熔斷與每日 30 天陳年快取清理（`PRAGMA optimize`）。
 - **開箱即用單通道＋選配多通道憑證池**：**預設單組 Ubisoft 憑證即可開箱運作**；高並發站點可選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2`–`UBI_ACC12` 輪詢分流、Failover、2FA TOTP 自動補登與 25 分鐘 `rm_v1` 主動續票，並支援 Discord Webhook 異常告警與每週一 09:00 (UTC+8) 健康簡報。
-- **外部 Bot 與自動化串接 API**：提供 `GET /api/bot/player/{username}` 與 `POST /api/bot/reports` 供 Discord Bot 或自動化工作流串接，採獨立 `X-Bot-Api-Key` 驗證與分層限流，與管理權限完全隔離；v2.1 新增白名單欄位（`is_whitelisted`、`raw_score`），維持 **100% 向下相容**（詳見 [`docs/BOT_API.md`](docs/BOT_API.md)）。
-- **社群舉報、多層權限後台與雲端收斂**：支援公開舉報（`/report`）與自動歸併；後台（`/admin/reports`）具備 `owner`、`senior_admin`、`reviewer`、`triage_viewer` 四層 RBAC、人工白名單、改名追蹤與不可竄改稽核日誌。`DEPLOY_MODE=cloud` 時自動隱藏訪客登入入口並鎖定 `/auth` 僅限站長使用。
+- **外部 Bot 與自動化串接 API**：提供 `GET /api/bot/player/{username}` 與 `POST /api/bot/reports` 供 Discord Bot 或自動化工作流串接，採獨立 `X-Bot-Api-Key` 驗證與分層限流，與管理權限完全隔離；v2.2 維持既有欄位與評級 enum **100% 向下相容**，並新增公開快照時間軸摘要（`timeline_summary`，僅採計 `passive_24h`／`manual`）（詳見 [`docs/BOT_API.md`](docs/BOT_API.md)）。
+- **社群舉報、白名單申訴驗證、多層權限後台與雲端收斂**：支援公開舉報（`/report`）與自動歸併，白名單申訴需通過 Discord 登入與本人 Ubisoft 帳號綁定驗證；後台（`/admin/reports`）具備 `owner`、`senior_admin`、`reviewer`、`triage_viewer` 四層 RBAC、人工白名單與監測任務管理、改名追蹤與不可竄改稽核日誌。`DEPLOY_MODE=cloud` 時自動隱藏訪客登入入口並鎖定 `/auth` 僅限站長使用。
 
 ---
 
@@ -205,6 +205,8 @@ division2-shd-audit/
 | `CLAIM_MAX_PROFILES_PER_USER` | `1` | 選填（v2.0）；單一 Discord 帳號最多可綁定的 Ubisoft 檔案數量上限 |
 | `CLAIM_DEV_MOCK_VERIFY` | `false` | 選填（v2.0）；僅限本機 `localhost` / `127.0.0.1` 開發測試跳過真實好友 API，正式網域強制忽略 |
 | `ENABLE_TACTICAL_GUIDE` | `false` | 選填；是否啟用桌面端左下角戰術引導助手（Kestrel / Warden），預設關閉 |
+| `BG_POLLER_ENABLED` | `false` | 選填（v2.2）；是否啟用背景低優先序輪詢與白名單隨機抽檢排程（週期、jitter 與退避參數詳見 `.env.example`） |
+| `INTERNAL_ADMIN_TOKEN` | （空） | 選填（v2.2）；本機回環 CLI 專用管理員權杖（僅限 `127.0.0.1`/`::1` 且無反代標頭，留空即停用） |
 
 ---
 
@@ -245,7 +247,7 @@ division2-shd-audit/
   2. **單一實例滾動原則**：`rm_v1` 為單次消耗滾動機制（換發新票後舊票立即作廢），**切勿讓多個環境或主機同時共用同一組帳號票券**，以免互相覆蓋失效。
 
 ### 3. 進階選配：多帳號／多代理憑證池與外部 Bot／自動化串接
-- **多通道憑證池（選配，非自架必備）**：一般個人或戰隊自架使用預設單組憑證即可；若公開站點有較高並發需求（例如線上示範站依公開流量另行擴充），可於 `.env` 選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2_*`–`UBI_ACC12_*`，為額外帳號設定獨立的 SOCKS5 代理、獨立狀態檔與選配 2FA 自動補登（`TOTP_SECRET`）。系統會自動輪詢分流、異常瞬間 Failover，並在 `/health` 僅回報匿名節點狀態與地區代碼。
+- **多通道憑證池（選配，非自架必備）**：一般個人或戰隊自架使用預設單組憑證即可；若公開站點有較高並發需求（例如線上示範站依公開流量另行擴充），可於 `.env` 選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2_*`–`UBI_ACC12_*`，為額外帳號設定獨立的 SOCKS5 代理、獨立狀態檔與選配 2FA 自動補登（`TOTP_SECRET`）。系統會自動輪詢分流、異常瞬間 Failover，且 `/health` 公開端點僅回報必要健康摘要，詳細節點資訊需驗證管理員憑證。
 - **外部 Discord Bot／自動化工作流串接**：除內建範例 `src/bot/discord_bot.py` 外，推薦透過專屬 REST API（`GET /api/bot/player/{username}`、`POST /api/bot/reports`）整合至外部 Discord Bot 或自動化工作流（如 Webhook／n8n 等），支援查詢、舉報提交與獨立金鑰權限隔離。完整規格請參閱 [`docs/BOT_API.md`](docs/BOT_API.md)。
 
 </details>
@@ -337,6 +339,6 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 ## 資料來源、致謝與授權
 
 - **非官方聲明**：本專案為非官方開源專案，與 Ubisoft Entertainment 及 Massive Entertainment 無任何合作或從屬關係。所有遊戲名稱、商標與原始統計資料權利均歸原廠所有。
-- **目標掉落資料來源**：Data: [ProtoTrack.gg](https://prototrack.gg/)
+- **每日／每週目標掉落與攻略元件資料來源**：[ProtoTrack.gg](https://prototrack.gg/)（僅用於每日／每週目標掉落與攻略元件，非玩家戰績來源）
 - **射擊統計基準參考**：[alexanderthegreat96/isac-ml](https://github.com/alexanderthegreat96/isac-ml)（MIT License，178,543 筆射擊樣本參考；僅含射擊指標，不含 XP、掉寶與暗區數據）
 - **開源授權**：[MIT License](LICENSE)

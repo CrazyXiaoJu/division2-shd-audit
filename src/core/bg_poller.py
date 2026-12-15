@@ -53,6 +53,41 @@ def _get_watch_interval_hours() -> int:
         return 24
 
 
+def _get_stale_postpone_hours() -> int:
+    try:
+        return max(1, int(os.getenv("BG_POLL_STALE_POSTPONE_HOURS", "12")))
+    except ValueError:
+        return 12
+
+
+def _get_stale_jitter_minutes() -> int:
+    try:
+        return max(0, int(os.getenv("BG_POLL_STALE_JITTER_MINUTES", "60")))
+    except ValueError:
+        return 60
+
+
+def _get_item_jitter_seconds() -> int:
+    try:
+        return max(0, int(os.getenv("BG_POLL_ITEM_JITTER_SECONDS", "0")))
+    except ValueError:
+        return 0
+
+
+def _get_startup_delay_seconds() -> float:
+    try:
+        return max(0.0, float(os.getenv("BG_POLL_STARTUP_DELAY_SECONDS", "10")))
+    except ValueError:
+        return 10.0
+
+
+def _get_batch_limit() -> int:
+    try:
+        return max(1, int(os.getenv("BG_POLL_BATCH_LIMIT", "10")))
+    except ValueError:
+        return 10
+
+
 def _acquire_poller_file_lock(lock_path: Path):
     """取得單 Worker 排程檔案鎖（POSIX 使用 fcntl.flock LOCK_EX | LOCK_NB；失敗回傳 None）。"""
     lock_path.parent.mkdir(parents=True, exist_ok=True)
@@ -148,11 +183,13 @@ async def poll_single_target(
             **err_res,
         }
 
-    # 3. 偵測 Ubisoft API 舊快取（ΔPlaytime == 0）：不寫入重複快照，僅延後 12h ± 60m
+    # 3. 偵測 Ubisoft API 舊快取（ΔPlaytime == 0）：不寫入重複快照，依環境變數延後並加上隨機 jitter
     last_snap = await client.cache_db.get_snapshot_by_id(int(target["last_snapshot_id"]))
     if last_snap is not None and is_stale_poll(last_snap, stats):
-        jitter_min = _SYS_RNG.randint(-60, 60)
-        postpone_iso = utc_now_iso(base_dt + timedelta(hours=12, minutes=jitter_min))
+        stale_hours = _get_stale_postpone_hours()
+        stale_jitter = _get_stale_jitter_minutes()
+        jitter_min = _SYS_RNG.randint(-stale_jitter, stale_jitter) if stale_jitter > 0 else 0
+        postpone_iso = utc_now_iso(base_dt + timedelta(hours=stale_hours, minutes=jitter_min))
         await client.cache_db.postpone_monitored_target_stale_poll(
             target_id=target_id,
             next_poll_at=postpone_iso,
@@ -281,16 +318,22 @@ async def run_bg_poller_loop(
     except ValueError:
         busy_backoff_sec = 90
 
+    item_jitter_sec = _get_item_jitter_seconds()
+    startup_delay_sec = _get_startup_delay_seconds()
+    batch_limit = _get_batch_limit()
+
     logger.info(
-        "SHD-Audit 背景低優先序輪詢排程已啟動 (tick=%ds, item_sleep=%ds, busy_backoff=%ds)。",
+        "SHD-Audit 背景低優先序輪詢排程已啟動 (tick=%ds, item_sleep=%ds, item_jitter=%ds, busy_backoff=%ds, batch_limit=%d)。",
         tick_sec,
         item_sleep_sec,
+        item_jitter_sec,
         busy_backoff_sec,
+        batch_limit,
     )
 
     try:
-        # 啟動初期稍等 10 秒讓憑證通道初始化完成
-        if await _interruptible_sleep(10.0, stop_event):
+        # 啟動初期稍等讓憑證通道初始化完成
+        if await _interruptible_sleep(startup_delay_sec, stop_event):
             return
 
         while not stop_event.is_set():
@@ -302,7 +345,7 @@ async def run_bg_poller_loop(
                         break
                     continue
 
-                due_targets = await client.cache_db.get_due_monitored_targets(limit=10)
+                due_targets = await client.cache_db.get_due_monitored_targets(limit=batch_limit)
                 if not due_targets:
                     if await _interruptible_sleep(tick_sec, stop_event):
                         break
@@ -317,7 +360,8 @@ async def run_bg_poller_loop(
                         await _interruptible_sleep(busy_backoff_sec, stop_event)
                         break
                     await poll_single_target(client, tgt)
-                    if await _interruptible_sleep(item_sleep_sec, stop_event):
+                    jitter_delta = _SYS_RNG.randint(0, item_jitter_sec) if item_jitter_sec > 0 else 0
+                    if await _interruptible_sleep(item_sleep_sec + jitter_delta, stop_event):
                         break
             except asyncio.CancelledError:
                 raise
