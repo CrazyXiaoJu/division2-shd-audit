@@ -280,7 +280,7 @@ def test_web_routes_and_api(monkeypatch, tmp_path):
     assert "/?username=${encodeURIComponent(p.username)}" in resp_index.text
     assert 'id="mode"' not in resp_index.text
     assert "focus_0571" not in resp_index.text
-    assert "LiTanGunMann_" not in resp_index.text
+    assert "SampleAgent_99" not in resp_index.text
 
     resp_batch = client.get("/batch")
     assert resp_batch.status_code == 200
