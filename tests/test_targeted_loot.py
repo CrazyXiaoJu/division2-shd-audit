@@ -451,3 +451,49 @@ async def test_reset_boundary_160030_not_triggered_and_160105_triggered(tmp_path
     assert res4["date"] == "2026-12-07"
     assert res4["missions"][0]["loot_en"] == "Brazos de Arcabuz"
     assert calls == 3
+
+
+def test_parse_prototrack_html_nested_set_trigger_and_sr_span():
+    html = """
+    <html><body>
+      <div>Escalation Target Loot · 2026-12-16</div>
+      <table class="tl-overview-table">
+        <tbody>
+          <tr class="">
+            <td data-label="Mission"><div class="tl-mission"><img class="tl-faction-icon" src="/assets/division2/factions/cleaners.png" alt="Cleaners faction"><span>Pathway Park</span></div></td>
+            <td data-label="Target Loot">
+              <div class="tl-loot">
+                <button type="button" class="tl-set-trigger" data-set-pop="set-pop-rigger">
+                  <img src="/assets/division2/gearsets/rigger.png" data-loot="Rigger" alt="">
+                  <span>Rigger<span class="tl-set-sr">, show gear set details</span></span>
+                </button>
+              </div>
+            </td>
+            <td data-label="Loot History"><div class="tl-history"><div><span>Appearances</span><strong>13 times</strong></div><div><span>Last seen</span><strong class="tl-last-seen">4 days ago</strong></div></div></td>
+          </tr>
+          <tr class="">
+            <td data-label="Mission"><div class="tl-mission"><img class="tl-faction-icon" src="/assets/division2/factions/blacktusks.png" alt="Black Tusk faction"><span>Camp White Oak</span></div></td>
+            <td data-label="Target Loot">
+              <div class="tl-loot">
+                <button type="button" class="tl-set-trigger" data-set-pop="set-pop-umbra-initiative">
+                  <img src="/assets/division2/gearsets/umbrainitiative.png" data-loot="Umbra Initiative" alt="">
+                  <span>Umbra Initiative<span class="tl-set-sr">, show gear set details</span></span>
+                </button>
+              </div>
+            </td>
+            <td data-label="Loot History"><div class="tl-history"><div><span>Appearances</span><strong>15 times</strong></div><div><span>Last seen</span><strong class="tl-last-seen">15 days ago</strong></div></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </body></html>
+    """
+    parsed = tl.parse_prototrack_html(html)
+    assert parsed is not None
+    assert parsed["date"] == "2026-12-16"
+    assert len(parsed["missions"]) == 2
+    assert parsed["missions"][0]["mission_en"] == "Pathway Park"
+    assert parsed["missions"][0]["loot_en"] == "Rigger"
+    assert parsed["missions"][0]["loot_zh"] == "裝配工"
+    assert parsed["missions"][1]["mission_en"] == "Camp White Oak"
+    assert parsed["missions"][1]["loot_en"] == "Umbra Initiative"
+    assert parsed["missions"][1]["loot_zh"] == "本影倡議"

@@ -182,9 +182,19 @@ def _extract_loot_block(loot_html: str) -> tuple[str, str]:
     img_m = re.search(r'<img[^>]*src="([^"]+)"', loot_html, re.I)
     if img_m:
         loot_icon_src = html_lib.unescape(img_m.group(1)).strip()
-    span_m = re.search(r"<span>([^<]+)</span>", loot_html, re.I)
+    cleaned_html = re.sub(
+        r'<span[^>]*class="[^"]*tl-set-sr[^"]*"[^>]*>.*?</span>',
+        "",
+        loot_html,
+        flags=re.S | re.I,
+    )
+    span_m = re.search(r"<span[^>]*>(.*?)</span>", cleaned_html, re.S | re.I)
     if span_m:
-        loot_en = html_lib.unescape(span_m.group(1)).strip()
+        loot_en = html_lib.unescape(re.sub(r"<[^>]+>", "", span_m.group(1))).strip()
+    if not loot_en:
+        data_loot_m = re.search(r'data-loot="([^"]+)"', loot_html, re.I)
+        if data_loot_m:
+            loot_en = html_lib.unescape(data_loot_m.group(1)).strip()
     return loot_en, loot_icon_src
 
 
