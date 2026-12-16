@@ -1584,9 +1584,9 @@
         }
     });
 
-    function buildTipBadgeHtml(i18nKey, alignLeft, isWide) {
+    function buildTipBadgeHtml(i18nKey, alignLeft, isWide, vars) {
         const cls = ['metric-tip-wrap', alignLeft ? 'tip-left' : '', isWide ? 'tip-wide' : ''].filter(Boolean).join(' ');
-        return `<span class="${cls}"><button type="button" class="metric-tip-btn" aria-label="Info" onclick="toggleMetricTip(event, this)">?</button><span class="metric-tip-pop">${_tr(i18nKey)}</span></span>`;
+        return `<span class="${cls}"><button type="button" class="metric-tip-btn" aria-label="Info" onclick="toggleMetricTip(event, this)">?</button><span class="metric-tip-pop">${_tr(i18nKey, vars)}</span></span>`;
     }
 
     function toggleMetricTip(e, btn) {
@@ -1631,11 +1631,11 @@
     function renderKvList(elId, rows) {
         const el = document.getElementById(elId);
         if (!el) return;
-        el.innerHTML = rows.map(([k, v, tipKey]) => `
+        el.innerHTML = rows.map(([k, v, tipKey, tipVars]) => `
             <div class="flex items-center justify-between gap-3 py-1.5 border-b border-white/5 last:border-0">
                 <dt class="text-slate-400 flex items-center gap-1.5 min-w-0">
                     <span class="truncate">${k}</span>
-                    ${tipKey ? buildTipBadgeHtml(tipKey, true) : ''}
+                    ${tipKey ? buildTipBadgeHtml(tipKey, true, Boolean(tipVars), tipVars) : ''}
                 </dt>
                 <dd class="text-slate-100 font-semibold text-right whitespace-nowrap">${v}</dd>
             </div>
@@ -2472,6 +2472,13 @@
     function buildAgentDetailColumns(p) {
         const hsPh = p.headshots_per_hour || 0;
         const calcPveHours = Math.max(0, (p.total_playtime_hours || 0) - (p.dz_playtime_hours || 0));
+        const bodyHits = Math.max(0, Number(p.weapon_hits || 0) - Number(p.headshot_hits || 0));
+        const totalHours = Number(p.total_playtime_hours || 0);
+        const bodyHitsPerHour = totalHours > 0 ? (bodyHits / totalHours) : 0;
+        const bodyHitsTipVars = {
+            bodyHits: fmtNum(Math.round(bodyHits)),
+            bodyHitsPerHour: bodyHitsPerHour.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+        };
         const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
         if (isEn) {
             return {
@@ -2514,7 +2521,7 @@
                     ['Headshot Hits', fmtNum(p.headshot_hits)],
                     ['Real Headshot Rate', `${(p.real_hs_hit_rate || 0).toFixed(2)}%`, 'index.tip_hs'],
                     ['Crit Hits / Crit Rate', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`, 'index.tip_crit'],
-                    ['Body / Headshot Ratio', (p.bs_to_hs_ratio || 0).toFixed(2)],
+                    ['Body / Headshot Ratio', (p.bs_to_hs_ratio || 0).toFixed(2), 'index.tip_body_hits', bodyHitsTipVars],
                     ['HS Kills / Total Kills', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`, 'index.tip_hsk'],
                     ['Headshot Hits / hr', `${hsPh.toFixed(1)} /h`],
                     ['Headshot Kills / hr', `${(p.headshot_kills_per_hour || 0).toFixed(1)} /h`],
@@ -2568,7 +2575,7 @@
                 ['爆頭命中', fmtNum(p.headshot_hits)],
                 ['真實爆頭命中率', `${(p.real_hs_hit_rate || 0).toFixed(2)}%`, 'index.tip_hs'],
                 ['暴擊命中 / 暴擊率', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`, 'index.tip_crit'],
-                ['打身 / 爆頭比', (p.bs_to_hs_ratio || 0).toFixed(2)],
+                ['打身 / 爆頭比', (p.bs_to_hs_ratio || 0).toFixed(2), 'index.tip_body_hits', bodyHitsTipVars],
                 ['爆頭擊殺 / 總擊殺比', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`, 'index.tip_hsk'],
                 ['每小時爆頭命中', `${hsPh.toFixed(1)} /h`],
                 ['每小時爆頭擊殺', `${(p.headshot_kills_per_hour || 0).toFixed(1)} /h`],
