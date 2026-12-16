@@ -80,11 +80,11 @@
     }
     .metric-tip-pop {
         display: none;
-        position: absolute;
-        bottom: calc(100% + 8px);
-        right: -8px;
-        width: 260px;
-        max-width: calc(100vw - 40px);
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: max-content;
+        max-width: min(320px, calc(100vw - 24px));
         padding: 10px 12px;
         border-radius: 6px;
         background: #0D1117;
@@ -97,14 +97,10 @@
         line-height: 1.55;
         text-align: left;
         white-space: normal;
-        z-index: 60;
+        z-index: 9999;
     }
-    .metric-tip-wrap.tip-left .metric-tip-pop {
-        right: auto;
-        left: -8px;
-    }
-    .metric-tip-wrap.tip-wide .metric-tip-pop {
-        width: 380px;
+    .metric-tip-pop.tip-wide {
+        width: min(320px, calc(100vw - 24px));
         max-height: 70vh;
         overflow-y: auto;
         white-space: pre-line;
@@ -122,14 +118,6 @@
         color: #1e293b;
         border-color: rgba(234, 88, 12, 0.45);
         box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
-    }
-    @media (hover: hover) {
-        .metric-tip-wrap:hover .metric-tip-pop {
-            display: block;
-        }
-    }
-    .metric-tip-wrap.is-open .metric-tip-pop {
-        display: block;
     }
 
     /* 熱門裝備／品牌（META）高亮樣式（SHD 亮橘金 / A.N.N.A. 高亮紅） */
@@ -1589,20 +1577,152 @@
         return `<span class="${cls}"><button type="button" class="metric-tip-btn" aria-label="Info" onclick="toggleMetricTip(event, this)">?</button><span class="metric-tip-pop">${_tr(i18nKey, vars)}</span></span>`;
     }
 
+    let _activeMetricTipWrap = null;
+    let _activeMetricTipPinned = false;
+    let _metricTipHoverTimer = null;
+
+    function _getMetricTipPortal() {
+        let portal = document.getElementById('metric-tip-portal');
+        if (!portal) {
+            portal = document.createElement('div');
+            portal.id = 'metric-tip-portal';
+            portal.className = 'metric-tip-pop';
+            portal.setAttribute('role', 'tooltip');
+            portal.setAttribute('aria-hidden', 'true');
+            portal.addEventListener('mouseenter', () => {
+                if (_metricTipHoverTimer) {
+                    clearTimeout(_metricTipHoverTimer);
+                    _metricTipHoverTimer = null;
+                }
+            });
+            portal.addEventListener('mouseleave', () => {
+                if (!_activeMetricTipPinned) {
+                    _scheduleCloseMetricTip();
+                }
+            });
+            document.body.appendChild(portal);
+        }
+        return portal;
+    }
+
+    function closeAllMetricTips() {
+        if (_metricTipHoverTimer) {
+            clearTimeout(_metricTipHoverTimer);
+            _metricTipHoverTimer = null;
+        }
+        document.querySelectorAll('.metric-tip-wrap.is-open').forEach(el => el.classList.remove('is-open'));
+        const portal = document.getElementById('metric-tip-portal');
+        if (portal) {
+            portal.style.display = 'none';
+            portal.setAttribute('aria-hidden', 'true');
+        }
+        _activeMetricTipWrap = null;
+        _activeMetricTipPinned = false;
+    }
+
+    function _scheduleCloseMetricTip() {
+        if (_metricTipHoverTimer) clearTimeout(_metricTipHoverTimer);
+        _metricTipHoverTimer = setTimeout(() => {
+            if (!_activeMetricTipPinned) {
+                closeAllMetricTips();
+            }
+        }, 120);
+    }
+
+    function openMetricTip(wrap, pinned) {
+        if (!wrap) return;
+        const pop = wrap.querySelector('.metric-tip-pop');
+        if (!pop || !pop.innerHTML.trim()) return;
+        const trigger = wrap.querySelector('.metric-tip-btn, .loot-meta-badge') || wrap;
+
+        if (_metricTipHoverTimer) {
+            clearTimeout(_metricTipHoverTimer);
+            _metricTipHoverTimer = null;
+        }
+        document.querySelectorAll('.metric-tip-wrap.is-open').forEach(el => {
+            if (el !== wrap) el.classList.remove('is-open');
+        });
+
+        _activeMetricTipWrap = wrap;
+        _activeMetricTipPinned = Boolean(pinned);
+        if (pinned) wrap.classList.add('is-open');
+
+        const portal = _getMetricTipPortal();
+        portal.classList.toggle('tip-wide', wrap.classList.contains('tip-wide'));
+        portal.innerHTML = pop.innerHTML;
+        portal.style.visibility = 'hidden';
+        portal.style.display = 'block';
+        portal.style.left = '0px';
+        portal.style.top = '0px';
+        portal.setAttribute('aria-hidden', 'false');
+
+        const rect = trigger.getBoundingClientRect();
+        const pRect = portal.getBoundingClientRect();
+        const margin = 12;
+        const gap = 8;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+
+        let left = wrap.classList.contains('tip-left')
+            ? (rect.left - 8)
+            : (rect.right + 8 - pRect.width);
+        left = Math.max(margin, Math.min(left, vw - pRect.width - margin));
+
+        let top = rect.top - gap - pRect.height;
+        if (top < margin) {
+            top = rect.bottom + gap;
+        }
+        top = Math.max(margin, Math.min(top, vh - pRect.height - margin));
+
+        portal.style.left = `${Math.round(left)}px`;
+        portal.style.top = `${Math.round(top)}px`;
+        portal.style.visibility = 'visible';
+    }
+
     function toggleMetricTip(e, btn) {
         e.stopPropagation();
         const wrap = btn.closest('.metric-tip-wrap');
         if (!wrap) return;
-        const wasOpen = wrap.classList.contains('is-open');
-        document.querySelectorAll('.metric-tip-wrap.is-open').forEach(el => el.classList.remove('is-open'));
-        if (!wasOpen) wrap.classList.add('is-open');
+        const wasPinned = wrap.classList.contains('is-open') && _activeMetricTipWrap === wrap && _activeMetricTipPinned;
+        closeAllMetricTips();
+        if (!wasPinned) {
+            openMetricTip(wrap, true);
+        }
     }
 
-    document.addEventListener('click', (e) => {
-        if (!e.target.closest('.metric-tip-wrap')) {
-            document.querySelectorAll('.metric-tip-wrap.is-open').forEach(el => el.classList.remove('is-open'));
+    document.addEventListener('mouseover', (e) => {
+        if (!window.matchMedia || !window.matchMedia('(hover: hover)').matches) return;
+        const wrap = e.target.closest('.metric-tip-wrap');
+        if (!wrap) return;
+        if (wrap.contains(e.relatedTarget)) return;
+        if (_activeMetricTipPinned && _activeMetricTipWrap === wrap) return;
+        openMetricTip(wrap, false);
+    });
+
+    document.addEventListener('mouseout', (e) => {
+        if (!window.matchMedia || !window.matchMedia('(hover: hover)').matches) return;
+        const wrap = e.target.closest('.metric-tip-wrap');
+        if (!wrap) return;
+        if (wrap.contains(e.relatedTarget)) return;
+        const portal = document.getElementById('metric-tip-portal');
+        if (portal && e.relatedTarget && portal.contains(e.relatedTarget)) return;
+        if (!_activeMetricTipPinned && _activeMetricTipWrap === wrap) {
+            _scheduleCloseMetricTip();
         }
     });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.metric-tip-wrap') && !e.target.closest('#metric-tip-portal')) {
+            closeAllMetricTips();
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAllMetricTips();
+    });
+
+    window.addEventListener('scroll', closeAllMetricTips, { passive: true, capture: true });
+    window.addEventListener('resize', closeAllMetricTips, { passive: true });
 
     function updateResultUrl(username, platform) {
         try {
