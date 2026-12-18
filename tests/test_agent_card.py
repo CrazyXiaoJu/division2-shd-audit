@@ -324,7 +324,7 @@ def test_avatar_proxy_and_modal_markup():
     assert "btn-png-mode-full" in home.text
     assert "btn-png-mode-card" in home.text
     assert "/static/agent_card.js?v=20261210-6" in home.text
-    assert "/static/i18n.js?v=20261218-002" in home.text
+    assert "/static/i18n.js?v=20261218-003" in home.text
     assert "index.tip_body_hits" in home.text
 
     i18n_text = I18N_JS.read_text(encoding="utf-8")
@@ -333,3 +333,26 @@ def test_avatar_proxy_and_modal_markup():
     assert "'index.png_mode_full': '📋 Full Report'" in i18n_text
     assert "'index.png_mode_card': '🪪 Agent Card'" in i18n_text
     assert "'index.tip_body_hits':" in i18n_text
+
+
+def test_filter_tag_en_coverage():
+    """確認 FILTER_TAG_EN 涵蓋所有後端 FilterFlag 且不含中文字元"""
+    import re
+
+    txt = I18N_JS.read_text(encoding="utf-8")
+    m = re.search(r"const FILTER_TAG_EN = \{(.*?)\n    \};", txt, re.S)
+    assert m
+    block = m.group(1)
+    for flag in (
+        "TOXIC_DZ_PVE_FILTERED",
+        "DATA_INTEGRITY_ANOMALY",
+        "HEADSHOT_RATE_CHEATER",
+        "EXTREME_XP_ANOMALY",
+        "SKILL_HIT_INFLATION",
+        "WHITELIST_OVERRIDE",
+        "LOW_PLAYTIME_EXEMPT",
+        "LOW_PLAYTIME_WATCHLIST",
+        "AFK_KILL_FARM",
+    ):
+        assert f"{flag}:" in block, f"Missing FILTER_TAG_EN entry: {flag}"
+    assert not re.search(r"[\u4e00-\u9fff]", block)

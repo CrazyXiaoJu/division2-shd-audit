@@ -1363,6 +1363,26 @@
             badge: '[Extreme XP Anomaly] High-Risk Override Triggered',
             desc: 'Simultaneously meets long-term PvE playtime (≥ 50h), extreme XP rate (≥ 12,000,000 XP/h), and severe combat participation imbalance (NPC kills/h < 30 or XP/kill ≥ 250,000). Directly classified as HIGH_RISK regardless of Track 2\'s 20-point cap.',
         },
+        SKILL_HIT_INFLATION: {
+            badge: '[Skill / Oxidizer Protection] Headshot rate < 1.5% and Body/HS ratio > 100; skipped composite high-risk check',
+            desc: 'Low weapon headshot rate (< 1.5%) with high body-to-headshot ratio (> 100x), matching skill or Oxidizer hit patterns. Skipped the 1,300/hr composite high-risk check (1,600/hr hard redline still applies).',
+        },
+        WHITELIST_OVERRIDE: {
+            badge: '[Whitelisted] Cleared via manual / live-play review',
+            desc: 'Cleared via manual or live-play review. Raw calculated score is preserved internally and displayed as Clean (0.0) publicly.',
+        },
+        LOW_PLAYTIME_EXEMPT: {
+            badge: '[Low Playtime Exempt] Total playtime < 10h; exempt from risk scoring',
+            desc: 'Account total playtime is under 10h. Fully exempt from risk scoring due to insufficient sample size.',
+        },
+        LOW_PLAYTIME_WATCHLIST: {
+            badge: '[10–30h New-Player Protection] General score capped at Watchlist',
+            desc: 'Account total playtime is within the 10–30h new-player window. General additive score is capped at Watchlist, while direct hard-redline or AFK-farm triggers remain unaffected.',
+        },
+        AFK_KILL_FARM: {
+            badge: '[AFK Farm Pattern] High kills/hr with low loot pickup and low headshot rate',
+            desc: 'High NPC kills/hr (>= 1,000), low loot pickup rate (< 5.0%), and low headshot rate (< 2.0%); score starts at Suspicious floor.',
+        },
     };
 
     function t(key, vars) {
@@ -1498,6 +1518,47 @@
                     description: FILTER_TAG_EN.EXTREME_XP_ANOMALY.desc,
                 };
             }
+        }
+        if (tag.flag === 'SKILL_HIT_INFLATION' && report && report.player) {
+            const p = report.player;
+            const hsRate = Number(p.real_hs_hit_rate || 0).toFixed(2);
+            const bsRatio = Number(p.bs_to_hs_ratio || 0).toFixed(1);
+            return {
+                badge_text: `[Skill / Oxidizer Protection] Headshot rate ${hsRate}% < 1.5% and Body/HS ratio ${bsRatio} > 100; skipped composite high-risk check`,
+                description: `Weapon headshot rate is only ${hsRate}% (< 1.5%) and body hits are ${bsRatio}x headshot hits (> 100x), matching skill or Oxidizer hit patterns. Skipped the 1,300/hr composite high-risk check (1,600/hr hard redline still applies).`,
+            };
+        }
+        if (tag.flag === 'WHITELIST_OVERRIDE') {
+            const rawVal = report && report.scoring ? Number(report.scoring.raw_score || 0).toFixed(1) : null;
+            const rawSuffix = rawVal !== null ? ` (Raw score: ${rawVal})` : '';
+            const rawText = rawVal !== null ? ` (${rawVal})` : '';
+            return {
+                badge_text: `[Whitelisted] Cleared via manual / live-play review${rawSuffix}`,
+                description: `Cleared via manual or live-play review. Raw calculated score${rawText} is preserved internally and displayed as Clean (0.0) publicly.`,
+            };
+        }
+        if (tag.flag === 'LOW_PLAYTIME_EXEMPT' && report && report.player) {
+            const hrs = Number(report.player.total_playtime_hours || 0).toFixed(1);
+            return {
+                badge_text: `[Low Playtime Exempt] Total playtime ${hrs}h < 10h; exempt from risk scoring`,
+                description: `Account total playtime is only ${hrs}h (< 10h). Fully exempt from risk scoring due to insufficient sample size.`,
+            };
+        }
+        if (tag.flag === 'LOW_PLAYTIME_WATCHLIST' && report && report.player) {
+            const hrs = Number(report.player.total_playtime_hours || 0).toFixed(1);
+            return {
+                badge_text: `[10–30h New-Player Protection] Playtime ${hrs}h; general score capped at 69.0`,
+                description: `Account total playtime is ${hrs}h (10–30h new-player window). General additive score is capped at 69.0 (Watchlist), while direct hard-redline or AFK-farm triggers remain unaffected.`,
+            };
+        }
+        if (tag.flag === 'AFK_KILL_FARM' && report && report.player) {
+            const p = report.player;
+            const kph = Number(p.kills_per_hour || 0).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+            const hsRate = Number(p.real_hs_hit_rate || 0).toFixed(2);
+            return {
+                badge_text: `[AFK Farm Pattern] Kills ${kph}/h, Headshot rate ${hsRate}%`,
+                description: `NPC kills ${kph}/h (>= 1,000), low loot pickup rate (< 5.0%), and headshot rate ${hsRate}% (< 2.0%); score starts at Suspicious floor.`,
+            };
         }
         const mapped = FILTER_TAG_EN[tag.flag];
         if (mapped) {
