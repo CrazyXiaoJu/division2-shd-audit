@@ -661,12 +661,12 @@
                             <button type="button" id="btn-inline-edit-style" onclick="toggleInlineStylePanel()"
                                 class="hidden px-3 py-1 rounded-full bg-[#FF6B00]/15 hover:bg-[#FF6B00]/30 text-[#FF6B00] border border-[#FF6B00]/60 text-xs sm:text-sm font-bold transition items-center gap-1.5 cursor-pointer">
                                 <i class="fa-solid fa-wand-magic-sparkles"></i>
-                                <span>自訂稱號與特效</span>
+                                <span data-i18n="index.claim_edit_btn">自訂稱號與特效</span>
                             </button>
                             <button type="button" id="btn-inline-bind-profile" onclick="openClaimOrEditModal()"
                                 class="hidden px-3 py-1 rounded-full bg-[#5865F2]/15 hover:bg-[#5865F2]/30 text-indigo-200 border border-[#5865F2]/60 text-xs sm:text-sm font-bold transition items-center gap-1.5 cursor-pointer">
                                 <i class="fa-brands fa-discord text-[#818CF8]"></i>
-                                <span>綁定此檔案</span>
+                                <span data-i18n="index.claim_bind_btn">綁定此檔案</span>
                             </button>
                             <!-- 玩家戰鬥風格中性標籤（純流派標註不加減分） -->
                             <div id="agent-playstyle-tags" class="hidden flex flex-wrap items-center gap-1.5"></div>
@@ -680,7 +680,7 @@
                             <button type="button" id="btn-force-refresh" onclick="forceRefreshAgent()"
                                 class="min-h-[42px] px-3.5 sm:px-4 py-2 bg-[#FF6B00]/15 hover:bg-[#FF6B00]/25 text-[#FF6B00] border border-[#FF6B00]/50 rounded text-sm font-bold transition flex items-center space-x-2">
                                 <i id="refresh-icon" class="fa-solid fa-arrows-rotate"></i>
-                                <span id="refresh-label">更新最新戰績</span>
+                                <span id="refresh-label" data-i18n="index.refresh_btn">更新最新戰績</span>
                             </button>
                             <a id="btn-report-agent" href="/report"
                                 class="min-h-[42px] px-3.5 sm:px-4 py-2 bg-red-950/60 hover:bg-red-900/80 text-red-200 border border-red-500/50 rounded text-sm font-bold transition flex items-center space-x-2">
@@ -976,24 +976,24 @@
                 </div>
                 <div id="public-recent-delta-card" class="hidden hud-inset p-4 space-y-2.5 border border-white/10 font-mono tabular-nums">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
-                        <span class="font-bold text-slate-200">近期活躍區間對比（&ge; 10h 公開快照）</span>
+                        <span id="prd-title-label" class="font-bold text-slate-200">近期活躍區間對比（&ge; 10h 公開快照）</span>
                         <span id="prd-window-meta" class="text-slate-400"></span>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs sm:text-sm">
                         <div>
-                            <div class="text-slate-400">區間 ΔHS/h</div>
+                            <div id="prd-lbl-hs-ph" class="text-slate-400">區間 ΔHS/h</div>
                             <div id="prd-hs-ph" class="text-base font-black text-white">-</div>
                         </div>
                         <div>
-                            <div class="text-slate-400">區間 ΔHits/h</div>
+                            <div id="prd-lbl-hits-ph" class="text-slate-400">區間 ΔHits/h</div>
                             <div id="prd-hits-ph" class="text-base font-black text-white">-</div>
                         </div>
                         <div>
-                            <div class="text-slate-400">區間 ΔHS%</div>
+                            <div id="prd-lbl-hs-rate" class="text-slate-400">區間 ΔHS%</div>
                             <div id="prd-hs-rate" class="text-base font-black text-white">-</div>
                         </div>
                         <div>
-                            <div class="text-slate-400">區間 ΔKills/h</div>
+                            <div id="prd-lbl-kills-ph" class="text-slate-400">區間 ΔKills/h</div>
                             <div id="prd-kills-ph" class="text-base font-black text-white">-</div>
                         </div>
                     </div>
@@ -2308,9 +2308,12 @@
 
         const prdCard = document.getElementById('public-recent-delta-card');
         if (prdCard) {
+            const isEnNow = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
             if (hasPublicRecentDelta) {
                 const fmtOpt = (v, d = 1, suf = '') => (v === null || v === undefined ? '-' : `${Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })}${suf}`);
-                document.getElementById('prd-window-meta').textContent = `+${fmtOpt(recentDelta.delta_hours, 1, 'h')} · ${recentDelta.sample_points || 0} 次公開快照`;
+                document.getElementById('prd-window-meta').textContent = isEnNow
+                    ? `+${fmtOpt(recentDelta.delta_hours, 1, 'h')} · ${recentDelta.sample_points || 0} public snapshots`
+                    : `+${fmtOpt(recentDelta.delta_hours, 1, 'h')} · ${recentDelta.sample_points || 0} 次公開快照`;
                 document.getElementById('prd-hs-ph').textContent = fmtOpt(recentDelta.delta_hs_per_hour, 1, ' /h');
                 document.getElementById('prd-hits-ph').textContent = fmtOpt(recentDelta.delta_hits_per_hour, 1, ' /h');
                 document.getElementById('prd-hs-rate').textContent = fmtOpt(recentDelta.delta_hs_rate_pct, 2, '%');
@@ -4352,6 +4355,11 @@
             'lbl-rate-hits': isEn ? 'Weapon Hits / hr' : '每小時武器命中',
             'lbl-rate-hits-ref': isEn ? 'Ref Only' : '僅供參考',
             'lbl-rate-xp': isEn ? 'Open World XP / hr' : '每小時開放世界經驗',
+            'prd-title-label': isEn ? 'Recent Active Window Comparison (≥ 10h Public Snapshots)' : '近期活躍區間對比（≥ 10h 公開快照）',
+            'prd-lbl-hs-ph': isEn ? 'Window ΔHS/h' : '區間 ΔHS/h',
+            'prd-lbl-hits-ph': isEn ? 'Window ΔHits/h' : '區間 ΔHits/h',
+            'prd-lbl-hs-rate': isEn ? 'Window ΔHS%' : '區間 ΔHS%',
+            'prd-lbl-kills-ph': isEn ? 'Window ΔKills/h' : '區間 ΔKills/h',
         };
         Object.keys(lbls).forEach(id => {
             const el = document.getElementById(id);

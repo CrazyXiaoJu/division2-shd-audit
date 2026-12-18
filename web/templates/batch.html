@@ -233,16 +233,19 @@
             const sc = d.scoring || { total_score: 0, risk_level: 'CLEAN' };
             const avatarUrl = p.avatar_url || (p.profile_id ? `https://ubisoft-avatars.akamaized.net/${p.profile_id}/default_256_256.png` : '');
             const riskColor = sc.risk_level === 'HIGH_RISK' ? 'text-red-400' : (sc.risk_level === 'SUSPICIOUS' ? 'text-[#FF6B00]' : (sc.risk_level === 'WATCHLIST' ? 'text-amber-400' : 'text-emerald-400'));
-            let vrBadge = '<span class="text-xs font-mono text-slate-500">無社群認證紀錄</span>';
+            const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+            let vrBadge = `<span class="text-xs font-mono text-slate-500">${isEn ? 'No Community Verification' : '無社群認證紀錄'}</span>`;
             if (d.verified_record) {
                 const vr = d.verified_record;
                 const dSlash = String(vr.verified_date || (vr.updated_at || '').slice(0, 10)).replace(/-/g, '/');
-                const signer = vr.verifier_name || '管理員';
+                const signer = vr.verifier_name || (isEn ? 'Admin' : '管理員');
                 if (vr.record_type === 'verified_clean') {
-                    vrBadge = `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold bg-emerald-600/90 text-white">✅ 白名單（${escHtml(signer)} · ${escHtml(dSlash)}）</span>`;
+                    vrBadge = `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold bg-emerald-600/90 text-white">✅ ${isEn ? 'Verified Clean' : '白名單'}（${escHtml(signer)} · ${escHtml(dSlash)}）</span>`;
                 } else {
-                    const map = { confirmed_cheater: '🔴 確認作弊者', cheater_companion: '🟠 確認外掛同夥', watchlist: '🟡 社群觀察名單' };
-                    vrBadge = `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold bg-red-600 text-white">${map[vr.record_type] || vr.record_type}（${escHtml(signer)}）</span>`;
+                    const map = isEn
+                        ? { confirmed_cheater: '🔴 Confirmed Cheater', cheater_companion: '🟠 Cheater Companion', watchlist: '🟡 Watchlist' }
+                        : { confirmed_cheater: '🔴 確認作弊者', cheater_companion: '🟠 確認外掛同夥', watchlist: '🟡 社群觀察名單' };
+                    vrBadge = `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold bg-red-600 text-white">${map[vr.record_type] || vr.record_type} (${escHtml(signer)})</span>`;
                 }
             }
             return `
