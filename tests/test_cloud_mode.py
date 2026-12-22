@@ -486,7 +486,7 @@ async def test_local_push_session_to_cloud_e2e(monkeypatch, tmp_path):
 
 
 def test_isac_v2_full_telemetry_extraction():
-    """驗證 ISAC v2 全欄位（Account / Combat / Analysis）皆能從 Ubisoft Statscards 正確解析與計算"""
+    """驗證 SHD-Audit 全欄位（Account / Combat / Analysis）皆能從 Ubisoft Statscards 正確解析與計算"""
     from src.providers.ubi_provider import UbiServicesProvider
 
     provider = UbiServicesProvider()

@@ -224,7 +224,7 @@ STAT_FIELD_MAPPING: Dict[str, List[str]] = {
         "daily_kills",
         "Daily Kills",
     ],
-    # ISAC v2 完整帳號資訊與細分戰鬥統計
+    # 完整帳號資訊與細分戰鬥統計
     "longest_rogue_sec": [
         "MaxRogueTime",
         "longest_rogue_sec",

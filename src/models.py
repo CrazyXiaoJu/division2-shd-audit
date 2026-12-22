@@ -125,7 +125,7 @@ class PlayerStats(BaseModel):
     xp_ow: int = 0             # 開放世界經驗值 (TotalXpOw)
     daily_kills: int = 0       # 單日 NPC 擊殺數 (npckillsperiodic)
 
-    # ISAC v2 完整帳號資訊與細分戰鬥統計（向下相容預設為 0）
+    # 完整帳號資訊與細分戰鬥統計（向下相容預設為 0）
     total_playtime_sec: float = 0.0
     longest_rogue_sec: float = 0.0
     dz_level: int = 0

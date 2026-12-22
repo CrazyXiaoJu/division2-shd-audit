@@ -1084,7 +1084,7 @@ class UbiServicesProvider(StatsProvider):
         xp_ow = self._resolve_stat_field(stats_dict, "xp_ow", 0)
         daily_kills = self._resolve_stat_field(stats_dict, "daily_kills", 0)
 
-        # ISAC v2 完整帳號資訊與細分戰鬥統計
+        # 完整帳號資訊與細分戰鬥統計
         longest_rogue_sec = self._resolve_stat_field(stats_dict, "longest_rogue_sec", 0.0)
         dz_level = self._resolve_stat_field(stats_dict, "dz_level", 0)
         clan_xp = self._resolve_stat_field(stats_dict, "clan_xp", 0)
