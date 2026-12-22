@@ -85,7 +85,9 @@
         const techTotal = skillKills + statusKills;
         const hsKills = Math.max(0, safeNum(p.headshot_kills, 0));
         const npcKills = Math.max(0, safeNum(p.npc_kills, 0));
-        const hskRatio = npcKills > 0 ? (hsKills / npcKills) * 100 : 0;
+        const hskRatio = p.hsk_to_total_ratio !== undefined && p.hsk_to_total_ratio !== null
+            ? Math.max(0, safeNum(p.hsk_to_total_ratio, 0)) * 100
+            : (npcKills > 0 ? (hsKills / npcKills) * 100 : 0);
         const bounties = Math.max(0, safeNum(p.bounties_completed, 0));
         const bountiesPh = Math.max(0, safeNum(p.bounties_per_hour, 0));
         const totalH = Math.max(0, safeNum(p.total_playtime_hours, 0));
@@ -93,7 +95,6 @@
         const lootRatio = npcKills > 0 ? (loot / npcKills) * 100 : 0;
         const lootPh = totalH > 0 ? (loot / totalH) : Math.max(0, safeNum(p.items_looted_per_hour, 0));
         const shdLevel = Math.max(0, safeNum(p.shd_level, 0));
-        const gearScore = Math.max(0, safeNum(p.latest_gearscore, 0));
 
         const candidates = [];
 
@@ -183,7 +184,7 @@
                 key: 'agent_level',
                 label: en ? 'Agent Level' : '特工等級',
                 value: `Lv.${fmtInt(shdLevel)}`,
-                sub: gearScore > 0 ? (en ? `Gear Score ${fmtInt(gearScore)}` : `裝備分數 ${fmtInt(gearScore)}`) : (en ? 'Active Dossier' : '現役檔案'),
+                sub: en ? 'Active Dossier' : '現役檔案',
                 isFallback: false,
             });
         }
@@ -206,23 +207,22 @@
         const en = Boolean(isEn);
         const totalH = Math.max(0, safeNum(p.total_playtime_hours, 0));
         const dzH = Math.max(0, safeNum(p.dz_playtime_hours, 0));
-        const pveH = Math.max(0, totalH - dzH);
+        const pveH = p.pve_playtime_hours !== undefined && p.pve_playtime_hours !== null
+            ? Math.max(0, safeNum(p.pve_playtime_hours, 0))
+            : Math.max(0, totalH - dzH);
         const npcKills = Math.max(0, safeNum(p.npc_kills, 0));
         const kph = Math.max(0, safeNum(p.kills_per_hour, 0));
         const critRate = Math.max(0, safeNum(p.critical_hit_rate, 0));
         const realHs = Math.max(0, safeNum(p.real_hs_hit_rate, 0));
         const comm = Math.max(0, safeNum(p.commendation_score, 0));
         const exotics = Math.max(0, safeNum(p.crafted_exotics, 0));
-        const gearScore = Math.max(0, safeNum(p.latest_gearscore, 0));
         const shdLevel = Math.max(0, safeNum(p.shd_level, 0));
 
         let commSub;
         if (exotics > 0) {
             commSub = en ? `Exotics Crafted ${fmtInt(exotics)}` : `奇特製作 ${fmtInt(exotics)}`;
-        } else if (gearScore > 0) {
-            commSub = en ? `Gear Score ${fmtInt(gearScore)}` : `裝備分數 ${fmtInt(gearScore)}`;
         } else {
-            commSub = `SHD Lv.${fmtInt(shdLevel)}`;
+            commSub = `Lv.${fmtInt(shdLevel)}`;
         }
 
         return [

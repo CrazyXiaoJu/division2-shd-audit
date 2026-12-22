@@ -6,12 +6,12 @@
  * - Contextual 3-button action bar (Idle: Search Help / False-Positive Guide / Batch; Result: Read Report / Copy Discord / Report or Next)
  * - Tab micro-hints on /batch and /report pages
  */
-import { SHDGuideRenderer } from './shd_guide_widget.js?v=4.1.2';
+import { SHDGuideRenderer } from './shd_guide_widget.js?v=4.7';
 
 const STORAGE_COLLAPSED = 'shd_guide_collapsed';
 const STORAGE_AGENT = 'shd_guide_agent';
 const STORAGE_SIZE = 'shd_guide_size';
-const CONFIG_URL = '/static/guide/guide_config.json?v=4.1.2';
+const CONFIG_URL = '/static/guide/guide_config.json?v=4.7';
 const ASSET_BASE_URL = '/static/guide';
 const AGENT_ORDER = ['female_plain', 'female_assault', 'male_plain', 'male_assault'];
 const SIZE_ORDER = ['S', 'M', 'L', 'XL'];
@@ -32,23 +32,23 @@ const AGENT_FALLBACK_META = {
 
 const PRACTICAL_TIPS = [
     {
-        zh: 'Xbox ID 含空白可直接貼上查詢，系統會自動保留空格。',
+        zh: 'XboxID有空白直接貼就好，不用自己刪',
         en: 'Xbox IDs with spaces can be pasted directly; spacing is preserved.',
     },
     {
-        zh: '終局判定採跨角色帳號總時數，不以單一角色等級為準。',
+        zh: '判定看的是跨角色帳號總時數，不是單一角色等級',
         en: 'Endgame checks use cross-character total playtime, not slot level.',
     },
     {
-        zh: '戰績每 4 小時自動更新快取，異常疑慮時可手動點擊「更新最新戰績」。',
+        zh: '戰績每4小時自動更新，覺得怪可以按「更新最新戰績」重抓',
         en: 'Stats cache updates every 4h; click Refresh for live Ubisoft data.',
     },
     {
-        zh: '「整隊批次查」支援一行一個 ID 貼上，並可勾選 2 位特工 1v1 對照。',
+        zh: '「整隊批次查」一行貼一個ID，還能勾2個人直接1v1對照',
         en: 'Batch Scan supports one ID per line and 1v1 agent comparison.',
     },
     {
-        zh: '按下鍵盤「/」鍵可隨時快速聚焦特工 ID 輸入框。',
+        zh: '按鍵盤「/」可以直接跳回ID輸入框',
         en: 'Press "/" anytime to focus the Agent ID search input.',
     },
 ];
@@ -128,6 +128,8 @@ class SHDGuideController {
         this._tempSpeechTimer = null;
         this._tipIndex = 0;
         this.pendingTalkMs = 0;
+        this._lastDialogueIdx = {};
+        this._currentDialoguePick = null;
 
         if (!this.root || !this.panel || !this.fab || !this.canvas) return;
 
@@ -207,11 +209,11 @@ class SHDGuideController {
         if (this.pageType === 'batch') {
             return this._pickRoleText(
                 {
-                    zh: '支援一行一個 ID 整批掃描野團。',
+                    zh: '一行一個ID，整隊一次貼過來就能掃',
                     en: 'Supports one ID per line for full-squad batch scans.',
                 },
                 {
-                    zh: '貼上多行名單即可整隊掃描野團。',
+                    zh: '整隊名單一行一個貼進來就能掃',
                     en: 'Paste one ID per line to scan the whole squad.',
                 }
             );
@@ -219,11 +221,11 @@ class SHDGuideController {
         if (this.pageType === 'report') {
             return this._pickRoleText(
                 {
-                    zh: '建議核對完整 ID 與平台避免誤報。',
+                    zh: '舉報前再對一次ID和平台，別填錯人',
                     en: 'Verify full Agent ID and platform before reporting.',
                 },
                 {
-                    zh: '送出前請核對完整 ID 與平台避免誤報。',
+                    zh: '送出前再對一下ID跟平台，別舉報錯人',
                     en: 'Confirm exact ID and platform to prevent false reports.',
                 }
             );
@@ -239,31 +241,56 @@ class SHDGuideController {
         if (secToReset > 0 && secToReset < 7200) {
             return this._pickRoleText(
                 {
-                    zh: '目標掉落即將在 2 小時內重置，刷裝前可先確認今日配裝需求。',
+                    zh: '目標掉落不到2小時就要重置了，刷裝前先看一下今天的圖',
                     en: 'Targeted loot resets in under 2 hours—check priority drops before farming.',
                 },
                 {
-                    zh: '距離 16:00 目標掉落重置不到 2 小時，請留意當日配裝輪替。',
+                    zh: '16:00目標掉落快重置了，趁換圖前確認一下要刷什麼',
                     en: 'Under 2h until 16:00 targeted loot reset—plan squad runs accordingly.',
                 }
             );
         }
 
         return this._resolveConfigDialogue('IDLE') || this._pickRoleText(
-            { zh: '輸入特工 ID 即可開始查核。', en: 'Enter an Agent ID to begin.' },
-            { zh: '稽核終端待命中。', en: 'Audit terminal on standby.' }
+            { zh: '輸入ID就能開查', en: 'Enter an Agent ID to begin.' },
+            { zh: '等著查名單', en: 'Audit terminal on standby.' }
         );
     }
 
     _resolveConfigDialogue(statusKey) {
-        if (!this.config || !this.config.dialogues) return '';
+        if (!this.config) return '';
         const meta = this._getAgentMeta(this.agentId);
         const voiceGroup = meta.voiceGroup || 'kestrel';
+        const lang = isEnLang() ? 'en' : 'zh';
+
+        const pool = this.config.dialoguePools?.[voiceGroup]?.[statusKey];
+        if (Array.isArray(pool) && pool.length > 0) {
+            let idx;
+            const pick = this._currentDialoguePick;
+            if (pick && pick.voiceGroup === voiceGroup && pick.statusKey === statusKey && pick.index < pool.length) {
+                idx = pick.index;
+            } else {
+                const cacheKey = `${voiceGroup}:${statusKey}`;
+                const prevIdx = this._lastDialogueIdx[cacheKey];
+                if (pool.length === 1) {
+                    idx = 0;
+                } else {
+                    do {
+                        idx = Math.floor(Math.random() * pool.length);
+                    } while (idx === prevIdx);
+                }
+                this._lastDialogueIdx[cacheKey] = idx;
+                this._currentDialoguePick = { voiceGroup, statusKey, index: idx };
+            }
+            const entry = pool[idx];
+            if (entry) return entry[lang] || entry.zh || '';
+        }
+
+        if (!this.config.dialogues) return '';
         const groupMap = this.config.dialogues[voiceGroup] || this.config.dialogues.kestrel;
         if (!groupMap) return '';
         const entry = groupMap[statusKey] || groupMap.IDLE;
         if (!entry) return '';
-        const lang = isEnLang() ? 'en' : 'zh';
         return entry[lang] || entry.zh || '';
     }
 
@@ -328,7 +355,7 @@ class SHDGuideController {
 
             const renderer = new SHDGuideRenderer(this.canvas, cfg, {
                 assetBaseUrl: ASSET_BASE_URL,
-                assetVersion: '4.1.2',
+                assetVersion: '4.7',
                 agentId: this.agentId,
             });
             this.renderer = renderer;
@@ -377,6 +404,7 @@ class SHDGuideController {
     async setAgent(agentId) {
         if (!AGENT_ORDER.includes(agentId)) return;
         this.agentId = agentId;
+        this._currentDialoguePick = null;
         writeStorage(STORAGE_AGENT, agentId);
         this._updateHeaderControls();
         this._updateDialogueUI();
@@ -455,6 +483,7 @@ class SHDGuideController {
     setAuditStatus(statusKey, options = {}) {
         const normalized = VALID_STATUSES.has(statusKey) ? statusKey : 'IDLE';
         this.currentStatusKey = normalized;
+        this._currentDialoguePick = null;
         if (normalized === 'IDLE' || normalized === 'SCANNING') {
             this.currentReport = null;
             this.currentError = null;
@@ -499,22 +528,22 @@ class SHDGuideController {
         if (errorInfo.isNotFound || errorInfo.noPlayHistory) {
             return this._pickRoleText(
                 {
-                    zh: '查無此戰績，請確認 PC/PSN/Xbox 平台別、Xbox ID 空白或是否剛改名。',
+                    zh: '查不到戰績，看一下PC/PSN/Xbox平台有沒有選錯、XboxID空白有沒有留，還是剛改名',
                     en: 'No stats found—verify PC/PSN/Xbox platform, Xbox ID spaces, or recent rename.',
                 },
                 {
-                    zh: '目標未回傳戰績，建議核對平台切換、Xbox 空白保留或稍後重試。',
+                    zh: '抓不到戰績，確認一下平台有沒有選對（Xbox記得保留空白），或過幾秒再試',
                     en: 'Target returned no records—check platform selection, Xbox spacing, or retry shortly.',
                 }
             );
         }
         return this._pickRoleText(
             {
-                zh: '連線或服務暫時異常，建議確認網路狀態或稍後手動刷新再試。',
+                zh: '連線好像卡住了，確認一下網路或等一下重整再試',
                 en: 'Service or network hiccup—check connection or manually refresh in a moment.',
             },
             {
-                zh: '查詢介面回應異常，請檢查平台參數或稍後手動刷新重試。',
+                zh: '查詢這邊卡住了，確認一下平台選擇，或稍後重新整理再試',
                 en: 'Query endpoint error—verify parameters or refresh manually shortly.',
             }
         );
@@ -588,11 +617,11 @@ class SHDGuideController {
         if (this._hasToxicDzFilter(sc)) {
             return this._pickRoleText(
                 {
-                    zh: '已觸發 PvE 毒性暗區過濾，暗區異常權重已歸零排除誤判。',
+                    zh: '看得出是PvE刷暗區怪，暗區異常權重已經歸零，不算違規',
                     en: 'PvE Toxic DZ filter active—DZ anomaly weight zeroed out to prevent false positives.',
                 },
                 {
-                    zh: '核對確認 PvE 毒性暗區特徵，依據 4 權重已強制歸零排除誤判。',
+                    zh: '確認是PvE暗區刷怪，依據4的權重已經歸零，不會誤判',
                     en: 'Toxic DZ PvE profile confirmed; Track 4 weight zeroed to eliminate false-positive risk.',
                 }
             );
@@ -602,11 +631,11 @@ class SHDGuideController {
         if ((isHighRisk || activeTracks.length >= 2) && hours > 0 && hours < 150) {
             return this._pickRoleText(
                 {
-                    zh: '總時數偏低但關鍵輸出落在極端區間，需留意開掛新號或轉平台小號。',
+                    zh: '時數不高但關鍵數據直接破表，要小心是不是開掛新號或跨平台小號',
                     en: 'Low playtime with extreme output—watch for fresh cheat accounts or platform-switch alts.',
                 },
                 {
-                    zh: '時數樣本極淺卻觸發多項異常極值，高機率為免洗新號或轉平台小號。',
+                    zh: '時數這麼短卻好幾項數字破表，八成是剛開的新號或跨平台小號',
                     en: 'Shallow hours paired with multiple anomaly peaks—likely a throwaway or alt account.',
                 }
             );
@@ -616,11 +645,11 @@ class SHDGuideController {
         if (activeTracks.length === 1 && hours >= 300) {
             return this._pickRoleText(
                 {
-                    zh: '僅單一指標偏高但帳號時數深厚，常見於特定流派老手，不建議單憑一項定罪。',
+                    zh: '只有單一項偏高但時數夠長，特定流派老手常長這樣，別光靠這一項下結論',
                     en: 'Single metric elevated on a veteran account—common for specialized builds; avoid single-stat judgment.',
                 },
                 {
-                    zh: '僅單一軌道偏高、其餘三項正常且時數深厚，屬特定流派特徵，不建議單項定罪。',
+                    zh: '只有單一項偏高，其他都正常、時數也夠，比較像特定流派玩法，別光靠這一項下定論',
                     en: 'One track elevated while others hold steady on high hours—likely build specialization, not conclusive.',
                 }
             );
@@ -630,11 +659,11 @@ class SHDGuideController {
         if (riskLevel === 'CLEAN' && hours < 50) {
             return this._pickRoleText(
                 {
-                    zh: '目前無異常標記，但遊玩時數樣本偏少，參考價值有限。',
+                    zh: '目前沒看到異常，不過這帳號時數還太短，數據還不太準',
                     en: 'No flags yet, though playtime sample is small—treat verdict as preliminary.',
                 },
                 {
-                    zh: '目前無異常證據，惟帳號時數樣本偏少，統計參考價值有限。',
+                    zh: '暫時沒看到問題，但時數還不夠多，晚點再看會比較準',
                     en: 'No anomalies detected, but low playtime limits statistical confidence.',
                 }
             );
@@ -644,11 +673,11 @@ class SHDGuideController {
         if (isHighRisk) {
             return this._pickRoleText(
                 {
-                    zh: '多項異常特徵同時成立，建議搭配實戰錄影與隊友紀錄交叉核對。',
+                    zh: '好幾個異常一起跳出來了，有實戰錄影或隊友紀錄的話可以拿出來對一下',
                     en: 'Multiple anomaly markers align—cross-check with gameplay footage if available.',
                 },
                 {
-                    zh: '高風險異常證據成立，建議核對完整 ID 與平台後執行舉報。',
+                    zh: '高風險異常很明顯了，確認完ID跟平台就可以去舉報',
                     en: 'High-risk anomaly evidence confirmed—verify ID and platform before reporting.',
                 }
             );
@@ -657,11 +686,11 @@ class SHDGuideController {
         if (riskLevel === 'WATCHLIST' || statusKey === 'WATCH') {
             return this._pickRoleText(
                 {
-                    zh: '部分指標略高於常態，建議展開明細確認是否為特定流派刷分所致。',
+                    zh: '有幾項略高於平時，點開明細看是不是特定流派刷出來的',
                     en: 'Select metrics sit above norm—expand breakdown to check for specialized farming.',
                 },
                 {
-                    zh: '部分軌道出現邊緣波動，建議列入觀察並持續追蹤後續戰績變化。',
+                    zh: '有幾項踩在邊緣，先放著觀察，之後再回來看變化',
                     en: 'Marginal variance detected on select tracks—keep on watchlist and monitor.',
                 }
             );
@@ -669,11 +698,11 @@ class SHDGuideController {
 
         return this._pickRoleText(
             {
-                zh: '四項指標與行為基準吻合，無單項極端異常，可放心組隊。',
+                zh: '四項都跟時數對得上，沒看到極端異常，放心組隊',
                 en: 'All 4 tracks align with baseline—no extreme spikes, safe to squad up.',
             },
             {
-                zh: '四軌稽核全數通過，帳號行為與時數分佈一致，未見異常波動。',
+                zh: '四項檢查都過了，數據跟時數對得上，沒看到異常',
                 en: 'All 4 audit tracks passed; playtime and output distribution remain consistent.',
             }
         );
@@ -684,11 +713,11 @@ class SHDGuideController {
         this._setTemporarySpeech(
             this._pickRoleText(
                 {
-                    zh: '常見原因：① PC/PSN/Xbox 平台未切對 ② Xbox ID 空白須保留 ③ 剛改名或未公開統計同步延遲。',
+                    zh: '常見原因：①PC/PSN/Xbox平台選錯 ②XboxID空白沒留 ③剛改名或沒公開戰績，同步會慢一點',
                     en: 'Check: ① PC/PSN/Xbox platform ② Keep spaces in Xbox IDs ③ Recent rename or private stats sync delay.',
                 },
                 {
-                    zh: '排錯檢查：① 確認 PC/PSN/Xbox 平台 ② Xbox ID 須保留空白 ③ 改名或未公開統計可能有同步延遲。',
+                    zh: '先檢查這三點：①PC/PSN/Xbox平台 ②XboxID要留空白 ③剛改名或未公開統計可能有延遲',
                     en: 'Troubleshoot: ① Verify PC/PSN/Xbox ② Preserve Xbox spaces ③ Rename or private stats sync delay.',
                 }
             ),
@@ -701,11 +730,11 @@ class SHDGuideController {
         this._setTemporarySpeech(
             this._pickRoleText(
                 {
-                    zh: '交叉判讀：看「帳號總時數 × 多項指標同時異常」，不憑單一紅字或功勳數直接定罪。',
+                    zh: '判讀方式：看「帳號總時數＋多項同時異常」，單靠一項紅字或功勳數不算數',
                     en: 'Cross-check total playtime × multiple flagged tracks—never convict on a single red stat or Commendation.',
                 },
                 {
-                    zh: '風控原則：須結合「帳號總時數 × 多軌同時異常」，單項紅字或功勳數不足以直接定罪。',
+                    zh: '判讀提醒：要看「總時數＋多項同時異常」，單靠一項紅字或功勳數不能直接下結論',
                     en: 'Rule: Combine total playtime × multi-track flags; one red metric or Commendation alone is inconclusive.',
                 }
             ),
@@ -727,11 +756,11 @@ class SHDGuideController {
         if (hasToxicDz && activeTracks.length === 0) {
             msg = this._pickRoleText(
                 {
-                    zh: '暗區擊殺呈現 PvE 刷怪特徵，依據 4 已自動歸零防誤判，可安心視為正常玩家。',
+                    zh: '暗區擊殺像是在刷PvE怪，依據4已經自動歸零，放心當正常玩家看就好',
                     en: 'DZ stats match PvE farming; Track 4 was zeroed to prevent false positives—safe to clear.',
                 },
                 {
-                    zh: '毒性暗區過濾器已攔截 PvE 刷怪誤差，四軌無實質外掛證據。',
+                    zh: '已經把PvE暗區刷怪誤差濾掉了，這四項沒看到外掛證據',
                     en: 'Toxic DZ filter intercepted PvE farming variance; no cheat evidence across all 4 tracks.',
                 }
             );
@@ -740,11 +769,11 @@ class SHDGuideController {
             const top2 = i18n ? i18n.localizeTrack(activeTracks[1]).name : activeTracks[1].name;
             msg = this._pickRoleText(
                 {
-                    zh: `同時觸發「${top1}」與「${top2}」，${hours < 150 ? '且帳號時數偏淺，高機率非單純老手流派。' : '多軌交叉成立，建議核對明細後評估舉報。'}`,
+                    zh: `「${top1}」和「${top2}」同時跳紅，點開明細看清楚再決定要不要舉報`,
                     en: `Both ${top1} & ${top2} triggered—${hours < 150 ? 'paired with shallow hours, unlikely a veteran build.' : 'multi-track overlap warrants closer review.'}`,
                 },
                 {
-                    zh: `雙重異常「${top1}」＋「${top2}」同時成立${hours < 150 ? '且時數樣本極淺，風險訊號明確。' : '，建議展開明細核對後帶入舉報。'}`,
+                    zh: `「${top1}」跟「${top2}」同時跳紅${hours < 150 ? '，而且時數還這麼短，風險很明顯' : '，點開明細對清楚再決定要不要舉報'}`,
                     en: `Dual flags (${top1} + ${top2}) confirmed${hours < 150 ? ' with shallow hours—strong risk signal.' : '; inspect details and report if verified.'}`,
                 }
             );
@@ -753,21 +782,21 @@ class SHDGuideController {
             msg = hours >= 300
                 ? this._pickRoleText(
                     {
-                        zh: `僅「${top1}」單項偏高但累積時數深厚，常見於火體/爆頭專精老手，建議保守看待。`,
+                        zh: `只有「${top1}」偏高但時數夠長，火體或爆頭專精老手常長這樣，先別急著定論`,
                         en: `Only ${top1} is elevated on a high-hour account—typical of specialized builds; stay cautious.`,
                     },
                     {
-                        zh: `單一軌道「${top1}」偏高而其餘三項正常，搭配高時數通常屬流派極端值，不足單項定罪。`,
+                        zh: `只有「${top1}」拉高、其他三項都正常，加上時數夠深，通常只是流派特色，別單靠這項判定`,
                         en: `Single track (${top1}) elevated while others stay normal on high hours—not enough to convict alone.`,
                     }
                 )
                 : this._pickRoleText(
                     {
-                        zh: `僅「${top1}」偏高且總時數不算深，建議觀察後續場次或搭配批次對照。`,
+                        zh: `只有「${top1}」偏高但時數不算長，先觀察幾場或抓隊友一起對照`,
                         en: `${top1} is elevated with moderate hours—compare via Batch Scan or monitor future runs.`,
                     },
                     {
-                        zh: `「${top1}」單軌觸發且時數樣本有限，建議列入觀察名單並交叉對照隊友數據。`,
+                        zh: `目前只有「${top1}」跳紅，而且時數還不多，先放觀察，有一起打過的話對照一下手感`,
                         en: `${top1} triggered with limited hours—keep on watchlist and cross-check squadmates.`,
                     }
                 );
@@ -775,21 +804,21 @@ class SHDGuideController {
             msg = hours < 50
                 ? this._pickRoleText(
                     {
-                        zh: '四項指標雖未超標，但總時數仍低，尚無法完全排除剛起步小號。',
+                        zh: '四項目前沒超標，不過時數還太低，暫時還排除不了剛起的新號',
                         en: 'All 4 tracks are clear, though low total hours mean alt-account possibility remains.',
                     },
                     {
-                        zh: '四軌均未觸發警戒，惟樣本時數過低，建議累積更多場次後再複核。',
+                        zh: '四項都沒亮紅燈，但時數真的太少了，多打幾場再回來看比較準',
                         en: 'No tracks flagged, but sample hours are too low for high-confidence clearance.',
                     }
                 )
                 : this._pickRoleText(
                     {
-                        zh: '四軌與前置過濾全數通過，輸出效率符合該時數區間的正常老手分佈。',
+                        zh: '檢查都過了，輸出效率符合這個時數該有的老手水準',
                         en: 'All 4 tracks and pre-filters passed; output matches normal veteran distribution.',
                     },
                     {
-                        zh: '四項核心指標與時數結構完全吻合，無可疑作弊特徵。',
+                        zh: '四項數字跟時數結構完全對得上，沒看到可疑跡象',
                         en: 'Core metrics align cleanly with playtime structure—no cheat signatures detected.',
                     }
                 );
@@ -810,13 +839,13 @@ class SHDGuideController {
             window.copyDiscordReport();
             this._talk(1400);
             this._setTemporarySpeech(
-                en ? 'Full Discord report copied.' : '已複製完整 Discord 報告。',
+                en ? 'Full Discord report copied.' : '已複製完整Discord報告',
                 2400
             );
             return;
         }
         this._setTemporarySpeech(
-            en ? 'Discord report action unavailable.' : '找不到 Discord 報告複製函式。',
+            en ? 'Discord report action unavailable.' : '找不到Discord報告複製功能',
             2400
         );
     }

@@ -101,6 +101,7 @@ class PlayerStats(BaseModel):
     total_playtime_hours: float = 0.0
     pve_playtime_hours: float = 0.0
     dz_playtime_sec: float = 0.0
+    pvp_playtime_sec: float = 0.0
     rogue_playtime_sec: float = 0.0
 
     # 等級與進度
@@ -152,6 +153,11 @@ class PlayerStats(BaseModel):
     outcasts_kills: int = 0
     hyenas_kills: int = 0
 
+    shotgun_kills: int = 0
+    smg_kills: int = 0
+    pistol_kills: int = 0
+    mounted_weapon_kills: int = 0
+
     # 原始 API 回傳資料備份
     raw_data: Optional[Dict[str, Any]] = None
 
@@ -181,6 +187,12 @@ class PlayerStats(BaseModel):
     def dz_playtime_hours(self) -> float:
         """暗區遊玩時數（換算自秒數）"""
         return round(self.dz_playtime_sec / 3600.0, 2)
+
+    @computed_field
+    @property
+    def pvp_playtime_hours(self) -> float:
+        """衝突戰 PvP 遊玩時數（換算自秒數）"""
+        return round(self.pvp_playtime_sec / 3600.0, 2)
 
     @computed_field
     @property

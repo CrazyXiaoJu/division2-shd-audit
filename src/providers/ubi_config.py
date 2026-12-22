@@ -98,9 +98,13 @@ STAT_FIELD_MAPPING: Dict[str, List[str]] = {
         "timeplayed_dz",
         "dz_time_played_seconds",
     ],
+    "pvp_playtime_sec": [
+        "TotalPlaytimePvp",
+        "pvp_playtime_sec",
+        "timeplayed_pvp",
+    ],
     "rogue_playtime_sec": [
         "TotalPlaytimeRogue",
-        "MaxRogueTime",
         "rogue_playtime_sec",
         "timeplayed_rogue",
         "time_played_rogue",
@@ -274,28 +278,27 @@ STAT_FIELD_MAPPING: Dict[str, List[str]] = {
         "grenade_kills",
     ],
     "demolitionist_kills": [
-        "specializationEquipCount.name.PlayerSpecialization_Demolitionist",
-        "specializationEquipCount.name.playerspecialization_demolitionist",
+        "specializationKills.playerSpecialization.playerspecialization_demolitionist",
+        "specializationKills.playerSpecialization.PlayerSpecialization_Demolitionist",
         "demolitionist_kills",
     ],
+    # Ubisoft API 未提供 Year 1 三專精 (Gunner / Firewall / Technician) 之擊殺數；
+    # 不可誤讀 specializationEquipCount（裝備切換次數），故僅保留標準鍵名
     "gunner_kills": [
-        "specializationEquipCount.name.playerspecialization_gunner",
         "gunner_kills",
     ],
     "survivalist_kills": [
-        "specializationEquipCount.name.playerspecialization_survivalist",
+        "specializationKills.playerSpecialization.playerspecialization_survivalist",
         "survivalist_kills",
     ],
     "sharpshooter_kills": [
-        "specializationEquipCount.name.playerspecialization_sharpshooter",
+        "specializationKills.playerSpecialization.playerspecialization_sharpshooter",
         "sharpshooter_kills",
     ],
     "firewall_kills": [
-        "specializationEquipCount.name.playerspecialization_flamethrower",
         "firewall_kills",
     ],
     "technician_kills": [
-        "specializationEquipCount.name.playerspecialization_technician",
         "technician_kills",
     ],
     "black_tusk_kills": [
@@ -313,5 +316,14 @@ STAT_FIELD_MAPPING: Dict[str, List[str]] = {
     "hyenas_kills": [
         "factionKills.npcFaction.Blackbloc",
         "hyenas_kills",
+    ],
+    # 穩定回傳之武器擊殺統計（霰彈槍／衝鋒槍由 weaponFactionKills 四陣營聚合計算）
+    "pistol_kills": [
+        "weaponFamilyKills.weaponFamily.Pistol",
+        "pistol_kills",
+    ],
+    "mounted_weapon_kills": [
+        "weaponFamilyKills.weaponFamily.MountedWeapon",
+        "mounted_weapon_kills",
     ],
 }

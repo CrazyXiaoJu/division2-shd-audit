@@ -348,7 +348,7 @@ async def test_ubi_provider_extracts_extended_statscards(tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_ubi_provider_sums_npc_pve_and_parses_stats_endpoint(tmp_path, monkeypatch):
-    """驗證 /v1/profiles/{pid}/stats 解析 SumNpcKills+SumPveKills、SumDzKills+SumPvpKills 與 headshotKills"""
+    """驗證 /v1/profiles/{pid}/stats 解析 SumNpcKills（不重複加總 SumPveKills）、SumDzKills+SumPvpKills 與 headshotKills"""
     db = CacheDB(db_path=str(tmp_path / "stats_sum.db"))
     mgr = BrowserAuthManager(session_file=tmp_path / "sess2.json", profile_dir=tmp_path / "prof2")
     mgr.save_session(
@@ -390,7 +390,7 @@ async def test_ubi_provider_sums_npc_pve_and_parses_stats_endpoint(tmp_path, mon
         await provider.close()
 
     assert stats.total_playtime_hours == 473.45
-    assert stats.npc_kills == 69786
+    assert stats.npc_kills == 37023
     assert stats.pvp_kills == 562
     assert stats.rogue_kills == 2
     assert stats.headshot_kills == 8668

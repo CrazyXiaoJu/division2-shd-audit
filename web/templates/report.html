@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="max-w-4xl mx-auto space-y-6">
-    <!-- 頁面標題 -->
+    {# 頁面標題 #}
     <div class="hud-panel p-6 sm:p-7">
         <h1 class="text-2xl sm:text-3xl font-black text-white tracking-wide flex items-center space-x-2.5">
             <i id="report-heading-icon" class="fa-solid fa-flag text-red-500 text-2xl"></i>
@@ -15,7 +15,7 @@
         </p>
     </div>
 
-    <!-- 外部佐證上傳引導說明框 -->
+    {# 外部佐證上傳引導說明框 #}
     <div class="hud-panel p-5 sm:p-6 border-l-2 border-l-[#FF6B00] space-y-2.5 text-sm sm:text-base text-slate-300">
         <div class="font-bold text-base text-[#FF6B00] flex items-center space-x-2">
             <i class="fa-solid fa-circle-info"></i>
@@ -35,7 +35,7 @@
         </ul>
     </div>
 
-    <!-- 成功提示盒 -->
+    {# 成功提示盒 #}
     <div id="report-success" class="hidden p-4 rounded bg-emerald-950/40 border border-emerald-500/60 text-emerald-200 text-sm space-y-1">
         <div class="font-bold flex items-center space-x-2 text-emerald-300">
             <i class="fa-solid fa-circle-check"></i>
@@ -44,7 +44,7 @@
         <p id="report-success-detail" class="text-xs text-emerald-200/80"></p>
     </div>
 
-    <!-- 白名單申訴本人綁定閘門提示（僅切到白名單申訴且未登入／未綁定時顯示） -->
+    {# 白名單申訴本人綁定閘門提示（僅切到白名單申訴且未登入／未綁定時顯示） #}
     <div id="appeal-auth-gate-box" class="hidden hud-panel p-5 border-l-4 border-l-amber-500 bg-amber-950/30 space-y-3 text-sm sm:text-base">
         <div class="font-bold text-amber-300 flex items-center space-x-2">
             <i class="fa-solid fa-user-lock"></i>
@@ -67,9 +67,9 @@
         </div>
     </div>
 
-    <!-- 舉報表單 -->
+    {# 舉報表單 #}
     <form id="report-form" class="hud-panel p-5 space-y-4">
-        <!-- 已綁定本人特工檔案唯讀選單（僅白名單申訴且已綁定時顯示） -->
+        {# 已綁定本人特工檔案唯讀選單（僅白名單申訴且已綁定時顯示） #}
         <div id="rep-claimed-wrap" class="hidden">
             <label for="rep-claimed-select" data-i18n="report.appeal_lbl_claimed_select" class="block text-xs font-mono text-emerald-300 mb-1.5">選擇已綁定的本人特工檔案 *</label>
             <select id="rep-claimed-select"
@@ -106,7 +106,7 @@
             </select>
         </div>
 
-        <!-- 多組佐證網址 -->
+        {# 多組佐證網址 #}
         <div class="space-y-2">
             <div class="flex items-center justify-between">
                 <label id="lbl-rep-evidence" data-i18n="report.lbl_evidence" class="block text-xs font-mono text-gray-300">外部佐證連結（截圖／影片網址，支援多筆）*</label>
@@ -123,7 +123,7 @@
             </div>
         </div>
 
-        <!-- 說明文字 -->
+        {# 說明文字 #}
         <div>
             <div class="flex items-center justify-between mb-1.5">
                 <label id="lbl-rep-desc" for="rep-desc" data-i18n="report.lbl_desc" class="block text-xs font-mono text-gray-300">情況說明（時間點、副本／暗區地點、異常行為描述）*</label>
@@ -133,7 +133,7 @@
                 class="w-full px-4 py-3 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 text-sm focus:outline-none focus:border-orange-500"></textarea>
         </div>
 
-        <!-- 舉報人暱稱（選填） -->
+        {# 舉報人暱稱（選填） #}
         <div>
             <label id="lbl-rep-note" for="rep-note" data-i18n="report.lbl_note" class="block text-xs font-mono text-gray-300 mb-1.5">舉報人暱稱或聯絡備註（選填）</label>
             <input type="text" id="rep-note" maxlength="60" data-i18n-placeholder="report.ph_note" placeholder="選填，例如Discord ID或匿名留空"

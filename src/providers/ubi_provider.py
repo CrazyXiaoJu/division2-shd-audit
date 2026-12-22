@@ -1024,10 +1024,12 @@ class UbiServicesProvider(StatsProvider):
             total_playtime_sec = round(total_playtime_raw * 3600.0, 1)
 
         dz_playtime_sec = self._resolve_stat_field(stats_dict, "dz_playtime_sec", 0.0)
+        pvp_playtime_sec = self._resolve_stat_field(stats_dict, "pvp_playtime_sec", 0.0)
         rogue_playtime_sec = self._resolve_stat_field(stats_dict, "rogue_playtime_sec", 0.0)
-        # PvE 遊玩時間改以 Total Playtime - Time played DZ 計算（避免 API 原始 PvE 欄位漏計白宮／安全屋時數）
+        # PvE 遊玩時間以 Total Playtime - Time played DZ - Time played PvP 計算
         dz_playtime_hours = dz_playtime_sec / 3600.0 if dz_playtime_sec > 0 else 0.0
-        pve_playtime_hours = round(max(0.0, total_playtime_hours - dz_playtime_hours), 2)
+        pvp_playtime_hours = pvp_playtime_sec / 3600.0 if pvp_playtime_sec > 0 else 0.0
+        pve_playtime_hours = round(max(0.0, total_playtime_hours - dz_playtime_hours - pvp_playtime_hours), 2)
 
         shd_level = self._resolve_stat_field(stats_dict, "shd_level", 0)
         commendation_score = self._resolve_stat_field(stats_dict, "commendation_score", 0)
@@ -1040,12 +1042,25 @@ class UbiServicesProvider(StatsProvider):
         except (ValueError, TypeError):
             items_looted = None
 
-        # Ubisoft 官方將任務/世界 NPC 擊殺拆為 SumNpcKills + SumPveKills（兩者合計為遊戲實際總 NPC 擊殺）
-        if "sumnpckills" in stats_dict and "sumpvekills" in stats_dict:
+        # 對外與即時查詢（npc_kills）單取 SumNpcKills（缺該欄才 fallback SumPveKills），避免重疊灌水
+        raw_sum_npc: Optional[int] = None
+        if "sumnpckills" in stats_dict and stats_dict["sumnpckills"] not in (None, ""):
             try:
-                npc_kills = int(float(stats_dict["sumnpckills"])) + int(float(stats_dict["sumpvekills"]))
+                raw_sum_npc = int(float(stats_dict["sumnpckills"]))
             except (ValueError, TypeError):
-                npc_kills = self._resolve_stat_field(stats_dict, "npc_kills", 0)
+                raw_sum_npc = None
+
+        raw_sum_pve: Optional[int] = None
+        if "sumpvekills" in stats_dict and stats_dict["sumpvekills"] not in (None, ""):
+            try:
+                raw_sum_pve = int(float(stats_dict["sumpvekills"]))
+            except (ValueError, TypeError):
+                raw_sum_pve = None
+
+        if raw_sum_npc is not None:
+            npc_kills = raw_sum_npc
+        elif raw_sum_pve is not None:
+            npc_kills = raw_sum_pve
         else:
             npc_kills = self._resolve_stat_field(stats_dict, "npc_kills", 0)
 
@@ -1096,6 +1111,30 @@ class UbiServicesProvider(StatsProvider):
         outcasts_kills = self._resolve_stat_field(stats_dict, "outcasts_kills", 0)
         hyenas_kills = self._resolve_stat_field(stats_dict, "hyenas_kills", 0)
 
+        # 武器家族擊殺：霰彈槍／衝鋒槍自 weaponFactionKills 四大陣營聚合；手槍／固定機槍直接讀取
+        def _sum_weapon_family_kills(family_key: str) -> int:
+            prefix = f"weaponfactionkills.weaponfamily.{family_key.lower()}.npcfaction."
+            total = 0
+            seen_keys = set()
+            for sk, sv in stats_dict.items():
+                sk_low = sk.lower()
+                if sk_low.startswith(prefix) and sk_low not in seen_keys:
+                    seen_keys.add(sk_low)
+                    try:
+                        total += int(float(sv))
+                    except (ValueError, TypeError):
+                        continue
+            return total
+
+        shotgun_kills = _sum_weapon_family_kills("Shotgun")
+        if shotgun_kills == 0:
+            shotgun_kills = self._resolve_stat_field(stats_dict, "shotgun_kills", 0)
+        smg_kills = _sum_weapon_family_kills("SubMachinegun")
+        if smg_kills == 0:
+            smg_kills = self._resolve_stat_field(stats_dict, "smg_kills", 0)
+        pistol_kills = self._resolve_stat_field(stats_dict, "pistol_kills", 0)
+        mounted_weapon_kills = self._resolve_stat_field(stats_dict, "mounted_weapon_kills", 0)
+
         # 爆頭率校準（若未直接回傳百分比，自總命中數與爆頭命中數動態計算）
         headshot_pct = self._resolve_stat_field(stats_dict, "headshot_pct", 0.0)
         if headshot_pct == 0.0 and weapon_hits > 0 and headshot_hits > 0:
@@ -1110,6 +1149,7 @@ class UbiServicesProvider(StatsProvider):
             total_playtime_hours=total_playtime_hours,
             pve_playtime_hours=pve_playtime_hours,
             dz_playtime_sec=dz_playtime_sec,
+            pvp_playtime_sec=pvp_playtime_sec,
             rogue_playtime_sec=rogue_playtime_sec,
             shd_level=shd_level,
             commendation_score=commendation_score,
@@ -1151,6 +1191,10 @@ class UbiServicesProvider(StatsProvider):
             true_sons_kills=true_sons_kills,
             outcasts_kills=outcasts_kills,
             hyenas_kills=hyenas_kills,
+            shotgun_kills=shotgun_kills,
+            smg_kills=smg_kills,
+            pistol_kills=pistol_kills,
+            mounted_weapon_kills=mounted_weapon_kills,
             raw_data=raw_data,
         )
 

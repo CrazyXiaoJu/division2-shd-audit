@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 
-{% block title %}SHD-Audit v2.1計分規則與門檻 - SHD-Audit{% endblock %}
+{% block title %}SHD-Audit v2.1 計分規則與門檻 - SHD-Audit{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
-    <!-- 頂部標題 -->
+    {# 頂部標題 #}
     <div class="hud-panel p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl sm:text-3xl font-black text-white tracking-wide flex items-center space-x-2.5">
                 <i class="fa-solid fa-sliders text-[#FF6B00] text-2xl"></i>
-                <span data-i18n="weights.heading">SHD-Audit v2.1計分規則與門檻</span>
+                <span data-i18n="weights.heading">SHD-Audit v2.1 計分規則與門檻</span>
             </h1>
             <p data-i18n="weights.subheading" class="text-base text-slate-300 leading-relaxed mt-2">
-                風險總分最高100分（爆頭45分／經驗效率20分／刷怪與撿寶30分／暗區PvP 10分），再跑過6步驟算出最終分級
+                最高 100 分（四項權重 45 / 20 / 30 / 10），依 6 步驟算出風險分級
             </p>
         </div>
         <div class="flex items-center space-x-2.5">
@@ -36,7 +36,7 @@
         </div>
     </div>
 
-    <!-- 分頁切換（Sub-tabs）：計分標準 / 18 項流派稱號 / 專屬特效預覽 -->
+    {# 分頁切換 #}
     <div id="weights-subtabs" class="hud-panel p-2 flex items-center gap-2 overflow-x-auto whitespace-nowrap no-scrollbar" role="tablist">
         <button type="button" data-wtab="weights" onclick="switchWeightsTab('weights', true)" role="tab" aria-selected="true"
             class="weights-subtab-btn shrink-0 px-4 py-2.5 rounded text-sm sm:text-base font-bold transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]">
@@ -55,14 +55,14 @@
         </button>
     </div>
 
-    <!-- Tab 1：10 秒色卡總覽 + 4 個折疊式 Accordion 區塊 -->
+    {# Tab 1 色卡總覽與折疊區塊 #}
     <div id="weights-tab-weights" data-wtab-panel="weights" class="space-y-5">
-        <!-- 1. 頂部 10 秒色卡總覽 -->
+        {# 頂部色卡總覽 #}
         <div class="hud-panel p-6 space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3.5">
                 <div class="flex items-center space-x-2.5">
                     <i class="fa-solid fa-swatchbook text-[#FF6B00] text-xl"></i>
-                    <h2 data-i18n="weights.overview_title" class="text-xl sm:text-2xl font-bold text-white tracking-wide">分級一覽（SHD-Audit v2.1）</h2>
+                    <h2 data-i18n="weights.overview_title" class="text-xl sm:text-2xl font-bold text-white tracking-wide">分級一覽</h2>
                 </div>
                 <a href="/report?type=whitelist_appeal"
                     class="inline-flex items-center space-x-2 px-4 py-2.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-sm sm:text-base font-bold transition">
@@ -73,37 +73,37 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-                <!-- 正常 -->
+                {# 正常 #}
                 <div class="hud-inset p-4 sm:p-5 border-t-2 border-t-emerald-500 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <span data-i18n="weights.card_clean_title" class="font-bold text-emerald-400 text-lg whitespace-nowrap">正常</span>
                         <span class="font-mono text-xs px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 whitespace-nowrap shrink-0">&lt; 25.0</span>
                     </div>
-                    <div data-i18n="weights.card_clean_sub" class="text-xs sm:text-sm text-slate-400 font-medium">(Clean)</div>
+                    <div data-i18n="weights.card_clean_sub" class="text-xs sm:text-sm text-slate-400 font-medium">Clean</div>
                     <p data-i18n="weights.card_clean_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">各項數據都在正常範圍內</p>
                 </div>
 
-                <!-- 數據偏高 -->
+                {# 數據偏高 #}
                 <div class="hud-inset p-4 sm:p-5 border-t-2 border-t-amber-500 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <span data-i18n="weights.card_watch_title" class="font-bold text-amber-400 text-lg whitespace-nowrap">數據偏高</span>
                         <span class="font-mono text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 whitespace-nowrap shrink-0">25.0 – 44.9</span>
                     </div>
-                    <div data-i18n="weights.card_watch_sub" class="text-xs sm:text-sm text-slate-400 font-medium">(Watchlist)</div>
+                    <div data-i18n="weights.card_watch_sub" class="text-xs sm:text-sm text-slate-400 font-medium">Watchlist</div>
                     <p data-i18n="weights.card_watch_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">單項數據偏高，高手或農夫常見</p>
                 </div>
 
-                <!-- 數據異常 -->
+                {# 數據異常 #}
                 <div class="hud-inset p-4 sm:p-5 border-t-2 border-t-[#FF6B00] space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <span data-i18n="weights.card_susp_title" class="font-bold text-[#FF6B00] text-lg whitespace-nowrap">數據異常</span>
                         <span class="font-mono text-xs px-2 py-0.5 rounded bg-[#FF6B00]/15 text-[#FF6B00] whitespace-nowrap shrink-0">45.0 – 64.9</span>
                     </div>
-                    <div data-i18n="weights.card_susp_sub" class="text-xs sm:text-sm text-slate-400 font-medium">(Suspicious)</div>
+                    <div data-i18n="weights.card_susp_sub" class="text-xs sm:text-sm text-slate-400 font-medium">Suspicious</div>
                     <p data-i18n="weights.card_susp_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">單項破表或多項數據異常，建議人工查看</p>
                 </div>
 
-                <!-- 高風險 -->
+                {# 高風險 #}
                 <div class="hud-inset p-4 sm:p-5 border-t-2 border-t-red-500 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <span data-i18n="weights.card_high_title" class="font-bold text-red-400 text-lg whitespace-nowrap">高風險</span>
@@ -113,7 +113,7 @@
                     <p data-i18n="weights.card_high_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">踩到極端紅線，或同時有多項明顯異常</p>
                 </div>
 
-                <!-- 認證白名單 -->
+                {# 認證白名單 #}
                 <div class="hud-inset p-4 sm:p-5 border-t-2 border-t-teal-400 space-y-2 bg-emerald-950/20">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <span data-i18n="weights.card_wl_title" class="font-bold text-teal-300 text-lg whitespace-nowrap">認證白名單</span>
@@ -125,9 +125,9 @@
             </div>
         </div>
 
-        <!-- 2. 4 個折疊式 Accordion 區塊 -->
+        {# 2. 4 個折疊式 Accordion 區塊 #}
         <div class="space-y-3.5">
-            <!-- Accordion 1：1. 判定標準 -->
+            {# Accordion 1：1. 判定標準 #}
             <details class="hud-panel group" open>
                 <summary class="px-6 py-4 cursor-pointer list-none flex items-center justify-between text-white font-bold text-lg sm:text-xl select-none hover:bg-white/[0.02] transition">
                     <span class="flex items-center space-x-2.5">
@@ -156,7 +156,7 @@
                 </div>
             </details>
 
-            <!-- Accordion 2：2. 實戰數據參考（公開樣本與常見流派對照） -->
+            {# Accordion 2：2. 實戰數據參考（公開樣本與常見流派對照） #}
             <details class="hud-panel group">
                 <summary class="px-6 py-4 cursor-pointer list-none flex items-center justify-between text-white font-bold text-lg sm:text-xl select-none hover:bg-white/[0.02] transition">
                     <span class="flex items-center space-x-2.5">
@@ -166,7 +166,7 @@
                     <i class="fa-solid fa-chevron-down text-slate-400 text-sm transition-transform group-open:rotate-180"></i>
                 </summary>
                 <div class="px-6 pb-6 pt-3 border-t border-white/10 space-y-6 text-sm sm:text-base text-slate-200 leading-relaxed">
-                    <!-- 表一：178,543筆公開射擊樣本區間對照表 -->
+                    {# 表一：178,543筆公開射擊樣本區間對照表 #}
                     <div class="space-y-3">
                         <h3 data-i18n="weights.t1_ref_heading" class="text-base sm:text-lg font-bold text-white">表一：178,543筆公開射擊樣本區間對照表</h3>
                         <p data-i18n="weights.t1_ref_intro" class="text-slate-300">
@@ -212,7 +212,7 @@
                         </div>
                     </div>
 
-                    <!-- 表二：6種常見玩法與異常範例（已隱藏ID） -->
+                    {# 表二：6種常見玩法與異常範例（已隱藏ID） #}
                     <div class="space-y-3">
                         <h3 data-i18n="weights.t2_ref_heading" class="text-base sm:text-lg font-bold text-white">表二：6種常見玩法與異常範例（已隱藏ID）</h3>
                         <div class="overflow-x-auto rounded border border-white/10 bg-[#090C10]/80">
@@ -269,7 +269,7 @@
                 </div>
             </details>
 
-            <!-- Accordion 3：3. 資料來源 -->
+            {# Accordion 3：3. 資料來源 #}
             <details class="hud-panel group">
                 <summary class="px-6 py-4 cursor-pointer list-none flex items-center justify-between text-white font-bold text-lg sm:text-xl select-none hover:bg-white/[0.02] transition">
                     <span class="flex items-center space-x-2.5">
@@ -299,7 +299,7 @@
                 </div>
             </details>
 
-            <!-- Accordion 4：4. 計分順序（共6步） -->
+            {# Accordion 4：4. 計分順序（共6步） #}
             <details class="hud-panel group">
                 <summary class="px-6 py-4 cursor-pointer list-none flex items-center justify-between text-white font-bold text-lg sm:text-xl select-none hover:bg-white/[0.02] transition">
                     <span class="flex items-center space-x-2.5">
@@ -336,7 +336,7 @@
                 </div>
             </details>
 
-            <!-- Accordion 5：5. 完整設定檔（config/weights.yaml） -->
+            {# Accordion 5：5. 完整設定檔（config/weights.yaml） #}
             <details class="hud-panel group overflow-hidden">
                 <summary class="px-6 py-4 cursor-pointer list-none flex items-center justify-between text-white font-bold text-lg sm:text-xl select-none hover:bg-white/[0.02] transition">
                     <span class="flex items-center space-x-2.5">
@@ -356,7 +356,7 @@
         </div>
     </div>
 
-    <!-- Tab 2：特工流派稱號與觸發條件總覽（共 18 項） -->
+    {# Tab 2：特工流派稱號與觸發條件總覽（共 18 項） #}
     <div id="weights-titles-catalog" data-wtab-panel="titles" class="hidden hud-panel p-6 sm:p-8 space-y-7">
         <div class="border-b border-white/10 pb-4 space-y-1.5">
             <h2 data-i18n="index.modal_titles_heading" class="text-xl sm:text-2xl font-black text-white tracking-wide">特工流派稱號與觸發條件總覽（共18項）</h2>
@@ -365,7 +365,7 @@
         <div id="weights-titles-grid" class="space-y-7 text-base"></div>
     </div>
 
-    <!-- Tab 3：專屬稱號特效與名字顏色 — 互動式預覽面板（純前端展示，不影響風險評分） -->
+    {# Tab 3：專屬稱號特效與名字顏色 — 互動式預覽面板（純前端展示，不影響風險評分） #}
     <div id="weights-cosmetic-preview" data-wtab-panel="preview" class="hidden hud-panel p-6 sm:p-8 space-y-6">
         <div class="border-b border-white/10 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="space-y-1.5">
@@ -383,7 +383,7 @@
             </button>
         </div>
 
-        <!-- 即時預覽視窗（模擬戰報抬頭） -->
+        {# 即時預覽視窗（模擬戰報抬頭） #}
         <div class="hud-inset p-5 sm:p-6 rounded-lg space-y-3 border border-white/10">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <span data-i18n="weights.cosmetic_preview_label" class="text-xs font-mono uppercase tracking-wider text-slate-400">即時預覽</span>
@@ -395,7 +395,7 @@
             </div>
         </div>
 
-        <!-- 名稱與稱號文字輸入（純 textContent 渲染，防 XSS） -->
+        {# 名稱與稱號文字輸入（純 textContent 渲染，防 XSS） #}
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="space-y-1.5">
                 <label for="cosmetic-name-input" data-i18n="weights.cosmetic_name_input" class="block text-sm font-mono text-slate-300">預覽特工名稱</label>
@@ -409,9 +409,9 @@
             </div>
         </div>
 
-        <!-- 雙欄控制：名字顏色特效 / 專屬稱號徽章特效 -->
+        {# 雙欄控制：名字顏色特效 / 專屬稱號徽章特效 #}
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <!-- 1. 名字顏色與特效 -->
+            {# 1. 名字顏色與特效 #}
             <div class="hud-inset p-5 rounded-lg space-y-4">
                 <div data-i18n="weights.cosmetic_name_section" class="text-base font-bold text-white border-b border-white/10 pb-2">名字顏色與特效</div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="cosmetic-name-modes">
@@ -429,7 +429,7 @@
                     </button>
                 </div>
 
-                <!-- 純色色票 -->
+                {# 純色色票 #}
                 <div id="cosmetic-npanel-solid" class="hidden space-y-2.5">
                     <div class="flex flex-wrap items-center gap-2" id="cosmetic-name-solid-swatches"></div>
                     <div class="flex items-center gap-2">
@@ -437,7 +437,7 @@
                         <span id="cosmetic-nsolid-hex" class="text-xs font-mono text-slate-300">#FF6B00</span>
                     </div>
                 </div>
-                <!-- 漸層預設與自訂 -->
+                {# 漸層預設與自訂 #}
                 <div id="cosmetic-npanel-gradient" class="hidden space-y-2.5">
                     <div class="flex flex-wrap gap-2" id="cosmetic-name-grad-presets"></div>
                     <div class="flex flex-wrap items-center gap-3">
@@ -445,7 +445,7 @@
                         <input type="color" id="cosmetic-ngrad-c2" value="#C084FC" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="renderCosmeticPreview()">
                     </div>
                 </div>
-                <!-- 全息預設與自訂 -->
+                {# 全息預設與自訂 #}
                 <div id="cosmetic-npanel-holographic" class="hidden space-y-2.5">
                     <div class="flex flex-wrap gap-2" id="cosmetic-name-holo-presets"></div>
                     <div class="flex flex-wrap items-center gap-3">
@@ -456,7 +456,7 @@
                 </div>
             </div>
 
-            <!-- 2. 專屬稱號徽章特效 -->
+            {# 2. 專屬稱號徽章特效 #}
             <div class="hud-inset p-5 rounded-lg space-y-4">
                 <div data-i18n="weights.cosmetic_badge_section" class="text-base font-bold text-white border-b border-white/10 pb-2">專屬稱號徽章特效</div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="cosmetic-badge-modes">
@@ -474,11 +474,11 @@
                     </button>
                 </div>
 
-                <!-- 經典預設徽章 -->
+                {# 經典預設徽章 #}
                 <div id="cosmetic-bpanel-preset" class="space-y-2.5">
                     <div class="flex flex-wrap gap-2" id="cosmetic-badge-preset-pills"></div>
                 </div>
-                <!-- 純色徽章 -->
+                {# 純色徽章 #}
                 <div id="cosmetic-bpanel-solid" class="hidden space-y-2.5">
                     <div class="flex flex-wrap items-center gap-2" id="cosmetic-badge-solid-swatches"></div>
                     <div class="flex items-center gap-2">
@@ -486,7 +486,7 @@
                         <span id="cosmetic-bsolid-hex" class="text-xs font-mono text-slate-300">#22D3EE</span>
                     </div>
                 </div>
-                <!-- 漸層徽章 -->
+                {# 漸層徽章 #}
                 <div id="cosmetic-bpanel-gradient" class="hidden space-y-2.5">
                     <div class="flex flex-wrap gap-2" id="cosmetic-badge-grad-presets"></div>
                     <div class="flex flex-wrap items-center gap-3">
@@ -494,7 +494,7 @@
                         <input type="color" id="cosmetic-bgrad-c2" value="#C084FC" class="w-9 h-8 rounded bg-transparent border border-white/20 cursor-pointer" oninput="renderCosmeticPreview()">
                     </div>
                 </div>
-                <!-- 全息徽章 -->
+                {# 全息徽章 #}
                 <div id="cosmetic-bpanel-holographic" class="hidden space-y-2.5">
                     <div class="flex flex-wrap gap-2" id="cosmetic-badge-holo-presets"></div>
                     <div class="flex flex-wrap items-center gap-3">

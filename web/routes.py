@@ -1578,9 +1578,9 @@ async def _execute_single_audit_for_platform(
         if isinstance(report_data.get("player"), dict):
             report_data["player"]["raw_data"] = sanitized_raw or None
         report_data["field_mappings"] = {
-            "pve_playtime_hours": {"name": "PvE遊玩時數", "source": "timeplayed / pve_time", "mapped_to": "項目2（經驗速率時數分母）"},
-            "dz_playtime_hours": {"name": "暗區遊玩時數", "source": "timeplayed_darkzone", "mapped_to": "項目4（暗區擊殺速率分母）"},
-            "npc_kills": {"name": "NPC總擊殺數", "source": "SumNpcKills + SumPveKills", "mapped_to": "項目3（每小時擊殺速率分子）"},
+            "pve_playtime_hours": {"name": "PvE遊玩時數", "source": "TotalAbsolutePlaytime - TotalPlaytimeDarkzone - TotalPlaytimePvp", "mapped_to": "項目2（經驗速率時數分母）"},
+            "dz_playtime_hours": {"name": "暗區遊玩時數", "source": "TotalPlaytimeDarkzone", "mapped_to": "項目4（暗區擊殺速率分母）"},
+            "npc_kills": {"name": "NPC總擊殺數", "source": "SumNpcKills（缺欄位時 fallback SumPveKills）", "mapped_to": "項目3（每小時擊殺速率分子）"},
             "pvp_kills": {"name": "暗區PvP擊殺數", "source": "SumDzKills + SumPvpKills", "mapped_to": "毒性暗區PvE過濾器 / 項目4"},
             "dz_xp": {"name": "暗區經驗值", "source": "TotalXpDz", "mapped_to": "毒性暗區PvE過濾器"},
             "headshot_kills": {"name": "爆頭擊殺數", "source": "headshotKills", "mapped_to": "爆頭擊殺倒掛計數檢查"},
@@ -1589,7 +1589,7 @@ async def _execute_single_audit_for_platform(
             "shd_level": {"name": "角色等級(Level)", "source": "LatestLevel.rankType.NormalXP", "mapped_to": "基本資料純顯示"},
             "commendation_score": {"name": "功勳總分", "source": "LatestCommendationScore", "mapped_to": "基本資料純顯示（不列入風險評分）"},
             "headshots_per_hour": {"name": "每小時爆頭次數", "source": "SumHeadShots / TotalAbsolutePlaytime", "mapped_to": "項目1（<600正常 / 600–699 +10 / 700–999 +20 / 1,000–1,299 +35 / >=1,300 +45 / >=1,600高風險）"},
-            "kills_per_hour": {"name": "每小時NPC擊殺數", "source": "(SumNpcKills+SumPveKills) / TotalAbsolutePlaytime", "mapped_to": "項目3（501–1,000 +10 / >1,000 +20）"},
+            "kills_per_hour": {"name": "每小時NPC擊殺數", "source": "SumNpcKills / TotalAbsolutePlaytime", "mapped_to": "項目3（501–1,000 +10 / >1,000 +20）"},
             "hits_per_hour": {"name": "每小時武器命中數", "source": "SumHits / TotalAbsolutePlaytime", "mapped_to": "純展示參考（不計分，避免電工／氧化劑流派誤判）"},
             "critical_hits": {"name": "武器暴擊命中數 / 暴擊率", "source": "SumCriticalHits / SumHits", "mapped_to": "戰鬥分析指標"},
             "skill_kills": {"name": "技能擊殺數", "source": "SumSkillKills", "mapped_to": "戰鬥統計指標"},
@@ -3596,7 +3596,17 @@ async def _execute_bot_query_for_platform(
             if age_now < cooldown_sec:
                 refresh_rem = max(0, int(cooldown_sec - age_now))
 
-        pve_hours = round(max(0.0, float(player_stats.total_playtime_hours) - float(player_stats.dz_playtime_hours)), 2)
+        pve_hours = round(
+            float(player_stats.pve_playtime_hours)
+            if float(player_stats.pve_playtime_hours or 0.0) > 0.0
+            else max(
+                0.0,
+                float(player_stats.total_playtime_hours)
+                - float(player_stats.dz_playtime_hours)
+                - float(getattr(player_stats, "pvp_playtime_hours", 0.0) or 0.0),
+            ),
+            2,
+        )
         avatar_url = player_stats.avatar_url or (
             f"https://ubisoft-avatars.akamaized.net/{player_stats.profile_id}/default_256_256.png"
             if player_stats.profile_id

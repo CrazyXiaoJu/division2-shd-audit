@@ -648,7 +648,7 @@ def render_share_card_png(
     _draw_mixed_text(draw, (936, 297), c2_val, c2_val_size, weight="bold", fill=val_color)
 
     # 欄位 3：真實爆頭率
-    c3_val = f"{float(real_hs_hit_rate):.1f}%"
+    c3_val = f"{float(real_hs_hit_rate):.2f}%"
     c3_val_size = _fit_mixed_size(draw, c3_val, max_width=198, start_size=33, min_size=24, weight="bold")
     _draw_mixed_text(draw, (670, 400), "真實爆頭率", 21, weight="semibold", fill=lbl_color)
     _draw_mixed_text(draw, (670, 430), c3_val, c3_val_size, weight="bold", fill=val_color)

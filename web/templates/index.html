@@ -1043,24 +1043,40 @@
                     </div>
                 </div>
 
-                <!-- 完整 3 欄戰績明細 -->
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 text-sm sm:text-base font-mono tabular-nums">
-                    <div class="hud-inset p-5 space-y-3">
-                        <div data-i18n="index.details_account" class="text-sm font-bold tracking-wider text-[#FF6B00] border-b border-white/10 pb-2">
+                {# 完整 3 欄戰績明細 #}
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 font-mono tabular-nums">
+                    <div class="hud-inset px-4 py-5 space-y-3">
+                        <div data-i18n="index.details_account" class="text-[16px] font-bold tracking-wider text-[#FF6B00] border-b border-white/10 pb-2">
                             帳號資訊
                         </div>
                         <dl id="isac-col-account" class="space-y-2"></dl>
                     </div>
 
-                    <div class="hud-inset p-5 space-y-3">
-                        <div data-i18n="index.details_combat" class="text-sm font-bold tracking-wider text-[#FF6B00] border-b border-white/10 pb-2">
-                            戰鬥紀錄
+                    <div class="hud-inset px-4 py-5 space-y-3">
+                        <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2 relative">
+                            <span data-i18n="index.details_combat" class="text-[16px] font-bold tracking-wider text-[#FF6B00]">
+                                戰鬥紀錄
+                            </span>
+                            <button type="button" id="btn-missing-fields-help" onclick="toggleMissingFieldsPopover(event)"
+                                aria-label="未收錄欄位說明" title="未收錄欄位與第三方平台差異說明"
+                                class="w-5 h-5 rounded-full border border-white/20 hover:border-[#FF6B00]/70 text-[11px] font-bold text-slate-400 hover:text-[#FF6B00] flex items-center justify-center transition">
+                                ?
+                            </button>
+                            <div id="missing-fields-popover" class="hidden absolute right-0 top-8 z-40 w-80 max-w-[90vw] rounded border border-[#FF6B00]/40 bg-[#0C1016] shadow-2xl p-3.5 text-xs leading-relaxed text-slate-200 font-sans">
+                                <div class="font-bold text-[#FF6B00] mb-1.5">未收錄欄位與口徑說明</div>
+                                <ul class="space-y-1.5 list-disc pl-4 text-slate-300">
+                                    <li><strong class="text-slate-100">機槍手／技師／烈焰擊殺：</strong>Ubisoft 官方 API 僅提供原版 3 專精擊殺數，其餘 3 項僅有切換次數，故不收錄。</li>
+                                    <li><strong class="text-slate-100">突擊步槍／輕機槍／步槍／射手步槍：</strong>官方 API 未提供對應擊殺欄位。</li>
+                                    <li><strong class="text-slate-100">裝備分數：</strong>Lv.40 版本後官方已停用（恆為 0），已隱藏。</li>
+                                    <li><strong class="text-slate-100">第三方平台差異：</strong>部分第三方平台顯示的陣營名稱可能與遊戲內定義不同；本系統依實際陣營資料對應。</li>
+                                </ul>
+                            </div>
                         </div>
                         <dl id="isac-col-combat" class="space-y-2"></dl>
                     </div>
 
-                    <div class="hud-inset p-5 space-y-3">
-                        <div data-i18n="index.details_analysis" class="text-sm font-bold tracking-wider text-[#FF6B00] border-b border-white/10 pb-2">
+                    <div class="hud-inset px-4 py-5 space-y-3">
+                        <div data-i18n="index.details_analysis" class="text-[16px] font-bold tracking-wider text-[#FF6B00] border-b border-white/10 pb-2">
                             戰鬥分析
                         </div>
                         <dl id="isac-col-analysis" class="space-y-2"></dl>
@@ -1748,16 +1764,30 @@
             .catch(() => showToast(_tr('index.toast_copy_manual'), 'error'));
     }
 
+    function toggleMissingFieldsPopover(evt) {
+        if (evt) evt.stopPropagation();
+        const pop = document.getElementById('missing-fields-popover');
+        if (pop) pop.classList.toggle('hidden');
+    }
+    document.addEventListener('click', (evt) => {
+        const pop = document.getElementById('missing-fields-popover');
+        const btn = document.getElementById('btn-missing-fields-help');
+        if (!pop || pop.classList.contains('hidden')) return;
+        if (!pop.contains(evt.target) && (!btn || !btn.contains(evt.target))) {
+            pop.classList.add('hidden');
+        }
+    });
+
     function renderKvList(elId, rows) {
         const el = document.getElementById(elId);
         if (!el) return;
         el.innerHTML = rows.map(([k, v, tipKey, tipVars]) => `
-            <div class="flex items-center justify-between gap-3 py-1.5 border-b border-white/5 last:border-0">
-                <dt class="text-slate-400 flex items-center gap-1.5 min-w-0">
-                    <span class="truncate">${k}</span>
-                    ${tipKey ? buildTipBadgeHtml(tipKey, true, Boolean(tipVars), tipVars) : ''}
+            <div class="flex items-center justify-between gap-2 py-2 border-b border-white/5 last:border-0">
+                <dt class="text-[16px] font-medium text-[#B5BDC9] flex items-center gap-1 min-w-0 leading-snug tracking-tight">
+                    <span class="whitespace-nowrap">${k}</span>
+                    ${tipKey ? `<span class="shrink-0">${buildTipBadgeHtml(tipKey, true, Boolean(tipVars), tipVars)}</span>` : ''}
                 </dt>
-                <dd class="text-slate-100 font-semibold text-right whitespace-nowrap">${v}</dd>
+                <dd class="text-[16px] text-slate-100 font-semibold text-right whitespace-nowrap shrink-0 tabular-nums leading-snug">${v}</dd>
             </div>
         `).join('');
     }
@@ -2594,7 +2624,9 @@
 
     function buildAgentDetailColumns(p) {
         const hsPh = p.headshots_per_hour || 0;
-        const calcPveHours = Math.max(0, (p.total_playtime_hours || 0) - (p.dz_playtime_hours || 0));
+        const calcPveHours = p.pve_playtime_hours !== undefined && p.pve_playtime_hours !== null
+            ? Number(p.pve_playtime_hours)
+            : Math.max(0, (p.total_playtime_hours || 0) - (p.dz_playtime_hours || 0));
         const bodyHits = Math.max(0, Number(p.weapon_hits || 0) - Number(p.headshot_hits || 0));
         const totalHours = Number(p.total_playtime_hours || 0);
         const bodyHitsPerHour = totalHours > 0 ? (bodyHits / totalHours) : 0;
@@ -2619,7 +2651,7 @@
                     ['Clan XP', fmtNum(p.clan_xp)],
                     ['Items Looted', fmtNum(p.items_looted)],
                     ['Bounties Completed', fmtNum(p.bounties_completed)],
-                    ['Gear Score / Exotics', `${fmtNum(p.latest_gearscore)} / ${fmtNum(p.crafted_exotics)}`],
+                    ['Exotics Crafted', fmtNum(p.crafted_exotics)],
                     ['E-Credits', fmtNum(p.e_credits)],
                 ],
                 combat: [
@@ -2635,9 +2667,11 @@
                     ['True Sons Kills', fmtNum(p.true_sons_kills)],
                     ['Outcasts Kills', fmtNum(p.outcasts_kills)],
                     ['Hyenas Kills', fmtNum(p.hyenas_kills)],
-                    ['Demo / Gunner Kills', `${fmtNum(p.demolitionist_kills)} / ${fmtNum(p.gunner_kills)}`],
-                    ['Tech / Firewall Kills', `${fmtNum(p.technician_kills)} / ${fmtNum(p.firewall_kills)}`],
-                    ['Sharp / Surv. Kills', `${fmtNum(p.sharpshooter_kills)} / ${fmtNum(p.survivalist_kills)}`],
+                    ['Demolitionist Kills', fmtNum(p.demolitionist_kills)],
+                    ['Sharpshooter Kills', fmtNum(p.sharpshooter_kills)],
+                    ['Survivalist Kills', fmtNum(p.survivalist_kills)],
+                    ['Shotgun / SMG Kills', `${fmtNum(p.shotgun_kills || 0)} / ${fmtNum(p.smg_kills || 0)}`],
+                    ['Pistol / Mounted Kills', `${fmtNum(p.pistol_kills || 0)} / ${fmtNum(p.mounted_weapon_kills || 0)}`],
                 ],
                 analysis: [
                     ['Weapon Hits', fmtNum(p.weapon_hits)],
@@ -2673,7 +2707,7 @@
                 ['戰隊經驗 (Clan XP)', fmtNum(p.clan_xp)],
                 ['拾取物品數', fmtNum(p.items_looted)],
                 ['懸賞完成數', fmtNum(p.bounties_completed)],
-                ['裝備分數 / 奇特製作', `${fmtNum(p.latest_gearscore)} / ${fmtNum(p.crafted_exotics)}`],
+                ['奇特製作數', fmtNum(p.crafted_exotics)],
                 ['E-Credits', fmtNum(p.e_credits)],
             ],
             combat: [
@@ -2689,9 +2723,11 @@
                 ['真實之子擊殺', fmtNum(p.true_sons_kills)],
                 ['流亡者擊殺', fmtNum(p.outcasts_kills)],
                 ['鬣狗擊殺', fmtNum(p.hyenas_kills)],
-                ['爆破 / 機槍手擊殺', `${fmtNum(p.demolitionist_kills)} / ${fmtNum(p.gunner_kills)}`],
-                ['技師 / 烈焰擊殺', `${fmtNum(p.technician_kills)} / ${fmtNum(p.firewall_kills)}`],
-                ['精準 / 生存專家擊殺', `${fmtNum(p.sharpshooter_kills)} / ${fmtNum(p.survivalist_kills)}`],
+                ['爆破專家擊殺', fmtNum(p.demolitionist_kills)],
+                ['精準射手擊殺', fmtNum(p.sharpshooter_kills)],
+                ['生存專家擊殺', fmtNum(p.survivalist_kills)],
+                ['霰彈 / 衝鋒槍擊殺', `${fmtNum(p.shotgun_kills || 0)} / ${fmtNum(p.smg_kills || 0)}`],
+                ['手槍 / 固定機槍擊殺', `${fmtNum(p.pistol_kills || 0)} / ${fmtNum(p.mounted_weapon_kills || 0)}`],
             ],
             analysis: [
                 ['武器總命中', fmtNum(p.weapon_hits)],
@@ -3829,7 +3865,9 @@
             md += `\n`;
         }
 
-        const dcPveHours = Math.max(0, (p.total_playtime_hours || 0) - (p.dz_playtime_hours || 0));
+        const dcPveHours = p.pve_playtime_hours !== undefined && p.pve_playtime_hours !== null
+            ? Number(p.pve_playtime_hours)
+            : Math.max(0, (p.total_playtime_hours || 0) - (p.dz_playtime_hours || 0));
         if (isEn) {
             md += `**Core Stats Summary**:\n`;
             md += `• Level: \`Lv.${p.shd_level.toLocaleString()}\` | Commendation: \`${p.commendation_score.toLocaleString()}\` (unscored) | Bounties: \`${(p.bounties_completed || 0).toLocaleString()}\`\n`;

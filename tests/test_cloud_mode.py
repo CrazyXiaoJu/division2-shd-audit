@@ -518,6 +518,9 @@ def test_isac_v2_full_telemetry_extraction():
         "bleedingkills": "1575",
         "shockedkills": "1756",
         "weaponnamekills.weaponname.player_grenade_landing": "42",
+        "specializationkills.playerspecialization.playerspecialization_demolitionist": "2112",
+        "specializationkills.playerspecialization.playerspecialization_survivalist": "2147",
+        "specializationkills.playerspecialization.playerspecialization_sharpshooter": "11726",
         "specializationequipcount.name.playerspecialization_demolitionist": "10",
         "specializationequipcount.name.playerspecialization_gunner": "148",
         "specializationequipcount.name.playerspecialization_survivalist": "120",
@@ -546,12 +549,12 @@ def test_isac_v2_full_telemetry_extraction():
     assert p.bleed_kills == 1575
     assert p.shock_kills == 1756
     assert p.grenade_kills == 42
-    assert p.demolitionist_kills == 10
-    assert p.gunner_kills == 148
-    assert p.survivalist_kills == 120
-    assert p.sharpshooter_kills == 45
-    assert p.firewall_kills == 7
-    assert p.technician_kills == 9
+    assert p.demolitionist_kills == 2112
+    assert p.gunner_kills == 0
+    assert p.survivalist_kills == 2147
+    assert p.sharpshooter_kills == 11726
+    assert p.firewall_kills == 0
+    assert p.technician_kills == 0
     assert p.black_tusk_kills == 10625
     assert p.true_sons_kills == 9136
     assert p.outcasts_kills == 6796

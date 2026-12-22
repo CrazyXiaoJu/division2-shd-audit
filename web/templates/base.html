@@ -33,7 +33,7 @@
     <meta name="twitter:image" content="{{ (og.image if og else 'https://shd-audit1.com/static/og-banner.png?v=4') }}">
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <link rel="shortcut icon" href="/static/favicon.ico">
-    <!-- 預載入使用者光亮／黑暗主題偏好（避免閃爍）並清除舊版雙風格殘留鍵值 -->
+    {# 預載入使用者光亮／黑暗主題偏好並清除舊版殘留鍵值 #}
     <script>
         (function() {
             try {
@@ -46,7 +46,7 @@
             document.documentElement.classList.add(theme);
         })();
     </script>
-    <!-- Tailwind CSS CDN -->
+    {# Tailwind CSS CDN #}
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -67,13 +67,20 @@
             }
         }
     </script>
-    <!-- FontAwesome 圖示 -->
+    {# FontAwesome 圖示 #}
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- JetBrains Mono 防混淆等寬字體（區分 I/l/1 與 O/0） -->
+    {# JetBrains Mono 等寬字體 #}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        @view-transition {
+            navigation: auto;
+        }
+        ::view-transition-old(root),
+        ::view-transition-new(root) {
+            animation-duration: 0.16s;
+        }
         :root, html.dark {
             --shd-bg: #090C10;
             --shd-panel: #11161D;
@@ -81,10 +88,19 @@
             --shd-border: rgba(255, 255, 255, 0.08);
             --shd-input-border: rgba(255, 255, 255, 0.14);
             --shd-orange: #FF6B00;
-            --shd-text-strong: #DCE2EA;
+            --shd-text-strong: #DCE1E8;
             --shd-text-body: #B8C2CF;
             --shd-text-muted: #7D8898;
             --shd-grid: rgba(255, 255, 255, 0.025);
+        }
+        /* 深色模式柔和降亮純白文字，降低黑底眩光（不影響亮色主題、橘色與紅/綠狀態燈） */
+        html.dark .text-white,
+        html.dark .text-slate-50,
+        html.dark .text-slate-100 {
+            color: #DCE1E8 !important;
+        }
+        html.dark .text-slate-400 {
+            color: #9AA5B4;
         }
         html.light {
             --shd-bg: #EEF2F6;
@@ -943,11 +959,11 @@
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased overflow-x-hidden">
-    <!-- 頂部 SHD 戰術導覽列（桌面等比例放大單列 / 手機漢堡精簡折疊） -->
+    {# 頂部導覽列 #}
     <nav class="border-b border-white/10 bg-[#090C10]/95 backdrop-blur sticky top-0 z-50">
         <div class="max-w-[1480px] 2xl:max-w-[1680px] mx-auto px-3 xl:px-5 2xl:px-8">
             <div class="flex items-center justify-between min-h-[68px] lg:min-h-[76px] py-2.5 lg:py-3.5 gap-2 xl:gap-4">
-                <!-- 左側品牌（正常點擊回首頁；A.N.N.A. 啟動時自動切換為 ANNA.webp 等大徽章） -->
+                {# 左側品牌 #}
                 <a href="/" class="flex items-center space-x-2.5 flex-shrink-0 group">
                     <img src="/static/shd-phoenix.png" alt="SHD Phoenix" class="anna-hide w-8 h-8 lg:w-9 lg:h-9 2xl:w-10 2xl:h-10 object-contain flex-shrink-0">
                     <img src="/static/ANNA.webp" alt="A.N.N.A." class="anna-only w-8 h-8 lg:w-9 lg:h-9 2xl:w-10 2xl:h-10 object-contain flex-shrink-0">
@@ -957,7 +973,7 @@
                     </div>
                 </a>
 
-                <!-- 中央導覽連結（桌面版單列對齊，高度 42–44px，字體間距寬敞） -->
+                {# 中央導覽連結 #}
                 <div class="hidden lg:flex items-center gap-1 xl:gap-2 2xl:gap-4 text-[14px] xl:text-[15px] 2xl:text-[16px] font-medium">
                     <a href="/" class="lg:h-[42px] 2xl:h-[44px] px-3 xl:px-3.5 2xl:px-5 py-2 rounded transition whitespace-nowrap flex items-center gap-2 {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/50 font-semibold{% else %}text-slate-300 hover:text-white hover:bg-white/5 border border-transparent{% endif %}">
                         <i class="fa-solid fa-crosshairs text-[15px] xl:text-[16px] 2xl:text-[17px]"></i>
@@ -984,7 +1000,7 @@
                     </a>
                 </div>
 
-                <!-- 右側精簡工具列（桌面版統一拉齊至 42–44px；減少獨立方框） -->
+                {# 右側工具列 #}
                 <div class="flex items-center gap-1.5 xl:gap-2 flex-shrink-0">
                     <div id="nav-status-wrapper" class="relative">
                         <button type="button" id="nav-auth-pill" onclick="toggleChannelPopover(event)" aria-haspopup="true" aria-expanded="false" title="系統狀態檢測中"
@@ -994,7 +1010,7 @@
                             <i class="fa-solid fa-chevron-down text-[10px] opacity-60 hidden sm:inline"></i>
                         </button>
 
-                        <!-- 通道即時健康狀態氣泡面板（桌面 hover / 手機點擊展開） -->
+                        {# 通道健康狀態面板 #}
                         <div id="nav-channel-popover-wrap"
                             class="absolute right-0 top-full pt-2 w-[272px] z-50 opacity-0 invisible translate-y-1 pointer-events-none transition-all duration-150">
                             <div id="nav-channel-popover" class="nav-channel-popover rounded p-3.5 text-[13px] font-mono">
@@ -1704,7 +1720,7 @@
         </div>
     </aside>
     {% if is_tactical_guide_enabled() and active_page in ['single', 'batch', 'report'] %}
-    <!-- SHD-Audit 戰術導覽角 v4.1（僅桌機 >= 1024px 掛載與載入 WebP；左下角透明無外框融入） -->
+    {# SHD-Audit 戰術導覽角 v4.1（僅桌機 >= 1024px 掛載與載入 WebP；左下角透明無外框融入） #}
     <div id="shd-guide-root" class="hidden" data-guide-page="{{ active_page }}" aria-label="SHD Tactical Guide">
         <div id="shd-guide-panel" class="fixed left-4 bottom-0 z-30 pointer-events-none select-none flex flex-col items-start">
             <div class="shd-guide-canvas-wrap focus:outline-none focus-visible:outline-none focus:ring-0">
@@ -1731,13 +1747,13 @@
                     </div>
                 </div>
                 <p id="shd-guide-speech" class="text-[15px] leading-relaxed min-h-[52px]">輸入特工ID即可開始查核</p>
-                <!-- 待機狀態快捷協助按鈕 -->
+                {# 待機狀態快捷協助按鈕 #}
                 <div id="shd-guide-actions-idle" class="grid grid-cols-3 gap-2 pt-1">
                     <button type="button" id="shd-guide-btn-search-help" class="shd-guide-action-btn rounded text-[13.5px] font-mono font-bold whitespace-nowrap cursor-pointer">查不到人？</button>
                     <button type="button" id="shd-guide-btn-false-pos" class="shd-guide-action-btn rounded text-[13.5px] font-mono font-bold whitespace-nowrap cursor-pointer">怕誤判怎麼看？</button>
                     <a id="shd-guide-btn-batch" href="/batch?focus=1" class="shd-guide-action-btn rounded text-[13.5px] font-mono font-bold whitespace-nowrap text-center">整隊批次查</a>
                 </div>
-                <!-- 已有查核結果時快捷協助按鈕 -->
+                {# 已有查核結果時快捷協助按鈕 #}
                 <div id="shd-guide-actions-result" class="hidden grid grid-cols-3 gap-2 pt-1">
                     <button type="button" id="shd-guide-btn-explain" class="shd-guide-action-btn rounded text-[13.5px] font-mono font-bold whitespace-nowrap cursor-pointer">判讀這份戰報</button>
                     <button type="button" id="shd-guide-btn-copy" class="shd-guide-action-btn rounded text-[13.5px] font-mono font-bold whitespace-nowrap cursor-pointer">複製 Discord 報告</button>
@@ -1746,7 +1762,7 @@
             </div>
         </div>
 
-        <!-- 收合態：左下角 SHD 橘環浮動按鈕 -->
+        {# 收合態：左下角 SHD 橘環浮動按鈕 #}
         <button type="button" id="shd-guide-fab" data-guide-mode="shd" aria-expanded="false" title="展開戰術導覽角" aria-label="展開戰術導覽角"
             class="hidden shd-guide-fab fixed left-4 bottom-4 z-30 w-12 h-12 rounded-full flex items-center justify-center cursor-pointer">
             <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 48 48" aria-hidden="true">
@@ -1881,7 +1897,7 @@
     </script>
     {% block scripts %}{% endblock %}
     {% if is_tactical_guide_enabled() and active_page in ['single', 'batch', 'report'] %}
-    <script type="module" src="/static/guide/shd_guide_controller.js?v=4.1.2"></script>
+    <script type="module" src="/static/guide/shd_guide_controller.js?v=4.7"></script>
     {% endif %}
 </body>
 </html>

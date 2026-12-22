@@ -1,5 +1,5 @@
 {
-  "version": "4.1",
+  "version": "4.5",
   "spriteSize": {
     "width": 720,
     "height": 960
@@ -208,56 +208,326 @@
   "dialogues": {
     "kestrel": {
       "IDLE": {
-        "zh": "輸入特工 ID 即可開始查核。",
-        "en": "Enter an Agent ID to begin."
+        "zh": "貼ID或整隊名單過來",
+        "en": "Drop an ID or paste the squad."
       },
       "SCANNING": {
-        "zh": "正在讀取 Ubisoft 戰績資料…",
-        "en": "Pulling Ubisoft service records..."
+        "zh": "正在抓Ubisoft戰績…",
+        "en": "Pulling Ubisoft stats..."
       },
       "CLEAN": {
-        "zh": "數據正常，未發現異常項目。",
-        "en": "Records clear. No anomalies found."
+        "zh": "數據都對得上，沒問題",
+        "en": "Numbers line up. Looks clean."
       },
       "WATCH": {
-        "zh": "有幾項指標偏高，建議展開明細。",
-        "en": "A few metrics stand out. Worth checking."
+        "zh": "有幾個數字偏高，點開看一下",
+        "en": "A few numbers look high. Worth a look."
       },
       "SUSP": {
-        "zh": "多項數據異常，已標記高風險。",
-        "en": "Multiple anomalies flagged. High risk."
+        "zh": "好幾個關鍵數字都炸了，高風險",
+        "en": "Key metrics are way off. High risk."
       },
       "ANNA_ALERT": {
-        "zh": "高風險目標，進入隔離警戒狀態。",
-        "en": "High-risk profile. Alert protocols active."
+        "zh": "紅燈亮了，進叛變警戒",
+        "en": "Red alert. Rogue watch is up."
       }
     },
     "warden": {
       "IDLE": {
-        "zh": "稽核終端待命中。",
-        "en": "Audit terminal on standby."
+        "zh": "丟個ID過來，幫你看",
+        "en": "Toss me an ID. I'll take a look."
       },
       "SCANNING": {
-        "zh": "比對帳號總時數與戰績中…",
-        "en": "Cross-checking playtime and stats..."
+        "zh": "查時數跟擊殺中，等一下",
+        "en": "Checking hours and kills. Hang tight."
       },
       "CLEAN": {
-        "zh": "核對完畢，各項數據吻合。",
-        "en": "Verified. Stats look consistent."
+        "zh": "看了，這人正常",
+        "en": "Checked. This one's legit."
       },
       "WATCH": {
-        "zh": "部分數值偏離基準，請留意明細。",
-        "en": "Some figures deviate from baseline."
+        "zh": "幾個數字有點高，打開細看",
+        "en": "Some numbers are high. Open it up."
       },
       "SUSP": {
-        "zh": "偵測到明顯異常波動。",
-        "en": "Significant stat anomalies detected."
+        "zh": "這數據怪到不行，別帶吧",
+        "en": "These stats look busted. Pass on them."
       },
       "ANNA_ALERT": {
-        "zh": "確認高風險標記，維持警戒。",
-        "en": "High-risk flag confirmed. Stay alert."
+        "zh": "叛變警戒，離這傢伙遠點",
+        "en": "Rogue alert. Keep your distance."
       }
     }
   },
-  "renderMode": "live_illustration"
+  "renderMode": "live_illustration",
+  "dialoguePools": {
+    "kestrel": {
+      "IDLE": [
+        {
+          "zh": "貼ID或整隊名單過來",
+          "en": "Drop an ID or paste the squad."
+        },
+        {
+          "zh": "隨時能查野團",
+          "en": "Ready to check your PUG."
+        },
+        {
+          "zh": "一次貼多行就能整隊掃",
+          "en": "Paste multiple lines to scan the whole team."
+        },
+        {
+          "zh": "有懷疑的ID直接丟進來",
+          "en": "Got a suspect ID? Toss it in."
+        },
+        {
+          "zh": "等你輸入目標",
+          "en": "Waiting on a target."
+        }
+      ],
+      "SCANNING": [
+        {
+          "zh": "正在抓Ubisoft戰績…",
+          "en": "Pulling Ubisoft stats..."
+        },
+        {
+          "zh": "對一下時數和擊殺數…",
+          "en": "Lining up hours against kills..."
+        },
+        {
+          "zh": "順便看暗區和衝突戰紀錄…",
+          "en": "Checking DZ and Conflict history..."
+        },
+        {
+          "zh": "讀取武器命中和副本紀錄…",
+          "en": "Reading weapon hits and raid clears..."
+        },
+        {
+          "zh": "快好了，等一下",
+          "en": "Almost there. Hang on."
+        }
+      ],
+      "CLEAN": [
+        {
+          "zh": "數據都對得上，沒問題",
+          "en": "Numbers line up. Looks clean."
+        },
+        {
+          "zh": "時數夠、戰績合理，可以安心組",
+          "en": "Hours back up the stats. Safe to group."
+        },
+        {
+          "zh": "這位乾淨，放心開打",
+          "en": "Clean profile. Good to run."
+        },
+        {
+          "zh": "各項比例都正常",
+          "en": "Ratios look normal."
+        },
+        {
+          "zh": "沒看到異常，直接上",
+          "en": "Nothing odd here. Go ahead."
+        }
+      ],
+      "WATCH": [
+        {
+          "zh": "有幾個數字偏高，點開看一下",
+          "en": "A few numbers look high. Worth a look."
+        },
+        {
+          "zh": "擊殺對時數有點陡，留意一下",
+          "en": "Kills per hour look steep. Keep an eye out."
+        },
+        {
+          "zh": "暗區那邊有幾項不太尋常",
+          "en": "A couple DZ stats stand out."
+        },
+        {
+          "zh": "還沒到高風險，但曲線有點怪",
+          "en": "Not high risk yet, curve looks odd."
+        },
+        {
+          "zh": "先看明細再決定要不要組",
+          "en": "Check the breakdown before you invite."
+        }
+      ],
+      "SUSP": [
+        {
+          "zh": "好幾個關鍵數字都炸了，高風險",
+          "en": "Key metrics are way off. High risk."
+        },
+        {
+          "zh": "爆頭率跟節奏對不起來",
+          "en": "Headshot rate and pace don't match."
+        },
+        {
+          "zh": "時數這麼低卻打出這種數據",
+          "en": "Way too strong for those hours."
+        },
+        {
+          "zh": "高難度本不建議帶這位",
+          "en": "Skip this one for hard content."
+        },
+        {
+          "zh": "數據跳幅異常，風險很高",
+          "en": "Big stat spike. High risk."
+        }
+      ],
+      "ANNA_ALERT": [
+        {
+          "zh": "紅燈亮了，進叛變警戒",
+          "en": "Red alert. Rogue watch is up."
+        },
+        {
+          "zh": "風險破表，面罩戴上了",
+          "en": "Off the charts. Mask is on."
+        },
+        {
+          "zh": "叛變特徵吻合，別組",
+          "en": "Rogue traits match. Do not group."
+        },
+        {
+          "zh": "這個帳號很危，直接踢比較快",
+          "en": "High-threat account. Kick is safer."
+        },
+        {
+          "zh": "最高警戒，盯緊目標",
+          "en": "Max alert. Watching the target."
+        }
+      ]
+    },
+    "warden": {
+      "IDLE": [
+        {
+          "zh": "丟個ID過來，幫你看",
+          "en": "Toss me an ID. I'll take a look."
+        },
+        {
+          "zh": "開團前先掃一輪，省得翻車",
+          "en": "Scan before you queue, save yourself the wipe."
+        },
+        {
+          "zh": "名單整批貼過來也能掃",
+          "en": "Paste the whole roster if you want."
+        },
+        {
+          "zh": "哪個野團怪怪的，交給我",
+          "en": "Suspect PUG? Hand me the name."
+        },
+        {
+          "zh": "連線好了，隨時開查",
+          "en": "Linked up and ready to check."
+        }
+      ],
+      "SCANNING": [
+        {
+          "zh": "查時數跟擊殺中，等一下",
+          "en": "Checking hours and kills. Hang tight."
+        },
+        {
+          "zh": "去撈Ubisoft紀錄了…",
+          "en": "Grabbing Ubisoft records..."
+        },
+        {
+          "zh": "翻一下副本跟衝突戰戰績…",
+          "en": "Flipping through raid and Conflict logs..."
+        },
+        {
+          "zh": "核對數字合不合理…",
+          "en": "Seeing if the numbers actually add up..."
+        },
+        {
+          "zh": "馬上出來，稍等",
+          "en": "Almost out. One sec."
+        }
+      ],
+      "CLEAN": [
+        {
+          "zh": "看了，這人正常",
+          "en": "Checked. This one's legit."
+        },
+        {
+          "zh": "實打實打出來的時數，沒毛病",
+          "en": "Real hours, real stats. All good."
+        },
+        {
+          "zh": "紀錄乾淨，可以放心打",
+          "en": "Clean file. Safe to roll with."
+        },
+        {
+          "zh": "沒什麼問題，照常開團",
+          "en": "Nothing weird. Run it as usual."
+        },
+        {
+          "zh": "過關，祝你刷到好裝",
+          "en": "Clear. Good luck on the loot."
+        }
+      ],
+      "WATCH": [
+        {
+          "zh": "幾個數字有點高，打開細看",
+          "en": "Some numbers are high. Open it up."
+        },
+        {
+          "zh": "有點飄，自己再點開確認一下",
+          "en": "Looks a bit spicy. Double-check the details."
+        },
+        {
+          "zh": "先別急著踢，看明細比較準",
+          "en": "Hold off on the kick, check the breakdown first."
+        },
+        {
+          "zh": "這效率高得有點兇，留個心眼",
+          "en": "Efficiency is pretty steep. Keep an eye on it."
+        },
+        {
+          "zh": "踩在線上了，多看兩眼",
+          "en": "Sitting on the line. Watch closely."
+        }
+      ],
+      "SUSP": [
+        {
+          "zh": "這數據怪到不行，別帶吧",
+          "en": "These stats look busted. Pass on them."
+        },
+        {
+          "zh": "戰績跟時數根本兜不攏",
+          "en": "Those stats don't match the playtime at all."
+        },
+        {
+          "zh": "已經紅燈了，高難度本別冒險",
+          "en": "Red flagged. Don't risk a hard run."
+        },
+        {
+          "zh": "好幾項都爆出正常範圍了",
+          "en": "Multiple stats blew past normal caps."
+        },
+        {
+          "zh": "異常訊號很明顯，先閃",
+          "en": "Clear red flags. Better to skip."
+        }
+      ],
+      "ANNA_ALERT": [
+        {
+          "zh": "叛變警戒，離這傢伙遠點",
+          "en": "Rogue alert. Keep your distance."
+        },
+        {
+          "zh": "面罩戴好，進入警戒狀態",
+          "en": "Mask on. High alert."
+        },
+        {
+          "zh": "ANNA叫了，這號非常可疑",
+          "en": "ANNA pinged. This account is super sketchy."
+        },
+        {
+          "zh": "數字離譜到家，建議直接請走",
+          "en": "Way out of line. Boot them."
+        },
+        {
+          "zh": "鎖定目標，隨時注意",
+          "en": "Target locked. Stay sharp."
+        }
+      ]
+    }
+  }
 }
