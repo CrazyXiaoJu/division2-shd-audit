@@ -1782,12 +1782,12 @@
         const el = document.getElementById(elId);
         if (!el) return;
         el.innerHTML = rows.map(([k, v, tipKey, tipVars]) => `
-            <div class="flex items-center justify-between gap-2 py-2 border-b border-white/5 last:border-0">
-                <dt class="text-[16px] font-medium text-[#B5BDC9] flex items-center gap-1 min-w-0 leading-snug tracking-tight">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2 border-b border-white/5 last:border-0">
+                <dt class="text-[16px] font-medium text-[#B5BDC9] flex items-center gap-1 shrink-0 leading-snug tracking-tight">
                     <span class="whitespace-nowrap">${k}</span>
                     ${tipKey ? `<span class="shrink-0">${buildTipBadgeHtml(tipKey, true, Boolean(tipVars), tipVars)}</span>` : ''}
                 </dt>
-                <dd class="text-[16px] text-slate-100 font-semibold text-right whitespace-nowrap shrink-0 tabular-nums leading-snug">${v}</dd>
+                <dd class="text-[16px] text-slate-100 font-semibold ml-auto text-right whitespace-nowrap tabular-nums leading-snug">${v}</dd>
             </div>
         `).join('');
     }
@@ -2670,14 +2670,17 @@
                     ['Demolitionist Kills', fmtNum(p.demolitionist_kills)],
                     ['Sharpshooter Kills', fmtNum(p.sharpshooter_kills)],
                     ['Survivalist Kills', fmtNum(p.survivalist_kills)],
-                    ['Shotgun / SMG Kills', `${fmtNum(p.shotgun_kills || 0)} / ${fmtNum(p.smg_kills || 0)}`],
-                    ['Pistol / Mounted Kills', `${fmtNum(p.pistol_kills || 0)} / ${fmtNum(p.mounted_weapon_kills || 0)}`],
+                    ['Shotgun Kills', fmtNum(p.shotgun_kills || 0)],
+                    ['SMG Kills', fmtNum(p.smg_kills || 0)],
+                    ['Pistol Kills', fmtNum(p.pistol_kills || 0)],
+                    ['Mounted Weapon Kills', fmtNum(p.mounted_weapon_kills || 0)],
                 ],
                 analysis: [
                     ['Weapon Hits', fmtNum(p.weapon_hits)],
                     ['Headshot Hits', fmtNum(p.headshot_hits)],
                     ['Real Headshot Rate', `${(p.real_hs_hit_rate || 0).toFixed(2)}%`, 'index.tip_hs'],
-                    ['Crit Hits / Crit Rate', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`, 'index.tip_crit'],
+                    ['Crit Hits', fmtNum(p.critical_hits)],
+                    ['Crit Rate', `${(p.critical_hit_rate || 0).toFixed(1)}%`, 'index.tip_crit'],
                     ['Body / Headshot Ratio', (p.bs_to_hs_ratio || 0).toFixed(2), 'index.tip_body_hits', bodyHitsTipVars],
                     ['HS Kills / Total Kills', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`, 'index.tip_hsk'],
                     ['Headshot Hits / hr', `${hsPh.toFixed(1)} /h`],
@@ -2726,14 +2729,17 @@
                 ['爆破專家擊殺', fmtNum(p.demolitionist_kills)],
                 ['精準射手擊殺', fmtNum(p.sharpshooter_kills)],
                 ['生存專家擊殺', fmtNum(p.survivalist_kills)],
-                ['霰彈 / 衝鋒槍擊殺', `${fmtNum(p.shotgun_kills || 0)} / ${fmtNum(p.smg_kills || 0)}`],
-                ['手槍 / 固定機槍擊殺', `${fmtNum(p.pistol_kills || 0)} / ${fmtNum(p.mounted_weapon_kills || 0)}`],
+                ['霰彈槍擊殺', fmtNum(p.shotgun_kills || 0)],
+                ['衝鋒槍擊殺', fmtNum(p.smg_kills || 0)],
+                ['手槍擊殺', fmtNum(p.pistol_kills || 0)],
+                ['固定機槍擊殺', fmtNum(p.mounted_weapon_kills || 0)],
             ],
             analysis: [
                 ['武器總命中', fmtNum(p.weapon_hits)],
                 ['爆頭命中', fmtNum(p.headshot_hits)],
                 ['真實爆頭命中率', `${(p.real_hs_hit_rate || 0).toFixed(2)}%`, 'index.tip_hs'],
-                ['暴擊命中 / 暴擊率', `${fmtNum(p.critical_hits)} (${(p.critical_hit_rate || 0).toFixed(1)}%)`, 'index.tip_crit'],
+                ['暴擊命中', fmtNum(p.critical_hits)],
+                ['暴擊率', `${(p.critical_hit_rate || 0).toFixed(1)}%`, 'index.tip_crit'],
                 ['打身 / 爆頭比', (p.bs_to_hs_ratio || 0).toFixed(2), 'index.tip_body_hits', bodyHitsTipVars],
                 ['爆頭擊殺 / 總擊殺比', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`, 'index.tip_hsk'],
                 ['每小時爆頭命中', `${hsPh.toFixed(1)} /h`],
@@ -4287,19 +4293,38 @@
             }
         }
 
-        const headerHtml = isCompactMobile ? '' : `
-            <div class="border-b border-white/10 pb-3 space-y-1.5">
+        const shareBtnsHtml = `
+            <div class="inline-flex items-center gap-2">
+                <button type="button" onclick="exportTargetedLootPng(this)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#FF6B00]/50 bg-[#FF6B00]/12 hover:bg-[#FF6B00]/22 text-sm font-medium text-[#FF6B00] hover:text-orange-300 transition cursor-pointer whitespace-nowrap" title="${_tr('loot.share_png')}">
+                    <i class="fa-solid fa-image"></i><span>${_tr('loot.share_png')}</span>
+                </button>
+                <button type="button" onclick="copyTargetedLootText()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-white/15 bg-white/[0.05] hover:border-white/35 hover:bg-white/[0.10] text-sm font-medium text-slate-100 hover:text-white transition cursor-pointer whitespace-nowrap" title="${_tr('loot.copy_text')}">
+                    <i class="fa-regular fa-copy"></i><span>${_tr('loot.copy_text')}</span>
+                </button>
+            </div>
+        `;
+
+        const headerHtml = isCompactMobile ? `
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+                <div class="loot-reset-countdown text-xs sm:text-[13px] font-mono text-slate-400 tabular-nums"></div>
+                ${shareBtnsHtml}
+            </div>
+        ` : `
+            <div class="border-b border-white/10 pb-3 space-y-2">
                 <div class="flex items-start justify-between gap-2">
                     <div class="flex items-start space-x-2 min-w-0">
                         <i class="fa-solid fa-crosshairs text-[#FF6B00] text-base flex-shrink-0 mt-1"></i>
                         <h2 class="text-base min-[1440px]:text-[17px] font-black text-white tracking-wide leading-snug">${_tr('loot.title')}</h2>
                     </div>
-                    ${data.date ? `<span class="text-xs min-[1440px]:text-[13px] font-mono text-slate-400 tabular-nums flex-shrink-0 pt-0.5">${data.date}</span>` : ''}
+                    <div class="flex flex-col items-end gap-1.5 flex-shrink-0">
+                        ${data.date ? `<span class="text-xs min-[1440px]:text-[13px] font-mono text-slate-400 tabular-nums">${data.date}</span>` : ''}
+                        ${shareBtnsHtml}
+                    </div>
                 </div>
                 <div class="loot-reset-countdown text-xs min-[1440px]:text-[13px] font-mono text-slate-400 tabular-nums"></div>
             </div>
         `;
-        const mobileCountdownHtml = isCompactMobile ? '<div class="loot-reset-countdown text-xs sm:text-[13px] font-mono text-slate-400 tabular-nums"></div>' : '';
+        const mobileCountdownHtml = '';
 
         return `
             ${headerHtml}
@@ -4381,6 +4406,403 @@
                 renderTargetedLootWidgets();
             }
         } catch (_) {}
+    }
+
+    function _getLootUpdatedShort(data) {
+        if (!data || !data.updated_at) return data ? (data.date || '') : '';
+        const dt = new Date(data.updated_at);
+        if (isNaN(dt.getTime())) return data.date || '';
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mi = String(dt.getMinutes()).padStart(2, '0');
+        return `${mm}/${dd} ${hh}:${mi}`;
+    }
+
+    function _buildTargetedLootTextReport(data) {
+        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+        const dateStr = data.date || '';
+        const updatedShort = _getLootUpdatedShort(data);
+        const missions = Array.isArray(data.missions) ? data.missions : [];
+        const caches = Array.isArray(data.caches) ? data.caches : [];
+        const sc = Array.isArray(data.schematic_caches) ? data.schematic_caches : [];
+        const talentSchematics = sc.filter(s => s.schematic_kind === 'talent');
+        const attributeSchematics = sc.filter(s => s.schematic_kind === 'attribute');
+        const otherSchematics = sc.filter(s => s.schematic_kind !== 'talent' && s.schematic_kind !== 'attribute');
+
+        const lines = [isEn ? `[${_tr('loot.title')}] ${dateStr}` : `【${_tr('loot.title')}】${dateStr}`];
+        if (missions.length) {
+            lines.push('', _tr('loot.weekly_missions'));
+            missions.forEach(m => {
+                const mName = isEn ? m.mission_en : (m.mission_zh || m.mission_en);
+                const lName = isEn ? m.loot_en : (m.loot_zh || m.loot_en);
+                const meta = _formatLootHistoryMeta(m.appearances, m.last_seen_days, isEn);
+                const metaStr = meta ? (isEn ? ` (${meta})` : `（${meta}）`) : '';
+                lines.push(`• ${mName} → ${lName}${metaStr}`);
+            });
+        }
+        if (caches.length) {
+            lines.push('', _tr('loot.caches'));
+            caches.forEach(ch => {
+                const kLbl = ch.cache_kind === 'gear' ? _tr('loot.gear_cache') : (ch.cache_kind === 'weapon' ? _tr('loot.weapon_cache') : '');
+                const lName = isEn ? ch.loot_en : (ch.loot_zh || ch.loot_en);
+                const meta = _formatLootHistoryMeta(ch.appearances, ch.last_seen_days, isEn);
+                const metaStr = meta ? (isEn ? ` (${meta})` : `（${meta}）`) : '';
+                lines.push(`• ${kLbl ? (isEn ? `${kLbl}: ` : `${kLbl}：`) : ''}${lName}${metaStr}`);
+            });
+        }
+        if (talentSchematics.length || attributeSchematics.length || otherSchematics.length) {
+            lines.push('', _tr('loot.schematic_caches'));
+            const pushGroup = (arr, lbl) => {
+                if (!arr.length) return;
+                lines.push(`  ${lbl}`);
+                arr.forEach(s => {
+                    const lName = isEn ? s.loot_en : (s.loot_zh || s.loot_en);
+                    const meta = _formatLootHistoryMeta(s.appearances, s.last_seen_days, isEn);
+                    const metaStr = meta ? (isEn ? ` (${meta})` : `（${meta}）`) : '';
+                    lines.push(`  • ${lName}${metaStr}`);
+                });
+            };
+            pushGroup(talentSchematics, _tr('loot.talent_schematics'));
+            pushGroup(attributeSchematics, _tr('loot.attribute_schematics'));
+            pushGroup(otherSchematics, _tr('loot.schematic_caches'));
+        }
+        lines.push('');
+        const footSrc = isEn ? 'Data: ProtoTrack.gg' : '資料來源：ProtoTrack.gg';
+        const footUpd = updatedShort ? (isEn ? ` | Updated: ${updatedShort}` : ` | 更新：${updatedShort}`) : '';
+        lines.push(`${footSrc}${footUpd} | shd-audit1.com`);
+        return lines.join('\n');
+    }
+
+    function _fallbackCopyText(text) {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            const ok = document.execCommand('copy');
+            ta.remove();
+            return ok;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    async function copyTargetedLootText() {
+        if (!_targetedLootData || !_targetedLootData.available) return;
+        const text = _buildTargetedLootTextReport(_targetedLootData);
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+                showToast(_tr('loot.toast_text_copied'), 'success');
+                return;
+            }
+        } catch (_) {}
+        if (_fallbackCopyText(text)) {
+            showToast(_tr('loot.toast_text_copied'), 'success');
+        } else {
+            showToast(_tr('loot.toast_copy_failed'), 'error');
+        }
+    }
+
+    function _loadSameOriginImg(src) {
+        return new Promise((resolve) => {
+            if (!src || !/^\/(?!\/)/.test(String(src))) {
+                resolve(null);
+                return;
+            }
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => resolve(null);
+            img.src = src;
+        });
+    }
+
+    function _canvasWrapText(ctx, text, maxW, maxLines = 2) {
+        const s = String(text || '');
+        if (!s) return [''];
+        const hasSpaces = /\s/.test(s);
+        const tokens = hasSpaces ? s.split(/(\s+)/) : Array.from(s);
+        const lines = [];
+        let cur = '';
+        for (const tk of tokens) {
+            const next = cur + tk;
+            if (ctx.measureText(next).width <= maxW || !cur) {
+                cur = next;
+            } else {
+                lines.push(cur.trimEnd());
+                cur = tk.trimStart();
+                if (lines.length === maxLines - 1) break;
+            }
+        }
+        if (cur.trim()) lines.push(cur.trim());
+        if (lines.length > maxLines) lines.length = maxLines;
+        return lines;
+    }
+
+    async function _renderTargetedLootCanvasBlob(data) {
+        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+        const dateStr = data.date || '';
+        const updatedShort = _getLootUpdatedShort(data);
+        const missions = Array.isArray(data.missions) ? data.missions : [];
+        const caches = Array.isArray(data.caches) ? data.caches : [];
+        const sc = Array.isArray(data.schematic_caches) ? data.schematic_caches : [];
+        const talentSchematics = sc.filter(s => s.schematic_kind === 'talent');
+        const attributeSchematics = sc.filter(s => s.schematic_kind === 'attribute');
+        const otherSchematics = sc.filter(s => s.schematic_kind !== 'talent' && s.schematic_kind !== 'attribute');
+
+        const scale = 2;
+        const W = 780;
+        const PAD = 28;
+        const INNER_W = W - PAD * 2;
+        const GAP = 12;
+        const COL_W = (INNER_W - GAP) / 2;
+        const FONT_SANS = '"Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
+        const FONT_MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
+
+        const iconUrls = new Set();
+        missions.forEach(m => {
+            if (m.faction_icon) iconUrls.add(m.faction_icon);
+            if (m.loot_icon) iconUrls.add(m.loot_icon);
+        });
+        caches.forEach(ch => { if (ch.loot_icon) iconUrls.add(ch.loot_icon); });
+        sc.forEach(s => { if (s.loot_icon) iconUrls.add(s.loot_icon); });
+        const iconMap = new Map();
+        await Promise.all(Array.from(iconUrls).map(async (u) => {
+            iconMap.set(u, await _loadSameOriginImg(u));
+        }));
+
+        const HEADER_H = 82;
+        const FOOTER_H = 54;
+        const drawOps = [];
+        let y = HEADER_H;
+
+        const drawIconPlaceholder = (ctx, x, iy, sz) => {
+            _canvasRoundRect(ctx, x, iy, sz, sz, 6);
+            ctx.fillStyle = 'rgba(255, 107, 0, 0.14)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 107, 0, 0.35)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        };
+
+        const addSectionTitle = (label) => {
+            const sy = y;
+            drawOps.push((ctx) => {
+                ctx.font = `700 13px ${FONT_MONO}`;
+                ctx.fillStyle = '#94A3B8';
+                ctx.textBaseline = 'top';
+                ctx.fillText(label, PAD, sy);
+            });
+            y += 24;
+        };
+
+        if (missions.length) {
+            addSectionTitle(_tr('loot.weekly_missions').toUpperCase());
+            for (let i = 0; i < missions.length; i += 2) {
+                const rowItems = missions.slice(i, i + 2);
+                const rowY = y;
+                const cardH = 96;
+                const isOddSingle = rowItems.length === 1 && missions.length % 2 === 1;
+                rowItems.forEach((m, col) => {
+                    const cardW = isOddSingle ? INNER_W : COL_W;
+                    const x = PAD + col * (COL_W + GAP);
+                    const mName = isEn ? m.mission_en : (m.mission_zh || m.mission_en);
+                    const lName = isEn ? m.loot_en : (m.loot_zh || m.loot_en);
+                    const meta = _formatLootHistoryMeta(m.appearances, m.last_seen_days, isEn);
+                    const fImg = iconMap.get(m.faction_icon);
+                    const lImg = iconMap.get(m.loot_icon);
+                    drawOps.push((ctx) => {
+                        _drawHudCard(ctx, x, rowY, cardW, cardH, '#11161D', 'rgba(255,255,255,0.1)', true, 'rgba(255, 107, 0, 0.45)');
+                        if (fImg) ctx.drawImage(fImg, x + 14, rowY + 14, 26, 26);
+                        else drawIconPlaceholder(ctx, x + 14, rowY + 14, 26);
+                        ctx.font = `700 15px ${FONT_SANS}`;
+                        ctx.fillStyle = '#F8FAFC';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(_canvasWrapText(ctx, mName, cardW - 64, 1)[0] || '', x + 48, rowY + 27);
+
+                        if (lImg) ctx.drawImage(lImg, x + 14, rowY + 50, 28, 28);
+                        else drawIconPlaceholder(ctx, x + 14, rowY + 50, 28);
+                        ctx.font = `700 15px ${FONT_SANS}`;
+                        ctx.fillStyle = '#FF7A1A';
+                        ctx.textBaseline = 'top';
+                        ctx.fillText(_canvasWrapText(ctx, lName, cardW - 64, 1)[0] || '', x + 50, rowY + 49);
+                        if (meta) {
+                            ctx.font = `500 12px ${FONT_MONO}`;
+                            ctx.fillStyle = '#94A3B8';
+                            ctx.fillText(meta, x + 50, rowY + 70);
+                        }
+                    });
+                });
+                y += cardH + GAP;
+            }
+            y += 12;
+        }
+
+        if (caches.length) {
+            addSectionTitle(_tr('loot.caches').toUpperCase());
+            for (let i = 0; i < caches.length; i += 2) {
+                const rowItems = caches.slice(i, i + 2);
+                const rowY = y;
+                const cardH = 82;
+                rowItems.forEach((ch, col) => {
+                    const x = PAD + col * (COL_W + GAP);
+                    const kLbl = ch.cache_kind === 'gear' ? _tr('loot.gear_cache') : (ch.cache_kind === 'weapon' ? _tr('loot.weapon_cache') : '');
+                    const lName = isEn ? ch.loot_en : (ch.loot_zh || ch.loot_en);
+                    const meta = _formatLootHistoryMeta(ch.appearances, ch.last_seen_days, isEn);
+                    const lImg = iconMap.get(ch.loot_icon);
+                    drawOps.push((ctx) => {
+                        _drawHudCard(ctx, x, rowY, COL_W, cardH, '#11161D', 'rgba(255,255,255,0.1)', false);
+                        if (lImg) ctx.drawImage(lImg, x + 14, rowY + 21, 38, 38);
+                        else drawIconPlaceholder(ctx, x + 14, rowY + 21, 38);
+                        ctx.textBaseline = 'top';
+                        if (kLbl) {
+                            ctx.font = `600 11.5px ${FONT_MONO}`;
+                            ctx.fillStyle = '#94A3B8';
+                            ctx.fillText(kLbl.toUpperCase(), x + 64, rowY + 15);
+                        }
+                        ctx.font = `700 15.5px ${FONT_SANS}`;
+                        ctx.fillStyle = '#F8FAFC';
+                        ctx.fillText(_canvasWrapText(ctx, lName, COL_W - 78, 1)[0] || '', x + 64, rowY + 33);
+                        if (meta) {
+                            ctx.font = `500 12px ${FONT_MONO}`;
+                            ctx.fillStyle = '#94A3B8';
+                            ctx.fillText(meta, x + 64, rowY + 56);
+                        }
+                    });
+                });
+                y += cardH + GAP;
+            }
+            y += 12;
+        }
+
+        if (sc.length) {
+            addSectionTitle(_tr('loot.schematic_caches').toUpperCase());
+            const allCols = [
+                { label: _tr('loot.talent_schematics'), items: talentSchematics },
+                { label: _tr('loot.attribute_schematics'), items: attributeSchematics },
+            ].filter(g => g.items.length);
+            if (otherSchematics.length) allCols.push({ label: _tr('loot.schematic_caches'), items: otherSchematics });
+
+            const startY = y;
+            let maxColY = startY;
+            allCols.slice(0, 2).forEach((grp, colIdx) => {
+                const x = PAD + colIdx * (COL_W + GAP);
+                let cy = startY;
+                drawOps.push((ctx) => {
+                    ctx.font = `600 12px ${FONT_MONO}`;
+                    ctx.fillStyle = '#CBD5E1';
+                    ctx.textBaseline = 'top';
+                    ctx.fillText(grp.label.toUpperCase(), x, cy);
+                });
+                cy += 20;
+                grp.items.forEach(s => {
+                    const lName = isEn ? s.loot_en : (s.loot_zh || s.loot_en);
+                    const meta = _formatLootHistoryMeta(s.appearances, s.last_seen_days, isEn);
+                    const lImg = iconMap.get(s.loot_icon);
+                    const itemY = cy;
+                    const itemH = 62;
+                    drawOps.push((ctx) => {
+                        _drawHudCard(ctx, x, itemY, COL_W, itemH, '#11161D', 'rgba(255,255,255,0.1)', false);
+                        if (lImg) ctx.drawImage(lImg, x + 12, itemY + 14, 34, 34);
+                        else drawIconPlaceholder(ctx, x + 12, itemY + 14, 34);
+                        ctx.textBaseline = 'top';
+                        ctx.font = `700 14px ${FONT_SANS}`;
+                        ctx.fillStyle = '#F1F5F9';
+                        ctx.fillText(_canvasWrapText(ctx, lName, COL_W - 66, 1)[0] || '', x + 54, itemY + 13);
+                        if (meta) {
+                            ctx.font = `500 12px ${FONT_MONO}`;
+                            ctx.fillStyle = '#94A3B8';
+                            ctx.fillText(meta, x + 54, itemY + 35);
+                        }
+                    });
+                    cy += itemH + 8;
+                });
+                if (cy > maxColY) maxColY = cy;
+            });
+            y = maxColY + 8;
+        }
+
+        const H = y + FOOTER_H;
+        const canvas = document.createElement('canvas');
+        canvas.width = W * scale;
+        canvas.height = H * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        ctx.fillStyle = '#090C10';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#FF6B00';
+        ctx.fillRect(0, 0, W, 4);
+
+        ctx.font = `900 22px ${FONT_SANS}`;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(_tr('loot.title'), PAD, 38);
+
+        if (dateStr) {
+            ctx.font = `600 14px ${FONT_MONO}`;
+            ctx.fillStyle = '#94A3B8';
+            ctx.fillText(dateStr, W - PAD - ctx.measureText(dateStr).width, 38);
+        }
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(PAD, HEADER_H - 10);
+        ctx.lineTo(W - PAD, HEADER_H - 10);
+        ctx.stroke();
+
+        drawOps.forEach(fn => fn(ctx));
+
+        const footY = H - FOOTER_H + 10;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(PAD, footY);
+        ctx.lineTo(W - PAD, footY);
+        ctx.stroke();
+
+        const footLeft = `Data: ProtoTrack.gg${updatedShort ? (isEn ? `  |  Updated: ${updatedShort}` : `  |  更新：${updatedShort}`) : ''}`;
+        ctx.font = `500 12.5px ${FONT_MONO}`;
+        ctx.fillStyle = '#64748B';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(footLeft, PAD, footY + 24);
+
+        const footRight = 'shd-audit1.com';
+        ctx.fillStyle = 'rgba(255, 107, 0, 0.78)';
+        ctx.fillText(footRight, W - PAD - ctx.measureText(footRight).width, footY + 24);
+
+        return new Promise((resolve, reject) => {
+            canvas.toBlob((blob) => {
+                if (blob) resolve(blob);
+                else reject(new Error('toBlob returned null'));
+            }, 'image/png');
+        });
+    }
+
+    async function exportTargetedLootPng(btn) {
+        if (!_targetedLootData || !_targetedLootData.available) return;
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>${_tr('loot.generating_png')}</span>`;
+        }
+        try {
+            const blob = await _renderTargetedLootCanvasBlob(_targetedLootData);
+            const filename = `SHD-Loot-escalation-${_targetedLootData.date || 'today'}.png`;
+            openReportPngModal(blob, filename);
+        } catch (err) {
+            showToast(_tr('loot.toast_png_failed', { msg: (err && err.message) ? err.message : String(err) }), 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
     }
 
     function syncIndexPageLang() {
