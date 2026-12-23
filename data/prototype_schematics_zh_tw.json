@@ -1,0 +1,3947 @@
+{
+  "source": "ProtoTrack.gg",
+  "caches": {
+    "Starter Pack Weapon Schematics": {
+      "id": "starter_weapons",
+      "cache_en": "Starter Pack Weapon Schematics",
+      "cache_zh": "入門組合包武器設計圖",
+      "kind": "attribute",
+      "count": 4,
+      "items": [
+        {
+          "id": "prototype_layout_weapon_b_4",
+          "name_en": "Birder",
+          "name_zh": "愛鳥人士",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+7.2% 暴擊機率 (PvP +9.5%)",
+              "text_en": "+7.2% Critical Hit Chance (PvP +9.5%)"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_b_2",
+          "name_en": "Rocksteady",
+          "name_zh": "穩如磐石",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "70% / 70%",
+              "text_en": "70% / 70%"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_b_3",
+          "name_en": "Snipe Hunt",
+          "name_zh": "狙擊獵殺",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+7.5% 暴擊傷害 (PvP +10%)",
+              "text_en": "+7.5% Critical Hit Damage (PvP +10%)"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_b_1",
+          "name_en": "Spitfire",
+          "name_zh": "火舌",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+2.5% 射速",
+              "text_en": "+2.5% Rate of Fire"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Starter Pack Gear Schematics": {
+      "id": "starter_gear",
+      "cache_en": "Starter Pack Gear Schematics",
+      "cache_zh": "入門組合包裝備設計圖",
+      "kind": "attribute",
+      "count": 5,
+      "items": [
+        {
+          "id": "prototype_layout_gearset_b_2",
+          "name_en": "Boxcars",
+          "name_zh": "雙六骰點",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+4.5% 暴擊機率 (PvP +6%)",
+              "text_en": "+4.5% Critical Hit Chance (PvP +6%)"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_brandset_b_1",
+          "name_en": "Patch Job",
+          "name_zh": "修補作業",
+          "scope_zh": "防具・品牌組",
+          "scope_en": "Armor · Brand Set",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+15% 技能修復 (PvP +20%)",
+              "text_en": "+15% Repair-skills (PvP +20%)"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_gearset_b_1",
+          "name_en": "Payout",
+          "name_zh": "極限輸出",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+9% 暴擊傷害 (PvP +12%)",
+              "text_en": "+9% Critical Hit Damage (PvP +12%)"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_brandset_b_2",
+          "name_en": "Shelter",
+          "name_zh": "庇護",
+          "scope_zh": "防具・品牌組",
+          "scope_en": "Armor · Brand Set",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+7.5% 危害防護 (PvP +10%)",
+              "text_en": "+7.5% Hazard Protection (PvP +10%)"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_gearset_b_3",
+          "name_en": "Vouchsafe",
+          "name_zh": "恩典",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+7.5% 危害防護 (PvP +10%)",
+              "text_en": "+7.5% Hazard Protection (PvP +10%)"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Advanced Weapon Schematic": {
+      "id": "advanced_weapons",
+      "cache_en": "Advanced Weapon Schematic",
+      "cache_zh": "進階武器設計圖",
+      "kind": "attribute",
+      "count": 13,
+      "items": [
+        {
+          "id": "prototype_layout_weapon_a_7",
+          "name_en": "Bountiful Assault",
+          "name_zh": "豐饒突擊",
+          "scope_zh": "武器・突擊步槍",
+          "scope_en": "Weapon · Assault Rifle",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+10.5% 突擊步槍傷害",
+              "text_en": "+10.5% Assault Rifle Damage"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+14% 彈匣容量 (PvP +12.5%)",
+              "text_en": "+14% Magazine Size (PvP +12.5%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "潮汐盆地",
+              "en": "Tidal Basin (Legendary)"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_weapon_a_10",
+          "name_en": "Bountiful Breach",
+          "name_zh": "豐饒突破",
+          "scope_zh": "武器・霰彈槍",
+          "scope_en": "Weapon · Shotgun",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+10.5% 霰彈槍傷害",
+              "text_en": "+10.5% Shotgun Damage"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+14% 彈匣容量 (PvP +12.5%)",
+              "text_en": "+14% Magazine Size (PvP +12.5%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "羅斯福島",
+              "en": "Roosevelt Island (Legendary)"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_weapon_a_4",
+          "name_en": "Buzzsaw",
+          "name_zh": "圓鋸",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+10.5% 切換速度",
+              "text_en": "+10.5% Swap Speed"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+27% 狀態效果 (PvP +8%)",
+              "text_en": "+27% Status Effects (PvP +8%)"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_a_6",
+          "name_en": "Exposure",
+          "name_zh": "曝光",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+6.8% 離開掩體傷害",
+              "text_en": "+6.8% DMG to target out of cover"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_a_5",
+          "name_en": "Knightfall",
+          "name_zh": "騎士殞落",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+3.8% 裝甲傷害",
+              "text_en": "+3.8% Damage to Armor"
+            },
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "80%",
+              "text_en": "80%"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_a_11",
+          "name_en": "Prickly Sting",
+          "name_zh": "尖刺螫擊",
+          "scope_zh": "武器・步槍",
+          "scope_en": "Weapon · Rifle",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+10.5% 步槍傷害",
+              "text_en": "+10.5% Rifle Damage"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+11.3% 爆頭傷害 (PvP +10%)",
+              "text_en": "+11.3% Headshot Damage (PvP +10%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "完成獎勵 5",
+              "en": "Capitol Building (Legendary)"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_weapon_a_1",
+          "name_en": "Reliant",
+          "name_zh": "可靠",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+11.3% 暴擊傷害 (PvP +10%)",
+              "text_en": "+11.3% Critical Hit Damage (PvP +10%)"
+            },
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "80%",
+              "text_en": "80%"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_a_3",
+          "name_en": "Rifleman",
+          "name_zh": "步槍射手",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+6.8% 暴擊傷害",
+              "text_en": "+6.8% Critical Hit Damage"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_a_12",
+          "name_en": "Steady Precision",
+          "name_zh": "穩定精準",
+          "scope_zh": "武器・射手步槍",
+          "scope_en": "Weapon · Marksman Rifle",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+10.5% 射手步槍傷害",
+              "text_en": "+10.5% Marksman Rifle Damage"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+13.5% 穩定度 (PvP +12%)",
+              "text_en": "+13.5% Stability (PvP +12%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "華盛頓大酒店",
+              "en": "Grand Washington Hotel (Legendary)"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_weapon_a_8",
+          "name_en": "Swift Suppression",
+          "name_zh": "迅捷壓制",
+          "scope_zh": "武器・輕機槍",
+          "scope_en": "Weapon · LMG",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+10.5% 輕機槍傷害",
+              "text_en": "+10.5% LMG Damage"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+13.5% 裝彈速度 (PvP +12%)",
+              "text_en": "+13.5% Reload Speed (PvP +12%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "國家動物園",
+              "en": "Manning National Zoo (Legendary)"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_weapon_a_2",
+          "name_en": "Tilt",
+          "name_zh": "機率寵兒",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+10.8% 暴擊機率 (PvP +9.5%)",
+              "text_en": "+10.8% Critical Hit Chance (PvP +9.5%)"
+            },
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "80%",
+              "text_en": "80%"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_a_13",
+          "name_en": "Vampire Draw",
+          "name_zh": "吸血抽取",
+          "scope_zh": "武器・手槍",
+          "scope_en": "Weapon · Pistol",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+10.5% 手槍傷害",
+              "text_en": "+10.5% Pistol Damage"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+21,302 擊殺回復裝甲 (PvP +18,935)",
+              "text_en": "+21,302 Armor On Kill (PvP +18,935)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "航太博物館",
+              "en": "Air & Space Museum (Legendary)"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_weapon_a_9",
+          "name_en": "Violent Rush",
+          "name_zh": "猛烈突襲",
+          "scope_zh": "武器・衝鋒槍",
+          "scope_en": "Weapon · SMG",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+10.5% 衝鋒槍傷害",
+              "text_en": "+10.5% SMG Damage"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+11.3% 暴擊傷害 (PvP +10%)",
+              "text_en": "+11.3% Critical Hit Damage (PvP +10%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "聯盟體育館",
+              "en": "District Union Arena (Legendary)"
+            }
+          ]
+        }
+      ]
+    },
+    "Advanced Gear Schematic": {
+      "id": "advanced_gear",
+      "cache_en": "Advanced Gear Schematic",
+      "cache_zh": "進階裝備設計圖",
+      "kind": "attribute",
+      "count": 19,
+      "items": [
+        {
+          "id": "prototype_layout_gearset_a_1",
+          "name_en": "Blackjack",
+          "name_zh": "二十一點",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+2.6% 暴擊傷害",
+              "text_en": "+2.6% Critical Hit Damage"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_brandset_a_2",
+          "name_en": "Blast Shield",
+          "name_zh": "爆炸護盾",
+          "scope_zh": "防具・品牌組",
+          "scope_en": "Armor · Brand Set",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+2.6% 爆炸抗性",
+              "text_en": "+2.6% Explosive Resistance"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_gearset_a_7",
+          "name_en": "Blight Ward",
+          "name_zh": "腐化防護",
+          "scope_zh": "防具・裝備組面具",
+          "scope_en": "Armor · Gear Set Mask",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+38,250 裝甲",
+              "text_en": "+38,250 Armor"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+11.3% 危害防護 (PvP +10%)",
+              "text_en": "+11.3% Hazard Protection (PvP +10%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "鐵駒行動",
+              "en": "Iron Horse (Raid completion)"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_gearset_a_3",
+          "name_en": "Blue Collar",
+          "name_zh": "藍領精神",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+3% 對精英防禦 (PvP +2.5%)",
+              "text_en": "+3% Protection from Elites (PvP +2.5%)"
+            },
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "80%",
+              "text_en": "80%"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_brandset_a_4",
+          "name_en": "Brand Core: Armor",
+          "name_zh": "品牌核心：裝甲",
+          "scope_zh": "防具・品牌組",
+          "scope_en": "Armor · Brand Set",
+          "expertise": 10,
+          "is_core": true,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+255,001 裝甲 (PvP +170,000)",
+              "text_en": "+255,001 Armor (PvP +170,000)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "極光活動首領 Jökull",
+              "en": "Polar Light Boss Jökull"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_brandset_a_5",
+          "name_en": "Brand Core: Skill Tier",
+          "name_zh": "品牌核心：技能分階",
+          "scope_zh": "防具・品牌組",
+          "scope_en": "Armor · Brand Set",
+          "expertise": 10,
+          "is_core": true,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+1.5 技能分階 (PvP +1)",
+              "text_en": "+1.5 Skill Tier (PvP +1)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "極光活動首領 Coldblooded",
+              "en": "Polar Light Boss Coldblooded"
+            },
+            {
+              "zh": "極光活動首領 Coldblooded Unleashed",
+              "en": "Polar Light Boss Coldblooded Unleashed"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_brandset_a_6",
+          "name_en": "Brand Core: Weapon Damage",
+          "name_zh": "品牌核心：武器傷害",
+          "scope_zh": "防具・品牌組",
+          "scope_en": "Armor · Brand Set",
+          "expertise": 10,
+          "is_core": true,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+22.5% 武器傷害 (PvP +15%)",
+              "text_en": "+22.5% Weapon Damage (PvP +15%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "極光活動首領 Drífa",
+              "en": "Polar Light Boss Drífa"
+            },
+            {
+              "zh": "極光活動首領 Drífa Unleashed",
+              "en": "Polar Light Boss Drífa Unleashed"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_gearset_a_6",
+          "name_en": "Deep Pockets",
+          "name_zh": "深層口袋",
+          "scope_zh": "防具・裝備組背包",
+          "scope_en": "Armor · Gear Set Backpack",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+38,250 裝甲",
+              "text_en": "+38,250 Armor"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+6% 彈匣容量 (PvP +2%)",
+              "text_en": "+6% Magazine Size (PvP +2%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "黑暗時刻",
+              "en": "Dark Hours (Raid completion)"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_gearset_a_11",
+          "name_en": "Gear Core: Armor",
+          "name_zh": "裝備組核心：裝甲",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 10,
+          "is_core": true,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+255,001 裝甲 (PvP +170,000)",
+              "text_en": "+255,001 Armor (PvP +170,000)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "極光活動首領 Jökull",
+              "en": "Polar Light Boss Jökull"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_gearset_a_12",
+          "name_en": "Gear Core: Skill Tier",
+          "name_zh": "裝備組核心：技能分階",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 10,
+          "is_core": true,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+1.5 技能分階 (PvP +1)",
+              "text_en": "+1.5 Skill Tier (PvP +1)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "極光活動首領 Coldblooded",
+              "en": "Polar Light Boss Coldblooded"
+            },
+            {
+              "zh": "極光活動首領 Coldblooded Unleashed",
+              "en": "Polar Light Boss Coldblooded Unleashed"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_gearset_a_13",
+          "name_en": "Gear Core: Weapon Damage",
+          "name_zh": "裝備組核心：武器傷害",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 10,
+          "is_core": true,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+22.5% 武器傷害 (PvP +15%)",
+              "text_en": "+22.5% Weapon Damage (PvP +15%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "極光活動首領 Drífa",
+              "en": "Polar Light Boss Drífa"
+            },
+            {
+              "zh": "極光活動首領 Drífa Unleashed",
+              "en": "Polar Light Boss Drífa Unleashed"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_brandset_a_1",
+          "name_en": "Jackpot",
+          "name_zh": "頭獎",
+          "scope_zh": "防具・品牌組",
+          "scope_en": "Armor · Brand Set",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+13.5% 暴擊傷害 (PvP +12%)",
+              "text_en": "+13.5% Critical Hit Damage (PvP +12%)"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+6.8% 暴擊機率 (PvP +6%)",
+              "text_en": "+6.8% Critical Hit Chance (PvP +6%)"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_gearset_a_5",
+          "name_en": "Last Bastion",
+          "name_zh": "最後堡壘",
+          "scope_zh": "防具・裝備組胸甲",
+          "scope_en": "Armor · Gear Set Chest",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+38,250 裝甲",
+              "text_en": "+38,250 Armor"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+9.4% 受到修復 (PvP +10%)",
+              "text_en": "+9.4% Extra Incoming Healing (PvP +10%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "完成獎勵 8",
+              "en": "Space Administration HQ (Legendary)"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_gearset_a_4",
+          "name_en": "Margins",
+          "name_zh": "利潤",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+3.8% 技能效率 (PvP +2%)",
+              "text_en": "+3.8% Skill Efficiency (PvP +2%)"
+            },
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "80%",
+              "text_en": "80%"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_gearset_a_9",
+          "name_en": "Ready Response",
+          "name_zh": "即時反應",
+          "scope_zh": "防具・裝備組槍套",
+          "scope_en": "Armor · Gear Set Holster",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+38,250 裝甲",
+              "text_en": "+38,250 Armor"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+6.8% 切換速度 (PvP +2%)",
+              "text_en": "+6.8% Swap Speed (PvP +2%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "完成獎勵 12",
+              "en": "Broken Rain (Incursion completion)"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_gearset_a_8",
+          "name_en": "Steady Grip",
+          "name_zh": "穩固握把",
+          "scope_zh": "防具・裝備組手套",
+          "scope_en": "Armor · Gear Set Gloves",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+38,250 裝甲",
+              "text_en": "+38,250 Armor"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+9% 武器控制力 (PvP +8%)",
+              "text_en": "+9% Weapon Handling (PvP +8%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "失樂園",
+              "en": "Paradise Lost (Incursion completion)"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_brandset_a_3",
+          "name_en": "Tribulation",
+          "name_zh": "苦難",
+          "scope_zh": "防具・品牌組",
+          "scope_en": "Armor · Brand Set",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+2.6% 狀態效果",
+              "text_en": "+2.6% Status Effects"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_gearset_a_10",
+          "name_en": "Tuner",
+          "name_zh": "調校器",
+          "scope_zh": "防具・裝備組護膝",
+          "scope_en": "Armor · Gear Set Kneepads",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+38,250 裝甲",
+              "text_en": "+38,250 Armor"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+12% 強化效率 (PvP +0.2%)",
+              "text_en": "+12% Augment Efficiency (PvP +0.2%)"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "觀點博物館",
+              "en": "ViewPoint Museum (Legendary)"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_gearset_a_2",
+          "name_en": "Vigor",
+          "name_zh": "活力",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 10,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+4,260 生命值",
+              "text_en": "+4,260 Health"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Experimental Group A Schematic": {
+      "id": "experimental_a",
+      "cache_en": "Experimental Group A Schematic",
+      "cache_zh": "實驗組 A 設計圖",
+      "kind": "attribute",
+      "count": 11,
+      "items": [
+        {
+          "id": "prototype_layout_gearset_x_3",
+          "name_en": "Backup",
+          "name_zh": "後援",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+7% 技能修復",
+              "text_en": "+7% Repair-skills"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+5% 技能效率 (PvP +2%)",
+              "text_en": "+5% Skill Efficiency (PvP +2%)"
+            },
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "100%",
+              "text_en": "100%"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "守護者・瑞克",
+              "en": "Guardian · Rick"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_weapon_x_2",
+          "name_en": "Braincase",
+          "name_zh": "腦袋收集者",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+18% 爆頭傷害",
+              "text_en": "+18% Headshot Damage"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_x_5",
+          "name_en": "Castigation",
+          "name_zh": "譴責",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+5% 裝甲傷害",
+              "text_en": "+5% Damage to Armor"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+11.3% 離開掩體傷害 (PvP +10%)",
+              "text_en": "+11.3% DMG to target out of cover (PvP +10%)"
+            },
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "100%",
+              "text_en": "100%"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "守護者・空洞",
+              "en": "Guardian · Hollow"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_weapon_x_6",
+          "name_en": "Defiance",
+          "name_zh": "違抗",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+8% 對精英防禦",
+              "text_en": "+8% Protection from Elites"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+36% 危害防護 (PvP +20%)",
+              "text_en": "+36% Hazard Protection (PvP +20%)"
+            },
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "100%",
+              "text_en": "100%"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "守護者・泥沼",
+              "en": "Guardian · Mire"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_weapon_x_3",
+          "name_en": "Elegance",
+          "name_zh": "優雅",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+8% 武器控制力",
+              "text_en": "+8% Weapon Handling"
+            },
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+11% 彈匣容量",
+              "text_en": "+11% Magazine Size"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_x_10",
+          "name_en": "Hazmat Rush",
+          "name_zh": "危險突襲",
+          "scope_zh": "武器・衝鋒槍",
+          "scope_en": "Weapon · SMG",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+5% 射速",
+              "text_en": "+5% Rate of Fire"
+            },
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+9% 危害防護",
+              "text_en": "+9% Hazard Protection"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_x_9",
+          "name_en": "Healthy Suppression",
+          "name_zh": "強健壓制",
+          "scope_zh": "武器・輕機槍",
+          "scope_en": "Weapon · LMG",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+4,163 裝甲回復",
+              "text_en": "+4,163 Armor Regen"
+            },
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+9% 危害防護",
+              "text_en": "+9% Hazard Protection"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_brandset_x_4",
+          "name_en": "Optimizer",
+          "name_zh": "改良器",
+          "scope_zh": "防具・品牌組",
+          "scope_en": "Armor · Brand Set",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+3.5% 暴擊傷害",
+              "text_en": "+3.5% Critical Hit Damage"
+            },
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+6% 強化效率",
+              "text_en": "+6% Augment Efficiency"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_brandset_x_2",
+          "name_en": "Safeguard",
+          "name_zh": "安全護衛",
+          "scope_zh": "防具・品牌組",
+          "scope_en": "Armor · Brand Set",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+3.5% 危害防護",
+              "text_en": "+3.5% Hazard Protection"
+            },
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "100%",
+              "text_en": "100%"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_x_8",
+          "name_en": "Swift Assault",
+          "name_zh": "迅捷突擊",
+          "scope_zh": "武器・突擊步槍",
+          "scope_en": "Weapon · Assault Rifle",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+14% 切換速度",
+              "text_en": "+14% Swap Speed"
+            },
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+9% 技能加速",
+              "text_en": "+9% Cooldown Reduction"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_brandset_x_1",
+          "name_en": "Working Class",
+          "name_zh": "勞工階級",
+          "scope_zh": "防具・品牌組",
+          "scope_en": "Armor · Brand Set",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+4% 對精英防禦 (PvP +2.5%)",
+              "text_en": "+4% Protection from Elites (PvP +2.5%)"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+15% 危害防護 (PvP +10%)",
+              "text_en": "+15% Hazard Protection (PvP +10%)"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Experimental Group B Schematic": {
+      "id": "experimental_b",
+      "cache_en": "Experimental Group B Schematic",
+      "cache_zh": "實驗組 B 設計圖",
+      "kind": "attribute",
+      "count": 11,
+      "items": [
+        {
+          "id": "prototype_layout_weapon_x_4",
+          "name_en": "Affliction",
+          "name_zh": "苦痛",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+9% 狀態效果",
+              "text_en": "+9% Status Effects"
+            },
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+9% 技能效率",
+              "text_en": "+9% Skill Efficiency"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_wildcard_x_1",
+          "name_en": "Apogee",
+          "name_zh": "最高點",
+          "scope_zh": "全部",
+          "scope_en": "All",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "80% / 80% / 80%",
+              "text_en": "80% / 80% / 80%"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "守護者・荊棘",
+              "en": "Guardian · Thorn"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_weapon_x_7",
+          "name_en": "Brave Draw",
+          "name_zh": "勇猛抽取",
+          "scope_zh": "武器・手槍",
+          "scope_en": "Weapon · Pistol",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+8% 對精英防禦",
+              "text_en": "+8% Protection from Elites"
+            },
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+9% 爆頭傷害",
+              "text_en": "+9% Headshot Damage"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_x_1",
+          "name_en": "Cornucopia",
+          "name_zh": "豐裕之角",
+          "scope_zh": "武器・全部",
+          "scope_en": "Weapon · All",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+5% 射速",
+              "text_en": "+5% Rate of Fire"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+11% 彈匣容量 (PvP +12.5%)",
+              "text_en": "+11% Magazine Size (PvP +12.5%)"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_x_13",
+          "name_en": "Furious Precision",
+          "name_zh": "狂怒精準",
+          "scope_zh": "武器・射手步槍",
+          "scope_en": "Weapon · Marksman Rifle",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+11% 準確度",
+              "text_en": "+11% Accuracy"
+            },
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+5% 射速",
+              "text_en": "+5% Rate of Fire"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_brandset_x_3",
+          "name_en": "Harvester",
+          "name_zh": "收割治療",
+          "scope_zh": "防具・品牌組",
+          "scope_en": "Armor · Brand Set",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+5,680 擊殺回復裝甲",
+              "text_en": "+5,680 Armor On Kill"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+12.5% 受到修復 (PvP +10%)",
+              "text_en": "+12.5% Extra Incoming Healing (PvP +10%)"
+            },
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "100%",
+              "text_en": "100%"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "守護者・幽靈",
+              "en": "Guardian · Specter"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_wildcard_x_2",
+          "name_en": "Mechanism",
+          "name_zh": "機制",
+          "scope_zh": "全部",
+          "scope_en": "All",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "boost",
+              "label_zh": "提高數值",
+              "label_en": "Boost",
+              "text_zh": "100% / 100%",
+              "text_en": "100% / 100%"
+            }
+          ],
+          "sources": [
+            {
+              "zh": "守護者・禿鷹",
+              "en": "Guardian · Vulture"
+            }
+          ]
+        },
+        {
+          "id": "prototype_layout_gearset_x_2",
+          "name_en": "Nimble",
+          "name_zh": "凌波微步",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+12% 武器控制力 (PvP +8%)",
+              "text_en": "+12% Weapon Handling (PvP +8%)"
+            },
+            {
+              "kind": "replace",
+              "label_zh": "替換屬性",
+              "label_en": "Replace",
+              "text_zh": "+15% 爆頭傷害 (PvP +10%)",
+              "text_en": "+15% Headshot Damage (PvP +10%)"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_x_12",
+          "name_en": "Precise Sting",
+          "name_zh": "精準痛擊",
+          "scope_zh": "武器・步槍",
+          "scope_en": "Weapon · Rifle",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+11% 準確度",
+              "text_en": "+11% Accuracy"
+            },
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+11% 穩定度",
+              "text_en": "+11% Stability"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_weapon_x_11",
+          "name_en": "Reaching Breach",
+          "name_zh": "延伸突破",
+          "scope_zh": "武器・霰彈槍",
+          "scope_en": "Weapon · Shotgun",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+11% 裝彈速度",
+              "text_en": "+11% Reload Speed"
+            },
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+28% 有效射程",
+              "text_en": "+28% Optimal Range"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_gearset_x_1",
+          "name_en": "Supercharge",
+          "name_zh": "超級充能",
+          "scope_zh": "防具・裝備組",
+          "scope_en": "Armor · Gear Set",
+          "expertise": 30,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "add",
+              "label_zh": "新增屬性",
+              "label_en": "Add",
+              "text_zh": "+3.5% 技能傷害",
+              "text_en": "+3.5% Skill Damage"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "General Weapon Talent Schematic": {
+      "id": "talent_weapons",
+      "cache_en": "General Weapon Talent Schematic",
+      "cache_zh": "通用武器天賦設計圖",
+      "kind": "talent",
+      "count": 27,
+      "items": [
+        {
+          "id": "prototype_layout_talent_breadbasket",
+          "name_en": "Breadbasket",
+          "name_zh": "麵包籃",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_close_and_personal",
+          "name_en": "Close & Personal",
+          "name_zh": "短兵相接",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_eyeless",
+          "name_en": "Eyeless",
+          "name_zh": "失明",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_fast_hands",
+          "name_en": "Fast Hands",
+          "name_zh": "快手族",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_flatline",
+          "name_en": "Flatline",
+          "name_zh": "死亡平線",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_future_perfect",
+          "name_en": "Future Perfect",
+          "name_zh": "未來完成式",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_head_scratcher",
+          "name_en": "Head Scratcher",
+          "name_zh": "搖頭者",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_ignited",
+          "name_en": "Ignited",
+          "name_zh": "點燃",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_immobilize",
+          "name_en": "Immobilize",
+          "name_zh": "定身痛擊",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_in_sync",
+          "name_en": "In Sync",
+          "name_zh": "同步傷害",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_killer",
+          "name_en": "Killer",
+          "name_zh": "殺手",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_optimist",
+          "name_en": "Optimist",
+          "name_zh": "樂天派",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_perpetuation",
+          "name_en": "Perpetuation",
+          "name_zh": "長存",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_preservation",
+          "name_en": "Preservation",
+          "name_zh": "維護保存",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_pressure_point",
+          "name_en": "Pressure Point",
+          "name_zh": "壓力點",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_ranger",
+          "name_en": "Ranger",
+          "name_zh": "遊騎兵",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_reformation",
+          "name_en": "Reformation",
+          "name_zh": "改革",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_sadist",
+          "name_en": "Sadist",
+          "name_zh": "虐待狂",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_sledgehammer",
+          "name_en": "Sledgehammer",
+          "name_zh": "大鎚",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_soft_spot",
+          "name_en": "Soft Spot",
+          "name_zh": "痛擊軟肋",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_spike",
+          "name_en": "Spike",
+          "name_zh": "刺擊",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_stabilize",
+          "name_en": "Stabilize",
+          "name_zh": "穩定射擊",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_steady_handed",
+          "name_en": "Steady Handed",
+          "name_zh": "雙手沉穩",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_strained",
+          "name_en": "Strained",
+          "name_zh": "壓力使然",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_streamline",
+          "name_en": "Streamline",
+          "name_zh": "精簡增傷",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_thunder_strike",
+          "name_en": "Thunder Strike",
+          "name_zh": "雷霆一擊",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_vindictive",
+          "name_en": "Vindictive",
+          "name_zh": "報復",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Assault Rifle Talent Schematic": {
+      "id": "talent_ar",
+      "cache_en": "Assault Rifle Talent Schematic",
+      "cache_zh": "突擊步槍天賦設計圖",
+      "kind": "talent",
+      "count": 7,
+      "items": [
+        {
+          "id": "prototype_layout_talent_ar_back_and_forth",
+          "name_en": "Back and Forth",
+          "name_zh": "反復動作",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_ar_boiling_point",
+          "name_en": "Boiling Point",
+          "name_zh": "沸點",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_ar_near_sighted",
+          "name_en": "Near Sighted",
+          "name_zh": "短視近利",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_ar_on_empty",
+          "name_en": "On Empty",
+          "name_zh": "空無一物",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_ar_overflowing",
+          "name_en": "Overflowing",
+          "name_zh": "滿溢",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_ar_precision_strike",
+          "name_en": "Precision Strike",
+          "name_zh": "精準突擊",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_measured",
+          "name_en": "Measured",
+          "name_zh": "精密計算",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Submachine Gun Talent Schematic": {
+      "id": "talent_smg",
+      "cache_en": "Submachine Gun Talent Schematic",
+      "cache_zh": "衝鋒槍天賦設計圖",
+      "kind": "talent",
+      "count": 5,
+      "items": [
+        {
+          "id": "prototype_layout_talent_smg_back_and_forth",
+          "name_en": "Back and Forth",
+          "name_zh": "反復動作",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_smg_boiling_point",
+          "name_en": "Boiling Point",
+          "name_zh": "沸點",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_smg_measured",
+          "name_en": "Measured",
+          "name_zh": "精密計算",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_smg_outsider",
+          "name_en": "Outsider",
+          "name_zh": "局外人",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_smg_unwavering",
+          "name_en": "Unwavering",
+          "name_zh": "堅定不移",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Light Machine Gun Talent Schematic": {
+      "id": "talent_lmg",
+      "cache_en": "Light Machine Gun Talent Schematic",
+      "cache_zh": "輕機槍天賦設計圖",
+      "kind": "talent",
+      "count": 7,
+      "items": [
+        {
+          "id": "prototype_layout_talent_lmg_back_and_forth",
+          "name_en": "Back and Forth",
+          "name_zh": "反復動作",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_lmg_boiling_point",
+          "name_en": "Boiling Point",
+          "name_zh": "沸點",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_lmg_frenzy",
+          "name_en": "Frenzy",
+          "name_zh": "瘋狂",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_lmg_measured",
+          "name_en": "Measured",
+          "name_zh": "精密計算",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_lmg_overwhelm",
+          "name_en": "Overwhelm",
+          "name_zh": "壓制",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_lmg_precision_strike",
+          "name_en": "Precision Strike",
+          "name_zh": "精準突擊",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_lmg_unhinged",
+          "name_en": "Unhinged",
+          "name_zh": "精神錯亂",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Marksman Rifle Talent Schematic": {
+      "id": "talent_mmr",
+      "cache_en": "Marksman Rifle Talent Schematic",
+      "cache_zh": "射手步槍天賦設計圖",
+      "kind": "talent",
+      "count": 7,
+      "items": [
+        {
+          "id": "prototype_layout_talent_marksman_back_and_forth",
+          "name_en": "Back and Forth",
+          "name_zh": "反復動作",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_marksman_behind_you",
+          "name_en": "Behind You",
+          "name_zh": "後顧之憂",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_marksman_determined",
+          "name_en": "Determined",
+          "name_zh": "堅定",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_marksman_first_blood",
+          "name_en": "First Blood",
+          "name_zh": "第一滴血",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_marksman_lucky_shot",
+          "name_en": "Lucky Shot",
+          "name_zh": "幸運一擊",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_marksman_naked",
+          "name_en": "Naked",
+          "name_zh": "赤身裸體",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_marksman_precision_strike",
+          "name_en": "Precision Strike",
+          "name_zh": "精準突擊",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Rifle Talent Schematic": {
+      "id": "talent_rifle",
+      "cache_en": "Rifle Talent Schematic",
+      "cache_zh": "步槍天賦設計圖",
+      "kind": "talent",
+      "count": 7,
+      "items": [
+        {
+          "id": "prototype_layout_talent_rifle_back_and_forth",
+          "name_en": "Back and Forth",
+          "name_zh": "反復動作",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_rifle_behind_you",
+          "name_en": "Behind You",
+          "name_zh": "後顧之憂",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_rifle_boomerang",
+          "name_en": "Boomerang",
+          "name_zh": "迴旋鏢",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_rifle_determined",
+          "name_en": "Determined",
+          "name_zh": "堅定",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_rifle_lucky_shot",
+          "name_en": "Lucky Shot",
+          "name_zh": "幸運一擊",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_rifle_precision_strike",
+          "name_en": "Precision Strike",
+          "name_zh": "精準突擊",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_rifle_rifleman",
+          "name_en": "Rifleman",
+          "name_zh": "步槍兵",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Shotgun Talent Schematic": {
+      "id": "talent_shotgun",
+      "cache_en": "Shotgun Talent Schematic",
+      "cache_zh": "霰彈槍天賦設計圖",
+      "kind": "talent",
+      "count": 4,
+      "items": [
+        {
+          "id": "prototype_layout_talent_shotgun_back_and_forth",
+          "name_en": "Back and Forth",
+          "name_zh": "反復動作",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_shotgun_brazen",
+          "name_en": "Brazen",
+          "name_zh": "彈丸風暴",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_shotgun_pummel",
+          "name_en": "Pummel",
+          "name_zh": "拳拳到肉",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_shotgun_pumped_up",
+          "name_en": "Pumped Up",
+          "name_zh": "充滿幹勁",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Pistol Talent Schematic": {
+      "id": "talent_pistol",
+      "cache_en": "Pistol Talent Schematic",
+      "cache_zh": "手槍天賦設計圖",
+      "kind": "talent",
+      "count": 4,
+      "items": [
+        {
+          "id": "prototype_layout_talent_pistol_determined",
+          "name_en": "Determined",
+          "name_zh": "堅定",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_pistol_finisher",
+          "name_en": "Finisher",
+          "name_zh": "終結者",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_pistol_lucky_shot",
+          "name_en": "Lucky Shot",
+          "name_zh": "幸運一擊",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_pistol_salvage",
+          "name_en": "Salvage",
+          "name_zh": "拾荒",
+          "scope_zh": "weapon-talents",
+          "scope_en": "weapon-talents",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Body Armor Talent Schematic": {
+      "id": "talent_chest",
+      "cache_en": "Body Armor Talent Schematic",
+      "cache_zh": "胸甲天賦設計圖",
+      "kind": "talent",
+      "count": 24,
+      "items": [
+        {
+          "id": "prototype_layout_talent_braced",
+          "name_en": "Braced",
+          "name_zh": "鼓起勇氣",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_efficient",
+          "name_en": "Efficient",
+          "name_zh": "效率第一",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_empathic_resolve",
+          "name_en": "Empathic Resolve",
+          "name_zh": "感同身受",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_entrench",
+          "name_en": "Entrench",
+          "name_zh": "鞏固",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_explosive_delivery",
+          "name_en": "Explosive Delivery",
+          "name_zh": "火爆快遞",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_focus",
+          "name_en": "Focus",
+          "name_zh": "專注",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_glass_cannon",
+          "name_en": "Glass Cannon",
+          "name_zh": "玻璃大砲",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_gunslinger",
+          "name_en": "Gunslinger",
+          "name_zh": "槍神",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_headhunter",
+          "name_en": "Headhunter",
+          "name_zh": "獵頭者",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_intimidate",
+          "name_en": "Intimidate",
+          "name_zh": "威嚇",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_kinetic_momentum",
+          "name_en": "Kinetic Momentum",
+          "name_zh": "動能量",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_mad bomber",
+          "name_en": "Mad Bomber",
+          "name_zh": "瘋狂炸彈客",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_obliterate",
+          "name_en": "Obliterate",
+          "name_zh": "抹滅性破壞",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_overwatch",
+          "name_en": "Overwatch",
+          "name_zh": "掩體掩護",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_protected_reload",
+          "name_en": "Protected Reload",
+          "name_zh": "裝彈保護",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_reassigned",
+          "name_en": "Reassigned",
+          "name_zh": "重新補給",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_skilled",
+          "name_en": "Skilled",
+          "name_zh": "熟練",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_spark",
+          "name_en": "Spark",
+          "name_zh": "火花",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_spotter",
+          "name_en": "Spotter",
+          "name_zh": "探子",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_tag_team",
+          "name_en": "Tag Team",
+          "name_zh": "標記隊伍",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_tamper_proof",
+          "name_en": "Tamper Proof",
+          "name_zh": "防止竄改",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_trauma",
+          "name_en": "Trauma",
+          "name_zh": "創傷",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_unbreakable",
+          "name_en": "Unbreakable",
+          "name_zh": "牢不可破",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_vanguard",
+          "name_en": "Vanguard",
+          "name_zh": "先鋒",
+          "scope_zh": "防具・胸甲",
+          "scope_en": "Armor · Chest",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    },
+    "Backpack Talent Schematic": {
+      "id": "talent_backpack",
+      "cache_en": "Backpack Talent Schematic",
+      "cache_zh": "背包天賦設計圖",
+      "kind": "talent",
+      "count": 22,
+      "items": [
+        {
+          "id": "prototype_layout_talent_adrenaline_rush",
+          "name_en": "Adrenaline Rush",
+          "name_zh": "腎上腺素爆發",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_bloodsucker",
+          "name_en": "Bloodsucker",
+          "name_zh": "吸血生物",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_calculated",
+          "name_en": "Calculated",
+          "name_zh": "精打細算",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_clutch",
+          "name_en": "Clutch",
+          "name_zh": "猛抓者",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_combined_arms",
+          "name_en": "Combined Arms",
+          "name_zh": "聯合武裝",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_companion",
+          "name_en": "Companion",
+          "name_zh": "同伴",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_composure",
+          "name_en": "Composure",
+          "name_zh": "泰然自若",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_concussion",
+          "name_en": "Concussion",
+          "name_zh": "震盪",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_creeping_death",
+          "name_en": "Creeping Death",
+          "name_zh": "死亡蔓延",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_energize",
+          "name_en": "Energize",
+          "name_zh": "充能",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_galvanize",
+          "name_en": "Galvanize",
+          "name_zh": "振奮",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_leadership",
+          "name_en": "Leadership",
+          "name_zh": "領導能力",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_opportunistic",
+          "name_en": "Opportunistic",
+          "name_zh": "投機取巧",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_overclock",
+          "name_en": "Overclock",
+          "name_zh": "超頻",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_protector",
+          "name_en": "Protector",
+          "name_zh": "守護者",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_safeguard",
+          "name_en": "Safeguard",
+          "name_zh": "安全護衛",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_shock_and_awe",
+          "name_en": "Shock and Awe",
+          "name_zh": "震懾",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_tech_support",
+          "name_en": "Tech Support",
+          "name_zh": "技術支援",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_unstoppable_force",
+          "name_en": "Unstoppable Force",
+          "name_zh": "無人能擋的力量",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_versatile",
+          "name_en": "Versatile",
+          "name_zh": "多才多藝",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_vigilance",
+          "name_en": "Vigilance",
+          "name_zh": "警戒",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        },
+        {
+          "id": "prototype_layout_talent_wicked",
+          "name_en": "Wicked",
+          "name_zh": "惡人",
+          "scope_zh": "防具・背包",
+          "scope_en": "Armor · Backpack",
+          "expertise": 0,
+          "is_core": false,
+          "effects": [
+            {
+              "kind": "replace_talent",
+              "label_zh": "替換天賦",
+              "label_en": "Replace Talent",
+              "text_zh": "可替換目標裝備／武器天賦",
+              "text_en": "Replace target talent"
+            }
+          ],
+          "sources": []
+        }
+      ]
+    }
+  }
+}

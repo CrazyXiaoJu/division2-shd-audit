@@ -909,6 +909,31 @@ async def get_daily_targeted_loot():
         return JSONResponse(content={"available": False}, headers=headers)
 
 
+@router.get("/api/targeted-loot/detail")
+async def get_targeted_loot_detail(name: str = ""):
+    """公開唯讀端點：依據目標掉落英文名稱回傳台灣繁中套裝／部位具名裝備詳情（Y8S4 ProtoTrack.gg）。"""
+    try:
+        from src.core.targeted_loot import lookup_loot_detail
+
+        detail = lookup_loot_detail(name)
+        if not detail:
+            return JSONResponse(
+                content={"available": False},
+                status_code=404,
+                headers={"Cache-Control": "no-store, max-age=0"},
+            )
+        return JSONResponse(
+            content={"available": True, **detail},
+            headers={"Cache-Control": "no-store, max-age=0"},
+        )
+    except Exception:
+        return JSONResponse(
+            content={"available": False},
+            status_code=500,
+            headers={"Cache-Control": "no-store, max-age=0"},
+        )
+
+
 # ==============================================================================
 # 健康檢查 (Health Check)
 # ==============================================================================

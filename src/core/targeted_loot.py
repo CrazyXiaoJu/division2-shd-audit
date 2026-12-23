@@ -25,7 +25,15 @@ import httpx
 logger = logging.getLogger("shd_audit.targeted_loot")
 
 PROTOTRACK_URL = "https://prototrack.gg/target-loot/target-loot.php"
+PROTOTRACK_GLOBAL_URL = "https://prototrack.gg/target-loot/target-loot.php?view=global"
 PROTOTRACK_BASE = "https://prototrack.gg"
+
+_GLOBAL_ZONE_META = {
+    "dc": {"name_en": "Washington, D.C.", "name_zh": "華盛頓 D.C."},
+    "ny": {"name_en": "New York", "name_zh": "紐約"},
+    "bk": {"name_en": "Brooklyn", "name_zh": "布魯克林"},
+    "cp": {"name_en": "Central Park", "name_zh": "中央公園"},
+}
 CACHE_TTL_SECONDS = 45 * 60  # 常態穩定時段快取 45 分鐘（兼顧人工事後修正自動同步與低請求頻率）
 CACHE_RETRY_TTL_SECONDS = 5 * 60  # 重置寬容期或資料尚未完整時，每 5 分鐘重試一次
 GRACE_CONFIRMED_TTL_SECONDS = 10 * 60  # 16:01–18:01 寬容期內已取得今日完整資料時，每 10 分鐘巡檢一次補齊/修正
@@ -38,6 +46,8 @@ USER_AGENT = "SHD-Audit/1.0 (+https://shd-audit1.com)"
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DICT_PATH = BASE_DIR / "data" / "division2_zh_tw.json"
 META_PATH = BASE_DIR / "data" / "meta_loot.json"
+PROTOTRACK_SETS_PATH = BASE_DIR / "data" / "prototrack_sets_zh_tw.json"
+PROTOTYPE_SCHEMATICS_PATH = BASE_DIR / "data" / "prototype_schematics_zh_tw.json"
 CACHE_FILE_PATH = BASE_DIR / "data" / "targeted_loot_cache.json"
 ICON_DIR = BASE_DIR / "web" / "static" / "icons" / "loot"
 
@@ -48,10 +58,13 @@ _retry_after_ts: float = 0.0
 _consecutive_errors: int = 0
 _dict_cache: Optional[Dict[str, Dict[str, str]]] = None
 _meta_cache: Optional[Dict[str, Dict[str, str]]] = None
+_sets_cache: Optional[Dict[str, Any]] = None
+_schematics_cache: Optional[Dict[str, Dict[str, Any]]] = None
 
 
 def _norm_key(text: str) -> str:
-    s = unicodedata.normalize("NFKD", str(text or ""))
+    s = str(text or "").replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
+    s = unicodedata.normalize("NFKD", s)
     s = "".join(ch for ch in s if not unicodedata.combining(ch))
     s = re.sub(r"\s+", " ", s).strip().lower()
     return s
@@ -134,24 +147,241 @@ def lookup_meta_loot(name_en: str) -> Optional[Dict[str, str]]:
     nk = _norm_key(clean)
     if nk in meta:
         return meta[nk]
-    nk_np = re.sub(r"\s+", " ", re.sub(r"[:.,'\"()]+", "", nk)).strip()
-    return meta.get(nk_np)
+    no_punct = re.sub(r"\s+", " ", re.sub(r"[:.,'\"()]+", "", nk)).strip()
+    return meta.get(no_punct)
+
+
+_SLOT_ALIASES = {
+    "mask": "Mask",
+    "masks": "Mask",
+    "面具": "Mask",
+    "backpack": "Backpack",
+    "backpacks": "Backpack",
+    "pack": "Backpack",
+    "packs": "Backpack",
+    "背包": "Backpack",
+    "chest": "Chest",
+    "chests": "Chest",
+    "chest piece": "Chest",
+    "chest pieces": "Chest",
+    "chestpiece": "Chest",
+    "chestpieces": "Chest",
+    "body armor": "Chest",
+    "body armors": "Chest",
+    "vest": "Chest",
+    "vests": "Chest",
+    "胸甲": "Chest",
+    "防彈衣": "Chest",
+    "glove": "Gloves",
+    "gloves": "Gloves",
+    "手套": "Gloves",
+    "holster": "Holster",
+    "holsters": "Holster",
+    "槍套": "Holster",
+    "kneepad": "Kneepads",
+    "kneepads": "Kneepads",
+    "knee pad": "Kneepads",
+    "knee pads": "Kneepads",
+    "護膝": "Kneepads",
+}
+
+_WEAPON_ALIASES = {
+    "pistol": "Pistol",
+    "pistols": "Pistol",
+    "手槍": "Pistol",
+    "assault rifle": "Assault Rifle",
+    "assault rifles": "Assault Rifle",
+    "ar": "Assault Rifle",
+    "ars": "Assault Rifle",
+    "突擊步槍": "Assault Rifle",
+    "smg": "SMG",
+    "smgs": "SMG",
+    "submachine gun": "SMG",
+    "submachine guns": "SMG",
+    "衝鋒槍": "SMG",
+    "lmg": "LMG",
+    "lmgs": "LMG",
+    "light machine gun": "LMG",
+    "light machine guns": "LMG",
+    "輕機槍": "LMG",
+    "rifle": "Rifle",
+    "rifles": "Rifle",
+    "步槍": "Rifle",
+    "marksman rifle": "Marksman Rifle",
+    "marksman rifles": "Marksman Rifle",
+    "mmr": "Marksman Rifle",
+    "mmrs": "Marksman Rifle",
+    "精準射手步槍": "Marksman Rifle",
+    "射手步槍": "Marksman Rifle",
+    "shotgun": "Shotgun",
+    "shotguns": "Shotgun",
+    "霰彈槍": "Shotgun",
+}
+
+
+def _load_prototrack_sets() -> Dict[str, Any]:
+    global _sets_cache
+    if _sets_cache is not None:
+        return _sets_cache
+    sets_by_key: Dict[str, Dict[str, Any]] = {}
+    slots_by_key: Dict[str, Dict[str, Any]] = {}
+    weapons_by_key: Dict[str, Dict[str, Any]] = {}
+    try:
+        raw = json.loads(PROTOTRACK_SETS_PATH.read_text(encoding="utf-8"))
+        for k, val in (raw.get("sets") or {}).items():
+            if not isinstance(val, dict):
+                continue
+            nk = _norm_key(k)
+            sets_by_key[nk] = val
+            no_punct = re.sub(r"\s+", " ", re.sub(r"[:.,'\"()]+", "", nk)).strip()
+            if no_punct:
+                sets_by_key.setdefault(no_punct, val)
+        for k, val in (raw.get("named_by_slot") or {}).items():
+            if not isinstance(val, dict):
+                continue
+            slots_by_key[_norm_key(k)] = val
+        for k, val in (raw.get("named_by_weapon") or {}).items():
+            if not isinstance(val, dict):
+                continue
+            weapons_by_key[_norm_key(k)] = val
+    except Exception as exc:
+        logger.warning("Failed to load prototrack_sets_zh_tw.json: %s", exc)
+    _sets_cache = {"sets": sets_by_key, "slots": slots_by_key, "weapons": weapons_by_key}
+    return _sets_cache
+
+
+def lookup_loot_detail(name_en: str) -> Optional[Dict[str, Any]]:
+    """依目標掉落英文名稱查詢品牌／裝備套裝效果與具名裝備清單。"""
+    clean = str(name_en or "").strip()
+    if not clean:
+        return None
+    data = _load_prototrack_sets()
+    sets_map = data.get("sets") or {}
+    slots_map = data.get("slots") or {}
+
+    nk = _norm_key(clean)
+    no_punct = re.sub(r"\s+", " ", re.sub(r"[:.,'\"()]+", "", nk)).strip()
+
+    set_obj = sets_map.get(nk) or sets_map.get(no_punct)
+    if not set_obj and len(no_punct) >= 4:
+        matches = [v for k, v in sets_map.items() if k.startswith(no_punct)]
+        if len(matches) == 1:
+            set_obj = matches[0]
+        elif matches:
+            unique_names = {m.get("name") for m in matches}
+            if len(unique_names) == 1:
+                set_obj = matches[0]
+
+    if set_obj:
+        return {
+            "type": "set",
+            "name": set_obj.get("name") or clean,
+            "name_zh": set_obj.get("name_zh") or set_obj.get("name") or clean,
+            "kind": set_obj.get("kind") or "",
+            "core": set_obj.get("core") or "",
+            "core_zh": set_obj.get("core_zh") or "",
+            "bonuses": set_obj.get("bonuses") or [],
+            "talents": set_obj.get("talents"),
+            "named_items": set_obj.get("named_items") or [],
+        }
+
+    slot_key = _SLOT_ALIASES.get(nk) or _SLOT_ALIASES.get(no_punct)
+    slot_obj = slots_map.get(_norm_key(slot_key)) if slot_key else slots_map.get(nk)
+    if slot_obj:
+        return {
+            "type": "slot",
+            "slot_en": slot_obj.get("slot_en") or clean,
+            "slot_zh": slot_obj.get("slot_zh") or clean,
+            "items": slot_obj.get("items") or [],
+        }
+
+    weapons_map = data.get("weapons") or {}
+    weapon_key = _WEAPON_ALIASES.get(nk) or _WEAPON_ALIASES.get(no_punct)
+    weapon_obj = weapons_map.get(_norm_key(weapon_key)) if weapon_key else weapons_map.get(nk)
+    if weapon_obj:
+        return {
+            "type": "weapon",
+            "weapon_en": weapon_obj.get("weapon_en") or clean,
+            "weapon_zh": weapon_obj.get("weapon_zh") or clean,
+            "items": weapon_obj.get("items") or [],
+        }
+
+    schem_obj = lookup_schematic_cache(clean)
+    if schem_obj:
+        return schem_obj
+    return None
+
+
+def _load_prototype_schematics() -> Dict[str, Dict[str, Any]]:
+    global _schematics_cache
+    if _schematics_cache is not None:
+        return _schematics_cache
+    by_key: Dict[str, Dict[str, Any]] = {}
+    try:
+        raw = json.loads(PROTOTYPE_SCHEMATICS_PATH.read_text(encoding="utf-8"))
+        for k, val in (raw.get("caches") or {}).items():
+            if not isinstance(val, dict):
+                continue
+            for cand in (k, val.get("cache_en"), val.get("cache_zh"), val.get("id")):
+                if cand:
+                    nk = _norm_key(str(cand))
+                    by_key[nk] = val
+                    no_punct = re.sub(r"\s+", " ", re.sub(r"[:.,'\"()]+", "", nk)).strip()
+                    if no_punct:
+                        by_key.setdefault(no_punct, val)
+    except Exception as exc:
+        logger.warning("Failed to load prototype_schematics_zh_tw.json: %s", exc)
+    _schematics_cache = by_key
+    return _schematics_cache
+
+
+def lookup_schematic_cache(name_en: str) -> Optional[Dict[str, Any]]:
+    """依原型設計圖箱英文/中文名稱或 ID 查詢箱內完整設計圖清單。"""
+    clean = str(name_en or "").strip()
+    if not clean:
+        return None
+    cache_map = _load_prototype_schematics()
+    nk = _norm_key(clean)
+    no_punct = re.sub(r"\s+", " ", re.sub(r"[:.,'\"()]+", "", nk)).strip()
+    obj = cache_map.get(nk) or cache_map.get(no_punct)
+    if not obj:
+        return None
+    return {
+        "type": "schematic_cache",
+        "id": obj.get("id") or "",
+        "cache_en": obj.get("cache_en") or clean,
+        "cache_zh": obj.get("cache_zh") or obj.get("cache_en") or clean,
+        "kind": obj.get("kind") or "attribute",
+        "count": int(obj.get("count") or len(obj.get("items") or [])),
+        "items": obj.get("items") or [],
+    }
 
 
 def _enrich_meta_flags(payload: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     if not isinstance(payload, dict):
         return payload
+
+    def _apply_meta(item: Dict[str, Any]) -> None:
+        info = lookup_meta_loot(item.get("loot_en", ""))
+        if info:
+            item["is_meta"] = True
+            item["meta_tip_zh"] = info["tip_zh"]
+            item["meta_tip_en"] = info["tip_en"]
+        else:
+            item["is_meta"] = False
+            item["meta_tip_zh"] = ""
+            item["meta_tip_en"] = ""
+
     for section in ("missions", "caches"):
         for item in payload.get(section) or []:
-            info = lookup_meta_loot(item.get("loot_en", ""))
-            if info:
-                item["is_meta"] = True
-                item["meta_tip_zh"] = info["tip_zh"]
-                item["meta_tip_en"] = info["tip_en"]
-            else:
-                item["is_meta"] = False
-                item["meta_tip_zh"] = ""
-                item["meta_tip_en"] = ""
+            _apply_meta(item)
+
+    global_loot = payload.get("global_loot")
+    if isinstance(global_loot, dict):
+        for zone_obj in (global_loot.get("zones") or {}).values():
+            if isinstance(zone_obj, dict):
+                for item in zone_obj.get("items") or []:
+                    _apply_meta(item)
     return payload
 
 
@@ -183,7 +413,7 @@ def _extract_loot_block(loot_html: str) -> tuple[str, str]:
     if img_m:
         loot_icon_src = html_lib.unescape(img_m.group(1)).strip()
     cleaned_html = re.sub(
-        r'<span[^>]*class="[^"]*tl-set-sr[^"]*"[^>]*>.*?</span>',
+        r'<span[^>]*class="[^"]*(?:tl-set-sr|priority-mark)[^"]*"[^>]*>.*?</span>',
         "",
         loot_html,
         flags=re.S | re.I,
@@ -191,7 +421,7 @@ def _extract_loot_block(loot_html: str) -> tuple[str, str]:
     span_m = re.search(r"<span[^>]*>(.*?)</span>", cleaned_html, re.S | re.I)
     if span_m:
         loot_en = html_lib.unescape(re.sub(r"<[^>]+>", "", span_m.group(1))).strip()
-    if not loot_en:
+    if not loot_en or loot_en == "!":
         data_loot_m = re.search(r'data-loot="([^"]+)"', loot_html, re.I)
         if data_loot_m:
             loot_en = html_lib.unescape(data_loot_m.group(1)).strip()
@@ -352,6 +582,110 @@ def parse_prototrack_html(html: str) -> Optional[Dict[str, Any]]:
         "missions": missions,
         "caches": caches,
         "schematic_caches": schematic_caches,
+    }
+
+
+def _extract_gl_icon_url(block_html: str) -> str:
+    m = re.search(r"--gl-icon\s*:\s*url\(\s*['\"]?([^'\")]+)['\"]?\s*\)", block_html, re.I)
+    return html_lib.unescape(m.group(1)).strip() if m else ""
+
+
+def parse_prototrack_global_html(html: str) -> Optional[Dict[str, Any]]:
+    """解析 ProtoTrack.gg 全域目標戰利品 (?view=global) 的四大分區、優先與傳奇/控制點資料。"""
+    if not html:
+        return None
+
+    date_str = ""
+    m_date = re.search(r'data-date="(\d{4}-\d{2}-\d{2})"', html)
+    if not m_date:
+        m_date = re.search(r"Open World\s*·\s*(\d{4}-\d{2}-\d{2})", html)
+    if m_date:
+        date_str = m_date.group(1)
+
+    zones: Dict[str, Dict[str, Any]] = {}
+    map_sections = re.findall(
+        r'<section[^>]*class="[^"]*\bgl-map\b[^"]*"[^>]*data-gl-map-section="([^"]+)"[^>]*>(.*?)</section>',
+        html,
+        re.S | re.I,
+    )
+    for zone_key_raw, map_body in map_sections:
+        zone_key = zone_key_raw.strip().lower()
+        if not zone_key:
+            continue
+        zone_meta = _GLOBAL_ZONE_META.get(zone_key, {})
+        title_m = re.search(r'<h3[^>]*class="[^"]*gl-map-title[^"]*"[^>]*>(.*?)</h3>', map_body, re.S | re.I)
+        fallback_name = zone_key.upper()
+        if title_m:
+            raw_title = re.sub(r'<span[^>]*class="[^"]*gl-count[^"]*"[^>]*>.*?</span>', "", title_m.group(1), flags=re.S | re.I)
+            raw_title = html_lib.unescape(re.sub(r"<[^>]+>", "", raw_title)).strip()
+            if raw_title:
+                fallback_name = raw_title
+
+        items: List[Dict[str, Any]] = []
+        for group_body in re.findall(r'<details[^>]*class="[^"]*gl-group[^"]*"[^>]*>(.*?)</details>', map_body, re.S | re.I):
+            grp_m = re.search(r'<span[^>]*class="[^"]*gl-group-name[^"]*"[^>]*>([^<]+)</span>', group_body, re.I)
+            group_en = html_lib.unescape(grp_m.group(1)).strip() if grp_m else ""
+            group_zh = translate_term(group_en, ["loot_groups"]) if group_en else ""
+
+            for row_attrs, row_body in re.findall(r'<li[^>]*class="[^"]*\bgl-row\b[^"]*"([^>]*)>(.*?)</li>', group_body, re.S | re.I):
+                id_m = re.search(r'data-id="([^"]+)"', row_attrs, re.I)
+                item_id = html_lib.unescape(id_m.group(1)).strip() if id_m else ""
+
+                is_priority = (
+                    'data-priority="1"' in row_attrs
+                    or "is-priority" in row_attrs
+                    or "gl-star" in row_body
+                )
+                is_legendary = 'data-legendary="1"' in row_attrs
+
+                loc_block_m = re.search(r'<div[^>]*class="[^"]*gl-loc[^"]*"[^>]*>(.*?)</div>', row_body, re.S | re.I)
+                loc_block = loc_block_m.group(1) if loc_block_m else row_body
+                fac_m = re.search(r'data-tip="([^"]+)"', loc_block, re.I)
+                faction_en = html_lib.unescape(fac_m.group(1)).strip() if fac_m else ""
+                faction_icon_src = _extract_gl_icon_url(loc_block)
+
+                name_m = re.search(r'<span[^>]*class="[^"]*gl-name[^"]*"[^>]*>([^<]+)</span>', loc_block, re.I)
+                location_en = html_lib.unescape(name_m.group(1)).strip() if name_m else ""
+
+                loot_block_m = re.search(r'<div[^>]*class="[^"]*gl-loot[^"]*"[^>]*>(.*?)</div>', row_body, re.S | re.I)
+                loot_block = loot_block_m.group(1) if loot_block_m else row_body
+                loot_name_m = re.search(r'<span[^>]*class="[^"]*gl-loot-name[^"]*"[^>]*>([^<]+)</span>', loot_block, re.I)
+                loot_en = html_lib.unescape(loot_name_m.group(1)).strip() if loot_name_m else ""
+                loot_icon_src = _extract_gl_icon_url(loot_block)
+
+                if location_en and loot_en:
+                    items.append(
+                        {
+                            "id": item_id or _slugify(location_en),
+                            "group_en": group_en,
+                            "group_zh": group_zh or group_en,
+                            "location_en": location_en,
+                            "location_zh": translate_term(location_en, ["missions", "districts", "dark_zones"]),
+                            "faction_en": faction_en,
+                            "faction_zh": translate_term(faction_en, ["factions"]),
+                            "faction_icon_src": faction_icon_src,
+                            "loot_en": loot_en,
+                            "loot_zh": translate_term(loot_en, ["brand_sets", "gear_sets", "weapons", "gear_slots", "mods"]),
+                            "loot_icon_src": loot_icon_src,
+                            "is_priority": bool(is_priority),
+                            "is_legendary": bool(is_legendary),
+                        }
+                    )
+
+        if items:
+            zones[zone_key] = {
+                "key": zone_key,
+                "name_en": zone_meta.get("name_en") or fallback_name,
+                "name_zh": zone_meta.get("name_zh") or fallback_name,
+                "items": items,
+            }
+
+    if not zones:
+        return None
+
+    return {
+        "date": date_str,
+        "zones": zones,
     }
 
 
@@ -566,6 +900,26 @@ async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
                         client, s.pop("loot_icon_src", ""), "schematic", s["loot_en"]
                     )
 
+                global_loot = None
+                try:
+                    g_resp = await client.get(PROTOTRACK_GLOBAL_URL, follow_redirects=True)
+                    if g_resp.status_code == 200:
+                        global_loot = parse_prototrack_global_html(g_resp.text)
+                except Exception as g_exc:
+                    logger.debug("ProtoTrack.gg global fetch failed: %s", g_exc)
+
+                if global_loot:
+                    for zone_obj in (global_loot.get("zones") or {}).values():
+                        for item in zone_obj.get("items") or []:
+                            item["faction_icon"] = await _ensure_local_icon(
+                                client, item.pop("faction_icon_src", ""), "faction", item["faction_en"] or "district"
+                            )
+                            item["loot_icon"] = await _ensure_local_icon(
+                                client, item.pop("loot_icon_src", ""), "loot", item["loot_en"]
+                            )
+                elif isinstance(prev_cache, dict) and isinstance(prev_cache.get("global_loot"), dict):
+                    global_loot = prev_cache.get("global_loot")
+
                 payload = {
                     "source": "ProtoTrack.gg",
                     "source_url": PROTOTRACK_URL,
@@ -580,6 +934,8 @@ async def get_targeted_loot(force: bool = False) -> Optional[Dict[str, Any]]:
                     "caches": parsed["caches"],
                     "schematic_caches": parsed.get("schematic_caches") or [],
                 }
+                if global_loot:
+                    payload["global_loot"] = global_loot
                 _mem_cache = _enrich_meta_flags(payload)
                 _mem_cache_ts = now
                 _retry_after_ts = 0.0

@@ -44,12 +44,12 @@ def _make_html(date_str: str, mission: str, loot: str, include_schematics: bool 
 
 def test_official_zh_tw_brand_translations():
     tl._dict_cache = None
-    assert tl.translate_term("China Light Industries", ["brand_sets"]) == "中國輕工業公司"
-    assert tl.translate_term("China Light Industries Corporation", ["brand_sets"]) == "中國輕工業公司"
-    assert tl.translate_term("China Light", ["brand_sets"]) == "中國輕工業公司"
+    assert tl.translate_term("China Light Industries", ["brand_sets"]) == "中國光能工業公司"
+    assert tl.translate_term("China Light Industries Corporation", ["brand_sets"]) == "中國光能工業公司"
+    assert tl.translate_term("China Light", ["brand_sets"]) == "中國光能工業公司"
     assert tl.translate_term("Brazos de Arcabuz", ["brand_sets"]) == "鉤銃軍備"
     assert tl.translate_term("Electrique", ["brand_sets"]) == "電氣工坊"
-    assert tl.translate_term("Habsburg Guard", ["brand_sets"]) == "哈布斯堡衛隊"
+    assert tl.translate_term("Habsburg Guard", ["brand_sets"]) == "哈布斯堡護具"
 
 
 def test_effective_cache_ttl_reset_and_retry_window():
@@ -160,7 +160,7 @@ async def test_get_targeted_loot_retries_every_5_min_when_combo_unchanged(tmp_pa
     # 15:55: initial fetch gets old_html
     res1 = await tl.get_targeted_loot()
     assert res1["missions"][0]["loot_en"] == "China Light Industries"
-    assert res1["missions"][0]["loot_zh"] == "中國輕工業公司"
+    assert res1["missions"][0]["loot_zh"] == "中國光能工業公司"
     assert call_count == 1
 
     # 16:01: pre-reset cache invalidated immediately, fetches again, still old_html
@@ -497,3 +497,433 @@ def test_parse_prototrack_html_nested_set_trigger_and_sr_span():
     assert parsed["missions"][1]["mission_en"] == "Camp White Oak"
     assert parsed["missions"][1]["loot_en"] == "Umbra Initiative"
     assert parsed["missions"][1]["loot_zh"] == "本影倡議"
+
+
+def test_parse_prototrack_html_priority_mark_not_extracted_as_loot_name():
+    html = """
+    <html><body>
+      <div>Escalation Target Loot · 2026-12-17</div>
+      <table class="tl-overview-table">
+        <tbody>
+          <tr class="priority-row">
+            <td data-label="Mission"><div class="tl-mission"><img class="tl-faction-icon" src="/assets/division2/factions/cleaners.png" alt="Cleaners faction"><span>Pathway Park</span></div></td>
+            <td data-label="Target Loot">
+              <div class="tl-loot">
+                <span class="priority-mark" aria-label="Priority loot">!</span>
+                <button type="button" class="tl-set-trigger" data-set-pop="set-pop-tipping-scales">
+                  <img src="/assets/division2/gearsets/tippingscales.png" data-loot="Tipping Scales" alt="">
+                  <span>Tipping Scales<span class="tl-set-sr">, show gear set details</span></span>
+                </button>
+              </div>
+            </td>
+            <td data-label="Loot History"><div class="tl-history"><div><span>Appearances</span><strong>19 times</strong></div><div><span>Last seen</span><strong class="tl-last-seen">14 days ago</strong></div></div></td>
+          </tr>
+          <tr class="priority-row">
+            <td data-label="Mission"><div class="tl-mission"><img class="tl-faction-icon" src="/assets/division2/factions/hyenas.png" alt="Hyenas faction"><span>Grand Washington Hotel</span></div></td>
+            <td data-label="Target Loot">
+              <div class="tl-loot">
+                <span class="priority-mark" aria-label="Priority loot">!</span>
+                <img src="/assets/division2/weapons/pistol.png" alt=""><span>Pistol</span>
+              </div>
+            </td>
+            <td data-label="Loot History"><div class="tl-history"><div><span>Appearances</span><strong>10 times</strong></div><div><span>Last seen</span><strong class="tl-last-seen">2 days ago</strong></div></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </body></html>
+    """
+    parsed = tl.parse_prototrack_html(html)
+    assert parsed is not None
+    assert len(parsed["missions"]) == 2
+    assert parsed["missions"][0]["is_priority"] is True
+    assert parsed["missions"][0]["loot_en"] == "Tipping Scales"
+    assert parsed["missions"][0]["loot_zh"] == "打破平衡"
+    assert parsed["missions"][1]["is_priority"] is True
+    assert parsed["missions"][1]["loot_en"] == "Pistol"
+    assert parsed["missions"][1]["loot_zh"] == "手槍"
+
+
+def test_lookup_loot_detail_sets_slots_and_api_endpoint():
+    from fastapi.testclient import TestClient
+    from web.app import app
+
+    tl._sets_cache = None
+    rigger = tl.lookup_loot_detail("Rigger")
+    assert rigger is not None
+    assert rigger["type"] == "set"
+    assert rigger["name_zh"] == "裝配工"
+    assert rigger["kind"] == "Gear Set"
+    assert len(rigger["bonuses"]) >= 2
+    assert rigger["talents"] and "base" in rigger["talents"]
+
+    sokolov = tl.lookup_loot_detail("Sokolov Concern")
+    assert sokolov is not None
+    assert sokolov["type"] == "set"
+    assert sokolov["kind"] == "Brand Set"
+    assert len(sokolov["named_items"]) >= 1
+
+    backpacks = tl.lookup_loot_detail("Backpacks")
+    assert backpacks is not None
+    assert backpacks["type"] == "slot"
+    assert backpacks["slot_zh"] == "背包"
+    assert len(backpacks["items"]) >= 1
+
+    for q, expected_en, expected_zh in [
+        ("Pistol", "Pistol", "手槍"),
+        ("Pistols", "Pistol", "手槍"),
+        ("AR", "Assault Rifle", "突擊步槍"),
+        ("Assault Rifles", "Assault Rifle", "突擊步槍"),
+        ("SMG", "SMG", "衝鋒槍"),
+        ("SMGs", "SMG", "衝鋒槍"),
+        ("LMG", "LMG", "輕機槍"),
+        ("LMGs", "LMG", "輕機槍"),
+        ("Rifle", "Rifle", "步槍"),
+        ("Rifles", "Rifle", "步槍"),
+        ("MMR", "Marksman Rifle", "射手步槍"),
+        ("Marksman Rifles", "Marksman Rifle", "射手步槍"),
+        ("Shotgun", "Shotgun", "霰彈槍"),
+        ("Shotguns", "Shotgun", "霰彈槍"),
+    ]:
+        w = tl.lookup_loot_detail(q)
+        assert w is not None, f"Missing weapon detail for {q}"
+        assert w["type"] == "weapon"
+        assert w["weapon_en"] == expected_en
+        assert w["weapon_zh"] == expected_zh
+        assert len(w["items"]) >= 1
+        for item in w["items"]:
+            assert item.get("name_zh"), f"Missing name_zh for {item.get('name')}"
+            assert item.get("name_en"), f"Missing name_en for {item.get('name')}"
+            for t in item.get("talents") or []:
+                assert t.get("name_zh") and t.get("text_zh"), f"Missing zh talent for {item.get('name')}"
+            for s in item.get("special") or []:
+                assert s.get("name_zh"), f"Missing zh special for {item.get('name')}"
+
+    assert tl.lookup_loot_detail("Unknown Loot XYZ") is None
+
+    client = TestClient(app)
+    r_ok = client.get("/api/targeted-loot/detail?name=Rigger")
+    assert r_ok.status_code == 200
+    assert r_ok.json()["available"] is True
+    assert r_ok.json()["name_zh"] == "裝配工"
+
+    r_slot = client.get("/api/targeted-loot/detail?name=Backpacks")
+    assert r_slot.status_code == 200
+    assert r_slot.json()["available"] is True
+    assert r_slot.json()["slot_zh"] == "背包"
+
+    for wq in ("Pistol", "Pistols"):
+        r_wep = client.get(f"/api/targeted-loot/detail?name={wq}")
+        assert r_wep.status_code == 200
+        assert r_wep.json()["available"] is True
+        assert r_wep.json()["type"] == "weapon"
+        assert r_wep.json()["weapon_zh"] == "手槍"
+        assert len(r_wep.json()["items"]) >= 1
+
+    r_miss = client.get("/api/targeted-loot/detail?name=Unknown%20Loot%20XYZ")
+    assert r_miss.status_code == 404
+    assert r_miss.json()["available"] is False
+
+
+def test_targeted_loot_chest_pieces_and_en_completeness():
+    """驗證 Chest Pieces 與 6 大防具部位別名皆可查得非空具名清單，且英文欄位無任何中文字元。"""
+    import re
+    from starlette.testclient import TestClient
+    from web.app import app
+
+    cjk_re = re.compile(r"[\u4e00-\u9fff]")
+    client = TestClient(app)
+
+    slot_aliases = [
+        ("Mask", "Mask"),
+        ("Masks", "Mask"),
+        ("Backpack", "Backpack"),
+        ("Backpacks", "Backpack"),
+        ("Chest", "Chest"),
+        ("Chests", "Chest"),
+        ("Chest Piece", "Chest"),
+        ("Chest Pieces", "Chest"),
+        ("Body Armor", "Chest"),
+        ("胸甲", "Chest"),
+        ("Glove", "Gloves"),
+        ("Gloves", "Gloves"),
+        ("Holster", "Holster"),
+        ("Holsters", "Holster"),
+        ("Kneepad", "Kneepads"),
+        ("Kneepads", "Kneepads"),
+        ("Knee Pads", "Kneepads"),
+    ]
+    for q, expected_slot in slot_aliases:
+        r = client.get(f"/api/targeted-loot/detail?name={q}")
+        assert r.status_code == 200, f"Slot query failed for {q}"
+        payload = r.json()
+        assert payload["available"] is True
+        assert payload["type"] == "slot"
+        assert payload["slot_en"] == expected_slot
+        assert len(payload["items"]) >= 1
+
+    chest_resp = client.get("/api/targeted-loot/detail?name=Chest%20Pieces").json()
+    chest_names = {item["name"] for item in chest_resp["items"]}
+    for expected_chest in (
+        "The Sacrifice",
+        "Chainkiller",
+        "Zero F's",
+        "Vedmedytsya Vest",
+        "Door-Kicker's Knock",
+        "Everyday Carrier",
+        "Closer",
+        "Henri",
+        "Pointman",
+        "Hunter-Killer",
+        "Caesar's Guard",
+        "Ferocious Calm",
+        "Pristine Example",
+    ):
+        assert expected_chest in chest_names, f"Missing named chest: {expected_chest}"
+
+    # 英文欄位不得包含任何中文字元
+    for query in ("Chest Pieces", "Pistols", "Rigger", "Providence Defense"):
+        d = client.get(f"/api/targeted-loot/detail?name={query}").json()
+        assert d["available"] is True
+        if d["type"] == "set":
+            assert not cjk_re.search(d.get("name", ""))
+            assert not cjk_re.search(d.get("core", ""))
+            for b in d.get("bonuses") or []:
+                for eff in b.get("effects") or []:
+                    assert not cjk_re.search(eff), f"CJK in EN bonus: {eff}"
+            for t in (d.get("talents") or {}).values():
+                assert t.get("text"), f"Missing EN text for {t.get('name')}"
+                assert not cjk_re.search(t.get("name", ""))
+                assert not cjk_re.search(t.get("text", ""))
+            for item in d.get("named_items") or []:
+                assert not cjk_re.search(item.get("name", ""))
+                assert not cjk_re.search(item.get("slot", ""))
+                for t in item.get("talents") or []:
+                    assert t.get("text") and not cjk_re.search(t["text"])
+                for s in item.get("special") or []:
+                    assert s.get("name") and not cjk_re.search(s["name"])
+
+        else:
+            key_en = "weapon_en" if d["type"] == "weapon" else "slot_en"
+            assert not cjk_re.search(d.get(key_en, ""))
+            for item in d.get("items") or []:
+                assert not cjk_re.search(item.get("name_en") or item.get("name") or "")
+                assert not cjk_re.search(item.get("brand") or item.get("model") or "")
+                for t in item.get("talents") or []:
+                    assert t.get("text"), f"Missing EN text for {t.get('name')}"
+                    assert not cjk_re.search(t.get("name", ""))
+                    assert not cjk_re.search(t.get("text", ""))
+                for s in item.get("special") or []:
+                    assert s.get("name") and not cjk_re.search(s["name"])
+
+
+def test_parse_prototrack_global_html_zones_priority_and_translations():
+    tl._dict_cache = None
+    tl._sets_cache = None
+    sample_global_html = """
+    <section class="gl" data-global-loot data-date="2026-12-17">
+      <section class="gl-map" data-gl-map-section="dc">
+        <h3 class="gl-map-title">Washington, D.C.<span class="gl-count">2</span></h3>
+        <details class="gl-group" open>
+          <summary><span class="gl-group-name">Strongholds</span></summary>
+          <ul>
+            <li class="gl-row is-priority" data-gl-row data-id="capitol-building" data-priority="1" data-legendary="1">
+              <div class="gl-loc"><span class="gl-badge" data-tip="True Sons"><span class="gl-ico" style="--gl-icon:url('/assets/f1.png')"></span></span><span class="gl-name">Capitol Building</span></div>
+              <div class="gl-loot"><span class="gl-ico" style="--gl-icon:url('/assets/l1.png')"></span><span class="gl-loot-name">Striker’s Battlegear</span><span class="gl-star">⭐</span></div>
+            </li>
+            <li class="gl-row" data-gl-row data-id="federal-triangle" data-priority="0" data-legendary="1">
+              <div class="gl-loc"><span class="gl-badge" data-tip="Open World district"><span class="gl-ico" style="--gl-icon:url('/assets/f2.png')"></span></span><span class="gl-name">Federal Triangle</span></div>
+              <div class="gl-loot"><span class="gl-ico" style="--gl-icon:url('/assets/l2.png')"></span><span class="gl-loot-name">Golan Gear Ltd.</span></div>
+            </li>
+          </ul>
+        </details>
+      </section>
+      <section class="gl-map" data-gl-map-section="ny">
+        <h3 class="gl-map-title">New York<span class="gl-count">1</span></h3>
+        <details class="gl-group" open>
+          <summary><span class="gl-group-name">Main Missions</span></summary>
+          <ul>
+            <li class="gl-row" data-gl-row data-id="wall-street" data-priority="0" data-legendary="0">
+              <div class="gl-loc"><span class="gl-badge" data-tip="Rikers"><span class="gl-ico" style="--gl-icon:url('/assets/f3.png')"></span></span><span class="gl-name">Wall Street</span></div>
+              <div class="gl-loot"><span class="gl-ico" style="--gl-icon:url('/assets/l3.png')"></span><span class="gl-loot-name">Negotiator’s Dilemma</span></div>
+            </li>
+          </ul>
+        </details>
+      </section>
+      <section class="gl-map" data-gl-map-section="bk">
+        <h3 class="gl-map-title">Brooklyn<span class="gl-count">1</span></h3>
+        <details class="gl-group" open>
+          <summary><span class="gl-group-name">Off-site Main Missions</span></summary>
+          <ul>
+            <li class="gl-row is-priority" data-gl-row data-id="army-terminal" data-priority="1" data-legendary="0">
+              <div class="gl-loc"><span class="gl-badge" data-tip="Cleaners"><span class="gl-ico" style="--gl-icon:url('/assets/f4.png')"></span></span><span class="gl-name">Army Terminal</span></div>
+              <div class="gl-loot"><span class="gl-ico" style="--gl-icon:url('/assets/l4.png')"></span><span class="gl-loot-name">Core Strength</span><span class="gl-star">⭐</span></div>
+            </li>
+          </ul>
+        </details>
+      </section>
+      <section class="gl-map" data-gl-map-section="cp">
+        <h3 class="gl-map-title">Central Park<span class="gl-count">1</span></h3>
+        <details class="gl-group" open>
+          <summary><span class="gl-group-name">Districts</span></summary>
+          <ul>
+            <li class="gl-row" data-gl-row data-id="dakota-district" data-priority="0" data-legendary="0">
+              <div class="gl-loc"><span class="gl-badge" data-tip="Open World district"><span class="gl-ico" style="--gl-icon:url('/assets/f2.png')"></span></span><span class="gl-name">Dakota District</span></div>
+              <div class="gl-loot"><span class="gl-ico" style="--gl-icon:url('/assets/l5.png')"></span><span class="gl-loot-name">Urban Lookout</span></div>
+            </li>
+          </ul>
+        </details>
+      </section>
+    </section>
+    """
+    parsed = tl.parse_prototrack_global_html(sample_global_html)
+    assert parsed is not None
+    assert parsed["date"] == "2026-12-17"
+    assert list(parsed["zones"].keys()) == ["dc", "ny", "bk", "cp"]
+
+    dc_items = parsed["zones"]["dc"]["items"]
+    assert dc_items[0]["is_priority"] is True
+    assert dc_items[0]["is_legendary"] is True
+    assert dc_items[0]["loot_zh"] == "突襲者戰鬥裝備"
+    assert dc_items[1]["location_zh"] == "聯邦三角"
+    assert dc_items[1]["faction_zh"] == "開放世界區域"
+    assert dc_items[1]["loot_zh"] == "戈蘭裝備有限公司"
+
+    assert parsed["zones"]["ny"]["items"][0]["loot_zh"] == "談判者困境"
+    assert parsed["zones"]["bk"]["items"][0]["location_zh"] == "陸軍碼頭"
+    assert parsed["zones"]["bk"]["items"][0]["loot_zh"] == "核心力量"
+    assert parsed["zones"]["bk"]["items"][0]["is_priority"] is True
+    assert parsed["zones"]["cp"]["items"][0]["location_zh"] == "達科他區"
+    assert parsed["zones"]["cp"]["items"][0]["loot_zh"] == "城鎮瞭望"
+
+
+def test_lookup_loot_detail_core_strength_and_punctuated_sets():
+    tl._sets_cache = None
+    for q, expected_zh in [
+        ("Core Strength", "核心力量"),
+        ("Golan Gear Ltd.", "戈蘭裝備有限公司"),
+        ("Negotiator’s Dilemma", "談判者困境"),
+        ("Striker’s Battlegear", "突襲者戰鬥裝備"),
+    ]:
+        d = tl.lookup_loot_detail(q)
+        assert d is not None, f"Missing detail for {q}"
+        assert d["type"] == "set"
+        assert d["name_zh"] == expected_zh
+
+
+def test_i18n_loot_keys_zh_en_complete():
+    import pathlib, re
+
+    i18n_text = (pathlib.Path(__file__).resolve().parent.parent / "web" / "static" / "i18n.js").read_text(encoding="utf-8")
+    # Split roughly at EN dictionary block
+    en_marker = i18n_text.find("'loot.title': 'Daily Escalation Targeted Loot'")
+    assert en_marker > 0
+    zh_block = i18n_text[:en_marker]
+    en_block = i18n_text[en_marker:]
+
+    for key in (
+        "loot.title",
+        "loot.title_standard",
+        "loot.mode_escalation",
+        "loot.mode_standard",
+        "loot.zone_dc",
+        "loot.zone_ny",
+        "loot.zone_bk",
+        "loot.zone_cp",
+        "loot.zone_legendary",
+        "loot.priority_badge",
+        "loot.priority_tip",
+        "loot.filter_priority",
+        "loot.legendary_mission",
+        "loot.legendary_cp",
+        "loot.empty_priority",
+        "loot.source",
+    ):
+        assert re.search(rf"'{re.escape(key)}'\s*:", zh_block), f"Missing ZH key: {key}"
+        assert re.search(rf"'{re.escape(key)}'\s*:", en_block), f"Missing EN key: {key}"
+
+
+def test_dictionary_and_detail_zh_tw_100_percent_consistent():
+    """斷言 division2_zh_tw.json 與 prototrack_sets_zh_tw.json 兩邊所有品牌、套裝、部位與武器譯名 100% 一致。"""
+    import json, pathlib
+
+    data_dir = pathlib.Path(__file__).resolve().parent.parent / "data"
+    d = json.loads((data_dir / "division2_zh_tw.json").read_text(encoding="utf-8"))
+    s = json.loads((data_dir / "prototrack_sets_zh_tw.json").read_text(encoding="utf-8"))
+
+    tl._dict_cache = None
+    tl._sets_cache = None
+
+    for key, val in (s.get("sets") or {}).items():
+        name = val.get("name") or key
+        detail_zh = val.get("name_zh") or ""
+        dict_zh = tl.translate_term(name, ["brand_sets", "gear_sets"])
+        assert dict_zh == detail_zh, f"Set mismatch for {name}: dict={dict_zh} vs detail={detail_zh}"
+
+    for cat in ("brand_sets", "gear_sets"):
+        for alias_en, alias_zh in (d.get(cat) or {}).items():
+            det = tl.lookup_loot_detail(alias_en)
+            if det and det.get("type") == "set":
+                assert alias_zh == det.get("name_zh"), (
+                    f"Alias mismatch ({cat}) for {alias_en}: dict={alias_zh} vs detail={det.get('name_zh')}"
+                )
+
+    for slot_key, slot_val in (s.get("named_by_slot") or {}).items():
+        detail_zh = slot_val.get("slot_zh") or ""
+        dict_zh = tl.translate_term(slot_key, ["gear_slots"])
+        assert dict_zh == detail_zh, f"Slot mismatch for {slot_key}: dict={dict_zh} vs detail={detail_zh}"
+
+    for wpn_key, wpn_val in (s.get("named_by_weapon") or {}).items():
+        detail_zh = wpn_val.get("weapon_zh") or ""
+        dict_zh = tl.translate_term(wpn_key, ["weapons"])
+        assert dict_zh == detail_zh, f"Weapon mismatch for {wpn_key}: dict={dict_zh} vs detail={detail_zh}"
+
+
+def test_prototype_schematics_16_caches_consistent_and_api_ready():
+    import json, pathlib
+    from fastapi.testclient import TestClient
+    from web.app import app
+
+    data_dir = pathlib.Path(__file__).resolve().parent.parent / "data"
+    d = json.loads((data_dir / "division2_zh_tw.json").read_text(encoding="utf-8"))
+    sc = json.loads((data_dir / "prototype_schematics_zh_tw.json").read_text(encoding="utf-8"))
+
+    tl._dict_cache = None
+    tl._schematics_cache = None
+
+    caches = sc.get("caches") or {}
+    assert len(caches) == 16
+
+    expected_attr_counts = {
+        "Starter Pack Gear Schematics": 5,
+        "Starter Pack Weapon Schematics": 4,
+        "Advanced Gear Schematic": 19,  # 13 + 6 Y8S4.1 Core Attribute Schematics
+        "Advanced Weapon Schematic": 13,
+        "Experimental Group A Schematic": 11,
+        "Experimental Group B Schematic": 11,
+    }
+    for k, cnt in expected_attr_counts.items():
+        assert k in caches, f"Missing attribute cache: {k}"
+        assert caches[k]["count"] == cnt
+        assert len(caches[k]["items"]) == cnt
+
+    client = TestClient(app)
+    for cache_en, cache_obj in caches.items():
+        dict_zh = tl.translate_term(cache_en, ["schematics"])
+        assert dict_zh == cache_obj["cache_zh"], (
+            f"Schematic cache title mismatch for {cache_en}: dict={dict_zh} vs detail={cache_obj['cache_zh']}"
+        )
+        assert cache_en in (d.get("schematics") or {}), f"Missing from division2_zh_tw.json schematics: {cache_en}"
+
+        resp = client.get(f"/api/targeted-loot/detail", params={"name": cache_en})
+        assert resp.status_code == 200, f"API 404/500 for {cache_en}"
+        payload = resp.json()
+        assert payload["available"] is True
+        assert payload["type"] == "schematic_cache"
+        assert payload["cache_zh"] == dict_zh
+        assert len(payload["items"]) == cache_obj["count"] > 0
+
+        for it in cache_obj["items"]:
+            for eff in it.get("effects") or []:
+                tz = eff.get("text_zh") or ""
+                cleaned = tz.replace("PvP", "")
+                assert not any("a" <= ch.lower() <= "z" for ch in cleaned), f"English leftover in text_zh: {tz}"

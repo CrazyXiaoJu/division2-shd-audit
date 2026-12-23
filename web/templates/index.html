@@ -1132,9 +1132,9 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-5 py-3 border-b border-white/10">
             <div class="flex items-center gap-2">
                 <i class="fa-solid fa-image text-[#FF6B00]"></i>
-                <h3 data-i18n="index.png_modal_title" class="text-base sm:text-lg font-black text-white">戰報圖卡預覽</h3>
+                <h3 id="report-png-modal-title" data-i18n="index.png_modal_title" class="text-base sm:text-lg font-black text-white">戰報圖卡預覽</h3>
             </div>
-            <div class="flex items-center gap-1.5 bg-[#090C10] p-1 rounded border border-white/10">
+            <div id="report-png-mode-toggle" class="flex items-center gap-1.5 bg-[#090C10] p-1 rounded border border-white/10">
                 <button type="button" id="btn-png-mode-full" onclick="switchReportPngMode('full')"
                     data-i18n="index.png_mode_full"
                     class="px-3 py-1.5 rounded text-xs sm:text-sm font-black transition cursor-pointer bg-[#FF6B00] text-[#090C10]">
@@ -3735,13 +3735,27 @@
     let _previewPngUrl = null;
     let _previewPngFilename = 'SHD-Audit.png';
 
-    function openReportPngModal(blob, filename) {
+    function openReportPngModal(blob, filename, opts) {
         if (_previewPngUrl) {
             try { URL.revokeObjectURL(_previewPngUrl); } catch (_) {}
         }
         _previewPngBlob = blob;
         _previewPngFilename = filename || 'SHD-Audit.png';
         _previewPngUrl = URL.createObjectURL(blob);
+
+        const isLoot = Boolean(opts && opts.context === 'loot');
+        const titleEl = document.getElementById('report-png-modal-title');
+        const toggleEl = document.getElementById('report-png-mode-toggle');
+        if (titleEl) {
+            const titleKey = isLoot ? 'loot.png_modal_title' : 'index.png_modal_title';
+            titleEl.setAttribute('data-i18n', titleKey);
+            const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+            const tr = _tr(titleKey);
+            titleEl.textContent = (tr && tr !== titleKey) ? tr : (isLoot ? (isEn ? 'Targeted Loot Preview' : '目標掉落圖卡預覽') : (isEn ? 'Report Card Preview' : '戰報圖卡預覽'));
+        }
+        if (toggleEl) {
+            toggleEl.classList.toggle('hidden', isLoot);
+        }
 
         const modal = document.getElementById('report-png-modal');
         const img = document.getElementById('report-png-preview-img');
@@ -4105,6 +4119,22 @@
     // 今日戰鬥升級目標掉落（Escalation Targeted Loot）側邊欄與手機版收合卡片
     let _targetedLootData = null;
     window.getTargetedLootData = () => _targetedLootData;
+    const _lootUiState = { mode: 'escalation', zone: 'dc', priorityOnly: false };
+
+    function setLootMode(mode) {
+        _lootUiState.mode = mode === 'global' ? 'global' : 'escalation';
+        renderTargetedLootWidgets();
+    }
+
+    function setLootZone(zone) {
+        _lootUiState.zone = String(zone || 'dc');
+        renderTargetedLootWidgets();
+    }
+
+    function toggleLootPriorityFilter() {
+        _lootUiState.priorityOnly = !_lootUiState.priorityOnly;
+        renderTargetedLootWidgets();
+    }
 
     function toggleMobileLoot() {
         const body = document.getElementById('targeted-loot-mobile-body');
@@ -4161,9 +4191,22 @@
         return parts.join(' · ');
     }
 
+    function _buildPriorityBadgeHtml(isPriority) {
+        if (!isPriority) return '';
+        const tip = String(_tr('loot.priority_tip') || '').replace(/"/g, '&quot;');
+        return `<span title="${tip}" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-400/35 leading-none whitespace-nowrap">⭐ ${_tr('loot.priority_badge')}</span>`;
+    }
+
     function _buildTargetedLootInnerHtml(data, isCompactMobile) {
         const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
-        const missions = Array.isArray(data.missions) ? data.missions : [];
+        const globalLoot = data.global_loot && data.global_loot.zones && Object.keys(data.global_loot.zones).length
+            ? data.global_loot
+            : null;
+        const activeMode = (globalLoot && _lootUiState.mode === 'global') ? 'global' : 'escalation';
+        const priorityOnly = Boolean(_lootUiState.priorityOnly);
+
+        const rawMissions = Array.isArray(data.missions) ? data.missions : [];
+        const missions = priorityOnly ? rawMissions.filter(m => m.is_priority) : rawMissions;
         const caches = Array.isArray(data.caches) ? data.caches : [];
         const schematicCaches = Array.isArray(data.schematic_caches) ? data.schematic_caches : [];
 
@@ -4178,41 +4221,44 @@
             const metaBadge = m.is_meta
                 ? `<span class="metric-tip-wrap"><button type="button" onclick="toggleMetricTip(event, this)" class="loot-meta-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold cursor-pointer leading-none whitespace-nowrap">${_tr('loot.meta_badge')}</button>${metaTip ? `<span class="metric-tip-pop">${metaTip}</span>` : ''}</span>`
                 : '';
+            const priorityBadge = _buildPriorityBadgeHtml(m.is_priority);
+            const badgesRowHtml = (priorityBadge || metaBadge) ? `<div class="flex flex-wrap items-center gap-1.5">${priorityBadge}${metaBadge}</div>` : '';
+            const safeLootEn = String(m.loot_en || '').replace(/"/g, '&quot;');
             const isOddLast = !isCompactMobile && missions.length % 2 === 1 && idx === missions.length - 1;
             if (isOddLast) {
                 return `
-                    <div class="col-span-2 hud-inset ${m.is_meta ? 'loot-meta-card' : ''} px-3.5 py-3 grid grid-cols-2 gap-3 items-center">
-                        <div class="flex items-center justify-between gap-2 min-w-0">
-                            <div class="flex items-center gap-2.5 min-w-0">
+                    <div data-loot-detail="${safeLootEn}" class="col-span-2 hud-inset ${m.is_meta ? 'loot-meta-card' : ''} px-4 py-3.5 grid grid-cols-2 gap-3.5 items-center cursor-pointer hover:border-[#FF6B00]/60 transition-colors">
+                        <div class="space-y-1.5 min-w-0">
+                            <div class="flex items-start gap-2.5 min-w-0">
                                 ${facIcon}
-                                <span class="text-[14px] min-[1600px]:text-[15px] font-bold text-slate-100 truncate leading-snug" title="${mName}">${mName}</span>
+                                <span class="text-[14.5px] min-[1600px]:text-[15.5px] font-bold text-slate-100 leading-snug break-words">${mName}</span>
                             </div>
-                            ${metaBadge}
+                            ${badgesRowHtml}
                         </div>
                         <div class="flex items-start gap-2.5 min-w-0">
                             ${lootIcon}
                             <div class="flex flex-col min-w-0 flex-1 space-y-0.5">
-                                <span class="loot-item-name text-[14px] min-[1600px]:text-[15px] text-[#FF6B00] font-semibold truncate leading-snug" title="${lName}">${lName}</span>
-                                ${historyMeta ? `<span class="text-[11px] font-mono text-slate-400 tabular-nums leading-tight">${historyMeta}</span>` : ''}
+                                <span class="loot-item-name text-[14.5px] min-[1600px]:text-[15.5px] text-[#FF6B00] font-semibold leading-snug break-words">${lName}</span>
+                                ${historyMeta ? `<span class="text-xs font-mono text-slate-400 tabular-nums leading-tight">${historyMeta}</span>` : ''}
                             </div>
                         </div>
                     </div>
                 `;
             }
             return `
-                <div class="hud-inset ${m.is_meta ? 'loot-meta-card' : ''} px-3.5 py-3 space-y-2">
-                    <div class="flex items-center justify-between gap-1.5 min-w-0">
-                        <div class="flex items-center gap-2.5 min-w-0">
+                <div data-loot-detail="${safeLootEn}" class="hud-inset ${m.is_meta ? 'loot-meta-card' : ''} px-4 py-3.5 space-y-2 cursor-pointer hover:border-[#FF6B00]/60 transition-colors">
+                    <div class="space-y-1.5 min-w-0">
+                        <div class="flex items-start gap-2.5 min-w-0">
                             ${facIcon}
-                            <span class="text-[14px] min-[1600px]:text-[15px] font-bold text-slate-100 truncate leading-snug" title="${mName}">${mName}</span>
+                            <span class="text-[14.5px] min-[1600px]:text-[15.5px] font-bold text-slate-100 leading-snug break-words">${mName}</span>
                         </div>
-                        ${metaBadge}
+                        ${badgesRowHtml}
                     </div>
                     <div class="flex items-start gap-2.5 min-w-0">
                         ${lootIcon}
                         <div class="flex flex-col min-w-0 flex-1 space-y-0.5">
-                            <span class="loot-item-name text-[14px] min-[1600px]:text-[15px] text-[#FF6B00] font-semibold truncate leading-snug" title="${lName}">${lName}</span>
-                            ${historyMeta ? `<span class="text-[11px] font-mono text-slate-400 tabular-nums leading-tight">${historyMeta}</span>` : ''}
+                            <span class="loot-item-name text-[14.5px] min-[1600px]:text-[15.5px] text-[#FF6B00] font-semibold leading-snug break-words">${lName}</span>
+                            ${historyMeta ? `<span class="text-[13px] font-mono text-slate-400 tabular-nums leading-snug">${historyMeta}</span>` : ''}
                         </div>
                     </div>
                 </div>
@@ -4228,18 +4274,20 @@
             const metaBadge = c.is_meta
                 ? `<span class="metric-tip-wrap"><button type="button" onclick="toggleMetricTip(event, this)" class="loot-meta-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold cursor-pointer leading-none whitespace-nowrap">${_tr('loot.meta_badge')}</button>${metaTip ? `<span class="metric-tip-pop">${metaTip}</span>` : ''}</span>`
                 : '';
+            const isGearCache = c.cache_kind === 'gear';
+            const safeLootEn = String(c.loot_en || '').replace(/"/g, '&quot;');
             return `
-                <div class="hud-inset ${c.is_meta ? 'loot-meta-card' : ''} px-4 py-3.5 flex items-center gap-3">
+                <div ${isGearCache ? `data-loot-detail="${safeLootEn}"` : ''} class="hud-inset ${c.is_meta ? 'loot-meta-card' : ''} px-4 py-3.5 flex items-center gap-3 ${isGearCache ? 'cursor-pointer hover:border-[#FF6B00]/60 transition-colors' : ''}">
                     ${lootIcon}
                     <div class="min-w-0 flex-1 space-y-1">
-                        ${kindLbl ? `<div class="text-xs font-mono text-slate-400 uppercase leading-tight">${kindLbl}</div>` : ''}
+                        ${kindLbl ? `<div class="text-[13px] font-mono text-slate-400 uppercase leading-tight">${kindLbl}</div>` : ''}
                         <div class="flex items-center justify-between gap-2 min-w-0">
                             <div class="flex items-center gap-1.5 min-w-0">
                                 <span class="text-[15px] min-[1440px]:text-base font-bold text-slate-100 truncate leading-snug" title="${lName}">${lName}</span>
                                 ${metaBadge}
                             </div>
                         </div>
-                        ${historyMeta ? `<div class="text-xs font-mono text-slate-400 tabular-nums">${historyMeta}</div>` : ''}
+                        ${historyMeta ? `<div class="text-[13px] font-mono text-slate-400 tabular-nums">${historyMeta}</div>` : ''}
                     </div>
                 </div>
             `;
@@ -4251,19 +4299,20 @@
                 const lName = isEn ? s.loot_en : (s.loot_zh || s.loot_en);
                 const lootIcon = _renderLootIconHtml(s.loot_icon, lName, 'loot', 34);
                 const historyMeta = _formatLootHistoryMeta(s.appearances, s.last_seen_days, isEn);
+                const safeLootEn = String(s.loot_en || '').replace(/"/g, '&quot;');
                 return `
-                    <div class="hud-inset px-4 py-3 flex items-center gap-3">
+                    <div data-loot-detail="${safeLootEn}" class="hud-inset px-4 py-3 flex items-center gap-3 cursor-pointer hover:border-[#FF6B00]/60 transition-colors">
                         ${lootIcon}
                         <div class="min-w-0 flex-1 space-y-1">
-                            <div class="text-[14px] min-[1440px]:text-[15px] font-bold text-slate-100 truncate leading-snug" title="${lName}">${lName}</div>
-                            ${historyMeta ? `<div class="text-xs font-mono text-slate-400 tabular-nums">${historyMeta}</div>` : ''}
+                            <div class="text-[14.5px] min-[1440px]:text-[15.5px] font-bold text-slate-100 leading-snug break-words">${lName}</div>
+                            ${historyMeta ? `<div class="text-[13px] font-mono text-slate-400 tabular-nums">${historyMeta}</div>` : ''}
                         </div>
                     </div>
                 `;
             }).join('');
             return `
                 <div class="space-y-2">
-                    <div class="text-[11px] font-mono font-semibold text-slate-400/90 uppercase tracking-wider">${groupLabel}</div>
+                    <div class="text-[13px] font-mono font-semibold text-slate-400/90 uppercase tracking-wider">${groupLabel}</div>
                     <div class="grid ${isCompactMobile ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} gap-2">${rows}</div>
                 </div>
             `;
@@ -4293,6 +4342,120 @@
             }
         }
 
+        const headerTitle = activeMode === 'global' ? _tr('loot.title_standard') : _tr('loot.title');
+        const headerDate = activeMode === 'global' ? (globalLoot.date || data.date || '') : (data.date || '');
+
+        const modeToggleHtml = globalLoot ? `
+            <div class="inline-flex items-center rounded-lg border border-white/15 bg-black/25 p-1 text-xs sm:text-[13px] font-mono">
+                <button type="button" onclick="setLootMode('escalation')" class="px-3 py-1.5 rounded-md transition-colors cursor-pointer ${activeMode === 'escalation' ? 'bg-[#FF6B00] text-black font-bold' : 'text-slate-300 hover:text-white'}">${_tr('loot.mode_escalation')}</button>
+                <button type="button" onclick="setLootMode('global')" class="px-3 py-1.5 rounded-md transition-colors cursor-pointer ${activeMode === 'global' ? 'bg-[#FF6B00] text-black font-bold' : 'text-slate-300 hover:text-white'}">${_tr('loot.mode_standard')}</button>
+            </div>
+        ` : '';
+
+        const hasAnyPriority = activeMode === 'global'
+            ? Object.values(globalLoot.zones || {}).some(z => (z.items || []).some(i => i.is_priority))
+            : rawMissions.some(m => m.is_priority);
+
+        const priorityFilterBtnHtml = hasAnyPriority ? `
+            <button type="button" onclick="toggleLootPriorityFilter()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs sm:text-[13px] font-mono border transition-colors cursor-pointer ${priorityOnly ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 font-bold' : 'bg-black/20 text-slate-300 border-white/15 hover:text-white'}">
+                <span>⭐</span><span>${_tr('loot.filter_priority')}</span>
+            </button>
+        ` : '';
+
+        let globalBodyHtml = '';
+        if (activeMode === 'global' && globalLoot) {
+            const zonesObj = globalLoot.zones || {};
+            const zoneOrder = ['dc', 'ny', 'bk', 'cp'].filter(k => zonesObj[k] && Array.isArray(zonesObj[k].items) && zonesObj[k].items.length);
+            Object.keys(zonesObj).forEach(k => {
+                if (!zoneOrder.includes(k) && zonesObj[k] && Array.isArray(zonesObj[k].items) && zonesObj[k].items.length) {
+                    zoneOrder.push(k);
+                }
+            });
+            const allGlobalItems = zoneOrder.flatMap(k => (zonesObj[k].items || []).map(it => ({ ...it, _zoneKey: k })));
+            const hasLegendary = allGlobalItems.some(it => it.is_legendary);
+            const validZones = hasLegendary ? [...zoneOrder, 'legendary'] : zoneOrder;
+            const activeZone = validZones.includes(_lootUiState.zone) ? _lootUiState.zone : (validZones[0] || 'dc');
+
+            const zoneTabsHtml = validZones.map(zk => {
+                const label = zk === 'legendary'
+                    ? _tr('loot.zone_legendary')
+                    : (_tr(`loot.zone_${zk}`) !== `loot.zone_${zk}`
+                        ? _tr(`loot.zone_${zk}`)
+                        : (isEn ? zonesObj[zk].name_en : (zonesObj[zk].name_zh || zonesObj[zk].name_en)));
+                const count = zk === 'legendary'
+                    ? allGlobalItems.filter(it => it.is_legendary).length
+                    : (zonesObj[zk].items || []).length;
+                const isActive = zk === activeZone;
+                return `<button type="button" onclick="setLootZone('${zk}')" class="px-3 py-1.5 rounded-md text-xs sm:text-[13px] font-mono transition-colors cursor-pointer border ${isActive ? 'bg-[#FF6B00]/20 text-[#FF6B00] border-[#FF6B00]/60 font-bold' : 'bg-black/20 text-slate-300 border-white/15 hover:border-white/30 hover:text-white'}">${label} <span class="opacity-75">${count}</span></button>`;
+            }).join('');
+
+            let visibleItems = activeZone === 'legendary'
+                ? allGlobalItems.filter(it => it.is_legendary)
+                : ((zonesObj[activeZone] && zonesObj[activeZone].items) ? zonesObj[activeZone].items : []);
+            if (priorityOnly) {
+                visibleItems = visibleItems.filter(it => it.is_priority);
+            }
+
+            const grouped = [];
+            const groupIdx = new Map();
+            visibleItems.forEach(it => {
+                const gLabel = isEn ? (it.group_en || 'Locations') : (it.group_zh || it.group_en || '區域');
+                if (!groupIdx.has(gLabel)) {
+                    groupIdx.set(gLabel, grouped.length);
+                    grouped.push({ label: gLabel, items: [] });
+                }
+                grouped[groupIdx.get(gLabel)].items.push(it);
+            });
+
+            const groupsHtml = grouped.length ? grouped.map(grp => {
+                const cards = grp.items.map(it => {
+                    const locName = isEn ? it.location_en : (it.location_zh || it.location_en);
+                    const facName = isEn ? it.faction_en : (it.faction_zh || it.faction_en);
+                    const lootName = isEn ? it.loot_en : (it.loot_zh || it.loot_en);
+                    const facIcon = _renderLootIconHtml(it.faction_icon, facName || locName, 'faction', 30);
+                    const lootIcon = _renderLootIconHtml(it.loot_icon, lootName, 'loot', 30);
+                    const prioBadge = _buildPriorityBadgeHtml(it.is_priority);
+                    const isDistrict = it.group_en === 'Districts' || it.faction_en === 'Open World district';
+                    const legLabel = isDistrict ? _tr('loot.legendary_cp') : _tr('loot.legendary_mission');
+                    const legBadge = it.is_legendary
+                        ? `<span class="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-purple-500/15 text-purple-300 border border-purple-400/35 leading-none whitespace-nowrap">${legLabel}</span>`
+                        : '';
+                    const metaTip = isEn ? (it.meta_tip_en || '') : (it.meta_tip_zh || '');
+                    const metaBadge = it.is_meta
+                        ? `<span class="metric-tip-wrap"><button type="button" onclick="toggleMetricTip(event, this)" class="loot-meta-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold cursor-pointer leading-none whitespace-nowrap">${_tr('loot.meta_badge')}</button>${metaTip ? `<span class="metric-tip-pop">${metaTip}</span>` : ''}</span>`
+                        : '';
+                    const badgesRowHtml = (prioBadge || legBadge || metaBadge)
+                        ? `<div class="flex flex-wrap items-center gap-1.5">${prioBadge}${legBadge}${metaBadge}</div>`
+                        : '';
+                    const safeLootEn = String(it.loot_en || '').replace(/"/g, '&quot;');
+                    return `
+                        <div data-loot-detail="${safeLootEn}" class="hud-inset ${it.is_meta ? 'loot-meta-card' : ''} px-3.5 py-3 space-y-2 cursor-pointer hover:border-[#FF6B00]/60 transition-colors">
+                            <div class="flex items-start gap-2.5 min-w-0">
+                                ${facIcon}
+                                <span class="text-[14.5px] min-[1600px]:text-[15px] font-bold text-slate-100 leading-snug break-words">${locName}</span>
+                            </div>
+                            ${badgesRowHtml}
+                            <div class="flex items-start gap-2.5 min-w-0">
+                                ${lootIcon}
+                                <span class="loot-item-name text-[14.5px] min-[1600px]:text-[15px] text-[#FF6B00] font-semibold leading-snug break-words">${lootName}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                return `
+                    <div class="space-y-2">
+                        <div class="text-xs sm:text-[13px] font-mono font-bold uppercase tracking-wider text-slate-400">${grp.label} <span class="opacity-70">(${grp.items.length})</span></div>
+                        <div class="grid ${isCompactMobile ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2'} gap-2.5">${cards}</div>
+                    </div>
+                `;
+            }).join('') : `<div class="text-sm font-mono text-slate-400 py-5 text-center">${_tr('loot.empty_priority')}</div>`;
+
+            globalBodyHtml = `
+                <div class="flex flex-wrap items-center gap-2">${zoneTabsHtml}</div>
+                <div class="space-y-3.5 max-h-[620px] overflow-y-auto pr-1">${groupsHtml}</div>
+            `;
+        }
+
         const shareBtnsHtml = `
             <div class="inline-flex items-center gap-2">
                 <button type="button" onclick="exportTargetedLootPng(this)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#FF6B00]/50 bg-[#FF6B00]/12 hover:bg-[#FF6B00]/22 text-sm font-medium text-[#FF6B00] hover:text-orange-300 transition cursor-pointer whitespace-nowrap" title="${_tr('loot.share_png')}">
@@ -4305,44 +4468,52 @@
         `;
 
         const headerHtml = isCompactMobile ? `
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
-                <div class="loot-reset-countdown text-xs sm:text-[13px] font-mono text-slate-400 tabular-nums"></div>
-                ${shareBtnsHtml}
+            <div class="space-y-2 pb-2 border-b border-white/10">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="loot-reset-countdown text-xs sm:text-[13px] font-mono text-slate-400 tabular-nums"></div>
+                    ${shareBtnsHtml}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">${modeToggleHtml}${priorityFilterBtnHtml}</div>
             </div>
         ` : `
             <div class="border-b border-white/10 pb-3 space-y-2">
                 <div class="flex items-start justify-between gap-2">
                     <div class="flex items-start space-x-2 min-w-0">
                         <i class="fa-solid fa-crosshairs text-[#FF6B00] text-base flex-shrink-0 mt-1"></i>
-                        <h2 class="text-base min-[1440px]:text-[17px] font-black text-white tracking-wide leading-snug">${_tr('loot.title')}</h2>
+                        <h2 class="text-base min-[1440px]:text-[17px] font-black text-white tracking-wide leading-snug">${headerTitle}</h2>
                     </div>
                     <div class="flex flex-col items-end gap-1.5 flex-shrink-0">
-                        ${data.date ? `<span class="text-xs min-[1440px]:text-[13px] font-mono text-slate-400 tabular-nums">${data.date}</span>` : ''}
+                        ${headerDate ? `<span class="text-xs min-[1440px]:text-[13px] font-mono text-slate-400 tabular-nums">${headerDate}</span>` : ''}
                         ${shareBtnsHtml}
                     </div>
                 </div>
-                <div class="loot-reset-countdown text-xs min-[1440px]:text-[13px] font-mono text-slate-400 tabular-nums"></div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="loot-reset-countdown text-xs min-[1440px]:text-[13px] font-mono text-slate-400 tabular-nums"></div>
+                    <div class="flex flex-wrap items-center gap-1.5">${modeToggleHtml}${priorityFilterBtnHtml}</div>
+                </div>
             </div>
         `;
-        const mobileCountdownHtml = '';
 
-        return `
-            ${headerHtml}
-            ${mobileCountdownHtml}
+        const escalationBodyHtml = `
             ${missions.length ? `
                 <div class="space-y-2.5">
                     <div class="text-xs font-mono font-bold uppercase tracking-wider text-slate-400">${_tr('loot.weekly_missions')}</div>
                     <div class="grid ${isCompactMobile ? 'grid-cols-1' : 'grid-cols-2'} gap-2.5">${missionRows}</div>
                 </div>
-            ` : ''}
-            ${caches.length ? `
+            ` : (priorityOnly ? `<div class="text-xs font-mono text-slate-400 py-3 text-center">${_tr('loot.empty_priority')}</div>` : '')}
+            ${!priorityOnly && caches.length ? `
                 <div class="space-y-2.5">
                     <div class="text-xs font-mono font-bold uppercase tracking-wider text-slate-400">${_tr('loot.caches')}</div>
                     <div class="grid ${isCompactMobile ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2'} gap-2.5">${cacheRows}</div>
                 </div>
             ` : ''}
-            ${schematicSectionHtml}
-            <div class="pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-xs font-mono text-slate-500">
+            ${!priorityOnly ? schematicSectionHtml : ''}
+        `;
+
+        return `
+            ${headerHtml}
+            ${activeMode === 'global' ? globalBodyHtml : escalationBodyHtml}
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2 text-[13px] font-mono text-slate-500">
                 <span>${_tr('loot.source')}<a href="https://prototrack.gg/" target="_blank" rel="noopener noreferrer" class="text-slate-300 hover:text-[#FF6B00] underline">ProtoTrack.gg</a></span>
                 ${updatedDisplay ? `<span class="tabular-nums">${_tr('loot.updated')}${updatedDisplay}</span>` : ''}
             </div>
@@ -4408,7 +4579,7 @@
         } catch (_) {}
     }
 
-    function _getLootUpdatedShort(data) {
+    function _getLootUpdatedShort(data, isEn) {
         if (!data || !data.updated_at) return data ? (data.date || '') : '';
         const dt = new Date(data.updated_at);
         if (isNaN(dt.getTime())) return data.date || '';
@@ -4419,57 +4590,143 @@
         return `${mm}/${dd} ${hh}:${mi}`;
     }
 
-    function _buildTargetedLootTextReport(data) {
+    function _getActiveLootViewContext(data) {
         const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
-        const dateStr = data.date || '';
-        const updatedShort = _getLootUpdatedShort(data);
-        const missions = Array.isArray(data.missions) ? data.missions : [];
-        const caches = Array.isArray(data.caches) ? data.caches : [];
-        const sc = Array.isArray(data.schematic_caches) ? data.schematic_caches : [];
-        const talentSchematics = sc.filter(s => s.schematic_kind === 'talent');
-        const attributeSchematics = sc.filter(s => s.schematic_kind === 'attribute');
-        const otherSchematics = sc.filter(s => s.schematic_kind !== 'talent' && s.schematic_kind !== 'attribute');
+        const globalLoot = data.global_loot && data.global_loot.zones && Object.keys(data.global_loot.zones).length
+            ? data.global_loot
+            : null;
+        const activeMode = (globalLoot && _lootUiState.mode === 'global') ? 'global' : 'escalation';
+        const priorityOnly = Boolean(_lootUiState.priorityOnly);
+        const dateStr = activeMode === 'global' ? (globalLoot.date || data.date || '') : (data.date || '');
+        const updatedShort = _getLootUpdatedShort(data, isEn);
+        const ctxObj = {
+            isEn,
+            activeMode,
+            priorityOnly,
+            dateStr,
+            updatedShort,
+            globalLoot,
+        };
+        if (activeMode === 'global' && globalLoot) {
+            const zonesObj = globalLoot.zones || {};
+            const zoneOrder = ['dc', 'ny', 'bk', 'cp'].filter(k => zonesObj[k] && Array.isArray(zonesObj[k].items) && zonesObj[k].items.length);
+            Object.keys(zonesObj).forEach(k => {
+                if (!zoneOrder.includes(k) && zonesObj[k] && Array.isArray(zonesObj[k].items) && zonesObj[k].items.length) {
+                    zoneOrder.push(k);
+                }
+            });
+            const allGlobalItems = zoneOrder.flatMap(k => (zonesObj[k].items || []).map(it => ({ ...it, _zoneKey: k })));
+            const hasLegendary = allGlobalItems.some(it => it.is_legendary);
+            const validZones = hasLegendary ? [...zoneOrder, 'legendary'] : zoneOrder;
+            const activeZone = validZones.includes(_lootUiState.zone) ? _lootUiState.zone : (validZones[0] || 'dc');
+            const zoneLabel = activeZone === 'legendary'
+                ? _tr('loot.zone_legendary')
+                : (_tr(`loot.zone_${activeZone}`) !== `loot.zone_${activeZone}`
+                    ? _tr(`loot.zone_${activeZone}`)
+                    : (isEn ? zonesObj[activeZone].name_en : (zonesObj[activeZone].name_zh || zonesObj[activeZone].name_en)));
+            let visibleItems = activeZone === 'legendary'
+                ? allGlobalItems.filter(it => it.is_legendary)
+                : ((zonesObj[activeZone] && zonesObj[activeZone].items) ? zonesObj[activeZone].items : []);
+            if (priorityOnly) visibleItems = visibleItems.filter(it => it.is_priority);
+            const groups = [];
+            const groupIdx = new Map();
+            visibleItems.forEach(it => {
+                const gLabel = isEn ? (it.group_en || 'Locations') : (it.group_zh || it.group_en || '區域');
+                if (!groupIdx.has(gLabel)) {
+                    groupIdx.set(gLabel, groups.length);
+                    groups.push({ label: gLabel, items: [] });
+                }
+                groups[groupIdx.get(gLabel)].items.push(it);
+            });
+            ctxObj.activeZone = activeZone;
+            ctxObj.zoneLabel = zoneLabel;
+            ctxObj.groups = groups;
+            ctxObj.totalCount = visibleItems.length;
+        } else {
+            const rawMissions = Array.isArray(data.missions) ? data.missions : [];
+            ctxObj.missions = priorityOnly ? rawMissions.filter(m => m.is_priority) : rawMissions;
+            ctxObj.caches = priorityOnly ? [] : (Array.isArray(data.caches) ? data.caches : []);
+            const sc = priorityOnly ? [] : (Array.isArray(data.schematic_caches) ? data.schematic_caches : []);
+            ctxObj.talentSchematics = sc.filter(s => s.schematic_kind === 'talent');
+            ctxObj.attributeSchematics = sc.filter(s => s.schematic_kind === 'attribute');
+            ctxObj.otherSchematics = sc.filter(s => s.schematic_kind !== 'talent' && s.schematic_kind !== 'attribute');
+        }
+        return ctxObj;
+    }
 
-        const lines = [isEn ? `[${_tr('loot.title')}] ${dateStr}` : `【${_tr('loot.title')}】${dateStr}`];
-        if (missions.length) {
-            lines.push('', _tr('loot.weekly_missions'));
-            missions.forEach(m => {
-                const mName = isEn ? m.mission_en : (m.mission_zh || m.mission_en);
-                const lName = isEn ? m.loot_en : (m.loot_zh || m.loot_en);
-                const meta = _formatLootHistoryMeta(m.appearances, m.last_seen_days, isEn);
-                const metaStr = meta ? (isEn ? ` (${meta})` : `（${meta}）`) : '';
-                lines.push(`• ${mName} → ${lName}${metaStr}`);
-            });
-        }
-        if (caches.length) {
-            lines.push('', _tr('loot.caches'));
-            caches.forEach(ch => {
-                const kLbl = ch.cache_kind === 'gear' ? _tr('loot.gear_cache') : (ch.cache_kind === 'weapon' ? _tr('loot.weapon_cache') : '');
-                const lName = isEn ? ch.loot_en : (ch.loot_zh || ch.loot_en);
-                const meta = _formatLootHistoryMeta(ch.appearances, ch.last_seen_days, isEn);
-                const metaStr = meta ? (isEn ? ` (${meta})` : `（${meta}）`) : '';
-                lines.push(`• ${kLbl ? (isEn ? `${kLbl}: ` : `${kLbl}：`) : ''}${lName}${metaStr}`);
-            });
-        }
-        if (talentSchematics.length || attributeSchematics.length || otherSchematics.length) {
-            lines.push('', _tr('loot.schematic_caches'));
-            const pushGroup = (arr, lbl) => {
-                if (!arr.length) return;
-                lines.push(`  ${lbl}`);
-                arr.forEach(s => {
-                    const lName = isEn ? s.loot_en : (s.loot_zh || s.loot_en);
-                    const meta = _formatLootHistoryMeta(s.appearances, s.last_seen_days, isEn);
-                    const metaStr = meta ? (isEn ? ` (${meta})` : `（${meta}）`) : '';
-                    lines.push(`  • ${lName}${metaStr}`);
+    function _buildTargetedLootTextReport(data) {
+        const c = _getActiveLootViewContext(data);
+        const lines = [];
+        if (c.activeMode === 'global') {
+            const titleBase = _tr('loot.title_standard');
+            lines.push(c.isEn ? `[${titleBase} - ${c.zoneLabel}] ${c.dateStr}` : `【${titleBase} - ${c.zoneLabel}】${c.dateStr}`);
+            if (c.groups.length) {
+                c.groups.forEach(g => {
+                    lines.push('');
+                    lines.push(`${g.label} (${g.items.length})`);
+                    g.items.forEach(it => {
+                        const locName = c.isEn ? it.location_en : (it.location_zh || it.location_en);
+                        const lootName = c.isEn ? it.loot_en : (it.loot_zh || it.loot_en);
+                        const tags = [];
+                        if (it.is_priority) tags.push('⭐');
+                        if (it.is_meta) tags.push(c.isEn ? 'META' : '熱門');
+                        if (it.is_legendary) tags.push(c.isEn ? 'Legendary' : '傳奇');
+                        const tagStr = tags.length ? ` [${tags.join(' ')}]` : '';
+                        lines.push(`• ${locName} → ${lootName}${tagStr}`);
+                    });
                 });
-            };
-            pushGroup(talentSchematics, _tr('loot.talent_schematics'));
-            pushGroup(attributeSchematics, _tr('loot.attribute_schematics'));
-            pushGroup(otherSchematics, _tr('loot.schematic_caches'));
+            } else {
+                lines.push('', _tr('loot.empty_priority'));
+            }
+        } else {
+            const titleBase = _tr('loot.title');
+            lines.push(c.isEn ? `[${titleBase}] ${c.dateStr}` : `【${titleBase}】${c.dateStr}`);
+            if (c.missions.length) {
+                lines.push('', _tr('loot.weekly_missions'));
+                c.missions.forEach(m => {
+                    const mName = c.isEn ? m.mission_en : (m.mission_zh || m.mission_en);
+                    const lName = c.isEn ? m.loot_en : (m.loot_zh || m.loot_en);
+                    const meta = _formatLootHistoryMeta(m.appearances, m.last_seen_days, c.isEn);
+                    const tags = [];
+                    if (m.is_priority) tags.push('⭐');
+                    if (m.is_meta) tags.push(c.isEn ? 'META' : '熱門');
+                    const tagStr = tags.length ? ` [${tags.join(' ')}]` : '';
+                    const metaStr = meta ? (c.isEn ? ` (${meta})` : `（${meta}）`) : '';
+                    lines.push(`• ${mName} → ${lName}${tagStr}${metaStr}`);
+                });
+            } else if (c.priorityOnly) {
+                lines.push('', _tr('loot.empty_priority'));
+            }
+            if (c.caches.length) {
+                lines.push('', _tr('loot.caches'));
+                c.caches.forEach(ch => {
+                    const kLbl = ch.cache_kind === 'gear' ? _tr('loot.gear_cache') : (ch.cache_kind === 'weapon' ? _tr('loot.weapon_cache') : '');
+                    const lName = c.isEn ? ch.loot_en : (ch.loot_zh || ch.loot_en);
+                    const meta = _formatLootHistoryMeta(ch.appearances, ch.last_seen_days, c.isEn);
+                    const metaStr = meta ? (c.isEn ? ` (${meta})` : `（${meta}）`) : '';
+                    lines.push(`• ${kLbl ? (c.isEn ? `${kLbl}: ` : `${kLbl}：`) : ''}${lName}${metaStr}`);
+                });
+            }
+            if (c.talentSchematics.length || c.attributeSchematics.length || c.otherSchematics.length) {
+                lines.push('', _tr('loot.schematic_caches'));
+                const pushGroup = (arr, lbl) => {
+                    if (!arr.length) return;
+                    lines.push(`  ${lbl}`);
+                    arr.forEach(s => {
+                        const lName = c.isEn ? s.loot_en : (s.loot_zh || s.loot_en);
+                        const meta = _formatLootHistoryMeta(s.appearances, s.last_seen_days, c.isEn);
+                        const metaStr = meta ? (c.isEn ? ` (${meta})` : `（${meta}）`) : '';
+                        lines.push(`  • ${lName}${metaStr}`);
+                    });
+                };
+                pushGroup(c.talentSchematics, _tr('loot.talent_schematics'));
+                pushGroup(c.attributeSchematics, _tr('loot.attribute_schematics'));
+                pushGroup(c.otherSchematics, _tr('loot.schematic_caches'));
+            }
         }
         lines.push('');
-        const footSrc = isEn ? 'Data: ProtoTrack.gg' : '資料來源：ProtoTrack.gg';
-        const footUpd = updatedShort ? (isEn ? ` | Updated: ${updatedShort}` : ` | 更新：${updatedShort}`) : '';
+        const footSrc = c.isEn ? 'Data: ProtoTrack.gg' : '資料來源：ProtoTrack.gg';
+        const footUpd = c.updatedShort ? (c.isEn ? ` | Updated: ${c.updatedShort}` : ` | 更新：${c.updatedShort}`) : '';
         lines.push(`${footSrc}${footUpd} | shd-audit1.com`);
         return lines.join('\n');
     }
@@ -4544,16 +4801,7 @@
     }
 
     async function _renderTargetedLootCanvasBlob(data) {
-        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
-        const dateStr = data.date || '';
-        const updatedShort = _getLootUpdatedShort(data);
-        const missions = Array.isArray(data.missions) ? data.missions : [];
-        const caches = Array.isArray(data.caches) ? data.caches : [];
-        const sc = Array.isArray(data.schematic_caches) ? data.schematic_caches : [];
-        const talentSchematics = sc.filter(s => s.schematic_kind === 'talent');
-        const attributeSchematics = sc.filter(s => s.schematic_kind === 'attribute');
-        const otherSchematics = sc.filter(s => s.schematic_kind !== 'talent' && s.schematic_kind !== 'attribute');
-
+        const c = _getActiveLootViewContext(data);
         const scale = 2;
         const W = 780;
         const PAD = 28;
@@ -4563,18 +4811,29 @@
         const FONT_SANS = '"Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
         const FONT_MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
 
+        // Preload unique same-origin icons
         const iconUrls = new Set();
-        missions.forEach(m => {
-            if (m.faction_icon) iconUrls.add(m.faction_icon);
-            if (m.loot_icon) iconUrls.add(m.loot_icon);
-        });
-        caches.forEach(ch => { if (ch.loot_icon) iconUrls.add(ch.loot_icon); });
-        sc.forEach(s => { if (s.loot_icon) iconUrls.add(s.loot_icon); });
+        if (c.activeMode === 'global') {
+            c.groups.forEach(g => g.items.forEach(it => {
+                if (it.faction_icon) iconUrls.add(it.faction_icon);
+                if (it.loot_icon) iconUrls.add(it.loot_icon);
+            }));
+        } else {
+            c.missions.forEach(m => {
+                if (m.faction_icon) iconUrls.add(m.faction_icon);
+                if (m.loot_icon) iconUrls.add(m.loot_icon);
+            });
+            c.caches.forEach(ch => { if (ch.loot_icon) iconUrls.add(ch.loot_icon); });
+            [...c.talentSchematics, ...c.attributeSchematics, ...c.otherSchematics].forEach(s => {
+                if (s.loot_icon) iconUrls.add(s.loot_icon);
+            });
+        }
         const iconMap = new Map();
         await Promise.all(Array.from(iconUrls).map(async (u) => {
             iconMap.set(u, await _loadSameOriginImg(u));
         }));
 
+        // Layout height calculation pass
         const HEADER_H = 82;
         const FOOTER_H = 54;
         const drawOps = [];
@@ -4600,130 +4859,199 @@
             y += 24;
         };
 
-        if (missions.length) {
-            addSectionTitle(_tr('loot.weekly_missions').toUpperCase());
-            for (let i = 0; i < missions.length; i += 2) {
-                const rowItems = missions.slice(i, i + 2);
-                const rowY = y;
-                const cardH = 96;
-                const isOddSingle = rowItems.length === 1 && missions.length % 2 === 1;
-                rowItems.forEach((m, col) => {
-                    const cardW = isOddSingle ? INNER_W : COL_W;
-                    const x = PAD + col * (COL_W + GAP);
-                    const mName = isEn ? m.mission_en : (m.mission_zh || m.mission_en);
-                    const lName = isEn ? m.loot_en : (m.loot_zh || m.loot_en);
-                    const meta = _formatLootHistoryMeta(m.appearances, m.last_seen_days, isEn);
-                    const fImg = iconMap.get(m.faction_icon);
-                    const lImg = iconMap.get(m.loot_icon);
-                    drawOps.push((ctx) => {
-                        _drawHudCard(ctx, x, rowY, cardW, cardH, '#11161D', 'rgba(255,255,255,0.1)', true, 'rgba(255, 107, 0, 0.45)');
-                        if (fImg) ctx.drawImage(fImg, x + 14, rowY + 14, 26, 26);
-                        else drawIconPlaceholder(ctx, x + 14, rowY + 14, 26);
-                        ctx.font = `700 15px ${FONT_SANS}`;
-                        ctx.fillStyle = '#F8FAFC';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillText(_canvasWrapText(ctx, mName, cardW - 64, 1)[0] || '', x + 48, rowY + 27);
-
-                        if (lImg) ctx.drawImage(lImg, x + 14, rowY + 50, 28, 28);
-                        else drawIconPlaceholder(ctx, x + 14, rowY + 50, 28);
-                        ctx.font = `700 15px ${FONT_SANS}`;
-                        ctx.fillStyle = '#FF7A1A';
-                        ctx.textBaseline = 'top';
-                        ctx.fillText(_canvasWrapText(ctx, lName, cardW - 64, 1)[0] || '', x + 50, rowY + 49);
-                        if (meta) {
-                            ctx.font = `500 12px ${FONT_MONO}`;
-                            ctx.fillStyle = '#94A3B8';
-                            ctx.fillText(meta, x + 50, rowY + 70);
-                        }
-                    });
-                });
-                y += cardH + GAP;
-            }
-            y += 12;
-        }
-
-        if (caches.length) {
-            addSectionTitle(_tr('loot.caches').toUpperCase());
-            for (let i = 0; i < caches.length; i += 2) {
-                const rowItems = caches.slice(i, i + 2);
-                const rowY = y;
-                const cardH = 82;
-                rowItems.forEach((ch, col) => {
-                    const x = PAD + col * (COL_W + GAP);
-                    const kLbl = ch.cache_kind === 'gear' ? _tr('loot.gear_cache') : (ch.cache_kind === 'weapon' ? _tr('loot.weapon_cache') : '');
-                    const lName = isEn ? ch.loot_en : (ch.loot_zh || ch.loot_en);
-                    const meta = _formatLootHistoryMeta(ch.appearances, ch.last_seen_days, isEn);
-                    const lImg = iconMap.get(ch.loot_icon);
-                    drawOps.push((ctx) => {
-                        _drawHudCard(ctx, x, rowY, COL_W, cardH, '#11161D', 'rgba(255,255,255,0.1)', false);
-                        if (lImg) ctx.drawImage(lImg, x + 14, rowY + 21, 38, 38);
-                        else drawIconPlaceholder(ctx, x + 14, rowY + 21, 38);
-                        ctx.textBaseline = 'top';
-                        if (kLbl) {
-                            ctx.font = `600 11.5px ${FONT_MONO}`;
-                            ctx.fillStyle = '#94A3B8';
-                            ctx.fillText(kLbl.toUpperCase(), x + 64, rowY + 15);
-                        }
-                        ctx.font = `700 15.5px ${FONT_SANS}`;
-                        ctx.fillStyle = '#F8FAFC';
-                        ctx.fillText(_canvasWrapText(ctx, lName, COL_W - 78, 1)[0] || '', x + 64, rowY + 33);
-                        if (meta) {
-                            ctx.font = `500 12px ${FONT_MONO}`;
-                            ctx.fillStyle = '#94A3B8';
-                            ctx.fillText(meta, x + 64, rowY + 56);
-                        }
-                    });
-                });
-                y += cardH + GAP;
-            }
-            y += 12;
-        }
-
-        if (sc.length) {
-            addSectionTitle(_tr('loot.schematic_caches').toUpperCase());
-            const allCols = [
-                { label: _tr('loot.talent_schematics'), items: talentSchematics },
-                { label: _tr('loot.attribute_schematics'), items: attributeSchematics },
-            ].filter(g => g.items.length);
-            if (otherSchematics.length) allCols.push({ label: _tr('loot.schematic_caches'), items: otherSchematics });
-
-            const startY = y;
-            let maxColY = startY;
-            allCols.slice(0, 2).forEach((grp, colIdx) => {
-                const x = PAD + colIdx * (COL_W + GAP);
-                let cy = startY;
-                drawOps.push((ctx) => {
-                    ctx.font = `600 12px ${FONT_MONO}`;
-                    ctx.fillStyle = '#CBD5E1';
-                    ctx.textBaseline = 'top';
-                    ctx.fillText(grp.label.toUpperCase(), x, cy);
-                });
-                cy += 20;
-                grp.items.forEach(s => {
-                    const lName = isEn ? s.loot_en : (s.loot_zh || s.loot_en);
-                    const meta = _formatLootHistoryMeta(s.appearances, s.last_seen_days, isEn);
-                    const lImg = iconMap.get(s.loot_icon);
-                    const itemY = cy;
-                    const itemH = 62;
-                    drawOps.push((ctx) => {
-                        _drawHudCard(ctx, x, itemY, COL_W, itemH, '#11161D', 'rgba(255,255,255,0.1)', false);
-                        if (lImg) ctx.drawImage(lImg, x + 12, itemY + 14, 34, 34);
-                        else drawIconPlaceholder(ctx, x + 12, itemY + 14, 34);
-                        ctx.textBaseline = 'top';
-                        ctx.font = `700 14px ${FONT_SANS}`;
-                        ctx.fillStyle = '#F1F5F9';
-                        ctx.fillText(_canvasWrapText(ctx, lName, COL_W - 66, 1)[0] || '', x + 54, itemY + 13);
-                        if (meta) {
-                            ctx.font = `500 12px ${FONT_MONO}`;
-                            ctx.fillStyle = '#94A3B8';
-                            ctx.fillText(meta, x + 54, itemY + 35);
-                        }
-                    });
-                    cy += itemH + 8;
-                });
-                if (cy > maxColY) maxColY = cy;
+        if (c.activeMode === 'global') {
+            y += 6;
+            const zonePill = `${c.zoneLabel} (${c.totalCount})`;
+            drawOps.push((ctx) => {
+                ctx.font = `700 13px ${FONT_MONO}`;
+                const pw = ctx.measureText(zonePill).width + 20;
+                _canvasRoundRect(ctx, PAD, HEADER_H - 18, pw, 24, 5);
+                ctx.fillStyle = 'rgba(255, 107, 0, 0.16)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 107, 0, 0.55)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.fillStyle = '#FF8A33';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(zonePill, PAD + 10, HEADER_H - 6);
             });
-            y = maxColY + 8;
+            y += 22;
+
+            c.groups.forEach(g => {
+                addSectionTitle(`${g.label.toUpperCase()} (${g.items.length})`);
+                for (let i = 0; i < g.items.length; i += 2) {
+                    const rowItems = g.items.slice(i, i + 2);
+                    const rowY = y;
+                    const cardH = 74;
+                    rowItems.forEach((it, col) => {
+                        const x = PAD + col * (COL_W + GAP);
+                        const locName = c.isEn ? it.location_en : (it.location_zh || it.location_en);
+                        const lootName = c.isEn ? it.loot_en : (it.loot_zh || it.loot_en);
+                        const fImg = iconMap.get(it.faction_icon);
+                        const lImg = iconMap.get(it.loot_icon);
+                        drawOps.push((ctx) => {
+                            _drawHudCard(ctx, x, rowY, COL_W, cardH, '#11161D', it.is_meta ? 'rgba(255, 107, 0, 0.45)' : 'rgba(255,255,255,0.1)', Boolean(it.is_meta));
+                            if (fImg) ctx.drawImage(fImg, x + 12, rowY + 11, 22, 22);
+                            else drawIconPlaceholder(ctx, x + 12, rowY + 11, 22);
+                            ctx.font = `700 13.5px ${FONT_SANS}`;
+                            ctx.fillStyle = '#F1F5F9';
+                            ctx.textBaseline = 'middle';
+                            const locLines = _canvasWrapText(ctx, locName, COL_W - 48, 1);
+                            ctx.fillText(locLines[0] || '', x + 42, rowY + 22);
+
+                            if (lImg) ctx.drawImage(lImg, x + 12, rowY + 41, 22, 22);
+                            else drawIconPlaceholder(ctx, x + 12, rowY + 41, 22);
+                            ctx.font = `600 13.5px ${FONT_SANS}`;
+                            ctx.fillStyle = '#FF7A1A';
+                            const lootLines = _canvasWrapText(ctx, lootName, COL_W - 48, 1);
+                            ctx.fillText(lootLines[0] || '', x + 42, rowY + 52);
+
+                            if (it.is_priority || it.is_legendary) {
+                                const bTxt = it.is_priority ? '★' : (c.isEn ? 'LEG' : '傳奇');
+                                ctx.font = `700 10px ${FONT_MONO}`;
+                                const bw = ctx.measureText(bTxt).width + 10;
+                                _canvasRoundRect(ctx, x + COL_W - bw - 8, rowY + 8, bw, 16, 4);
+                                ctx.fillStyle = it.is_priority ? 'rgba(245, 158, 11, 0.2)' : 'rgba(168, 85, 247, 0.2)';
+                                ctx.fill();
+                                ctx.fillStyle = it.is_priority ? '#FCD34D' : '#D8B4FE';
+                                ctx.textBaseline = 'middle';
+                                ctx.fillText(bTxt, x + COL_W - bw - 3, rowY + 16);
+                            }
+                        });
+                    });
+                    y += cardH + GAP;
+                }
+                y += 10;
+            });
+        } else {
+            if (c.missions.length) {
+                addSectionTitle(_tr('loot.weekly_missions').toUpperCase());
+                for (let i = 0; i < c.missions.length; i += 2) {
+                    const rowItems = c.missions.slice(i, i + 2);
+                    const rowY = y;
+                    const cardH = 96;
+                    const isOddSingle = rowItems.length === 1 && c.missions.length % 2 === 1;
+                    rowItems.forEach((m, col) => {
+                        const cardW = isOddSingle ? INNER_W : COL_W;
+                        const x = PAD + col * (COL_W + GAP);
+                        const mName = c.isEn ? m.mission_en : (m.mission_zh || m.mission_en);
+                        const lName = c.isEn ? m.loot_en : (m.loot_zh || m.loot_en);
+                        const meta = _formatLootHistoryMeta(m.appearances, m.last_seen_days, c.isEn);
+                        const fImg = iconMap.get(m.faction_icon);
+                        const lImg = iconMap.get(m.loot_icon);
+                        drawOps.push((ctx) => {
+                            _drawHudCard(ctx, x, rowY, cardW, cardH, '#11161D', m.is_meta ? 'rgba(255, 107, 0, 0.5)' : 'rgba(255,255,255,0.1)', true, m.is_meta ? '#FF6B00' : 'rgba(255, 107, 0, 0.45)');
+                            if (fImg) ctx.drawImage(fImg, x + 14, rowY + 14, 26, 26);
+                            else drawIconPlaceholder(ctx, x + 14, rowY + 14, 26);
+                            ctx.font = `700 15px ${FONT_SANS}`;
+                            ctx.fillStyle = '#F8FAFC';
+                            ctx.textBaseline = 'middle';
+                            const mLines = _canvasWrapText(ctx, mName, cardW - 64, 1);
+                            ctx.fillText(mLines[0] || '', x + 48, rowY + 27);
+
+                            if (lImg) ctx.drawImage(lImg, x + 14, rowY + 50, 28, 28);
+                            else drawIconPlaceholder(ctx, x + 14, rowY + 50, 28);
+                            ctx.font = `700 15px ${FONT_SANS}`;
+                            ctx.fillStyle = '#FF7A1A';
+                            ctx.textBaseline = 'top';
+                            const lLines = _canvasWrapText(ctx, lName, cardW - 64, 1);
+                            ctx.fillText(lLines[0] || '', x + 50, rowY + 49);
+                            if (meta) {
+                                ctx.font = `500 12px ${FONT_MONO}`;
+                                ctx.fillStyle = '#94A3B8';
+                                ctx.fillText(meta, x + 50, rowY + 70);
+                            }
+                        });
+                    });
+                    y += cardH + GAP;
+                }
+                y += 12;
+            }
+
+            if (c.caches.length) {
+                addSectionTitle(_tr('loot.caches').toUpperCase());
+                for (let i = 0; i < c.caches.length; i += 2) {
+                    const rowItems = c.caches.slice(i, i + 2);
+                    const rowY = y;
+                    const cardH = 82;
+                    rowItems.forEach((ch, col) => {
+                        const x = PAD + col * (COL_W + GAP);
+                        const kLbl = ch.cache_kind === 'gear' ? _tr('loot.gear_cache') : (ch.cache_kind === 'weapon' ? _tr('loot.weapon_cache') : '');
+                        const lName = c.isEn ? ch.loot_en : (ch.loot_zh || ch.loot_en);
+                        const meta = _formatLootHistoryMeta(ch.appearances, ch.last_seen_days, c.isEn);
+                        const lImg = iconMap.get(ch.loot_icon);
+                        drawOps.push((ctx) => {
+                            _drawHudCard(ctx, x, rowY, COL_W, cardH, '#11161D', 'rgba(255,255,255,0.1)', false);
+                            if (lImg) ctx.drawImage(lImg, x + 14, rowY + 21, 38, 38);
+                            else drawIconPlaceholder(ctx, x + 14, rowY + 21, 38);
+                            ctx.textBaseline = 'top';
+                            if (kLbl) {
+                                ctx.font = `600 11.5px ${FONT_MONO}`;
+                                ctx.fillStyle = '#94A3B8';
+                                ctx.fillText(kLbl.toUpperCase(), x + 64, rowY + 15);
+                            }
+                            ctx.font = `700 15.5px ${FONT_SANS}`;
+                            ctx.fillStyle = '#F8FAFC';
+                            ctx.fillText(_canvasWrapText(ctx, lName, COL_W - 78, 1)[0] || '', x + 64, rowY + 33);
+                            if (meta) {
+                                ctx.font = `500 12px ${FONT_MONO}`;
+                                ctx.fillStyle = '#94A3B8';
+                                ctx.fillText(meta, x + 64, rowY + 56);
+                            }
+                        });
+                    });
+                    y += cardH + GAP;
+                }
+                y += 12;
+            }
+
+            if (c.talentSchematics.length || c.attributeSchematics.length || c.otherSchematics.length) {
+                addSectionTitle(_tr('loot.schematic_caches').toUpperCase());
+                const allCols = [
+                    { label: _tr('loot.talent_schematics'), items: c.talentSchematics },
+                    { label: _tr('loot.attribute_schematics'), items: c.attributeSchematics },
+                ].filter(g => g.items.length);
+                if (c.otherSchematics.length) allCols.push({ label: _tr('loot.schematic_caches'), items: c.otherSchematics });
+
+                const startY = y;
+                let maxColY = startY;
+                allCols.slice(0, 2).forEach((grp, colIdx) => {
+                    const x = PAD + colIdx * (COL_W + GAP);
+                    let cy = startY;
+                    const labelY = cy;
+                    drawOps.push((ctx) => {
+                        ctx.font = `600 12px ${FONT_MONO}`;
+                        ctx.fillStyle = '#CBD5E1';
+                        ctx.textBaseline = 'top';
+                        ctx.fillText(grp.label.toUpperCase(), x, labelY);
+                    });
+                    cy += 20;
+                    grp.items.forEach(s => {
+                        const lName = c.isEn ? s.loot_en : (s.loot_zh || s.loot_en);
+                        const meta = _formatLootHistoryMeta(s.appearances, s.last_seen_days, c.isEn);
+                        const lImg = iconMap.get(s.loot_icon);
+                        const itemY = cy;
+                        const itemH = 62;
+                        drawOps.push((ctx) => {
+                            _drawHudCard(ctx, x, itemY, COL_W, itemH, '#11161D', 'rgba(255,255,255,0.1)', false);
+                            if (lImg) ctx.drawImage(lImg, x + 12, itemY + 14, 34, 34);
+                            else drawIconPlaceholder(ctx, x + 12, itemY + 14, 34);
+                            ctx.textBaseline = 'top';
+                            ctx.font = `700 14px ${FONT_SANS}`;
+                            ctx.fillStyle = '#F1F5F9';
+                            ctx.fillText(_canvasWrapText(ctx, lName, COL_W - 66, 1)[0] || '', x + 54, itemY + 13);
+                            if (meta) {
+                                ctx.font = `500 12px ${FONT_MONO}`;
+                                ctx.fillStyle = '#94A3B8';
+                                ctx.fillText(meta, x + 54, itemY + 35);
+                            }
+                        });
+                        cy += itemH + 8;
+                    });
+                    if (cy > maxColY) maxColY = cy;
+                });
+                y = maxColY + 8;
+            }
         }
 
         const H = y + FOOTER_H;
@@ -4733,31 +5061,37 @@
         const ctx = canvas.getContext('2d');
         ctx.scale(scale, scale);
 
+        // Background
         ctx.fillStyle = '#090C10';
         ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = '#FF6B00';
         ctx.fillRect(0, 0, W, 4);
 
+        // Header
+        const title = c.activeMode === 'global' ? _tr('loot.title_standard') : _tr('loot.title');
         ctx.font = `900 22px ${FONT_SANS}`;
         ctx.fillStyle = '#FFFFFF';
         ctx.textBaseline = 'middle';
-        ctx.fillText(_tr('loot.title'), PAD, 38);
+        ctx.fillText(title, PAD, 38);
 
-        if (dateStr) {
+        if (c.dateStr) {
             ctx.font = `600 14px ${FONT_MONO}`;
             ctx.fillStyle = '#94A3B8';
-            ctx.fillText(dateStr, W - PAD - ctx.measureText(dateStr).width, 38);
+            const dw = ctx.measureText(c.dateStr).width;
+            ctx.fillText(c.dateStr, W - PAD - dw, 38);
         }
 
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(PAD, HEADER_H - 10);
-        ctx.lineTo(W - PAD, HEADER_H - 10);
-        ctx.stroke();
+        ctx.moveTo(PAD, HEADER_H - 18 + (c.activeMode === 'global' ? 0 : 8));
+        ctx.lineTo(W - PAD, HEADER_H - 18 + (c.activeMode === 'global' ? 0 : 8));
+        if (c.activeMode !== 'global') ctx.stroke();
 
+        // Body
         drawOps.forEach(fn => fn(ctx));
 
+        // Footer
         const footY = H - FOOTER_H + 10;
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
         ctx.lineWidth = 1;
@@ -4766,7 +5100,7 @@
         ctx.lineTo(W - PAD, footY);
         ctx.stroke();
 
-        const footLeft = `Data: ProtoTrack.gg${updatedShort ? (isEn ? `  |  Updated: ${updatedShort}` : `  |  更新：${updatedShort}`) : ''}`;
+        const footLeft = `Data: ProtoTrack.gg${c.updatedShort ? (c.isEn ? `  |  Updated: ${c.updatedShort}` : `  |  更新：${c.updatedShort}`) : ''}`;
         ctx.font = `500 12.5px ${FONT_MONO}`;
         ctx.fillStyle = '#64748B';
         ctx.textBaseline = 'middle';
@@ -4774,7 +5108,8 @@
 
         const footRight = 'shd-audit1.com';
         ctx.fillStyle = 'rgba(255, 107, 0, 0.78)';
-        ctx.fillText(footRight, W - PAD - ctx.measureText(footRight).width, footY + 24);
+        const rw = ctx.measureText(footRight).width;
+        ctx.fillText(footRight, W - PAD - rw, footY + 24);
 
         return new Promise((resolve, reject) => {
             canvas.toBlob((blob) => {
@@ -4792,9 +5127,11 @@
             btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>${_tr('loot.generating_png')}</span>`;
         }
         try {
+            const c = _getActiveLootViewContext(_targetedLootData);
             const blob = await _renderTargetedLootCanvasBlob(_targetedLootData);
-            const filename = `SHD-Loot-escalation-${_targetedLootData.date || 'today'}.png`;
-            openReportPngModal(blob, filename);
+            const suffix = c.activeMode === 'global' ? `standard-${c.activeZone}` : 'escalation';
+            const filename = `SHD-Loot-${suffix}-${c.dateStr || 'today'}.png`;
+            openReportPngModal(blob, filename, { context: 'loot' });
         } catch (err) {
             showToast(_tr('loot.toast_png_failed', { msg: (err && err.message) ? err.message : String(err) }), 'error');
         } finally {
