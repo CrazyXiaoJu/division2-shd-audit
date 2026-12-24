@@ -956,19 +956,41 @@
                 </div>
                 <div id="delta-content-wrap" class="hidden space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-mono text-slate-300 tabular-nums">
-                        <span data-i18n="index.delta_title" class="font-bold text-slate-200">近期活躍紀錄</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span data-i18n="index.delta_title" class="font-bold text-slate-200">近期活躍紀錄</span>
+                            <button type="button" id="btn-delta-help"
+                                onclick="openDeltaHelpModal()"
+                                aria-haspopup="dialog"
+                                aria-controls="delta-help-modal"
+                                aria-label="近期活躍紀錄如何計算？"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#FF6B00]/65 bg-[#0C1016] text-[#FF6B00] hover:bg-[#FF6B00]/15 hover:border-[#FF6B00] hover:text-orange-200 text-xs font-bold leading-none transition cursor-pointer flex-shrink-0">
+                                <span aria-hidden="true" class="w-4 h-4 rounded-full border border-[#FF6B00]/70 inline-flex items-center justify-center text-[11px] font-black leading-none">?</span>
+                                <span data-i18n="index.delta_help_btn">數據怎麼算</span>
+                            </button>
+                        </div>
                         <span id="delta-range-label" class="text-slate-400"></span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono tabular-nums">
-                        <div class="hud-inset p-4 space-y-1">
+                        <div class="hud-inset p-4 space-y-1 flex flex-col">
                             <div data-i18n="index.delta_hours" class="text-sm text-slate-400">區間新增時數</div>
                             <div id="delta-playtime-val" class="text-2xl font-black text-white">+0.0h</div>
                         </div>
-                        <div class="hud-inset p-4 space-y-1">
-                            <div data-i18n="index.delta_hs" class="text-sm text-slate-400">區間時均爆頭</div>
+                        <div class="hud-inset p-4 space-y-1 flex flex-col">
+                            <div class="flex items-center justify-between gap-2">
+                                <div data-i18n="index.delta_hs" class="text-sm text-slate-400">區間時均爆頭</div>
+                                <button type="button" id="btn-delta-hs-help"
+                                    onclick="openDeltaHelpModal()"
+                                    aria-haspopup="dialog"
+                                    aria-controls="delta-help-modal"
+                                    aria-label="近期活躍紀錄如何計算？"
+                                    title="近期活躍紀錄如何計算？"
+                                    data-i18n-title="index.delta_help_aria"
+                                    class="w-5 h-5 rounded-full border border-[#FF6B00]/60 bg-[#0C1016] text-[#FF6B00] hover:bg-[#FF6B00]/15 hover:border-[#FF6B00] hover:text-orange-200 text-xs font-black inline-flex items-center justify-center transition cursor-pointer flex-shrink-0">?</button>
+                            </div>
                             <div id="delta-hs-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
+                            <div data-i18n="index.delta_hs_sub" class="text-sm text-slate-500">區間總量平均</div>
                         </div>
-                        <div class="hud-inset p-4 space-y-1">
+                        <div class="hud-inset p-4 space-y-1 flex flex-col">
                             <div data-i18n="index.delta_kills" class="text-sm text-slate-400">近期每小時擊殺</div>
                             <div id="delta-kills-ph-val" class="text-2xl font-black text-white">0.0 /h</div>
                         </div>
@@ -1122,6 +1144,46 @@
             <div id="titles-modal-highlight-desc" class="text-sm text-slate-200 leading-relaxed"></div>
         </div>
         <div id="titles-modal-body" class="p-6 overflow-y-auto space-y-5 text-sm"></div>
+    </div>
+</div>
+
+{# 近期活躍紀錄說明彈窗（避免單一爆頭數值遭截圖斷章取義） #}
+<div id="delta-help-modal"
+    onclick="if (event.target === this) closeDeltaHelpModal()"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="delta-help-modal-title"
+    aria-label="近期活躍紀錄如何計算？"
+    class="hidden fixed inset-0 z-[91] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="hud-panel w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden border border-[#FF6B00]/45 shadow-2xl">
+        <div class="px-5 sm:px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span aria-hidden="true" class="w-7 h-7 rounded-full border border-[#FF6B00]/60 bg-[#FF6B00]/10 text-[#FF6B00] inline-flex items-center justify-center text-sm font-black flex-shrink-0">?</span>
+                <h3 id="delta-help-modal-title" data-i18n="index.delta_help_title" class="text-base sm:text-lg font-black text-white">近期活躍紀錄如何計算？</h3>
+            </div>
+            <button type="button" id="btn-delta-help-close"
+                onclick="closeDeltaHelpModal()"
+                aria-label="關閉說明視窗"
+                class="w-9 h-9 rounded border border-white/15 bg-[#0C1016] hover:border-[#FF6B00] text-slate-300 hover:text-white flex items-center justify-center flex-shrink-0 cursor-pointer transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="p-5 sm:p-6 overflow-y-auto space-y-3 text-sm text-slate-200 leading-relaxed">
+            <ul class="space-y-3">
+                <li class="flex items-start gap-2.5">
+                    <span aria-hidden="true" class="mt-2 w-1.5 h-1.5 rounded-full bg-[#FF6B00] flex-shrink-0"></span>
+                    <span><strong data-i18n="index.delta_help_b1_label" class="text-white">計算區間：</strong><span data-i18n="index.delta_help_b1_text">此為自該帳號「首次在站上被查詢建檔」以來迄今的總量平均值，並非單一場次的爆發數據，也不等同於生涯總平均。</span></span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span aria-hidden="true" class="mt-2 w-1.5 h-1.5 rounded-full bg-[#FF6B00] flex-shrink-0"></span>
+                    <span><strong data-i18n="index.delta_help_b2_label" class="text-white">波動因素：</strong><span data-i18n="index.delta_help_b2_text">區間平均值容易受特定高爆頭配裝（例如心碎者、霰彈或精準流派）、限時活動刷法，或少數高檔時段影響而拉高。</span></span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span aria-hidden="true" class="mt-2 w-1.5 h-1.5 rounded-full bg-[#FF6B00] flex-shrink-0"></span>
+                    <span><strong data-i18n="index.delta_help_b3_label" class="text-white">明細權限：</strong><span data-i18n="index.delta_help_b3_text">詳細分時段切片紀錄僅供帳號綁定本人與管理員檢視，不對一般訪客公開。</span></span>
+                </li>
+            </ul>
+        </div>
     </div>
 </div>
 
@@ -4112,8 +4174,25 @@
         if (modal) modal.classList.add('hidden');
     }
 
+    function openDeltaHelpModal() {
+        const modal = document.getElementById('delta-help-modal');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        const closeBtn = document.getElementById('btn-delta-help-close');
+        if (closeBtn) closeBtn.focus();
+    }
+
+    function closeDeltaHelpModal() {
+        const modal = document.getElementById('delta-help-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+    }
+
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeTitlesCatalogModal();
+        if (e.key === 'Escape') {
+            closeTitlesCatalogModal();
+            closeDeltaHelpModal();
+        }
     });
 
     // 今日戰鬥升級目標掉落（Escalation Targeted Loot）側邊欄與手機版收合卡片
@@ -5162,6 +5241,16 @@
             const el = document.getElementById(id);
             if (el) el.textContent = lbls[id];
         });
+        const deltaHelpAria = window.SHD_I18N.t('index.delta_help_aria');
+        const deltaHelpCloseAria = window.SHD_I18N.t('index.delta_help_close_aria');
+        ['btn-delta-help', 'btn-delta-hs-help', 'delta-help-modal'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.setAttribute('aria-label', deltaHelpAria);
+        });
+        const deltaHsHelpBtn = document.getElementById('btn-delta-hs-help');
+        if (deltaHsHelpBtn) deltaHsHelpBtn.setAttribute('title', deltaHelpAria);
+        const deltaHelpCloseBtn = document.getElementById('btn-delta-help-close');
+        if (deltaHelpCloseBtn) deltaHelpCloseBtn.setAttribute('aria-label', deltaHelpCloseAria);
         if (currentReport) {
             renderReport(currentReport, { fromLangChange: true });
         }
