@@ -674,16 +674,27 @@
                 }
             }
             if (sc.filter_tags && sc.filter_tags.length > 0) {
+                const FILTER_TAG_BADGE_MAP = {
+                    TOXIC_DZ_PVE_FILTERED: { zh: '毒性暗區', en: 'Toxic DZ' },
+                    SKILL_HIT_INFLATION: { zh: '電工防誤判', en: 'Skill/Oxi Shield' },
+                    LOW_PLAYTIME_EXEMPT: { zh: '低時數豁免', en: 'Low Playtime Exempt' },
+                    LOW_PLAYTIME_WATCHLIST: { zh: '新手期保護', en: 'New-Player Cap' },
+                    WHITELIST_OVERRIDE: { zh: '認證白名單', en: 'Whitelisted' },
+                    AFK_KILL_FARM: { zh: '掛機刷怪特徵', en: 'AFK Farm Pattern' },
+                    DATA_INTEGRITY_ANOMALY: { zh: '數據倒掛', en: 'Counter Anomaly' },
+                    HEADSHOT_RATE_SUSPECT: { zh: '爆頭嫌疑', en: 'HS Suspect' },
+                    HEADSHOT_RATE_CHEATER: { zh: '高風險紅線', en: 'High-Risk Redline' },
+                    EXTREME_XP_ANOMALY: { zh: '極端經驗異常', en: 'Extreme XP' },
+                };
                 sc.filter_tags.forEach(t => {
                     const isBlue = t.color === 'blue';
                     const isRed = t.color === 'red';
                     const cls = isRed
                         ? 'bg-red-500/20 text-red-300 border border-red-500/50'
                         : (isBlue ? 'bg-blue-500/10 text-blue-300 border border-blue-500/30' : 'bg-amber-500/10 text-amber-300 border border-amber-500/30');
-                    const label = isRed
-                        ? (isEn ? 'High-Risk Redline' : '高嫌疑警告')
-                        : (isBlue ? (isEn ? 'Toxic DZ' : '毒性暗區') : (t.flag === 'HEADSHOT_RATE_SUSPECT' ? (isEn ? 'HS Suspect' : '爆頭嫌疑') : (isEn ? 'Counter Anomaly' : '數據倒掛')));
-                    tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold mr-1 mb-0.5 ${cls}">${label}</span>`;
+                    const meta = FILTER_TAG_BADGE_MAP[t.flag];
+                    const label = meta ? (isEn ? meta.en : meta.zh) : (t.title || t.flag || '');
+                    tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold mr-1 mb-0.5 ${cls}">${escHtml(label)}</span>`;
                 });
             }
             if (!tagsHtml) {

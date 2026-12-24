@@ -281,7 +281,7 @@ def test_real_hs_hit_rate_calibrated_25_and_40_tiers():
 
 
 def test_xp_per_hour_and_daily_kills_detectors():
-    """驗證每小時開放世界經驗暴衝與單日擊殺數警告"""
+    """驗證每小時開放世界經驗暴衝警報保留，且 DAILY_KILLS_SPIKE 已下線不再觸發"""
     p_xp = PlayerStats(
         username="XPExploit",
         profile_id="x-1",
@@ -292,7 +292,42 @@ def test_xp_per_hour_and_daily_kills_detectors():
     r_xp = AnalysisEngine.analyze(p_xp)
     codes = [a["code"] for a in r_xp.scoring.rate_alerts]
     assert "XP_PER_HOUR_CRITICAL" in codes
-    assert "DAILY_KILLS_SPIKE" in codes
+    assert "DAILY_KILLS_SPIKE" not in codes
+
+
+def test_clean_high_daily_kills_and_whitelist_clears_rate_alerts():
+    """驗證高 daily_kills 的 CLEAN 玩家無 rate_alerts，且認證白名單會清空 rate_alerts"""
+    from src.core.scoring import apply_whitelist_override
+
+    p_clean = PlayerStats(
+        username="CleanFarmer",
+        profile_id="clean-dk-1",
+        total_playtime_hours=100.0,
+        daily_kills=5568,
+    )
+    r_clean = AnalysisEngine.analyze(p_clean)
+    assert r_clean.scoring.rate_alerts == []
+    assert r_clean.scoring.risk_level.value == "CLEAN"
+
+    p_wl = PlayerStats(
+        username="VerifiedHighRate",
+        profile_id="wl-rate-1",
+        total_playtime_hours=50.0,
+        headshot_hits=90000,  # 1,800/hr CRITICAL
+        weapon_hits=500000,
+        xp_ow=500000000,      # 10M XP/hr CRITICAL
+        daily_kills=6000,
+    )
+    r_raw = AnalysisEngine.analyze(p_wl, is_whitelisted=False)
+    assert len(r_raw.scoring.rate_alerts) > 0
+
+    r_wl = AnalysisEngine.analyze(p_wl, is_whitelisted=True)
+    assert r_wl.scoring.is_whitelisted is True
+    assert r_wl.scoring.rate_alerts == []
+
+    overridden = apply_whitelist_override(r_raw.scoring)
+    assert overridden.is_whitelisted is True
+    assert overridden.rate_alerts == []
 
 
 @pytest.mark.asyncio

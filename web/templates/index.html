@@ -2266,10 +2266,10 @@
             tagsContainer.classList.add('hidden');
         }
 
-        // 3. 速率警報條（排除已於上方合併顯示之爆頭紅線／嫌疑項目，避免重複紅框）
+        // 3. 速率警報條（認證白名單豁免；排除已於上方合併顯示之爆頭紅線／嫌疑項目，避免重複紅框）
         const rateBox = document.getElementById('rate-alerts-container');
         rateBox.innerHTML = '';
-        const importantAlerts = (sc.rate_alerts || []).filter(a => {
+        const importantAlerts = isWhitelisted ? [] : (sc.rate_alerts || []).filter(a => {
             if (a.level !== 'CRITICAL' && a.level !== 'WARNING') return false;
             if (a.code === 'HEADSHOTS_PER_HOUR_CHEATER' && activeFlags.has('HEADSHOT_RATE_CHEATER')) return false;
             if (a.code === 'HEADSHOTS_PER_HOUR_SUSPECT' && activeFlags.has('HEADSHOT_RATE_SUSPECT')) return false;
@@ -2281,8 +2281,11 @@
             importantAlerts.forEach(a => {
                 const isCrit = a.level === 'CRITICAL';
                 const isXpWarn = a.code === 'XP_PER_HOUR_WARN';
-                const alertTitle = (isXpWarn && _isEn) ? 'High Open-World XP Rate' : a.title;
-                const alertVal = _isEn ? String(a.value || '').replace('XP/小時', 'XP/hr') : a.value;
+                const locAlert = window.SHD_I18N && typeof window.SHD_I18N.localizeRateAlert === 'function'
+                    ? window.SHD_I18N.localizeRateAlert(a)
+                    : { title: a.title || '', value: a.value || '' };
+                const alertTitle = locAlert.title;
+                const alertVal = locAlert.value;
                 const alertSubHtml = isXpWarn
                     ? `<div class="text-sm opacity-90 mt-1 leading-relaxed">${_tr('index.t2_farmer_note')}</div>`
                     : '';

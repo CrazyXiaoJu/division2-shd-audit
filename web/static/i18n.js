@@ -1627,8 +1627,8 @@
         if (tag.flag === 'LOW_PLAYTIME_WATCHLIST' && report && report.player) {
             const hrs = Number(report.player.total_playtime_hours || 0).toFixed(1);
             return {
-                badge_text: `[10–30h New-Player Protection] Playtime ${hrs}h; general score capped at 69.0`,
-                description: `Account total playtime is ${hrs}h (10–30h new-player window). General additive score is capped at 69.0 (Watchlist), while direct hard-redline or AFK-farm triggers remain unaffected.`,
+                badge_text: `[10–30h New-Player Protection] Playtime ${hrs}h; general score capped at 44.9`,
+                description: `Account total playtime is ${hrs}h (10–30h new-player window). General additive score is capped at 44.9 (Watchlist), while direct hard-redline or AFK-farm triggers remain unaffected.`,
             };
         }
         if (tag.flag === 'AFK_KILL_FARM' && report && report.player) {
@@ -1648,6 +1648,43 @@
             badge_text: tag.badge_text || tag.title || '',
             description: tag.description || '',
         };
+    }
+
+    const RATE_ALERT_EN = {
+        HEADSHOTS_PER_HOUR_CHEATER: {
+            CRITICAL: '[Redline Alert] Headshots/hr reached 1,600+ hard redline',
+            WARNING: '[Extreme Anomaly] Headshots/hr reached 1,300+ (+45 pts)',
+        },
+        HEADSHOTS_PER_HOUR_SUSPECT: {
+            WARNING: '[Elevated Data] Headshots/hr in 1,000–1,299 range (+35 pts)',
+            INFO: '[Elevated Rate] Headshots/hr in 700–999 range (+20 pts)',
+        },
+        HEADSHOTS_PER_HOUR_BORDERLINE: {
+            INFO: 'Slightly elevated headshots/hr (600–699/hr)',
+        },
+        XP_PER_HOUR_CRITICAL: {
+            CRITICAL: 'Extreme Open-World XP Rate Anomaly',
+        },
+        XP_PER_HOUR_WARN: {
+            WARNING: 'High Open-World XP Rate',
+        },
+    };
+
+    function localizeRateAlert(alert) {
+        if (!alert) return { title: '', value: '' };
+        const rawTitle = String(alert.title || '');
+        const rawVal = String(alert.value || '');
+        if (currentLang !== 'en') {
+            return { title: rawTitle, value: rawVal };
+        }
+        const byCode = RATE_ALERT_EN[alert.code] || null;
+        const level = String(alert.level || '').toUpperCase();
+        const title = (byCode && (byCode[level] || byCode.WARNING || byCode.CRITICAL || byCode.INFO)) || rawTitle;
+        const value = rawVal
+            .replace(/次\/小時/g, ' HS/hr')
+            .replace(/XP\/小時/g, 'XP/hr')
+            .replace(/殺\/日/g, ' kills/day');
+        return { title, value };
     }
 
     function localizePrMetric(key, fallbackZh) {
@@ -1756,6 +1793,7 @@
         getPlaystyleCatalog,
         localizeTrack,
         localizeFilterTag,
+        localizeRateAlert,
         localizePrMetric,
         localizeError,
         PLAYSTYLE_MAP,

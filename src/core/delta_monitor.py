@@ -599,7 +599,14 @@ def compute_public_timeline_summary(
 
     d_hs = _snap_headshots(latest) - _snap_headshots(first)
     d_hits = _snap_hits(latest) - _snap_hits(first)
-    d_kills = _snap_kills(latest) - _snap_kills(first)
+    first_sn = first.get("sum_npc_kills") if isinstance(first, dict) else None
+    latest_sn = latest.get("sum_npc_kills") if isinstance(latest, dict) else None
+    if first_sn is not None and latest_sn is not None:
+        d_kills = int(latest_sn) - int(first_sn)
+        kills_source = "sum_npc_kills"
+    else:
+        d_kills = _snap_kills(latest) - _snap_kills(first)
+        kills_source = "legacy_npc_kills"
     if d_hs < 0 or d_hits < 0 or d_kills < 0:
         return None
 
@@ -623,5 +630,6 @@ def compute_public_timeline_summary(
         "delta_hs_rate_pct": _round_opt(d_hs_rate_pct, 2),
         "delta_bs_to_hs_ratio": _round_opt(d_bs_to_hs, 2),
         "delta_kills_per_hour": _round_opt(d_kills_ph, 1),
+        "kills_source": kills_source,
         "sample_points": len(public_snapshots),
     }

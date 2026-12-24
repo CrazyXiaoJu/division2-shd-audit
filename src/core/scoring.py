@@ -426,7 +426,7 @@ class AuditScorer:
 
     def evaluate_rate_detectors(self, player: PlayerStats) -> List[Dict[str, Any]]:
         """
-        執行時均作戰速率偵測（每小時爆頭數 500 分水嶺、每小時總命中、每小時經驗值與單日擊殺暴衝）
+        執行時均作戰速率偵測（每小時爆頭數與每小時開放世界經驗值；DAILY_KILLS_SPIKE 已下線）
         """
         cfg = self._weights.get("rate_detectors", {})
         if not cfg.get("enabled", True):
@@ -438,18 +438,6 @@ class AuditScorer:
 
         if is_tier1_exempt:
             return alerts
-
-        daily_warn = int(cfg.get("daily_kills_warn", 5000))
-        if player.daily_kills >= daily_warn:
-            alerts.append({
-                "code": "DAILY_KILLS_SPIKE",
-                "title": "單日 NPC 擊殺暴衝異常",
-                "level": "WARNING",
-                "value": f"{player.daily_kills:,} 殺/日",
-                "threshold": f">= {daily_warn:,} 殺/日",
-                "formula": f"今日累計擊殺 {player.daily_kills:,} >= 警戒門檻 {daily_warn:,}",
-                "description": "特工單日內累積極高 NPC 擊殺數，疑似高強度自動化刷怪腳本。",
-            })
 
         if player.total_playtime_hours < min_hours:
             return alerts
@@ -1089,10 +1077,11 @@ class AuditScorer:
 
         total_score = raw_score
 
-        # Step 1: 認證白名單優先
+        # Step 1: 認證白名單優先（清空對外 rate_alerts，避免白名單與紅／黃燈矛盾）
         if is_whitelisted:
             total_score = 0.0
             risk_level = RiskLevel.CLEAN
+            rate_alerts = []
             hs_rule_note += f" ｜ 認證白名單歸零顯示（原分數{raw_score:.1f}分 -> 0.0正常）"
             filter_tags.append(
                 FilterTag(
@@ -1148,6 +1137,7 @@ def apply_whitelist_override(scoring: ScoringResult) -> ScoringResult:
             "is_whitelisted": True,
             "risk_level": RiskLevel.CLEAN,
             "filter_tags": tags,
+            "rate_alerts": [],
         }
     )
 
