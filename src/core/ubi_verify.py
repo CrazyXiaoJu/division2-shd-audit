@@ -6,6 +6,7 @@
 - 內建每通道 10 秒記憶體快取防止連點觸發 429
 """
 
+from collections import OrderedDict
 import logging
 import random
 import time
@@ -19,6 +20,8 @@ logger = logging.getLogger("shd_audit.ubi_verify")
 
 VERIFY_CACHE_HIT_TTL_SECONDS = 10.0
 VERIFY_CACHE_MISS_TTL_SECONDS = 3.0
+_RELATED_IDS_CACHE_MAX = 1024
+_MATCHED_DECLINE_PID_MAX = 1024
 
 
 class UbiVerifyClient:
@@ -30,10 +33,10 @@ class UbiVerifyClient:
         self._pending_cache: Dict[str, Tuple[float, Set[str]]] = {}
         # 快取各通道自己的 (profile_id, name_on_platform)
         self._identity_cache: Dict[str, Tuple[str, str]] = {}
-        # 快取玩家 profile_id 關聯的跨平台 ID（含 userId 與 uplay profileId）
-        self._related_ids_cache: Dict[str, Set[str]] = {}
-        # 記錄跨平台比對命中的實際好友清單 pid，供 decline_friend_request 使用
-        self._matched_decline_pid: Dict[Tuple[str, str], str] = {}
+        # 快取玩家 profile_id 關聯的跨平台 ID（含 userId 與 uplay profileId），上限 1024 筆
+        self._related_ids_cache: "OrderedDict[str, Set[str]]" = OrderedDict()
+        # 記錄跨平台比對命中的實際好友清單 pid，供 decline_friend_request 使用，上限 1024 筆
+        self._matched_decline_pid: "OrderedDict[Tuple[str, str], str]" = OrderedDict()
 
     @staticmethod
     def _build_headers(ticket: str, session_id: str, app_id: str) -> Dict[str, str]:
@@ -216,6 +219,7 @@ class UbiVerifyClient:
         if not pid_low:
             return set()
         if pid_low in self._related_ids_cache:
+            self._related_ids_cache.move_to_end(pid_low)
             return set(self._related_ids_cache[pid_low])
 
         related: Set[str] = {pid_low}
@@ -275,6 +279,9 @@ class UbiVerifyClient:
             logger.debug("解析跨平台關聯 ID 失敗 (channel=%s, pid=%s): %s", clean_cid, profile_id, exc)
 
         self._related_ids_cache[pid_low] = set(related)
+        self._related_ids_cache.move_to_end(pid_low)
+        while len(self._related_ids_cache) > _RELATED_IDS_CACHE_MAX:
+            self._related_ids_cache.popitem(last=False)
         return related
 
     async def is_friend_request_pending(self, requester_profile_id: str, *, channel_id: str, allow_dev_mock: bool = False) -> bool:
@@ -294,7 +301,11 @@ class UbiVerifyClient:
         related_ids = await self.resolve_related_ids(requester_profile_id, channel_id=channel_id)
         matched = related_ids & pending_ids
         if matched:
-            self._matched_decline_pid[(channel_id.strip(), pid)] = next(iter(matched))
+            cache_key = (channel_id.strip(), pid)
+            self._matched_decline_pid[cache_key] = next(iter(matched))
+            self._matched_decline_pid.move_to_end(cache_key)
+            while len(self._matched_decline_pid) > _MATCHED_DECLINE_PID_MAX:
+                self._matched_decline_pid.popitem(last=False)
             return True
         return False
 

@@ -413,12 +413,16 @@ def _extract_loot_block(loot_html: str) -> tuple[str, str]:
     if img_m:
         loot_icon_src = html_lib.unescape(img_m.group(1)).strip()
     cleaned_html = re.sub(
-        r'<span[^>]*class="[^"]*(?:tl-set-sr|priority-mark)[^"]*"[^>]*>.*?</span>',
+        r'<span[^>]*class="[^"]*(?:tl-set-sr|priority-mark|tl-tag)[^"]*"[^>]*>.*?</span>',
         "",
         loot_html,
         flags=re.S | re.I,
     )
-    span_m = re.search(r"<span[^>]*>(.*?)</span>", cleaned_html, re.S | re.I)
+    span_m = re.search(
+        r'<span[^>]*class="[^"]*\btl-loot-name\b[^"]*"[^>]*>(.*?)</span>',
+        cleaned_html,
+        re.S | re.I,
+    ) or re.search(r"<span[^>]*>(.*?)</span>", cleaned_html, re.S | re.I)
     if span_m:
         loot_en = html_lib.unescape(re.sub(r"<[^>]+>", "", span_m.group(1))).strip()
     if not loot_en or loot_en == "!":
@@ -430,12 +434,18 @@ def _extract_loot_block(loot_html: str) -> tuple[str, str]:
 
 def _extract_history_metrics(block_html: str) -> tuple[Optional[int], Optional[int]]:
     app_m = re.search(
-        r"<span>\s*Appearances\s*</span>\s*<strong[^>]*>([^<]+)</strong>",
+        r"<(?:span|small)>\s*Appearances\s*</(?:span|small)>\s*<(?:strong|span)[^>]*>([^<]+)</(?:strong|span)>",
         block_html,
         re.S | re.I,
     )
     appearances = _parse_appearances(html_lib.unescape(app_m.group(1))) if app_m else None
     seen_m = re.search(r'<strong[^>]*class="[^"]*tl-last-seen[^"]*"[^>]*>([^<]+)</strong>', block_html, re.I)
+    if not seen_m:
+        seen_m = re.search(
+            r"<small>\s*Last seen\s*</small>\s*<span[^>]*>([^<]+)</span>",
+            block_html,
+            re.S | re.I,
+        )
     last_seen_days = _parse_days_ago(html_lib.unescape(seen_m.group(1))) if seen_m else None
     return appearances, last_seen_days
 
@@ -566,6 +576,123 @@ def parse_prototrack_html(html: str) -> Optional[Dict[str, Any]]:
                         {
                             "schematic_kind": schematic_kind,
                             "group_en": group_en,
+                            "loot_en": loot_en,
+                            "loot_zh": translate_term(loot_en, ["schematics"]),
+                            "loot_icon_src": loot_icon_src,
+                            "appearances": appearances,
+                            "last_seen_days": last_seen_days,
+                        }
+                    )
+
+    # ProtoTrack 2026-12-19+ board layout (table.tl-missions / table.tl-vendor)
+    if not missions:
+        new_missions_tbody = re.search(
+            r'<table[^>]*class="[^"]*\btl-missions\b[^"]*"[^>]*>.*?<tbody>(.*?)</tbody>',
+            html,
+            re.S | re.I,
+        )
+        if new_missions_tbody:
+            rows = re.findall(r"<tr([^>]*)>(.*?)</tr>", new_missions_tbody.group(1), re.S | re.I)
+            for tr_attrs, tr_body in rows:
+                is_priority = (
+                    "priority-row" in tr_attrs
+                    or "is-priority" in tr_attrs
+                    or "priority-mark" in tr_body
+                    or bool(re.search(r'<span[^>]*class="[^"]*\btl-tag\b[^"]*"[^>]*>\s*Priority\s*</span>', tr_body, re.I))
+                )
+                fac_m = re.search(
+                    r'<img[^>]*class="[^"]*tl-faction-icon[^"]*"[^>]*src="([^"]+)"[^>]*alt="([^"]*)"',
+                    tr_body,
+                    re.S | re.I,
+                )
+                if not fac_m:
+                    fac_m = re.search(
+                        r'<img[^>]*alt="([^"]*faction[^"]*)"[^>]*src="([^"]+)"',
+                        tr_body,
+                        re.S | re.I,
+                    )
+                    faction_icon_src = html_lib.unescape(fac_m.group(2)) if fac_m else ""
+                    faction_alt = html_lib.unescape(fac_m.group(1)) if fac_m else ""
+                else:
+                    faction_icon_src = html_lib.unescape(fac_m.group(1))
+                    faction_alt = html_lib.unescape(fac_m.group(2))
+                faction_en = re.sub(r"\s*faction\s*$", "", faction_alt, flags=re.I).strip()
+
+                name_td_m = re.search(r'<td[^>]*class="[^"]*\btl-name\b[^"]*"[^>]*>(.*?)</td>', tr_body, re.S | re.I)
+                mis_m = re.search(r"<span>([^<]+)</span>", name_td_m.group(1), re.S | re.I) if name_td_m else None
+                mission_en = html_lib.unescape(mis_m.group(1)).strip() if mis_m else ""
+
+                loot_td_m = re.search(r'<td[^>]*class="[^"]*\btl-contents\b[^"]*"[^>]*>(.*?)</td>', tr_body, re.S | re.I)
+                loot_en, loot_icon_src = _extract_loot_block(loot_td_m.group(1)) if loot_td_m else ("", "")
+                appearances, last_seen_days = _extract_history_metrics(tr_body)
+
+                if mission_en and loot_en:
+                    missions.append(
+                        {
+                            "mission_en": mission_en,
+                            "mission_zh": translate_term(mission_en, ["missions"]),
+                            "faction_en": faction_en,
+                            "faction_zh": translate_term(faction_en, ["factions"]),
+                            "faction_icon_src": faction_icon_src,
+                            "loot_en": loot_en,
+                            "loot_zh": translate_term(loot_en, ["brand_sets", "gear_sets", "weapons", "gear_slots"]),
+                            "loot_icon_src": loot_icon_src,
+                            "appearances": appearances,
+                            "last_seen_days": last_seen_days,
+                            "is_priority": bool(is_priority),
+                        }
+                    )
+
+    if not caches and not schematic_caches:
+        new_vendor_tbody = re.search(
+            r'<table[^>]*class="[^"]*\btl-vendor\b[^"]*"[^>]*>.*?<tbody>(.*?)</tbody>',
+            html,
+            re.S | re.I,
+        )
+        if new_vendor_tbody:
+            rows = re.findall(r"<tr([^>]*)>(.*?)</tr>", new_vendor_tbody.group(1), re.S | re.I)
+            for tr_attrs, tr_body in rows:
+                slot_m = re.search(r'data-vendor-slot="([^"]+)"', tr_attrs, re.I)
+                slot = slot_m.group(1).strip().lower() if slot_m else ""
+                name_td_m = re.search(r'<td[^>]*class="[^"]*\btl-name\b[^"]*"[^>]*>(.*?)</td>', tr_body, re.S | re.I)
+                label_m = re.search(r"<span>([^<]+)</span>", name_td_m.group(1), re.S | re.I) if name_td_m else None
+                row_label = html_lib.unescape(label_m.group(1)).strip().lower() if label_m else ""
+
+                loot_td_m = re.search(r'<td[^>]*class="[^"]*\btl-contents\b[^"]*"[^>]*>(.*?)</td>', tr_body, re.S | re.I)
+                loot_en, loot_icon_src = _extract_loot_block(loot_td_m.group(1)) if loot_td_m else ("", "")
+                appearances, last_seen_days = _extract_history_metrics(tr_body)
+                if not loot_en:
+                    continue
+
+                if slot in ("gear", "weapon") or (not slot and "prototype" in row_label):
+                    cache_kind = slot if slot in ("gear", "weapon") else ("gear" if "gear" in row_label else "weapon")
+                    caches.append(
+                        {
+                            "cache_kind": cache_kind,
+                            "loot_en": loot_en,
+                            "loot_zh": translate_term(loot_en, ["gear_slots", "weapons", "brand_sets", "gear_sets"]),
+                            "loot_icon_src": loot_icon_src,
+                            "appearances": appearances,
+                            "last_seen_days": last_seen_days,
+                        }
+                    )
+                elif slot in ("weapon_talent", "gear_talent") or (not slot and "talent" in row_label):
+                    schematic_caches.append(
+                        {
+                            "schematic_kind": "talent",
+                            "group_en": "Talent Schematics",
+                            "loot_en": loot_en,
+                            "loot_zh": translate_term(loot_en, ["schematics"]),
+                            "loot_icon_src": loot_icon_src,
+                            "appearances": appearances,
+                            "last_seen_days": last_seen_days,
+                        }
+                    )
+                elif slot in ("advanced", "experimental") or (not slot and "schematic" in row_label):
+                    schematic_caches.append(
+                        {
+                            "schematic_kind": "attribute",
+                            "group_en": "Attribute Schematics",
                             "loot_en": loot_en,
                             "loot_zh": translate_term(loot_en, ["schematics"]),
                             "loot_icon_src": loot_icon_src,
