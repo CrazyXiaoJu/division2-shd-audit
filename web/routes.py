@@ -94,8 +94,75 @@ def _is_tactical_guide_enabled() -> bool:
     return os.getenv("ENABLE_TACTICAL_GUIDE", "false").strip().lower() in ("1", "true", "yes", "on")
 
 
+_STATIC_HASH_CACHE: Dict[str, Tuple[float, str]] = {}
+
+
+def static_url(rel_path: str) -> str:
+    """為 web/static/ 下的靜態資源附加 SHA-256 內容雜湊 (?v=<hash10>)。"""
+    clean_rel = str(rel_path or "").lstrip("/").replace("\\", "/")
+    target = BASE_DIR / "static" / clean_rel
+    try:
+        if target.exists() and target.is_file():
+            mtime = target.stat().st_mtime
+            cached = _STATIC_HASH_CACHE.get(clean_rel)
+            if cached and cached[0] == mtime:
+                return f"/static/{clean_rel}?v={cached[1]}"
+            digest = hashlib.sha256(target.read_bytes()).hexdigest()[:10]
+            _STATIC_HASH_CACHE[clean_rel] = (mtime, digest)
+            return f"/static/{clean_rel}?v={digest}"
+    except Exception:
+        pass
+    return f"/static/{clean_rel}"
+
+
 templates.env.globals["is_tactical_guide_enabled"] = _is_tactical_guide_enabled
+templates.env.globals["static_url"] = static_url
 _PROCESS_START_MONOTONIC = time.monotonic()
+
+_PUBLIC_CHANGELOG_PATH = Path(__file__).resolve().parent.parent / "config" / "public_changelog.json"
+_PUBLIC_CHANGELOG_CACHE: Dict[str, Any] = {"mtime": None, "data": None}
+
+
+def _load_public_changelog() -> Dict[str, Any]:
+    try:
+        if _PUBLIC_CHANGELOG_PATH.exists():
+            mtime = _PUBLIC_CHANGELOG_PATH.stat().st_mtime
+            if _PUBLIC_CHANGELOG_CACHE["data"] is not None and _PUBLIC_CHANGELOG_CACHE["mtime"] == mtime:
+                return _PUBLIC_CHANGELOG_CACHE["data"]
+            raw = json.loads(_PUBLIC_CHANGELOG_PATH.read_text(encoding="utf-8"))
+            if isinstance(raw, dict) and isinstance(raw.get("releases"), list):
+                _PUBLIC_CHANGELOG_CACHE["mtime"] = mtime
+                _PUBLIC_CHANGELOG_CACHE["data"] = raw
+                return raw
+    except Exception as exc:
+        logger.warning("讀取 public_changelog.json 失敗: %s", exc)
+    return {"current_version": "2.3.0", "releases": []}
+
+
+@router.get("/api/changelog")
+async def api_public_changelog():
+    return _load_public_changelog()
+
+
+@router.get("/changelog", response_class=HTMLResponse)
+async def page_changelog(request: Request):
+    ctx = _base_page_context(request, active_page="changelog")
+    ctx["changelog_data"] = _load_public_changelog()
+    return templates.TemplateResponse(request=request, name="changelog.html", context=ctx)
+
+
+@router.get("/manifest.json")
+async def serve_pwa_manifest():
+    from fastapi.responses import FileResponse
+    return FileResponse(str(BASE_DIR / "static" / "manifest.json"), media_type="application/manifest+json")
+
+
+@router.get("/sw.js")
+async def serve_pwa_sw():
+    from fastapi.responses import FileResponse
+    resp = FileResponse(str(BASE_DIR / "static" / "sw.js"), media_type="application/javascript")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 # ==============================================================================
@@ -1378,6 +1445,55 @@ def _sanitize_public_report_payload(payload: dict) -> dict:
     return payload
 
 
+def _build_public_trend_series(public_snaps: List[dict]) -> List[dict]:
+    """從公開快照序列（已過濾 passive_24h / manual）組裝前端 SVG 折線圖趨勢點。"""
+    if not isinstance(public_snaps, list) or len(public_snaps) < 2:
+        return []
+    points: List[dict] = []
+    prev = None
+    for snap in public_snaps[-24:]:
+        if not isinstance(snap, dict):
+            continue
+        src_type = str(snap.get("source_type") or "passive_24h")
+        if src_type not in ("passive_24h", "manual"):
+            continue
+        pt = float(snap.get("playtime_hours") or snap.get("total_playtime_hours") or 0.0)
+        if pt <= 0.0:
+            continue
+        hs = int(snap.get("headshots") or 0)
+        hits = int(snap.get("hits") or 0)
+        eff_kills = int(snap.get("sum_npc_kills")) if snap.get("sum_npc_kills") is not None else int(snap.get("npc_kills") or 0)
+        hs_ph = round(hs / pt, 1)
+        hs_rate = round((hs / hits) * 100.0, 2) if hits > 0 else 0.0
+        kills_ph = round(eff_kills / pt, 1)
+        ts = str(snap.get("captured_at") or snap.get("recorded_at") or "")
+        d_hours = d_hs_ph = d_hs_rate = d_kills_ph = None
+        if prev is not None:
+            dh = pt - prev["pt"]
+            if dh >= 0.2:
+                d_hours = round(dh, 2)
+                d_hs = max(0, hs - prev["hs"])
+                d_hits = max(0, hits - prev["hits"])
+                d_k = max(0, eff_kills - prev["kills"])
+                d_hs_ph = round(d_hs / dh, 1)
+                if d_hits > 0:
+                    d_hs_rate = round((d_hs / d_hits) * 100.0, 2)
+                d_kills_ph = round(d_k / dh, 1)
+        points.append({
+            "ts": ts,
+            "playtime_hours": round(pt, 2),
+            "hs_per_hour": hs_ph,
+            "hs_rate_pct": hs_rate,
+            "kills_per_hour": kills_ph,
+            "delta_hours": d_hours,
+            "delta_hs_ph": d_hs_ph,
+            "delta_hs_rate_pct": d_hs_rate,
+            "delta_kills_ph": d_kills_ph,
+        })
+        prev = {"pt": pt, "hs": hs, "hits": hits, "kills": eff_kills}
+    return points if len(points) >= 2 else []
+
+
 async def _execute_single_audit_for_platform(
     request: Request,
     clean_name: str,
@@ -1541,45 +1657,49 @@ async def _execute_single_audit_for_platform(
         report_data["verified_record"] = verified_record
         if matched_via_old_name:
             report_data["matched_via_old_name"] = matched_via_old_name
-        try:
-            report_data["snapshot_delta"] = await client.cache_db.compute_snapshot_delta(
-                player_stats.profile_id, player_stats
-            )
-        except Exception:
-            report_data["snapshot_delta"] = None
-        try:
-            report_data["delta"] = await client.cache_db.compute_previous_delta(
-                player_stats.profile_id, player_stats
-            )
-        except Exception:
-            report_data["delta"] = None
-        try:
-            public_snaps = await client.cache_db.get_public_snapshots(player_stats.profile_id, limit=60)
-            pub_summary = compute_public_timeline_summary(public_snaps, min_hours=10.0)
-            report_data["recent_delta"] = (
-                {"has_window": True, **pub_summary} if pub_summary is not None else {"has_window": False}
-            )
-        except Exception:
-            report_data["recent_delta"] = {"has_window": False}
-        verified_type_for_clean = None
-        if isinstance(report_data.get("verified_record"), dict):
-            verified_type_for_clean = report_data["verified_record"].get("record_type")
-        is_clean_no_anomaly = _is_clean_without_anomaly(
-            report.scoring, player_stats, verified_type=verified_type_for_clean
-        )
-        base_tags = detect_playstyle_tags(player_stats, scoring=report.scoring)
-        report_data["system_playstyle_tags"] = base_tags
-        report_data["playstyle_tags"] = await _merge_custom_and_playstyle_tags(
-            client.cache_db,
-            player_stats.profile_id,
-            base_tags,
-            is_clean_no_anomaly=is_clean_no_anomaly,
-        )
         claimed_row = None
-        try:
-            claimed_row = await client.cache_db.get_claimed_profile(player_stats.profile_id)
-        except Exception:
-            claimed_row = None
+        async with client.cache_db.read_session():
+            try:
+                report_data["snapshot_delta"] = await client.cache_db.compute_snapshot_delta(
+                    player_stats.profile_id, player_stats
+                )
+            except Exception:
+                report_data["snapshot_delta"] = None
+            try:
+                report_data["delta"] = await client.cache_db.compute_previous_delta(
+                    player_stats.profile_id, player_stats
+                )
+            except Exception:
+                report_data["delta"] = None
+            try:
+                public_snaps = await client.cache_db.get_public_snapshots(player_stats.profile_id, limit=60)
+                pub_summary = compute_public_timeline_summary(public_snaps, min_hours=10.0)
+                report_data["recent_delta"] = (
+                    {"has_window": True, **pub_summary} if pub_summary is not None else {"has_window": False}
+                )
+                report_data["public_trend_series"] = _build_public_trend_series(public_snaps)
+            except Exception:
+                report_data["recent_delta"] = {"has_window": False}
+                report_data["public_trend_series"] = []
+            verified_type_for_clean = None
+            if isinstance(report_data.get("verified_record"), dict):
+                verified_type_for_clean = report_data["verified_record"].get("record_type")
+            is_clean_no_anomaly = _is_clean_without_anomaly(
+                report.scoring, player_stats, verified_type=verified_type_for_clean
+            )
+            try:
+                claimed_row = await client.cache_db.get_claimed_profile(player_stats.profile_id)
+            except Exception:
+                claimed_row = None
+            base_tags = detect_playstyle_tags(player_stats, scoring=report.scoring)
+            report_data["system_playstyle_tags"] = base_tags
+            report_data["playstyle_tags"] = await _merge_custom_and_playstyle_tags(
+                client.cache_db,
+                player_stats.profile_id,
+                base_tags,
+                is_clean_no_anomaly=is_clean_no_anomaly,
+                claimed_row=claimed_row,
+            )
         report_data["name_effect"] = _resolve_player_name_effect(report_data["playstyle_tags"], claimed_row=claimed_row)
         report_data["claim_status"] = {
             "is_claimed": bool(claimed_row),
@@ -2516,22 +2636,27 @@ def _is_clean_without_anomaly(sc, player_stats: Optional[PlayerStats], verified_
     return True
 
 
+_CLAIMED_ROW_UNSET = object()
+
+
 async def _merge_custom_and_playstyle_tags(
     cache_db,
     profile_id: str,
     base_tags: List[dict],
     *,
     is_clean_no_anomaly: bool = False,
+    claimed_row: Any = _CLAIMED_ROW_UNSET,
 ) -> List[dict]:
     """將後台頒發之永久專屬稱號與已綁定玩家自訂稱號置頂排在 playstyle_tags 最前面（異常時強制揭露所有系統標籤）"""
     try:
         custom_rows = await cache_db.get_custom_titles_for_profile(profile_id)
     except Exception:
         custom_rows = []
-    try:
-        claimed_row = await cache_db.get_claimed_profile(profile_id)
-    except Exception:
-        claimed_row = None
+    if claimed_row is _CLAIMED_ROW_UNSET:
+        try:
+            claimed_row = await cache_db.get_claimed_profile(profile_id)
+        except Exception:
+            claimed_row = None
 
     merged: List[dict] = []
     for row in custom_rows:

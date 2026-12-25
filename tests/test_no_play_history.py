@@ -158,7 +158,7 @@ def test_frontend_i18n_and_banner_assets():
     assert "Ubisoft account found, but this ID has no The Division 2 play history. Please double-check the username or platform." in i18n_text
 
     base_text = (root / "web/templates/base.html").read_text(encoding="utf-8")
-    assert re.search(r"/static/i18n\.js\?v=\d{8}-\d+", base_text)
+    assert "static_url('i18n.js')" in base_text or re.search(r"/static/i18n\.js\?v=[0-9a-f]{10}", base_text)
 
     index_text = (root / "web/templates/index.html").read_text(encoding="utf-8")
     assert 'id="report-details-wrapper"' in index_text

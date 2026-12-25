@@ -1,0 +1,155 @@
+{
+  "current_version": "2.3.0",
+  "releases": [
+    {
+      "version": "v2.3.0",
+      "date": "2026-12-25",
+      "highlight": true,
+      "badge": {
+        "zh-TW": "最新升級",
+        "en": "Latest"
+      },
+      "items": [
+        {
+          "zh-TW": "多項效能及代碼重構、優化",
+          "en": "Multiple performance improvements, code refactoring, and optimizations"
+        },
+        {
+          "zh-TW": "首頁新增可分享直連網址（?u=&p=）與一鍵複製連結、本地 12 筆查詢歷史與釘選收藏功能",
+          "en": "Added shareable deep links (?u=&p=), one-click copy link, and local 12-entry search history with pin/favorites"
+        },
+        {
+          "zh-TW": "新增「雙人數據並排對比（Compare）」工具，支援自查詢結果或歷史一鍵加入並排檢視各項核心指標落差",
+          "en": "Added side-by-side 2-Agent Compare tool with one-click add from search results or history"
+        },
+        {
+          "zh-TW": "分數與異常旗標補上區間門檻對照與進度條拆解，並優化錯誤分類提示（查無此人／伺服器異常／冷卻倒數／快取降級）",
+          "en": "Added threshold progress breakdown for scores/flags and structured error cards with cooldown countdown"
+        },
+        {
+          "zh-TW": "批次掃描（/batch）支援一鍵欄位排序、風險等級篩選、Discord Markdown 摘要表複製、CSV 匯出與進度條分批節流",
+          "en": "Upgraded /batch with column sorting, risk-tier filtering, Discord Markdown summary copy, CSV export, and throttled progress bar"
+        },
+        {
+          "zh-TW": "精簡介面語系切換為繁體中文／English 雙語，並優化行動端操作體驗",
+          "en": "Streamlined UI localization to zh-TW / English with mobile UX upgrades"
+        }
+      ]
+    },
+    {
+      "version": "v2.3",
+      "date": "2026-12",
+      "highlight": false,
+      "badge": {
+        "zh-TW": "數據校準",
+        "en": "Calibration"
+      },
+      "items": [
+        {
+          "zh-TW": "修正 NPC 擊殺數重複加總問題，對齊 Ubisoft 官方 SumNpcKills 欄位",
+          "en": "Aligned NPC kills with Ubisoft's official SumNpcKills field to avoid double counting"
+        },
+        {
+          "zh-TW": "強化多流派與活動期間換裝的近期活動時間軸判讀穩定度",
+          "en": "Improved recent activity timeline readability across build switches and global events"
+        }
+      ]
+    },
+    {
+      "version": "v2.2.0",
+      "date": "2026-12",
+      "highlight": false,
+      "badge": {
+        "zh-TW": "基礎架構",
+        "en": "Infrastructure"
+      },
+      "items": [
+        {
+          "zh-TW": "新增歷史快照追蹤，可對照長期基準與近期變化",
+          "en": "Added historical snapshot tracking to compare long-term baselines with recent trends"
+        },
+        {
+          "zh-TW": "支援跨平台公開生涯統計同步與歷史快照時間軸檢視",
+          "en": "Added cross-platform public career stats sync and snapshot timeline view"
+        },
+        {
+          "zh-TW": "強化異常波動、資料品質與短場次雜訊標記機制",
+          "en": "Enhanced anomaly spike, data quality, and short-session noise flags"
+        }
+      ]
+    },
+    {
+      "version": "v2.1.0",
+      "date": "2026-12",
+      "highlight": false,
+      "badge": {
+        "zh-TW": "評分公開",
+        "en": "Scoring"
+      },
+      "items": [
+        {
+          "zh-TW": "公開四項評分維度與計算公式",
+          "en": "Published the 4 scoring tracks and calculation formulas"
+        },
+        {
+          "zh-TW": "優化多模式遊玩、高爆頭流與技能流派的區間判讀穩定度",
+          "en": "Improved scoring stability for multi-mode, headshot, and skill-build playstyles"
+        },
+        {
+          "zh-TW": "改善戰報卡片匯出、批次掃描與多語介面操作體驗",
+          "en": "Improved share card PNG export, batch scanning, and localization UX"
+        }
+      ]
+    },
+    {
+      "version": "v2.0.0",
+      "date": "2026-12-12",
+      "highlight": false,
+      "badge": {
+        "zh-TW": "里程碑",
+        "en": "Milestone"
+      },
+      "items": [
+        {
+          "zh-TW": "新增 Discord 登入與特工檔案綁定系統",
+          "en": "Added Discord OAuth2 sign-in and agent profile claiming"
+        },
+        {
+          "zh-TW": "戰績頁新增自訂稱號特效入口與自助解除綁定（每人最多自訂 3 組稱號）",
+          "en": "Added custom title effects panel and self-service unbinding (up to 3 custom titles)"
+        },
+        {
+          "zh-TW": "分流通道擴充至 12 個並支援自動輪詢驗證",
+          "en": "Expanded query pool to 12 channels with automatic round-robin failover"
+        },
+        {
+          "zh-TW": "風險計分權重升級：新增異常經驗值增速偵測與極端刷分覆寫判定",
+          "en": "Upgraded scoring weights with XP rate anomaly detection and extreme-override rules"
+        }
+      ]
+    },
+    {
+      "version": "v1.0.0",
+      "date": "2026-12-03",
+      "highlight": false,
+      "badge": {
+        "zh-TW": "首發",
+        "en": "Initial"
+      },
+      "items": [
+        {
+          "zh-TW": "UI 優化及自定義稱號功能發布",
+          "en": "UI polish and custom title system release"
+        },
+        {
+          "zh-TW": "新增每日與每週目標戰利品資訊",
+          "en": "Added daily and weekly targeted loot tracker"
+        },
+        {
+          "zh-TW": "增加英文介面支援與多通道查詢架構",
+          "en": "Added English UI support and multi-channel query pool"
+        }
+      ]
+    }
+  ]
+}

@@ -72,12 +72,16 @@
                 </a>
             </div>
 
+            {% set _rl = (score_meta.risk_levels if score_meta else {}) %}
+            {% set _cl = _rl.clean_lt if _rl.clean_lt is defined else 25.0 %}
+            {% set _wl = _rl.watchlist_lt if _rl.watchlist_lt is defined else 45.0 %}
+            {% set _sl = _rl.suspicious_lt if _rl.suspicious_lt is defined else 65.0 %}
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
                 {# 正常 #}
                 <div class="hud-inset p-4 sm:p-5 border-t-2 border-t-emerald-500 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <span data-i18n="weights.card_clean_title" class="font-bold text-emerald-400 text-lg whitespace-nowrap">正常</span>
-                        <span class="font-mono text-xs px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 whitespace-nowrap shrink-0">&lt; 25.0</span>
+                        <span class="font-mono text-xs px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 whitespace-nowrap shrink-0">&lt; {{ "%.1f"|format(_cl) }}</span>
                     </div>
                     <div data-i18n="weights.card_clean_sub" class="text-xs sm:text-sm text-slate-400 font-medium">Clean</div>
                     <p data-i18n="weights.card_clean_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">各項數據都在正常範圍內</p>
@@ -87,7 +91,7 @@
                 <div class="hud-inset p-4 sm:p-5 border-t-2 border-t-amber-500 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <span data-i18n="weights.card_watch_title" class="font-bold text-amber-400 text-lg whitespace-nowrap">數據偏高</span>
-                        <span class="font-mono text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 whitespace-nowrap shrink-0">25.0 – 44.9</span>
+                        <span class="font-mono text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 whitespace-nowrap shrink-0">{{ "%.1f"|format(_cl) }} – {{ "%.1f"|format(_wl - 0.1) }}</span>
                     </div>
                     <div data-i18n="weights.card_watch_sub" class="text-xs sm:text-sm text-slate-400 font-medium">Watchlist</div>
                     <p data-i18n="weights.card_watch_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">單項數據偏高，高手或農夫常見</p>
@@ -97,7 +101,7 @@
                 <div class="hud-inset p-4 sm:p-5 border-t-2 border-t-[#FF6B00] space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <span data-i18n="weights.card_susp_title" class="font-bold text-[#FF6B00] text-lg whitespace-nowrap">數據異常</span>
-                        <span class="font-mono text-xs px-2 py-0.5 rounded bg-[#FF6B00]/15 text-[#FF6B00] whitespace-nowrap shrink-0">45.0 – 64.9</span>
+                        <span class="font-mono text-xs px-2 py-0.5 rounded bg-[#FF6B00]/15 text-[#FF6B00] whitespace-nowrap shrink-0">{{ "%.1f"|format(_wl) }} – {{ "%.1f"|format(_sl - 0.1) }}</span>
                     </div>
                     <div data-i18n="weights.card_susp_sub" class="text-xs sm:text-sm text-slate-400 font-medium">Suspicious</div>
                     <p data-i18n="weights.card_susp_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">單項破表或多項數據異常，建議人工查看</p>
@@ -107,7 +111,7 @@
                 <div class="hud-inset p-4 sm:p-5 border-t-2 border-t-red-500 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <span data-i18n="weights.card_high_title" class="font-bold text-red-400 text-lg whitespace-nowrap">高風險</span>
-                        <span class="font-mono text-xs px-2 py-0.5 rounded bg-red-500/15 text-red-300 whitespace-nowrap shrink-0">&gt;= 65.0</span>
+                        <span class="font-mono text-xs px-2 py-0.5 rounded bg-red-500/15 text-red-300 whitespace-nowrap shrink-0">&gt;= {{ "%.1f"|format(_sl) }}</span>
                     </div>
                     <div data-i18n="weights.card_high_sub" class="text-xs sm:text-sm text-slate-400 font-medium">(High Risk)</div>
                     <p data-i18n="weights.card_high_desc" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed">踩到極端紅線，或同時有多項明顯異常</p>

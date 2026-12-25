@@ -221,16 +221,33 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="《全境封鎖 2》特工數據稽核系統 (SHD-Audit Web)",
     description="The Division 2 Agent Telemetry & Anomaly Audit Tool",
-    version="2.2.0",
+    version="2.3.0",
     lifespan=lifespan,
 )
 
-# 跨來源資源共享 (CORS)
+# 跨來源資源共享 (CORS)：嚴格限制允許來源，避免 allow_origins=["*"] 與 allow_credentials=True 衝突
+from src.config import get_public_base_url
+
+_cors_origins = {
+    get_public_base_url(),
+    "https://shd-audit1.com",
+    "https://www.shd-audit1.com",
+    "http://localhost",
+    "http://127.0.0.1",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+}
+_extra_cors = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
+if _extra_cors:
+    for _o in _extra_cors.split(","):
+        if _o.strip():
+            _cors_origins.add(_o.strip().rstrip("/"))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=sorted(_cors_origins),
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 

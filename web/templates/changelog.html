@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}更新日誌 | SHD-Audit{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6 py-2 sm:py-4">
+    {# Header #}
+    <div class="hud-panel rounded-lg border border-white/10 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div class="space-y-1.5">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#FF6B00] inline-block"></span>
+                    <h1 data-i18n="changelog.title" class="text-xl sm:text-2xl font-bold tracking-wide text-slate-100">系統更新日誌</h1>
+                    <span data-i18n="changelog.page_badge" class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40">v{{ changelog_data.current_version or '2.3.0' }} 最新版</span>
+                </div>
+                <p data-i18n="changelog.page_subtitle" class="text-sm sm:text-[15px] text-slate-300 leading-relaxed">
+                    公開功能升級與系統優化紀錄
+                </p>
+            </div>
+            <a href="/about"
+                class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded border border-white/15 hover:border-[#FF6B00]/60 bg-white/[0.03] hover:bg-[#FF6B00]/10 text-sm font-medium text-slate-100 transition whitespace-nowrap self-start sm:self-center">
+                <i class="fa-solid fa-compass text-[#FF6B00]"></i>
+                <span data-i18n="changelog.about_btn">方法論與進度</span>
+            </a>
+        </div>
+    </div>
+
+    {# Version Timeline (rendered from config/public_changelog.json) #}
+    <div id="changelog-timeline" class="space-y-4">
+        {% for rel in (changelog_data.releases or []) %}
+        <section class="rounded-lg border p-5 sm:p-6 space-y-3 {% if rel.highlight %}border-[#FF6B00]/45 bg-[#FF6B00]/[0.05]{% else %}hud-panel border-white/10{% endif %}">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <span class="font-mono font-bold text-lg {% if rel.highlight %}text-[#FF6B00]{% else %}text-slate-100{% endif %}">{{ rel.version }}</span>
+                    {% if rel.badge %}
+                    <span class="changelog-loc px-2 py-0.5 rounded text-xs font-mono font-semibold {% if rel.highlight %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}bg-white/5 text-slate-300 border border-white/10{% endif %}"
+                        data-zh-tw="{{ rel.badge['zh-TW'] }}"
+                        data-en="{{ rel.badge['en'] }}">{{ rel.badge['zh-TW'] }}</span>
+                    {% endif %}
+                </div>
+                <span class="font-mono text-xs text-slate-400">{{ rel.date }}</span>
+            </div>
+            <ul class="space-y-2 text-sm sm:text-[15px] leading-relaxed text-slate-200 list-disc pl-5">
+                {% for item in (rel.get('items') or []) %}
+                <li class="changelog-loc"
+                    data-zh-tw="{{ item['zh-TW'] }}"
+                    data-en="{{ item['en'] }}">{{ item['zh-TW'] }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endfor %}
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2 text-sm">
+        <a href="/" class="text-slate-300 hover:text-[#FF6B00] transition inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-arrow-left text-xs"></i>
+            <span data-i18n="changelog.back_home">返回首頁查詢</span>
+        </a>
+        <a href="/about" class="text-slate-300 hover:text-[#FF6B00] transition inline-flex items-center gap-1.5">
+            <span data-i18n="changelog.goto_about">前往「方法論與進度」</span>
+            <i class="fa-solid fa-arrow-right text-xs"></i>
+        </a>
+    </div>
+</div>
+
+<script>
+(function () {
+    function syncChangelogLang() {
+        const lang = (window.SHD_I18N && window.SHD_I18N.getLang) ? window.SHD_I18N.getLang() : 'zh-TW';
+        const attr = lang === 'en' ? 'en' : 'zhTw';
+        document.querySelectorAll('.changelog-loc').forEach(el => {
+            const val = el.dataset[attr] || el.dataset.zhTw;
+            if (val) el.textContent = val;
+        });
+    }
+    document.addEventListener('DOMContentLoaded', syncChangelogLang);
+    window.addEventListener('shd:langchange', syncChangelogLang);
+})();
+</script>
+{% endblock %}

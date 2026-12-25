@@ -3,6 +3,7 @@ SQLite 快取與資料持久化模組（基於 aiosqlite）
 管理 Ubi Session、玩家戰績快取、歷史快照與更名追蹤紀錄
 """
 
+import asyncio
 import hashlib
 import json
 import os
@@ -10,9 +11,15 @@ import random
 import re
 import sqlite3
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 import aiosqlite
+
+_READ_SESSION_CTX: ContextVar[Optional[Tuple[str, asyncio.AbstractEventLoop, aiosqlite.Connection]]] = ContextVar(
+    "shd_cache_db_read_session",
+    default=None,
+)
 
 from src.models import PlayerStats, Platform
 from src.config import CACHE_DB_PATH, get_cache_ttl_minutes
@@ -313,6 +320,40 @@ class CacheDB:
         async with aiosqlite.connect(self.db_path, timeout=timeout) as db:
             await db.execute("PRAGMA busy_timeout=5000;")
             await db.execute("PRAGMA foreign_keys = ON;")
+            yield db
+
+    @asynccontextmanager
+    async def read_session(self, timeout: float = 10.0):
+        """請求級唯讀連線重用上下文（基於 ContextVar，僅在同一 db_path 與 event loop 內重用）。"""
+        await self.init_db()
+        loop = asyncio.get_running_loop()
+        existing = _READ_SESSION_CTX.get()
+        if existing is not None and existing[0] == self.db_path and existing[1] is loop:
+            yield existing[2]
+            return
+        async with self._connect(timeout=timeout) as db:
+            token = _READ_SESSION_CTX.set((self.db_path, loop, db))
+            try:
+                yield db
+            finally:
+                _READ_SESSION_CTX.reset(token)
+
+    @asynccontextmanager
+    async def _read_connect(self, timeout: float = 10.0):
+        """若處於對應 db_path 與 event loop 的 read_session 內則重用該唯讀連線，否則開啟獨立連線。"""
+        ctx = _READ_SESSION_CTX.get()
+        if ctx is not None:
+            loop = asyncio.get_running_loop()
+            if ctx[0] == self.db_path and ctx[1] is loop:
+                db = ctx[2]
+                prev_row_factory = db.row_factory
+                db.row_factory = None
+                try:
+                    yield db
+                finally:
+                    db.row_factory = prev_row_factory
+                return
+        async with self._connect(timeout=timeout) as db:
             yield db
 
     async def init_db(self) -> None:
@@ -841,7 +882,7 @@ class CacheDB:
         username_lower = username.lower()
         platform_str = platform.value if isinstance(platform, Platform) else str(platform)
 
-        async with self._connect() as db:
+        async with self._read_connect() as db:
             async with db.execute("""
                 SELECT stats_json, updated_at FROM player_cache
                 WHERE username_lower = ? AND platform = ?
@@ -1060,7 +1101,7 @@ class CacheDB:
             return []
         await self.init_db()
         safe_limit = max(1, min(int(limit or 60), 500))
-        async with self._connect() as db:
+        async with self._read_connect() as db:
             async with db.execute(
                 """
                 SELECT id, profile_id, username, platform, shd_level, total_playtime_hours,
@@ -1352,7 +1393,7 @@ class CacheDB:
     async def get_nickname_history(self, profile_id: str) -> List[str]:
         """獲取特定 profile_id 的所有歷史暱稱清單（按時間遞減排序）"""
         await self.init_db()
-        async with self._connect() as db:
+        async with self._read_connect() as db:
             async with db.execute("""
                 SELECT username FROM nickname_history
                 WHERE profile_id = ?
@@ -1716,7 +1757,7 @@ class CacheDB:
         await self.init_db()
         if not profile_id:
             return None
-        async with self._connect() as db:
+        async with self._read_connect() as db:
             async with db.execute(
                 """
                 SELECT id, profile_id, current_username, username_history,
@@ -2297,7 +2338,7 @@ class CacheDB:
         if not pid:
             return []
         await self.init_db()
-        async with self._connect() as db:
+        async with self._read_connect() as db:
             async with db.execute(
                 """
                 SELECT id, profile_id, display_name, platform, title_text,
@@ -2949,7 +2990,7 @@ class CacheDB:
         if not pid:
             return None
         await self.init_db()
-        async with self._connect() as db:
+        async with self._read_connect() as db:
             async with db.execute(
                 """
                 SELECT id, ubi_profile_id, ubi_username, platform, discord_user_id, guild_id,

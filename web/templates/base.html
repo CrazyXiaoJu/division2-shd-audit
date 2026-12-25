@@ -26,11 +26,15 @@
     <meta property="og:description" content="{{ (og.description if og else '《全境封鎖 2》非官方第三方數據稽核與異常評估工具，支援四項主要判斷標準、批次名單掃描與社群人工複核認證。') }}">
     <meta property="og:image" content="{{ (og.image if og else 'https://shd-audit1.com/static/og-banner.png?v=4') }}">
     <meta property="og:url" content="{{ (og.url if (og and og.url) else 'https://shd-audit1.com/') }}">
-    <meta name="theme-color" content="{{ (og.theme_color if og else '#FF6B00') }}">
+    <meta name="theme-color" content="{{ (og.theme_color if (og and og.theme_color) else '#0F1115') }}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="twitter:card" content="{{ (og.twitter_card if (og and og.twitter_card) else 'summary_large_image') }}">
     <meta name="twitter:title" content="{{ (og.title if og else 'SHD-Audit｜全境封鎖 2 戰績稽核系統') }}">
     <meta name="twitter:description" content="{{ (og.description if og else '《全境封鎖 2》非官方第三方數據稽核與異常評估工具，支援四項主要判斷標準、批次名單掃描與社群人工複核認證。') }}">
     <meta name="twitter:image" content="{{ (og.image if og else 'https://shd-audit1.com/static/og-banner.png?v=4') }}">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/static/shd-phoenix.png">
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <link rel="shortcut icon" href="/static/favicon.ico">
     {# 預載入使用者光亮／黑暗主題偏好並清除舊版殘留鍵值 #}
@@ -45,6 +49,7 @@
             document.documentElement.classList.remove('dark', 'light');
             document.documentElement.classList.add(theme);
         })();
+        window.SHD_SCORE_META = {{ (score_meta or {}) | tojson }};
     </script>
     {# Tailwind CSS CDN #}
     <script src="https://cdn.tailwindcss.com"></script>
@@ -954,11 +959,16 @@
             },
         };
     </script>
-    <script src="/static/i18n.js?v=20261223-004"></script>
-    <script src="/static/agent_card.js?v=20261210-6"></script>
+    <script src="{{ static_url('i18n.js') }}"></script>
+    <script src="{{ static_url('agent_card.js') }}"></script>
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased overflow-x-hidden">
+    {# 離線友善提示條（PWA / 行動網路斷線時自動顯示） #}
+    <div id="pwa-offline-banner" class="hidden w-full bg-amber-950/90 border-b border-amber-500/50 px-4 py-2 text-center text-xs sm:text-sm font-mono text-amber-200 z-[60]">
+        <i class="fa-solid fa-wifi-slash mr-1.5 text-amber-400"></i>
+        <span data-i18n="pwa.offline_banner">目前處於離線狀態，即時查詢暫停，仍可檢視已開啟頁面與本地歷史紀錄</span>
+    </div>
     {# 頂部導覽列 #}
     <nav class="border-b border-white/10 bg-[#090C10]/95 backdrop-blur sticky top-0 z-50">
         <div class="max-w-[1480px] 2xl:max-w-[1680px] mx-auto px-3 xl:px-5 2xl:px-8">
@@ -1065,22 +1075,22 @@
                         <i class="fa-solid fa-user-shield text-sm xl:text-base"></i>
                     </a>
 
-                    <!-- 雙段語系切換鈕（繁中 | EN，高亮標示目前生效語系） -->
+                    {# 雙語系切換鈕（繁中 | EN，高亮標示目前生效語系） #}
                     <div id="lang-segmented" role="group" aria-label="Language Switcher" data-i18n-title="nav.lang_switch_title" title="切換語言 (繁體中文 / English)"
-                        class="hidden lg:inline-flex h-[42px] 2xl:h-[44px] p-1 rounded border border-white/15 bg-[#11161D] items-center gap-0.5 text-[12.5px] xl:text-[13.5px] font-mono font-bold whitespace-nowrap flex-shrink-0">
+                        class="hidden lg:inline-flex h-[42px] 2xl:h-[44px] p-1 rounded border border-white/15 bg-[#11161D] items-center gap-0.5 text-[12px] xl:text-[13px] font-mono font-bold whitespace-nowrap flex-shrink-0">
                         <button type="button" data-lang-opt="zh-TW" onclick="SHD_I18N.setLang('zh-TW')"
-                            class="h-full px-2 xl:px-2.5 rounded transition cursor-pointer bg-[#FF6B00] text-[#090C10] font-black whitespace-nowrap">繁中</button>
+                            class="h-full px-2.5 rounded transition cursor-pointer bg-[#FF6B00] text-[#090C10] font-black whitespace-nowrap">繁中</button>
                         <button type="button" data-lang-opt="en" onclick="SHD_I18N.setLang('en')"
-                            class="h-full px-2 xl:px-2.5 rounded transition cursor-pointer text-slate-400 hover:text-white whitespace-nowrap">EN</button>
+                            class="h-full px-2.5 rounded transition cursor-pointer text-slate-400 hover:text-white whitespace-nowrap">EN</button>
                     </div>
 
-                    <!-- 桌面版深色／淺色模式切換鈕（置於導覽列最右側） -->
+                    {# 桌面版深色／淺色模式切換鈕（置於導覽列最右側） #}
                     <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" title="切換淺色模式" aria-label="切換深色／淺色模式"
                         class="hidden lg:inline-flex w-[42px] h-[42px] 2xl:w-[44px] 2xl:h-[44px] rounded border border-white/15 bg-[#11161D] hover:border-[#FF6B00] text-slate-200 hover:text-[#FF6B00] items-center justify-center transition cursor-pointer flex-shrink-0">
                         <i id="theme-toggle-icon" class="fa-solid fa-sun text-[#FF6B00] text-base 2xl:text-lg"></i>
                     </button>
 
-                    <!-- 手機／平板漢堡選單按鈕 (< 1024px) -->
+                    {# 手機／平板漢堡選單按鈕 (< 1024px) #}
                     <button type="button" id="btn-mobile-menu" onclick="toggleMobileNav()" aria-label="展開選單"
                         class="lg:hidden w-9 h-9 rounded border border-white/15 bg-[#11161D] text-slate-200 hover:border-[#FF6B00] hover:text-[#FF6B00] flex items-center justify-center transition flex-shrink-0">
                         <i id="mobile-menu-icon" class="fa-solid fa-bars text-base"></i>
@@ -1089,7 +1099,7 @@
             </div>
         </div>
 
-        <!-- 手機版折疊抽屜選單 -->
+        {# 手機版折疊抽屜選單 #}
         <div id="mobile-nav-menu" class="hidden lg:hidden border-t border-white/10 bg-[#0D1117] px-4 py-3 space-y-1.5 text-base font-semibold">
             <a href="/" class="block px-3.5 py-2.5 rounded {% if active_page == 'single' %}bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
                 <i class="fa-solid fa-crosshairs w-5 text-center mr-1.5"></i><span data-i18n="nav.single">單人查詢</span>
@@ -1127,7 +1137,7 @@
         </div>
     </nav>
 
-    <!-- A.N.N.A. 叛變特工網絡狀態條（與主內容區等寬置中，右側按鈕不裁切） -->
+    {# A.N.N.A. 叛變特工網絡狀態條（與主內容區等寬置中，右側按鈕不裁切） #}
     <div id="anna-network-bar" class="w-full border-b border-[#D92B2B]/40 bg-[#11141B]">
         <div class="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm font-mono">
             <div class="flex items-center space-x-2.5 text-slate-200 font-bold tracking-wider min-w-0">
@@ -1141,7 +1151,7 @@
         </div>
     </div>
 
-    <!-- A.N.N.A. 終端接入輕量過場動畫（1.3 秒，點擊任意處立即略過） -->
+    {# A.N.N.A. 終端接入輕量過場動畫（1.3 秒，點擊任意處立即略過） #}
     <div id="anna-transition-overlay" onclick="dismissAnnaOverlay()"
         class="hidden fixed inset-0 z-[100] bg-[#090B10]/92 backdrop-blur-sm flex items-center justify-center p-6 cursor-pointer transition-opacity duration-200">
         <div class="w-full max-w-lg rounded border border-[#D92B2B]/60 bg-[#11141B] p-6 sm:p-7 space-y-4 shadow-[0_0_36px_rgba(217,43,43,0.22)]">
@@ -1159,7 +1169,7 @@
         </div>
     </div>
 
-    <!-- 主要內容區（寬度放寬至 1280px） -->
+    {# 主要內容區（寬度放寬至 1280px） #}
     <main class="flex-grow {% block main_max_w %}max-w-[1280px]{% endblock %} mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full text-base">
         <div id="cloud-maintenance-banner" class="{% if not (is_cloud and cloud_maintenance) %}hidden {% endif %}mb-6 p-4 rounded border border-red-500/50 bg-red-950/35 text-red-200 text-sm flex items-center space-x-3">
             <i id="cloud-maintenance-icon" class="fa-solid fa-circle-exclamation text-red-400 text-lg flex-shrink-0"></i>
@@ -1170,20 +1180,20 @@
         {% block content %}{% endblock %}
     </main>
 
-    <!-- 頁尾 -->
+    {# 頁尾 #}
     <footer class="border-t border-white/10 bg-[#080A0E] py-7 text-sm text-slate-500">
         <div class="max-w-[1280px] mx-auto px-4 space-y-4 leading-relaxed">
             <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start text-center md:text-left">
-                <!-- 左側：非官方與研究免責聲明 -->
+                {# 左側：非官方與研究免責聲明 #}
                 <div class="md:col-span-7 space-y-1.5">
                     <p data-i18n="footer.disclaimer" class="text-slate-400">非官方聲明：本專案為非官方開源專案，與Ubisoft Entertainment及Massive Entertainment無任何合作或從屬關係，所有遊戲名稱、商標與原始統計資料權利均歸原廠所有</p>
                     <p class="text-slate-500">
-                        <span data-i18n="footer.disclaimer_2">資料來源與署名：遊戲戰績與目標掉落資料彙整自Ubisoft公開統計與 Data: ProtoTrack.gg（https://prototrack.gg/）</span>
+                        <span data-i18n="footer.disclaimer_2">資料來源與署名：玩家生涯數據取自 Ubisoft 公開統計；每日／每週目標戰利品與導覽資訊參考自</span>
                         <a href="https://prototrack.gg/" target="_blank" rel="noopener noreferrer" class="text-slate-300 hover:text-[#FF6B00] underline ml-1 font-mono">Data: ProtoTrack.gg</a>
                     </p>
                 </div>
 
-                <!-- 右側：開源專案連結與製作者聯絡方式 -->
+                {# 右側：開源專案連結與製作者聯絡方式 #}
                 <div class="md:col-span-5 md:border-l md:border-white/10 md:pl-5 space-y-2 text-sm">
                     <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 text-slate-300">
                         <i class="fa-brands fa-github text-base text-white"></i>
@@ -1216,9 +1226,9 @@
         </div>
     </footer>
 
-    <!-- Toast 動作提示組件（放大高對比設計，支援全站與後台審核操作） -->
+    {# Toast 動作提示組件（放大高對比設計，行動端避開左下更新日誌頁籤不重疊） #}
     <div id="toast" role="status" aria-live="polite"
-        class="pointer-events-none fixed bottom-6 right-6 z-50 transform translate-y-24 opacity-0 transition-all duration-200 min-w-[300px] sm:min-w-[380px] max-w-[92vw] sm:max-w-lg px-5 py-4 rounded-md text-base sm:text-lg font-bold shadow-2xl flex items-center space-x-3.5 border-2 bg-[#11161D] text-white border-white/25">
+        class="pointer-events-none fixed bottom-16 sm:bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-50 transform translate-y-24 opacity-0 transition-all duration-200 min-w-0 sm:min-w-[380px] max-w-[92vw] sm:max-w-lg px-4 sm:px-5 py-3.5 sm:py-4 rounded-md text-sm sm:text-lg font-bold shadow-2xl flex items-center space-x-3 border-2 bg-[#11161D] text-white border-white/25">
         <span id="toast-icon" class="text-xl flex-shrink-0"></span>
         <span id="toast-msg" class="leading-snug break-words"></span>
     </div>
@@ -1481,16 +1491,25 @@
             }
         }
 
-        // 全域導覽列憑證與多通道健康狀態更新
-        async function updateNavAuthBadge() {
+        // 全域導覽列憑證與多通道健康狀態更新（快取回應，切換語系時直接重繪不重複打 API）
+        let _navAuthCache = null;
+        async function updateNavAuthBadge(forceFetch = true) {
             const tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
             try {
-                const [authRes, healthRes] = await Promise.allSettled([
-                    fetch('/api/auth/status'),
-                    fetch('/health'),
-                ]);
-                const data = (authRes.status === 'fulfilled' && authRes.value.ok) ? await authRes.value.json() : {};
-                const health = (healthRes.status === 'fulfilled' && healthRes.value.ok) ? await healthRes.value.json() : null;
+                let data = {};
+                let health = null;
+                if (!forceFetch && _navAuthCache) {
+                    data = _navAuthCache.data;
+                    health = _navAuthCache.health;
+                } else {
+                    const [authRes, healthRes] = await Promise.allSettled([
+                        fetch('/api/auth/status'),
+                        fetch('/health'),
+                    ]);
+                    data = (authRes.status === 'fulfilled' && authRes.value.ok) ? await authRes.value.json() : {};
+                    health = (healthRes.status === 'fulfilled' && healthRes.value.ok) ? await healthRes.value.json() : null;
+                    _navAuthCache = { data, health };
+                }
 
                 const dot = document.getElementById('nav-auth-dot');
                 const indicator = document.getElementById('nav-auth-indicator');
@@ -1599,9 +1618,9 @@
                 }
             } catch (e) {}
         }
-        document.addEventListener('DOMContentLoaded', updateNavAuthBadge);
+        document.addEventListener('DOMContentLoaded', () => updateNavAuthBadge(true));
         window.addEventListener('shd:langchange', () => {
-            updateNavAuthBadge();
+            updateNavAuthBadge(false);
             syncThemeToggleUI();
         });
 
@@ -1646,26 +1665,26 @@
         });
     </script>
 
-    <!-- 左側邊緣低調收合頁籤（手機置於左下避免遮擋輸入框與按鈕；桌機置中側邊） -->
+    {# 左側邊緣低調收合頁籤（手機置於左下避免遮擋輸入框與按鈕；桌機置中側邊） #}
     <button type="button" id="changelog-tab-btn" onclick="openChangelogDrawer()" aria-expanded="false" aria-controls="changelog-drawer"
         class="changelog-tab fixed left-0 bottom-6 top-auto sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 z-40 py-2.5 px-1.5 text-xs sm:py-4 sm:px-2.5 sm:text-sm md:text-[15px] rounded-r font-mono tracking-wider text-slate-200 hover:text-white transition flex items-center gap-1.5 sm:gap-2 cursor-pointer select-none">
         <span class="w-2 h-2 rounded-full bg-[#FF6B00] inline-block flex-shrink-0"></span>
         <span data-i18n="changelog.tab">更新日誌</span>
-        <span class="text-[#FF6B00] font-bold">V2.2.0</span>
+        <span class="text-[#FF6B00] font-bold">v2.3.0</span>
     </button>
 
-    <!-- 更新日誌背景遮罩（點擊外部自動收合） -->
+    {# 更新日誌背景遮罩（點擊外部自動收合） #}
     <div id="changelog-backdrop" onclick="closeChangelogDrawer()"
         class="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px] opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
-    <!-- 左側滑出式更新日誌抽屜面板 -->
+    {# 左側滑出式更新日誌抽屜面板 #}
     <aside id="changelog-drawer" aria-hidden="true"
         class="changelog-drawer fixed inset-y-0 left-0 z-50 w-[90vw] sm:w-[360px] max-w-[360px] -translate-x-full transition-transform duration-200 ease-out flex flex-col">
         <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
             <div class="flex items-center gap-2.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-[#FF6B00] inline-block"></span>
                 <h2 data-i18n="changelog.title" class="text-base font-bold tracking-wide text-slate-100">系統更新日誌</h2>
-                <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40">V2.2.0</span>
+                <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40">v2.3.0</span>
             </div>
             <button type="button" onclick="closeChangelogDrawer()" aria-label="Close"
                 class="w-8 h-8 rounded border border-white/15 hover:border-[#FF6B00]/60 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer">
@@ -1673,25 +1692,37 @@
             </button>
         </div>
 
+        <div class="px-5 py-3 border-b border-white/10 bg-white/[0.02] grid grid-cols-2 gap-2">
+            <a href="/changelog"
+                class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded border border-[#FF6B00]/40 bg-[#FF6B00]/10 hover:bg-[#FF6B00]/20 text-xs font-semibold text-slate-100 transition">
+                <i class="fa-solid fa-clock-rotate-left text-[#FF6B00]"></i>
+                <span data-i18n="changelog.full_btn">完整更新日誌</span>
+            </a>
+            <a href="/about"
+                class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded border border-white/15 bg-white/[0.03] hover:border-[#FF6B00]/50 hover:bg-white/[0.06] text-xs font-semibold text-slate-100 transition">
+                <i class="fa-solid fa-compass text-[#FF6B00]"></i>
+                <span data-i18n="changelog.about_btn">方法論與進度</span>
+            </a>
+        </div>
+
         <div class="flex-1 overflow-y-auto p-5 space-y-5 text-[15px] leading-[1.7]">
-            <!-- V2.2.0 更新內容 -->
-            <div class="rounded border border-[#FF6B00]/35 bg-[#FF6B00]/[0.04] p-4 space-y-3">
-                <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
-                    <span class="font-mono font-bold text-base text-[#FF6B00]">V2.2.0</span>
-                    <span class="font-mono text-xs text-slate-400">2026-12-16</span>
+            {# v2.3 實測進度 #}
+            <div class="rounded border border-[#FF6B00]/35 bg-[#FF6B00]/[0.04] p-4 space-y-2.5">
+                <div class="flex items-center justify-between border-b border-white/10 pb-2">
+                    <span class="font-mono font-bold text-base text-[#FF6B00]">v2.3</span>
+                    <span data-i18n="changelog.v23_badge_short" class="px-2 py-0.5 rounded text-[11px] font-mono bg-sky-500/15 text-sky-300 border border-sky-400/35">背景實測中</span>
                 </div>
-                <ul class="space-y-2.5 text-[14px] sm:text-[15px] leading-relaxed text-slate-200 list-disc pl-5">
-                    <li data-i18n="changelog.v220_1">新增近期活躍區間快照與時間軸監測架構（Smart Deduplication 防重複寫入）</li>
-                    <li data-i18n="changelog.v220_2">升級白名單申訴流程：需透過 Discord 登入與本人 Ubisoft 帳號綁定驗證</li>
-                    <li data-i18n="changelog.v220_3">新增背景低優先序輪詢與白名單隨機抽檢排程（全參數環境變數化）</li>
-                    <li data-i18n="changelog.v220_4">收斂公開 /health 健康端點遙測資訊並修復中英文介面翻譯細節</li>
+                <ul class="space-y-1.5 text-[14px] leading-relaxed text-slate-200 list-disc pl-5">
+                    <li data-i18n="changelog.v23_drawer_1">近期波動分析背景實測與樣本收集</li>
+                    <li data-i18n="changelog.v23_drawer_2">補齊活動期換裝與純狙擊流派基準</li>
+                    <li data-i18n="changelog.v23_drawer_3">預計 2027 年 1 月中旬進行第一階段結算</li>
                 </ul>
             </div>
 
-            <!-- V2.0.0 更新內容 -->
+            {# V2.0.0 更新內容 #}
             <div class="rounded border border-white/10 bg-white/[0.02] p-4 space-y-3">
                 <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
-                    <span class="font-mono font-bold text-base text-slate-300">V2.0.0</span>
+                    <span class="font-mono font-bold text-base text-[#FF6B00]">V2.0.0</span>
                     <span class="font-mono text-xs text-slate-400">2026-12-12</span>
                 </div>
                 <ul class="space-y-2.5 text-[14px] sm:text-[15px] leading-relaxed text-slate-200 list-disc pl-5">
@@ -1704,7 +1735,7 @@
                 </ul>
             </div>
 
-            <!-- V1.0.0 更新內容 -->
+            {# V1.0.0 更新內容 #}
             <div class="rounded border border-white/10 bg-white/[0.02] p-4 space-y-3">
                 <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
                     <span class="font-mono font-bold text-base text-[#FF6B00]">V1.0.0</span>
@@ -1783,6 +1814,7 @@
         </button>
     </div>
     <script>
+        window.SHD_IS_ADMIN = {{ 'true' if is_admin_logged_in else 'false' }};
         window.SHD_DISCORD_AUTH = {
             state: { authenticated: false, user: null, claimed_profiles: [], oauth_configured: false, verify_account_name: '' },
             _toastTimer: null,
@@ -1811,6 +1843,9 @@
                     if (!res.ok) return;
                     const data = await res.json();
                     this.state = data;
+                    if (typeof data.is_admin === 'boolean') {
+                        window.SHD_IS_ADMIN = data.is_admin;
+                    }
                     const wrap = document.getElementById('nav-discord-auth-wrap');
                     const loginBtn = document.getElementById('nav-discord-login-btn');
                     const userBtn = document.getElementById('nav-discord-user-btn');
@@ -1851,6 +1886,13 @@
                 this.closeMenu();
                 if (typeof this.openClaimModal === 'function') {
                     this.openClaimModal();
+                } else if (window.location.pathname === '/' && typeof openBindModal === 'function') {
+                    openBindModal();
+                } else if (window.location.pathname === '/') {
+                    const el = document.getElementById('claim-profile-modal') || document.getElementById('btn-open-bind');
+                    if (el && typeof el.click === 'function' && el.id === 'btn-open-bind') {
+                        el.click();
+                    }
                 } else {
                     window.location.href = '/?open_bind=1';
                 }
@@ -1894,10 +1936,24 @@
             }
             window.SHD_DISCORD_AUTH.refresh();
         });
+        (function initPwaAndOfflineGuard() {
+            const banner = document.getElementById('pwa-offline-banner');
+            const syncOnline = () => {
+                if (banner) banner.classList.toggle('hidden', navigator.onLine !== false);
+            };
+            window.addEventListener('offline', syncOnline);
+            window.addEventListener('online', syncOnline);
+            syncOnline();
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('/sw.js').catch(() => {});
+                });
+            }
+        })();
     </script>
     {% block scripts %}{% endblock %}
     {% if is_tactical_guide_enabled() and active_page in ['single', 'batch', 'report'] %}
-    <script type="module" src="/static/guide/shd_guide_controller.js?v=4.7"></script>
+    <script type="module" src="{{ static_url('guide/shd_guide_controller.js') }}"></script>
     {% endif %}
 </body>
 </html>

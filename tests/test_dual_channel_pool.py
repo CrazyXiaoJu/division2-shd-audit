@@ -105,7 +105,7 @@ def test_health_exposes_channel_status_without_secrets(monkeypatch, tmp_path):
         assert r_pub.status_code == 200
         pub_data = r_pub.json()
         assert pub_data["status"] in ("ok", "degraded")
-        assert pub_data["version"] == "2.2.0"
+        assert pub_data["version"] == "2.3.0"
         assert pub_data["channels_total"] == 2
         assert pub_data["channels_active"] == pub_data["channels_online"]
         for hidden_key in (

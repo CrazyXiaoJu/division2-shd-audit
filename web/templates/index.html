@@ -423,7 +423,7 @@
 {% block content %}
 <div class="min-[1440px]:flex min-[1440px]:items-start min-[1440px]:gap-6">
 <div id="main-audit-column" class="flex-1 min-w-0 max-w-[1280px] mx-auto min-[1440px]:mx-0 space-y-6">
-    <!-- 搜尋列面板 -->
+    {# 搜尋列面板 #}
     <div class="hud-panel p-6 sm:p-7">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -469,7 +469,7 @@
             </button>
         </form>
 
-        <!-- 本機最近查詢紀錄快捷膠囊（LocalStorage，最多 6 筆，無紀錄自動隱藏） -->
+        {# 本機最近查詢紀錄快捷膠囊（LocalStorage，最多 6 筆，無紀錄自動隱藏） #}
         <div id="recent-searches-wrap" class="hidden mt-3.5 flex flex-wrap items-center justify-between gap-2 text-sm">
             <div class="flex flex-wrap items-center gap-2 min-w-0">
                 <span class="text-slate-400 font-mono text-xs sm:text-sm flex items-center space-x-1.5 flex-shrink-0">
@@ -494,15 +494,22 @@
                 <span>直連Ubisoft官方統計與SQLite快取；若尚未授權請先完成本機驗證</span>
                 {% endif %}
             </div>
-            <button type="button" onclick="openTitlesCatalogModal()"
-                class="text-xs sm:text-sm font-mono font-bold text-[#FF6B00] hover:underline flex items-center space-x-1.5 cursor-pointer">
-                <i class="fa-solid fa-award"></i>
-                <span data-i18n="index.btn_titles_catalog">18項稱號說明</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="button" id="btn-open-compare-top" onclick="openCompareModal()"
+                    class="text-xs sm:text-sm font-mono font-bold text-sky-400 hover:text-sky-300 hover:underline flex items-center space-x-1.5 cursor-pointer">
+                    <i class="fa-solid fa-code-compare"></i>
+                    <span data-i18n="compare.btn_open">雙人對比</span>
+                </button>
+                <button type="button" onclick="openTitlesCatalogModal()"
+                    class="text-xs sm:text-sm font-mono font-bold text-[#FF6B00] hover:underline flex items-center space-x-1.5 cursor-pointer">
+                    <i class="fa-solid fa-award"></i>
+                    <span data-i18n="index.btn_titles_catalog">18項稱號說明</span>
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- 中窄螢幕與手機版 (< 1440px)：今日戰鬥升級目標掉落（預設收合） -->
+    {# 中窄螢幕與手機版 (< 1440px)：今日戰鬥升級目標掉落（預設收合） #}
     <div id="targeted-loot-mobile" class="hidden min-[1440px]:hidden hud-panel overflow-hidden">
         <button type="button" id="btn-toggle-loot-mobile" onclick="toggleMobileLoot()"
             class="w-full px-5 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-white/[0.03] transition cursor-pointer">
@@ -516,19 +523,19 @@
         <div id="targeted-loot-mobile-body" class="hidden px-5 pb-4 pt-2 border-t border-white/10 space-y-3.5"></div>
     </div>
 
-    <!-- 1%–100% 雙版本隨機 SHD / ISAC 戰術載入面板（50% 環形核心 ／ 50% ISAC 流光進度條） -->
+    {# 1%–100% 雙版本隨機 SHD / ISAC 戰術載入面板（50% 環形核心 ／ 50% ISAC 流光進度條） #}
     <div id="loading-state" class="hidden hud-panel max-w-2xl mx-auto overflow-hidden">
-        <!-- 版本 A：SHD 戰術核心圓形環狀填滿式 -->
+        {# 版本 A：SHD 戰術核心圓形環狀填滿式 #}
         <div id="loading-variant-ring" class="hidden p-7 sm:p-8 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-6 sm:gap-8">
             <div class="relative w-[140px] h-[140px] flex-shrink-0 flex items-center justify-center">
                 <svg class="w-full h-full" viewBox="0 0 140 140" aria-hidden="true">
-                    <!-- 外圍慢速旋轉虛線戰術刻度環 -->
+                    {# 外圍慢速旋轉虛線戰術刻度環 #}
                     <circle cx="70" cy="70" r="64" fill="none" stroke-width="1.5" stroke-dasharray="4 6" class="shd-ring-reticle shd-reticle-spin"></circle>
-                    <!-- 內側輔助細刻度 -->
+                    {# 內側輔助細刻度 #}
                     <circle cx="70" cy="70" r="42" fill="none" stroke-width="1" stroke-dasharray="2 8" class="shd-ring-track"></circle>
-                    <!-- 進度軌道底環 -->
+                    {# 進度軌道底環 #}
                     <circle cx="70" cy="70" r="52" fill="none" stroke-width="7" class="shd-ring-track"></circle>
-                    <!-- 橘色主進度環（12 點鐘方向順時針填滿，周長 2*pi*52 = 326.73） -->
+                    {# 橘色主進度環（12 點鐘方向順時針填滿，周長 2*pi*52 = 326.73） #}
                     <circle id="loading-ring-arc" cx="70" cy="70" r="52" fill="none" stroke="#FF6B00" stroke-width="7" stroke-linecap="round"
                         stroke-dasharray="326.73" stroke-dashoffset="323.46" transform="rotate(-90 70 70)" class="shd-ring-progress"></circle>
                 </svg>
@@ -552,7 +559,7 @@
             </div>
         </div>
 
-        <!-- 版本 B：長條進度條 ＋ ISAC 戰術掃描線／脈衝光環／高亮流光 -->
+        {# 版本 B：長條進度條 ＋ ISAC 戰術掃描線／脈衝光環／高亮流光 #}
         <div id="loading-variant-bar" class="hidden isac-scanlines p-7 sm:p-8 space-y-4">
             <div class="flex items-baseline justify-between gap-4">
                 <div class="flex items-center space-x-3 min-w-0">
@@ -572,26 +579,64 @@
                 <span id="loading-target-name" class="font-agent-id text-slate-300 font-semibold"></span>
             </div>
         </div>
-    </div>
 
-    <!-- 錯誤提示 -->
-    <div id="error-alert" class="hidden p-5 rounded border border-red-500/60 bg-red-950/35 text-red-200 text-sm sm:text-base flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div class="flex items-start space-x-3">
-            <i class="fa-solid fa-triangle-exclamation text-red-400 text-xl mt-0.5 flex-shrink-0"></i>
-            <div class="space-y-1">
-                <div data-i18n="index.err_title" class="font-bold text-base sm:text-lg text-red-100">查詢失敗</div>
-                <p id="error-message" class="text-sm sm:text-base text-red-200/90 leading-relaxed"></p>
+        {# 骨架屏預留結構（穩定 CLS 與行動端載入感知） #}
+        <div id="audit-skeleton-cards" class="px-6 pb-6 pt-2 border-t border-white/10 space-y-3 animate-pulse" aria-hidden="true">
+            <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded bg-white/10"></div>
+                    <div class="space-y-2">
+                        <div class="h-4 w-36 rounded bg-white/10"></div>
+                        <div class="h-3 w-24 rounded bg-white/5"></div>
+                    </div>
+                </div>
+                <div class="h-10 w-24 rounded bg-white/10"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <div class="h-14 rounded bg-white/[0.04] border border-white/5"></div>
+                <div class="h-14 rounded bg-white/[0.04] border border-white/5"></div>
+                <div class="h-14 rounded bg-white/[0.04] border border-white/5"></div>
+                <div class="h-14 rounded bg-white/[0.04] border border-white/5"></div>
             </div>
         </div>
-        <div id="btn-reset-cb-container" class="flex-shrink-0 flex items-center space-x-2"></div>
     </div>
 
-    <!-- 稽核報告三層式極簡 HUD 區塊 -->
+    {# 友善分類錯誤提示（查無此人 / 請求頻繁附倒數 / 上游異常） #}
+    <div id="error-alert" class="hidden p-5 rounded border border-red-500/60 bg-red-950/35 text-red-200 text-sm sm:text-base flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-start space-x-3">
+            <i id="error-icon" class="fa-solid fa-triangle-exclamation text-red-400 text-xl mt-0.5 flex-shrink-0"></i>
+            <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <div id="error-title" data-i18n="index.err_title" class="font-bold text-base sm:text-lg text-red-100">查詢失敗</div>
+                    <span id="error-countdown-pill" class="hidden px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/50 text-xs font-mono font-bold tabular-nums"></span>
+                </div>
+                <p id="error-message" class="text-sm sm:text-base text-red-200/90 leading-relaxed"></p>
+                <p id="error-hint" class="hidden text-xs sm:text-sm text-slate-300/90 leading-relaxed"></p>
+            </div>
+        </div>
+        <div id="btn-reset-cb-container" class="flex-shrink-0 flex flex-wrap items-center gap-2"></div>
+        <button type="button" id="btn-copy-error-diag" onclick="copyLastErrorDiagnostics()"
+            aria-label="複製診斷資訊"
+            class="flex-shrink-0 px-3 py-1.5 rounded border border-white/20 bg-[#0C1016]/80 hover:border-[#FF6B00] text-slate-200 hover:text-white text-xs font-mono font-bold transition cursor-pointer inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-clipboard-list text-[#FF6B00]" aria-hidden="true"></i>
+            <span data-i18n="err.copy_diag">複製診斷資訊</span>
+        </button>
+    </div>
+
+    {# 稽核報告三層式極簡 HUD 區塊 #}
     <div id="report-container" class="hidden relative space-y-6">
-        <!-- 獵人 EMP 全結果區靜電掃描線遮罩（僅於觸發瞬間閃動 0.8s 後歸零） -->
+        {# 快取降級提示橫幅（上游暫時不可用時顯示） #}
+        <div id="stale-fallback-banner" class="hidden p-4 rounded border border-amber-500/60 bg-amber-950/35 text-amber-100 flex items-start space-x-3 text-sm">
+            <i class="fa-solid fa-clock-rotate-left text-amber-400 text-lg mt-0.5 flex-shrink-0"></i>
+            <div class="space-y-0.5">
+                <div class="font-bold text-amber-100" data-i18n="err.cat_stale">目前為歷史快取降級顯示</div>
+                <div class="text-amber-200/90 text-xs sm:text-sm" data-i18n="err.cat_stale_hint">即時通道暫時不可用，以下為資料庫保留的最新歷史戰績快照。</div>
+            </div>
+        </div>
+        {# 獵人 EMP 全結果區靜電掃描線遮罩（僅於觸發瞬間閃動 0.8s 後歸零） #}
         <div id="hunter-emp-overlay" class="hunter-emp-overlay" aria-hidden="true"></div>
 
-        <!-- 平台無紀錄友善提示橫幅（總時數為 0 且無戰績時顯示） -->
+        {# 平台無紀錄友善提示橫幅（總時數為 0 且無戰績時顯示） #}
         <div id="platform-hint-banner" class="hidden p-5 rounded border border-sky-500/60 bg-sky-950/35 text-sky-100 space-y-3">
             <div class="flex items-start space-x-3">
                 <i class="fa-solid fa-circle-info text-sky-400 text-xl mt-0.5 flex-shrink-0"></i>
@@ -605,7 +650,7 @@
         </div>
 
         <div id="report-details-wrapper" class="space-y-6">
-        <!-- 社群人工認證紀錄警報條／白名單認證卡片（置頂） -->
+        {# 社群人工認證紀錄警報條／白名單認證卡片（置頂） #}
         <div id="verified-record-card" class="hidden p-6 rounded border border-red-500 bg-red-950/40 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center space-x-3.5">
@@ -636,14 +681,14 @@
             </div>
         </div>
 
-        <!-- 前置過濾器與速率戰術警報條 -->
+        {# 前置過濾器與速率戰術警報條 #}
         <div id="filter-tags-container" class="hidden space-y-2.5"></div>
         <div id="rate-alerts-container" class="hidden space-y-2.5"></div>
 
-        <!-- 第一層：特工識別與總評橫幅（桌面 80×80 / 手機 64×64 頭貼＋緊湊橫向進度條） -->
+        {# 第一層：特工識別與總評橫幅（桌面 80×80 / 手機 64×64 頭貼＋緊湊橫向進度條） #}
         <div id="agent-summary-card" class="hud-panel p-6 sm:p-7">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                <!-- 左側：頭貼 + 官方 ID + 識別資訊 + 動作鈕 -->
+                {# 左側：頭貼 + 官方 ID + 識別資訊 + 動作鈕 #}
                 <div class="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
                     <div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded overflow-hidden bg-[#0C1016] border border-white/15 flex-shrink-0 flex items-center justify-center">
                         <img id="agent-avatar" src="" alt="Ubisoft Avatar" class="w-full h-full object-cover hidden"
@@ -657,7 +702,7 @@
                             <h2 id="agent-username" class="text-2xl sm:text-4xl font-black text-white font-agent-id truncate"></h2>
                             <span id="agent-pid-short" title="點擊複製完整 Ubisoft UUID" class="px-2 py-0.5 text-sm font-agent-id rounded bg-[#0C1016] text-slate-300 border border-white/10 cursor-pointer hover:border-[#FF6B00]/70 hover:text-white transition select-none"></span>
                             <span id="agent-platform" class="px-2 py-0.5 text-sm font-mono font-bold uppercase rounded bg-[#0C1016] text-slate-200 border border-white/10"></span>
-                            <!-- 整合單一綁定／自訂捷徑：緊接在 UPLAY 平台標籤正右側 -->
+                            {# 整合單一綁定／自訂捷徑：緊接在 UPLAY 平台標籤正右側 #}
                             <button type="button" id="btn-inline-edit-style" onclick="toggleInlineStylePanel()"
                                 class="hidden px-3 py-1 rounded-full bg-[#FF6B00]/15 hover:bg-[#FF6B00]/30 text-[#FF6B00] border border-[#FF6B00]/60 text-xs sm:text-sm font-bold transition items-center gap-1.5 cursor-pointer">
                                 <i class="fa-solid fa-wand-magic-sparkles"></i>
@@ -668,13 +713,14 @@
                                 <i class="fa-brands fa-discord text-[#818CF8]"></i>
                                 <span data-i18n="index.claim_bind_btn">綁定此檔案</span>
                             </button>
-                            <!-- 玩家戰鬥風格中性標籤（純流派標註不加減分） -->
+                            {# 玩家戰鬥風格中性標籤（純流派標註不加減分） #}
                             <div id="agent-playstyle-tags" class="hidden flex flex-wrap items-center gap-1.5"></div>
                         </div>
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-400 font-mono">
                             <span class="truncate">ID: <span id="agent-profile-id" class="text-slate-300 font-agent-id"></span></span>
                             <span id="agent-history-box" class="hidden"><span data-i18n="index.prev_names">曾用名:</span> <span id="agent-history" class="text-amber-400 font-agent-id"></span></span>
                             <span><span data-i18n="index.status_label">資料時間：</span><span id="agent-cache" class="text-slate-300"></span></span>
+                            <span id="since-last-check-badge" class="hidden px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/40 text-xs font-mono font-bold tabular-nums"></span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-1.5">
                             <button type="button" id="btn-force-refresh" onclick="forceRefreshAgent()"
@@ -700,13 +746,18 @@
                             <button type="button" id="btn-copy-link" onclick="copyResultLink()"
                                 class="min-h-[42px] px-3.5 sm:px-4 py-2 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 rounded text-sm font-bold transition flex items-center space-x-2">
                                 <i class="fa-solid fa-link text-[#FF6B00]"></i>
-                                <span data-i18n="index.btn_copy_link">複製結果連結</span>
+                                <span data-i18n="share.copy_link">複製分享連結</span>
+                            </button>
+                            <button type="button" id="btn-add-compare" onclick="addCurrentAgentToCompare()"
+                                class="min-h-[42px] px-3.5 sm:px-4 py-2 bg-sky-950/50 hover:bg-sky-900/70 text-sky-200 border border-sky-500/50 rounded text-sm font-bold transition flex items-center space-x-2">
+                                <i class="fa-solid fa-code-compare text-sky-400"></i>
+                                <span data-i18n="compare.btn_add">加入對比</span>
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <!-- 右側：緊湊型橫向風險進度條 + 放大分數徽章 -->
+                {# 右側：緊湊型橫向風險進度條 + 放大分數徽章 #}
                 <div class="lg:w-96 flex-shrink-0 hud-inset p-5 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
                         <span data-i18n="index.risk_total" class="text-sm font-mono text-slate-400 tracking-wider">綜合風險評分</span>
@@ -726,15 +777,28 @@
                         </div>
                     </div>
                     <div id="quick-delta-line" class="hidden text-xs font-mono text-slate-400 text-right tabular-nums"></div>
-                    <div class="w-full h-2.5 bg-white/10 rounded-sm overflow-hidden">
-                        <div id="risk-progress-bar" class="h-full transition-all duration-300" style="width: 0%; background-color: #10b981;"></div>
+                    <div class="space-y-1.5">
+                        <div class="relative w-full h-2.5 bg-white/10 rounded-sm overflow-hidden">
+                            <div id="risk-progress-bar" class="h-full transition-all duration-300" style="width: 0%; background-color: #10b981;"></div>
+                            <span class="absolute top-0 bottom-0 left-[25%] w-[1.5px] bg-white/40 pointer-events-none" title="25.0"></span>
+                            <span class="absolute top-0 bottom-0 left-[45%] w-[1.5px] bg-white/40 pointer-events-none" title="45.0"></span>
+                            <span class="absolute top-0 bottom-0 left-[65%] w-[1.5px] bg-white/40 pointer-events-none" title="65.0"></span>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 tabular-nums select-none">
+                            <span class="text-emerald-400/90">0</span>
+                            <span class="text-amber-400/90">25</span>
+                            <span class="text-[#FF6B00]/90">45</span>
+                            <span class="text-red-400/90">65+</span>
+                            <span>100</span>
+                        </div>
                     </div>
+                    <p id="risk-threshold-note" class="text-xs font-mono text-slate-300 leading-snug"></p>
                     <p id="risk-description" class="text-sm text-slate-400 leading-snug"></p>
                 </div>
             </div>
         </div>
 
-        <!-- 獨立內嵌「個人化稱號與特效設定」區塊（僅已綁定本人點擊展開，復用預覽區視覺元件與預設樣板） -->
+        {# 獨立內嵌「個人化稱號與特效設定」區塊（僅已綁定本人點擊展開，復用預覽區視覺元件與預設樣板） #}
         <div id="inline-profile-style-panel" class="hidden hud-panel p-4 sm:p-8 space-y-6 overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
                 <div class="flex flex-wrap items-center gap-2.5 min-w-0">
@@ -751,7 +815,7 @@
                 </div>
             </div>
 
-            <!-- 即時預覽視窗（同步顯示目前特工名稱、已新增稱號與輸入中草稿） -->
+            {# 即時預覽視窗（同步顯示目前特工名稱、已新增稱號與輸入中草稿） #}
             <div class="hud-inset p-4 sm:p-5 rounded-lg space-y-2.5 border border-white/15">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-mono uppercase tracking-wider text-slate-400">即時預覽</span>
@@ -763,7 +827,7 @@
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <!-- 左欄：名稱 ID 特效 + 系統流派稱號顯示設定 -->
+                {# 左欄：名稱 ID 特效 + 系統流派稱號顯示設定 #}
                 <div class="space-y-5 min-w-0">
                     <div class="hud-inset p-4 sm:p-5 rounded-lg space-y-4">
                         <div class="text-base font-bold text-white border-b border-white/10 pb-2">名稱ID特效</div>
@@ -783,7 +847,7 @@
                             </button>
                         </div>
 
-                        <!-- 預設色票／樣板按鈕 -->
+                        {# 預設色票／樣板按鈕 #}
                         <div id="claim-npanel-solid" class="hidden space-y-2.5">
                             <div class="flex flex-wrap items-center gap-2.5" id="claim-name-solid-swatches"></div>
                         </div>
@@ -794,7 +858,7 @@
                             <div class="flex flex-wrap gap-2.5" id="claim-name-holo-presets"></div>
                         </div>
 
-                        <!-- 自訂選色器與 Hex 顯示 -->
+                        {# 自訂選色器與 Hex 顯示 #}
                         <div id="claim-name-colors" class="hidden flex flex-wrap items-center gap-3 pt-1">
                             <input id="claim-name-c1" type="color" value="#FF6B00" oninput="onInlineNameColorInput()" class="w-10 h-9 rounded bg-transparent border border-white/25 cursor-pointer">
                             <span id="claim-nsolid-hex" class="text-sm font-mono text-slate-200">#FF6B00</span>
@@ -803,7 +867,7 @@
                         </div>
                     </div>
 
-                    <!-- 系統流派稱號逐一顯示／隱藏設定（異常強制揭露） -->
+                    {# 系統流派稱號逐一顯示／隱藏設定（異常強制揭露） #}
                     <div class="hud-inset p-4 sm:p-5 rounded-lg space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/10 pb-2.5">
                             <div>
@@ -828,7 +892,7 @@
                     </div>
                 </div>
 
-                <!-- 右欄：自訂稱號管理（最多 3 個，復用專屬稱號徽章特效樣板） -->
+                {# 右欄：自訂稱號管理（最多 3 個，復用專屬稱號徽章特效樣板） #}
                 <div class="hud-inset p-4 sm:p-5 rounded-lg space-y-4 min-w-0">
                     <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
                         <span class="text-base font-bold text-white">自訂稱號管理（最多3個）</span>
@@ -860,7 +924,7 @@
                             </button>
                         </div>
 
-                        <!-- 徽章預設樣板 -->
+                        {# 徽章預設樣板 #}
                         <div id="claim-bpanel-preset" class="space-y-2.5">
                             <div class="flex flex-wrap gap-2.5" id="claim-badge-preset-pills"></div>
                         </div>
@@ -874,7 +938,7 @@
                             <div class="flex flex-wrap gap-2.5" id="claim-badge-holo-presets"></div>
                         </div>
 
-                        <!-- 自訂徽章選色器 + 新增按鈕 -->
+                        {# 自訂徽章選色器 + 新增按鈕 #}
                         <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                             <div id="claim-badge-colors" class="hidden flex items-center gap-2.5">
                                 <input id="claim-badge-c1" type="color" value="#22D3EE" oninput="onInlineBadgeColorInput()" class="w-10 h-9 rounded bg-transparent border border-white/25 cursor-pointer">
@@ -911,7 +975,7 @@
             </div>
         </div>
 
-        <!-- 第二層：四項主要判斷標準（桌面 2×2 / 手機單欄） -->
+        {# 第二層：四項主要判斷標準（桌面 2×2 / 手機單欄） #}
         <div class="space-y-3">
             <div class="flex items-center justify-between px-1">
                 <h3 class="text-base font-mono font-bold tracking-wider text-slate-300 flex items-center space-x-2">
@@ -921,11 +985,11 @@
                 <a href="/weights" data-i18n="index.tracks_link" class="text-sm font-mono text-slate-400 hover:text-[#FF6B00] transition">檢視門檻標準 ➔</a>
             </div>
             <div id="tracks-cards" class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <!-- 動態注入 4 張判斷依據卡片 -->
+                {# 動態注入 4 張判斷依據卡片 #}
             </div>
         </div>
 
-        <!-- 進階數據分析切換式寬卡片（Tab 1 預設：玩家數據排行對比 ／ Tab 2：近期活躍紀錄） -->
+        {# 進階數據分析切換式寬卡片（Tab 1 預設：玩家數據排行對比 ／ Tab 2：近期活躍紀錄） #}
         <div id="analytics-tabs-card" class="hud-panel p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
                 <div class="flex flex-wrap items-center gap-2">
@@ -943,13 +1007,13 @@
                 <span id="pr-sample-badge" class="px-3 py-1 rounded text-xs sm:text-sm font-mono font-bold bg-[#0C1016] text-slate-300 border border-white/15 tabular-nums"></span>
             </div>
 
-            <!-- Tab 1：玩家數據排行對比 -->
+            {# Tab 1：玩家數據排行對比 #}
             <div id="atab-panel-pr" class="space-y-4">
                 <div id="pr-metrics-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono tabular-nums"></div>
                 <p data-i18n="index.pr_note" class="text-xs sm:text-sm text-slate-400">※ 僅與同平台正常玩家樣本（總時數 ≥ 30h）比對；白線為中間水準、黃線為前5% 門檻，此區僅供參考不計入風險評分</p>
             </div>
 
-            <!-- Tab 2：近期活躍紀錄（純中性歷史效率紀錄，無警示、不計分） -->
+            {# Tab 2：近期活躍紀錄（純中性歷史效率紀錄，無警示、不計分） #}
             <div id="atab-panel-delta" class="hidden space-y-4">
                 <div id="delta-empty-state" data-i18n="index.delta_empty" class="hidden hud-inset p-4 text-sm text-slate-400 font-mono">
                     尚無近期活躍區間資料
@@ -1020,10 +1084,103 @@
                         </div>
                     </div>
                 </div>
+                {# 公開歷史快照原生 SVG 趨勢折線圖（僅讀 passive_24h / manual，未滿 2 筆自動隱藏） #}
+                <div id="public-trend-svg-card" class="hidden hud-inset p-4 space-y-3 border border-white/10 font-mono tabular-nums">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-xs sm:text-sm">
+                            <i class="fa-solid fa-chart-line text-[#FF6B00]"></i>
+                            <span data-i18n="trend.title" class="font-bold text-slate-200">公開歷史快照趨勢圖</span>
+                            <span id="public-trend-count" class="text-xs text-slate-400"></span>
+                        </div>
+                        <div class="inline-flex items-center gap-1 bg-[#090C10] p-0.5 rounded border border-white/10 text-xs">
+                            <button type="button" data-trend-metric="hs_per_hour" onclick="switchPublicTrendMetric('hs_per_hour')"
+                                class="trend-metric-btn px-2.5 py-1 rounded font-bold cursor-pointer bg-[#FF6B00] text-[#090C10]" data-i18n="trend.m_hs_ph">時均爆頭 (HS/h)</button>
+                            <button type="button" data-trend-metric="hs_rate_pct" onclick="switchPublicTrendMetric('hs_rate_pct')"
+                                class="trend-metric-btn px-2.5 py-1 rounded font-bold cursor-pointer text-slate-400 hover:text-white" data-i18n="trend.m_hs_rate">真實爆頭率 (%)</button>
+                            <button type="button" data-trend-metric="kills_per_hour" onclick="switchPublicTrendMetric('kills_per_hour')"
+                                class="trend-metric-btn px-2.5 py-1 rounded font-bold cursor-pointer text-slate-400 hover:text-white" data-i18n="trend.m_kills_ph">擊殺效率 (Kills/h)</button>
+                        </div>
+                    </div>
+                    <div id="public-trend-svg-host" class="w-full overflow-x-auto"></div>
+                </div>
+                <div id="my-slices-owner-wrap" class="hidden hud-inset p-4 space-y-3 border border-[#FF6B00]/30 font-mono">
+                    <div class="flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="relative flex items-center gap-2 text-sm sm:text-base">
+                            <i class="fa-solid fa-layer-group text-[#FF6B00]"></i>
+                            <span id="my-slices-title" class="font-bold text-slate-200">歷史切片明細</span>
+                            <button type="button" id="btn-my-slices-help"
+                                onclick="toggleMySlicesHelpPopover(event)"
+                                aria-label="如何看懂切片數據"
+                                title="如何看懂切片數據"
+                                class="w-5 h-5 rounded-full border border-white/25 bg-[#0C1016] text-slate-300 hover:text-white hover:border-[#FF6B00] text-xs font-bold inline-flex items-center justify-center transition cursor-pointer">?</button>
+                            <div id="my-slices-help-popover"
+                                class="hidden absolute left-0 top-full mt-2 z-40 w-[min(90vw,28rem)] rounded-lg border border-white/20 bg-[#0D131C] p-4 shadow-2xl text-xs sm:text-[13px] leading-relaxed text-slate-200 font-sans">
+                                <div class="font-bold text-white mb-2 flex items-center justify-between">
+                                    <span id="my-slices-help-title">如何看懂自己的數據正不正常</span>
+                                    <button type="button" onclick="closeMySlicesHelpPopover()" class="text-slate-400 hover:text-white text-sm leading-none px-1">&times;</button>
+                                </div>
+                                <ul id="my-slices-help-list" class="space-y-2 text-slate-300 list-disc pl-4">
+                                    <li><strong class="text-white">單段破千別先慌：</strong>高速刷圖時「每小時命中」也會同步拉高，先看「爆頭率」有沒有跟著異常飆升。</li>
+                                    <li><strong class="text-white">跟自己平常比最準：</strong>換配裝會有幾%小波動很正常，真正值得注意的是原本長期穩定，後來卻突然連續多段垂直跳升。</li>
+                                    <li><strong class="text-white">「樣本短」參考就好：</strong>不滿 15 分鐘的切片可能只是上線打了幾隻怪或玩一槍流，比例容易大幅波動，不用太在意。</li>
+                                    <li><strong class="text-white">技能／電工特徵：</strong>若出現命中數很高、爆頭率極低且「平均命中/殺」偏高，通常是技能傷害或輔助配裝的正常現象。</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+                                <input type="checkbox" id="chk-show-zero-slices" onchange="renderMySlicesTable()"
+                                    class="rounded border-white/20 bg-[#0C1016] text-[#FF6B00] focus:ring-0">
+                                <span id="lbl-show-zero-slices">顯示無遊玩增量紀錄</span>
+                            </label>
+                            <button type="button" id="btn-toggle-my-slices" onclick="toggleMySlicesDrawer()"
+                                class="px-3 py-1.5 rounded text-xs font-bold bg-[#FF6B00] hover:bg-[#ff7f24] text-[#090C10] transition inline-flex items-center gap-1.5">
+                                <i class="fa-solid fa-table"></i>
+                                <span id="lbl-toggle-my-slices">查看我的歷史切片明細</span>
+                            </button>
+                            <button type="button" id="btn-export-slices-csv" onclick="downloadMySlices('csv')"
+                                class="px-3 py-1.5 rounded text-xs font-bold bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 transition inline-flex items-center gap-1.5">
+                                <i class="fa-solid fa-file-csv text-emerald-400"></i>
+                                <span id="lbl-export-slices-csv">匯出 CSV</span>
+                            </button>
+                            <button type="button" id="btn-export-slices-md" onclick="downloadMySlices('markdown')"
+                                class="px-3 py-1.5 rounded text-xs font-bold bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 transition inline-flex items-center gap-1.5">
+                                <i class="fa-brands fa-markdown text-sky-400"></i>
+                                <span id="lbl-export-slices-md">匯出 Markdown</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="my-slices-drawer" class="hidden space-y-2 pt-2 border-t border-white/10">
+                        <div id="my-slices-legacy-note" class="hidden items-start gap-2.5 text-sm leading-normal" style="display: none; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-left: 3px solid #f59e0b; border-radius: 6px; padding: 10px 14px; margin: 10px 0 12px; color: #fde68a; line-height: 1.5;">
+                            <svg class="w-4 h-4 shrink-0 mt-0.5 text-amber-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                            </svg>
+                            <span id="my-slices-legacy-note-text"></span>
+                        </div>
+                        <div id="my-slices-status" class="hidden text-xs sm:text-sm text-slate-400 py-2"></div>
+                        <div id="my-slices-table-wrap" class="hidden overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-sm sm:text-[15px] tabular-nums whitespace-nowrap">
+                                <thead>
+                                    <tr class="border-b border-white/15 text-slate-400 text-xs sm:text-sm">
+                                        <th id="th-slice-range" class="py-3 pr-4">時間區間 (UTC+8)</th>
+                                        <th id="th-slice-total-hr" class="py-3 px-3.5 text-right">累積時數</th>
+                                        <th id="th-slice-dur" class="py-3 px-3.5 text-right">遊玩時長</th>
+                                        <th id="th-slice-hs-ph" class="py-3 px-3.5 text-right">每小時爆頭</th>
+                                        <th id="th-slice-hits-ph" class="py-3 px-3.5 text-right">每小時命中</th>
+                                        <th id="th-slice-hs-pct" class="py-3 px-3.5 text-right">爆頭率</th>
+                                        <th id="th-slice-kills-ph" class="py-3 px-3.5 text-right">每小時擊殺</th>
+                                        <th id="th-slice-hpk" class="py-3 pl-4 text-right">平均命中/殺</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="my-slices-tbody" class="divide-y divide-white/10 text-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <!-- 第三層：可折疊詳細戰績抽屜（預設收合，全繁體中文副標） -->
+        {# 第三層：可折疊詳細戰績抽屜（預設收合，全繁體中文副標） #}
         <div class="hud-panel overflow-hidden">
             <button type="button" id="btn-toggle-details" onclick="toggleDetailsDrawer()"
                 class="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-white/[0.03] transition">
@@ -1035,7 +1192,7 @@
             </button>
 
             <div id="details-drawer" class="hidden border-t border-white/10 p-6 space-y-6 bg-[#0C1016]/60">
-                <!-- 時均速率關鍵指標（含純展示標註） -->
+                {# 時均速率關鍵指標（含純展示標註） #}
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 font-mono tabular-nums">
                     <div class="hud-inset p-4 space-y-1.5">
                         <div class="text-sm text-slate-400 flex items-center justify-between">
@@ -1053,7 +1210,7 @@
                     <div class="hud-inset p-4 space-y-1.5">
                         <div class="text-sm text-slate-400 flex items-center justify-between">
                             <span id="lbl-rate-hits">每小時武器命中</span>
-                            <span id="lbl-rate-hits-ref" class="text-xs text-slate-400">僅供參考</span>
+                            <span id="lbl-rate-hits-ref" class="text-xs text-slate-400">不計分</span>
                         </div>
                         <div id="rate-hits-ph" class="text-2xl font-black text-white">0.0 /h</div>
                         <div id="rate-crit-rate" class="text-sm text-slate-400">暴擊率: 0.0%</div>
@@ -1105,7 +1262,7 @@
                     </div>
                 </div>
 
-                <!-- 原始 JSON 檢視 -->
+                {# 原始 JSON 檢視 #}
                 <div class="hud-inset overflow-hidden">
                     <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between text-sm font-mono">
                         <span class="text-slate-300"><i class="fa-solid fa-code text-[#FF6B00] mr-2"></i><span data-i18n="index.details_json">原始API JSON數據</span></span>
@@ -1121,12 +1278,13 @@
     </div>
 </div>
 
-<!-- 寬螢幕 (>= 1440px)：右側欄今日戰鬥升級目標掉落（寬版橫向多欄配置、位置固定、無資料自動隱藏） -->
+{# 寬螢幕 (>= 1440px)：右側欄今日戰鬥升級目標掉落（寬版橫向多欄配置、位置固定、無資料自動隱藏） #}
 <aside id="targeted-loot-desktop" class="hidden w-[500px] min-[1600px]:w-[580px] flex-shrink-0 sticky top-[88px] z-10"></aside>
 </div>
 
-<!-- 18 項特工流派稱號與觸發條件雙語彈窗（點擊任一稱號或「18 項稱號說明」開啟） -->
+{# 18 項特工流派稱號與觸發條件雙語彈窗（點擊任一稱號或「18 項稱號說明」開啟） #}
 <div id="titles-catalog-modal" onclick="if (event.target === this) closeTitlesCatalogModal()"
+    role="dialog" aria-modal="true" aria-labelledby="titles-modal-heading"
     class="hidden fixed inset-0 z-[90] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="hud-panel w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
         <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3">
@@ -1134,8 +1292,8 @@
                 <h3 id="titles-modal-heading" data-i18n="index.modal_titles_heading" class="text-lg sm:text-xl font-black text-white">特工流派稱號與觸發條件總覽（共18項）</h3>
                 <p id="titles-modal-sub" data-i18n="index.modal_titles_sub" class="text-xs sm:text-sm text-slate-400 mt-0.5"></p>
             </div>
-            <button type="button" onclick="closeTitlesCatalogModal()" class="w-9 h-9 rounded border border-white/15 bg-[#0C1016] hover:border-[#FF6B00] text-slate-300 hover:text-white flex items-center justify-center flex-shrink-0 cursor-pointer">
-                <i class="fa-solid fa-xmark"></i>
+            <button type="button" id="btn-titles-modal-close" onclick="closeTitlesCatalogModal()" aria-label="關閉視窗" class="w-9 h-9 rounded border border-white/15 bg-[#0C1016] hover:border-[#FF6B00] text-slate-300 hover:text-white flex items-center justify-center flex-shrink-0 cursor-pointer">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
             </button>
         </div>
         <div id="titles-modal-highlight" class="hidden px-6 py-3.5 bg-[#FF6B00]/10 border-b border-[#FF6B00]/30 space-y-1">
@@ -1187,8 +1345,31 @@
     </div>
 </div>
 
-<!-- 2x 戰報圖卡預覽彈窗（深色戰術風；支援雙模式切換／複製圖片／下載圖片／外部與 Esc 關閉） -->
+{# 目標掉落套裝效果與具名裝備詳情彈窗 #}
+<div id="loot-detail-modal" onclick="if (event.target === this) closeLootDetailModal()"
+    role="dialog" aria-modal="true" aria-labelledby="loot-detail-title"
+    class="hidden fixed inset-0 z-[92] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="hud-panel w-full max-w-[780px] max-h-[85vh] flex flex-col overflow-hidden border border-[#FF6B00]/45 shadow-2xl">
+        <div class="flex-shrink-0 px-5 sm:px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+                <div id="loot-detail-kind" class="text-[13px] font-mono uppercase tracking-wider text-[#FF6B00] font-bold"></div>
+                <h3 id="loot-detail-title" class="text-[22px] sm:text-2xl font-black text-white truncate mt-0.5"></h3>
+            </div>
+            <button type="button" id="btn-loot-detail-close" onclick="closeLootDetailModal()" aria-label="關閉視窗" class="w-10 h-10 rounded border border-white/15 bg-[#0C1016] hover:border-[#FF6B00] text-slate-300 hover:text-white text-lg flex items-center justify-center flex-shrink-0 cursor-pointer">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div id="loot-detail-search-wrap" class="hidden flex-shrink-0 static px-5 sm:px-6 py-3 bg-[#0C1016] border-b border-white/10">
+            <input id="loot-schematic-filter" type="search" oninput="filterLootSchematicList(this)"
+                class="w-full px-3.5 py-2.5 rounded-lg bg-[#090C10] border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-[#FF6B00]" />
+        </div>
+        <div id="loot-detail-body" class="flex-1 min-h-0 p-5 sm:p-6 overflow-y-auto space-y-5 text-[15px] text-slate-200 leading-[1.6]"></div>
+    </div>
+</div>
+
+{# 2x 戰報圖卡預覽彈窗（深色戰術風；支援雙模式切換／複製圖片／下載圖片／外部與 Esc 關閉） #}
 <div id="report-png-modal" onclick="if (event.target === this) closeReportPngModal()"
+    role="dialog" aria-modal="true" aria-labelledby="report-png-modal-title"
     class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
     <div class="hud-panel w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden border border-[#FF6B00]/50 shadow-2xl">
         <div class="flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-5 py-3 border-b border-white/10">
@@ -1196,16 +1377,32 @@
                 <i class="fa-solid fa-image text-[#FF6B00]"></i>
                 <h3 id="report-png-modal-title" data-i18n="index.png_modal_title" class="text-base sm:text-lg font-black text-white">戰報圖卡預覽</h3>
             </div>
-            <div id="report-png-mode-toggle" class="flex items-center gap-1.5 bg-[#090C10] p-1 rounded border border-white/10">
-                <button type="button" id="btn-png-mode-full" onclick="switchReportPngMode('full')"
-                    data-i18n="index.png_mode_full"
-                    class="px-3 py-1.5 rounded text-xs sm:text-sm font-black transition cursor-pointer bg-[#FF6B00] text-[#090C10]">
-                    📋 完整戰報卡
-                </button>
-                <button type="button" id="btn-png-mode-card" onclick="switchReportPngMode('agent_card')"
-                    data-i18n="index.png_mode_card"
-                    class="px-3 py-1.5 rounded text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white">
-                    🪪 特工名片卡
+            <div class="flex flex-wrap items-center gap-2">
+                <div id="report-png-mode-toggle" class="flex items-center gap-1.5 bg-[#090C10] p-1 rounded border border-white/10">
+                    <button type="button" id="btn-png-mode-full" onclick="switchReportPngMode('full')"
+                        data-i18n="index.png_mode_full"
+                        class="px-3 py-1.5 rounded text-xs sm:text-sm font-black transition cursor-pointer bg-[#FF6B00] text-[#090C10]">
+                        📋 完整戰報卡
+                    </button>
+                    <button type="button" id="btn-png-mode-card" onclick="switchReportPngMode('agent_card')"
+                        data-i18n="index.png_mode_card"
+                        class="px-3 py-1.5 rounded text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white">
+                        🪪 特工名片卡
+                    </button>
+                </div>
+                <button type="button" id="btn-png-anon-toggle" onclick="togglePngAnonymousMode()" aria-pressed="false"
+                    class="px-3 py-1.5 rounded text-xs sm:text-sm font-mono font-bold border border-white/15 bg-[#090C10] text-slate-300 hover:border-[#FF6B00]/60 hover:text-white transition cursor-pointer inline-flex items-center gap-1.5">
+                    <svg id="icon-png-anon-eye" class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <svg id="icon-png-anon-eye-off" class="hidden w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M10.58 10.58a2 2 0 1 0 2.83 2.83" />
+                        <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94" />
+                        <path d="M9.9 5.24A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19" />
+                        <line x1="2" y1="2" x2="22" y2="22" />
+                    </svg>
+                    <span id="lbl-png-anon-toggle" data-i18n="png.anon_toggle">隱藏 ID</span>
                 </button>
             </div>
             <button type="button" onclick="closeReportPngModal()" aria-label="Close"
@@ -1304,7 +1501,8 @@
                 headers: { 'Content-Type': 'application/json', 'X-SHD-Client': 'web-ui' },
                 body: JSON.stringify({ username: p.username, platform: p.platform, mode: 'live', force_refresh: true })
             });
-            const data = await resp.json();
+            const ctype = (resp.headers.get('content-type') || '').toLowerCase();
+            const data = ctype.includes('application/json') ? await resp.json() : { detail: `HTTP ${resp.status}` };
             if (resp.status === 429) {
                 const retry = parseInt(resp.headers.get('Retry-After') || '0', 10);
                 if (retry > 0) startRefreshCooldown(retry);
@@ -1569,7 +1767,7 @@
         e.preventDefault();
         if (isAuditSubmitting) return;
         const usernameInput = document.getElementById('username');
-        const username = usernameInput.value.trim();
+        const username = usernameInput.value.trim().replace(/\s+/g, ' ');
         usernameInput.value = username;
         const platform = document.getElementById('platform').value;
         if (!username) return;
@@ -1590,6 +1788,7 @@
         if (window.SHDGuide) window.SHDGuide.setAuditStatus('SCANNING', { talkMs: 2000 });
 
         let respStatus = 0;
+        let retryAfterHeader = 0;
         try {
             const resp = await fetch('/api/audit', {
                 method: 'POST',
@@ -1597,35 +1796,47 @@
                 body: JSON.stringify({ username, platform, mode: 'live' })
             });
             respStatus = resp.status;
-            const data = await resp.json();
-            if (!resp.ok) throw new Error(data.detail || '查詢過程發生錯誤');
+            retryAfterHeader = parseInt(resp.headers.get('Retry-After') || '0', 10) || 0;
+            const ctype = (resp.headers.get('content-type') || '').toLowerCase();
+            const data = ctype.includes('application/json') ? await resp.json() : { detail: `HTTP ${resp.status}` };
+            if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
 
             await finishLoadingTo100();
             currentReport = data;
             const isNoPlayHistory = Boolean(data && (data.no_play_history || (data.platform_hint && data.platform_hint.no_stats)));
             if (!isNoPlayHistory && data && data.player && data.player.username) {
-                saveRecentSearch(data.player.username, data.player.platform || platform, data.scoring && data.scoring.risk_level);
+                const effRisk = data.is_whitelisted ? 'CLEAN' : (data.scoring && data.scoring.risk_level);
+                const effScore = data.is_whitelisted ? 0.0 : Number((data.scoring && data.scoring.total_score) || 0);
+                const effHours = Number(data.player.total_playtime_hours || 0);
+                _lastLookupDiff = computeSinceLastCheckDiff(data.player.username, data.player.platform || platform, effHours, effScore);
+                saveRecentSearch(data.player.username, data.player.platform || platform, effRisk, effScore, effHours);
                 updateResultUrl(data.player.username, data.player.platform || platform);
+            } else {
+                _lastLookupDiff = null;
             }
             renderReport(data);
         } catch (err) {
             stopLoadingProgress();
             document.getElementById('loading-state').classList.add('hidden');
-            const isNotFound = (respStatus === 404) || (err.message && (err.message.includes('查無') || err.message.includes('找不到')));
+            const rawErr = (err && err.message) ? err.message : '查詢過程發生錯誤';
+            const isNotFound = (respStatus === 404) || (rawErr.includes('查無') || rawErr.includes('找不到'));
+            const isRateLimit = (respStatus === 429) || rawErr.includes('過於頻繁') || rawErr.includes('冷卻') || rawErr.includes('熔斷');
+            const isUpstream = (respStatus === 502 || respStatus === 503 || respStatus === 504 || respStatus === 500 || respStatus === 0) && !isNotFound && !isRateLimit;
             if (window.SHDGuide) {
                 if (typeof window.SHDGuide.setAuditError === 'function') {
-                    window.SHDGuide.setAuditError({ isNotFound, status: respStatus, message: err.message });
+                    window.SHDGuide.setAuditError({ isNotFound, status: respStatus, message: rawErr });
                 } else {
                     window.SHDGuide.setAuditStatus('IDLE');
                 }
             }
-            const rawErr = err.message || '查詢過程發生錯誤';
-            const locErr = window.SHD_I18N ? window.SHD_I18N.localizeError(rawErr) : rawErr;
-            const hint = (isNotFound && !(window.SHD_I18N && window.SHD_I18N.isEn()))
-                ? '（請檢查 ID 中的大寫 I、小寫 l、數字 1 或英文 O 與數字 0 是否誤打）'
-                : '';
-            document.getElementById('error-message').textContent = locErr + hint;
-            document.getElementById('error-alert').classList.remove('hidden');
+            renderClassifiedError({
+                status: respStatus,
+                rawMessage: rawErr,
+                retryAfter: retryAfterHeader,
+                isNotFound,
+                isRateLimit,
+                isUpstream,
+            });
 
             const btnContainer = document.getElementById('btn-reset-cb-container');
             let buttonsHtml = '';
@@ -2194,6 +2405,7 @@
         } else {
             cacheEl.textContent = _tr('index.status_live');
         }
+        renderSinceLastCheckBadge(_lastLookupDiff);
 
         // 人工認證黑名單卡片
         renderVerifiedRecordCard(report.verified_record, report.matched_via_old_name);
@@ -2223,6 +2435,36 @@
         const bar = document.getElementById('risk-progress-bar');
         bar.style.width = `${Math.min(100, Math.max(2, displayScore))}%`;
         bar.style.backgroundColor = rk.color;
+
+        // 快取降級顯示橫幅
+        const staleBanner = document.getElementById('stale-fallback-banner');
+        if (staleBanner) {
+            const isStale = Boolean(report.is_stale_fallback || (p.raw_data && p.raw_data._stale_fallback));
+            staleBanner.classList.toggle('hidden', !isStale);
+        }
+
+        // 分級門檻對照與白話距離說明（由後端 window.SHD_SCORE_META SSOT 驅動）
+        const thNoteEl = document.getElementById('risk-threshold-note');
+        if (thNoteEl) {
+            const rlMeta = (window.SHD_SCORE_META && window.SHD_SCORE_META.risk_levels) || {};
+            const cleanLt = Number(rlMeta.clean_lt != null ? rlMeta.clean_lt : 25.0);
+            const watchLt = Number(rlMeta.watchlist_lt != null ? rlMeta.watchlist_lt : 45.0);
+            const suspLt = Number(rlMeta.suspicious_lt != null ? rlMeta.suspicious_lt : 65.0);
+            const isLowPtExempt = (sc.filter_tags || []).some(ft => ft && ft.flag === 'LOW_PLAYTIME_EXEMPT');
+            if (isWhitelisted) {
+                thNoteEl.textContent = _tr('threshold.whitelisted');
+            } else if (isLowPtExempt) {
+                thNoteEl.textContent = _tr('threshold.exempt');
+            } else if (displayScore < cleanLt) {
+                thNoteEl.textContent = `${_tr('threshold.current_tier')}: ${rk.label} (0–${(cleanLt - 0.1).toFixed(1)}) · ${_tr('threshold.delta_pts', { pts: (cleanLt - displayScore).toFixed(1), tier: RISK_MAP.WATCHLIST.label })}`;
+            } else if (displayScore < watchLt) {
+                thNoteEl.textContent = `${_tr('threshold.current_tier')}: ${rk.label} (${cleanLt.toFixed(0)}–${(watchLt - 0.1).toFixed(1)}) · ${_tr('threshold.delta_pts', { pts: (watchLt - displayScore).toFixed(1), tier: RISK_MAP.SUSPICIOUS.label })}`;
+            } else if (displayScore < suspLt) {
+                thNoteEl.textContent = `${_tr('threshold.current_tier')}: ${rk.label} (${watchLt.toFixed(0)}–${(suspLt - 0.1).toFixed(1)}) · ${_tr('threshold.delta_pts', { pts: (suspLt - displayScore).toFixed(1), tier: RISK_MAP.HIGH_RISK.label })}`;
+            } else {
+                thNoteEl.textContent = _tr('threshold.max_tier');
+            }
+        }
 
         // 2. 前置過濾器與高嫌疑合併警報卡片（紅線右側直接顯示次/小時，不重複堆疊）
         const tagsContainer = document.getElementById('filter-tags-container');
@@ -2396,10 +2638,16 @@
         const hasValidDelta = Boolean(delta && Number(delta.delta_playtime_hours || 0) > 0);
         const recentDelta = report.recent_delta || null;
         const hasPublicRecentDelta = Boolean(recentDelta && recentDelta.has_window === true);
+        const pubTrendSeries = Array.isArray(report.public_trend_series) ? report.public_trend_series : [];
+        const hasPublicTrendSvg = pubTrendSeries.length >= 2;
         if (deltaBtn) {
-            deltaBtn.classList.toggle('hidden', !(hasValidDelta || hasPublicRecentDelta));
+            deltaBtn.classList.toggle('hidden', !(hasValidDelta || hasPublicRecentDelta || hasPublicTrendSvg));
         }
+        renderPublicTrendChart(pubTrendSeries);
         switchAnalyticsTab('pr');
+        if (typeof syncMySlicesOwnerControls === 'function') {
+            syncMySlicesOwnerControls(report);
+        }
 
         const prdCard = document.getElementById('public-recent-delta-card');
         if (prdCard) {
@@ -2667,8 +2915,10 @@
         if (vr.evidence_urls && vr.evidence_urls.length > 0) {
             evWrap.classList.remove('hidden');
             vr.evidence_urls.forEach((u, idx) => {
+                const safeU = (window.SHD_SAFE ? window.SHD_SAFE.sanitizeHttpUrl(u) : (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : ''));
+                if (!safeU) return;
                 const a = document.createElement('a');
-                a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                a.href = safeU; a.target = '_blank'; a.rel = 'noopener noreferrer';
                 a.className = 'px-3 py-1 rounded bg-[#0C1016] hover:bg-white/10 text-sky-300 border border-sky-500/40 transition';
                 a.textContent = _tr('index.vr_evidence_item', { n: idx + 1 });
                 evLinks.appendChild(a);
@@ -2747,12 +2997,12 @@
                     ['Crit Hits', fmtNum(p.critical_hits)],
                     ['Crit Rate', `${(p.critical_hit_rate || 0).toFixed(1)}%`, 'index.tip_crit'],
                     ['Body / Headshot Ratio', (p.bs_to_hs_ratio || 0).toFixed(2), 'index.tip_body_hits', bodyHitsTipVars],
-                    ['HS Kills / Total Kills', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`, 'index.tip_hsk'],
+                    ['HS Kill Ratio', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`, 'index.tip_hsk'],
                     ['Headshot Hits / hr', `${hsPh.toFixed(1)} /h`],
                     ['Headshot Kills / hr', `${(p.headshot_kills_per_hour || 0).toFixed(1)} /h`],
                     ['NPC Kills / hr', `${(p.kills_per_hour || 0).toFixed(1)} /h`],
                     ['Skill Kills / hr', `${(p.skill_kills_per_hour || 0).toFixed(1)} /h`],
-                    ['Weapon Hits / hr (Unscored)', `${(p.hits_per_hour || 0).toFixed(1)} /h`],
+                    ['Hits / hr (Unscored)', `${(p.hits_per_hour || 0).toFixed(1)} /h`],
                     ['Open World XP / hr', `${fmtNum(Math.round(p.xp_per_hour || 0))} /h`],
                     ['Clan XP / hr', `${fmtNum(Math.round(p.clan_xp_per_hour || 0))} /h`],
                     ['Bounties / hr', `${(p.bounties_per_hour || 0).toFixed(2)} /h`],
@@ -2806,12 +3056,12 @@
                 ['暴擊命中', fmtNum(p.critical_hits)],
                 ['暴擊率', `${(p.critical_hit_rate || 0).toFixed(1)}%`, 'index.tip_crit'],
                 ['打身 / 爆頭比', (p.bs_to_hs_ratio || 0).toFixed(2), 'index.tip_body_hits', bodyHitsTipVars],
-                ['爆頭擊殺 / 總擊殺比', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`, 'index.tip_hsk'],
+                ['爆頭擊殺比', `${((p.hsk_to_total_ratio || 0) * 100).toFixed(1)}%`, 'index.tip_hsk'],
                 ['每小時爆頭命中', `${hsPh.toFixed(1)} /h`],
                 ['每小時爆頭擊殺', `${(p.headshot_kills_per_hour || 0).toFixed(1)} /h`],
                 ['每小時 NPC 擊殺', `${(p.kills_per_hour || 0).toFixed(1)} /h`],
                 ['每小時技能擊殺', `${(p.skill_kills_per_hour || 0).toFixed(1)} /h`],
-                ['每小時武器命中 (參考)', `${(p.hits_per_hour || 0).toFixed(1)} /h`],
+                ['每小時命中 (參考)', `${(p.hits_per_hour || 0).toFixed(1)} /h`],
                 ['每小時開放世界 XP', `${fmtNum(Math.round(p.xp_per_hour || 0))} /h`],
                 ['每小時戰隊 XP', `${fmtNum(Math.round(p.clan_xp_per_hour || 0))} /h`],
                 ['每小時懸賞完成', `${(p.bounties_per_hour || 0).toFixed(2)} /h`],
@@ -2860,7 +3110,7 @@
         const W = 1280;
         const PAD = 34;
         const INNER_W = W - PAD * 2;
-        const SANS = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
+        const SANS = '"Noto Sans TC", "Noto Sans SC", "PingFang TC", "PingFang SC", "Microsoft JhengHei", "Microsoft YaHei", system-ui, -apple-system, sans-serif';
         const MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
 
         const _isEnPng = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
@@ -2926,8 +3176,8 @@
             ctx.fillStyle = ACCENT_TEXT;
             ctx.fillText(HEADER_TAG, PAD + 26, curY + 34);
 
-            // 特工名稱 + 平台 + 短 ID（支援永久專屬稱號 ID 顏色特效）
-            const agentName = String(p.username || 'Unknown');
+            // 特工名稱 + 平台 + 短 ID（支援永久專屬稱號 ID 顏色特效與一鍵匿名遮罩）
+            const agentName = _pngAnonymousMode ? _maskAgentNameForPng(p.username) : String(p.username || 'Unknown');
             ctx.font = `900 34px ${MONO}`;
             const nameW = ctx.measureText(agentName).width;
             const nameEff = resolvePlayerNameEffect(currentReport);
@@ -2966,7 +3216,7 @@
             ctx.fillStyle = '#E2E8F0';
             ctx.fillText(platLabel, platX + 12, curY + 72);
 
-            const shortPid = p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '';
+            const shortPid = _pngAnonymousMode ? '#****-****' : (p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '');
             if (shortPid) {
                 ctx.font = `600 13px ${MONO}`;
                 ctx.fillStyle = '#94A3B8';
@@ -3221,14 +3471,14 @@
             ctx.fillStyle = '#64748B';
             ctx.fillText(_isEnPng ? `Audited: ${tsStr}` : `查詢時間：${tsStr} (UTC+8)`, PAD, footY);
 
-            const srcText = 'Data: ProtoTrack.gg  ｜  shd-audit1.com';
+            const srcText = 'SHD-Audit  ｜  shd-audit1.com';
             const srcW = ctx.measureText(srcText).width;
             ctx.fillText(srcText, W - PAD - srcW, footY);
 
         // 匯出 PNG：回傳 Blob 與檔名
         const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
         if (!blob) throw new Error('無法產出 PNG 圖片');
-        const safeName = String(p.username || 'agent').replace(/[^a-zA-Z0-9._-]/g, '_');
+        const safeName = _pngAnonymousMode ? 'Anonymous_Agent' : String(p.username || 'agent').replace(/[^a-zA-Z0-9._-]/g, '_');
         return { blob, filename: `SHD-Audit_${safeName}_${platLabel}.png` };
     }
 
@@ -3316,7 +3566,7 @@
         const W = 1200;
         const H = 630;
         const PAD = 28;
-        const SANS = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
+        const SANS = '"Noto Sans TC", "Noto Sans SC", "PingFang TC", "PingFang SC", "Microsoft JhengHei", "Microsoft YaHei", system-ui, -apple-system, sans-serif';
         const MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
 
         const isAnnaMode = document.documentElement.getAttribute('data-network') === 'anna';
@@ -3388,7 +3638,7 @@
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        const avatarImg = await _loadSameOriginAvatar(p.profile_id);
+        const avatarImg = _pngAnonymousMode ? null : await _loadSameOriginAvatar(p.profile_id);
         if (avatarImg) {
             ctx.save();
             _canvasRoundRect(ctx, AV_X + 1.5, AV_Y + 1.5, AV_SIZE - 3, AV_SIZE - 3, 8.5);
@@ -3401,7 +3651,7 @@
 
         // 特工名稱 + 平台標籤 + 短 ID
         const INFO_X = AV_X + AV_SIZE + 18;
-        const agentName = String(p.username || 'Unknown');
+        const agentName = _pngAnonymousMode ? _maskAgentNameForPng(p.username) : String(p.username || 'Unknown');
         ctx.font = `900 34px ${MONO}`;
         const maxNameW = LEFT_W - (INFO_X - PAD) - 190;
         let displayName = agentName;
@@ -3456,7 +3706,7 @@
         const plW = ctx.measureText(platLabel).width;
         ctx.fillText(platLabel, platX + (66 - plW) / 2, BODY_Y + 40);
 
-        const shortPid = p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '';
+        const shortPid = _pngAnonymousMode ? '#****-****' : (p.profile_id ? `#${String(p.profile_id).slice(0, 8)}` : '');
         if (shortPid) {
             ctx.font = `600 13.5px ${MONO}`;
             ctx.fillStyle = '#94A3B8';
@@ -3693,21 +3943,59 @@
 
         const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
         if (!blob) throw new Error('無法產出 PNG 圖片');
-        const safeName = String(p.username || 'agent').replace(/[^a-zA-Z0-9._-]/g, '_');
+        const safeName = _pngAnonymousMode ? 'Anonymous_Agent' : String(p.username || 'agent').replace(/[^a-zA-Z0-9._-]/g, '_');
         const platTag = String(p.platform || 'uplay').toUpperCase();
         return { blob, filename: `SHD-Audit_Card_${safeName}_${platTag}.png` };
     }
 
     let _currentPngMode = 'full';
+    let _pngAnonymousMode = false;
+    let _pngContext = 'report'; // 'report' | 'compare' | 'loot'
     let _pngModeCache = {};
     let _pngModeCacheKey = '';
+
+    function _maskAgentNameForPng(rawName) {
+        const s = String(rawName || 'Agent').trim();
+        if (s.length <= 2) return 'AG***';
+        return `${s.slice(0, 2)}***${s.slice(-1)}`;
+    }
+
+    function _syncAnonButtonUI() {
+        const btn = document.getElementById('btn-png-anon-toggle');
+        const lbl = document.getElementById('lbl-png-anon-toggle');
+        const eyeIcon = document.getElementById('icon-png-anon-eye');
+        const eyeOffIcon = document.getElementById('icon-png-anon-eye-off');
+        if (!btn) return;
+        btn.setAttribute('aria-pressed', _pngAnonymousMode ? 'true' : 'false');
+        if (eyeIcon) eyeIcon.classList.toggle('hidden', _pngAnonymousMode);
+        if (eyeOffIcon) eyeOffIcon.classList.toggle('hidden', !_pngAnonymousMode);
+        if (lbl) lbl.textContent = _tr('png.anon_toggle');
+        if (_pngAnonymousMode) {
+            btn.className = 'px-3 py-1.5 rounded text-xs sm:text-sm font-mono font-black border border-emerald-400/70 bg-emerald-500/20 text-emerald-200 transition cursor-pointer inline-flex items-center gap-1.5';
+        } else {
+            btn.className = 'px-3 py-1.5 rounded text-xs sm:text-sm font-mono font-bold border border-white/15 bg-[#090C10] text-slate-300 hover:border-[#FF6B00]/60 hover:text-white transition cursor-pointer inline-flex items-center gap-1.5';
+        }
+    }
+
+    async function togglePngAnonymousMode() {
+        _pngAnonymousMode = !_pngAnonymousMode;
+        _syncAnonButtonUI();
+        _pngModeCache = {};
+        if (_pngContext === 'compare' && _lastComparePair) {
+            await exportComparePng();
+            return;
+        }
+        if (currentReport && currentReport.player) {
+            await switchReportPngMode(_currentPngMode);
+        }
+    }
 
     function _getReportPngCacheKey() {
         if (!currentReport || !currentReport.player) return '';
         const p = currentReport.player;
-        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+        const curLang = (window.SHD_I18N && window.SHD_I18N.getLang) ? window.SHD_I18N.getLang() : 'zh-TW';
         const isAnna = document.documentElement.getAttribute('data-network') === 'anna';
-        return `${p.profile_id || p.username}|${currentReport.cache_updated_at || ''}|${isEn ? 'en' : 'zh'}|${isAnna ? 'anna' : 'shd'}`;
+        return `${p.profile_id || p.username}|${currentReport.cache_updated_at || ''}|${curLang}|${isAnna ? 'anna' : 'shd'}|${_pngAnonymousMode ? 'anon' : 'raw'}`;
     }
 
     function _updatePngModeButtonsUI(mode) {
@@ -3809,22 +4097,30 @@
         _previewPngUrl = URL.createObjectURL(blob);
 
         const isLoot = Boolean(opts && opts.context === 'loot');
+        const isCompare = Boolean(opts && opts.context === 'compare');
+        _pngContext = isLoot ? 'loot' : (isCompare ? 'compare' : 'report');
         const titleEl = document.getElementById('report-png-modal-title');
         const toggleEl = document.getElementById('report-png-mode-toggle');
+        const anonBtn = document.getElementById('btn-png-anon-toggle');
+        _syncAnonButtonUI();
         if (titleEl) {
-            const titleKey = isLoot ? 'loot.png_modal_title' : 'index.png_modal_title';
+            const titleKey = isLoot ? 'loot.png_modal_title' : (isCompare ? 'compare.title' : 'index.png_modal_title');
             titleEl.setAttribute('data-i18n', titleKey);
             const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
             const tr = _tr(titleKey);
-            titleEl.textContent = (tr && tr !== titleKey) ? tr : (isLoot ? (isEn ? 'Targeted Loot Preview' : '目標掉落圖卡預覽') : (isEn ? 'Report Card Preview' : '戰報圖卡預覽'));
+            titleEl.textContent = (tr && tr !== titleKey) ? tr : (isLoot ? (isEn ? 'Targeted Loot Preview' : '目標掉落圖卡預覽') : '戰報圖卡預覽');
         }
         if (toggleEl) {
-            toggleEl.classList.toggle('hidden', isLoot);
+            toggleEl.classList.toggle('hidden', isLoot || isCompare);
+        }
+        if (anonBtn) {
+            anonBtn.classList.toggle('hidden', isLoot);
         }
 
         const modal = document.getElementById('report-png-modal');
         const img = document.getElementById('report-png-preview-img');
         if (!modal || !img) return;
+        _saveModalFocus('report-png-modal');
         img.src = _previewPngUrl;
         modal.classList.remove('hidden');
         modal.classList.add('flex');
@@ -3834,6 +4130,7 @@
         const modal = document.getElementById('report-png-modal');
         const img = document.getElementById('report-png-preview-img');
         if (modal) {
+            if (modal.classList.contains('hidden')) return;
             modal.classList.add('hidden');
             modal.classList.remove('flex');
         }
@@ -3843,6 +4140,7 @@
             _previewPngUrl = null;
         }
         _previewPngBlob = null;
+        _restoreModalFocus('report-png-modal');
     }
 
     async function copyPreviewReportImage() {
@@ -3966,7 +4264,7 @@
             md += `• 遊玩時數：\`${p.total_playtime_hours.toFixed(1)}h\`（PvE \`${dcPveHours.toFixed(1)}h\` ｜ 暗區 \`${(p.dz_playtime_hours || 0).toFixed(1)}h\`）\n`;
             md += `• 擊殺統計：NPC \`${p.npc_kills.toLocaleString()}\` ｜ PvP \`${p.pvp_kills.toLocaleString()}\`（叛變 \`${p.rogue_kills.toLocaleString()}\`）\n`;
             md += `• 真實爆頭率：\`${p.real_hs_hit_rate.toFixed(2)}%\`（命中 \`${p.weapon_hits.toLocaleString()}\` ｜ 爆頭 \`${p.headshot_hits.toLocaleString()}\`）\n`;
-            md += `• 時均速率：爆頭 \`${(p.headshots_per_hour || 0).toFixed(1)}/h\` ｜ 擊殺 \`${(p.kills_per_hour || 0).toFixed(1)}/h\` ｜ 命中 \`${(p.hits_per_hour || 0).toFixed(1)}/h\`（僅供參考）\n\n`;
+            md += `• 時均速率：爆頭 \`${(p.headshots_per_hour || 0).toFixed(1)}/h\` ｜ 擊殺 \`${(p.kills_per_hour || 0).toFixed(1)}/h\` ｜ 命中 \`${(p.hits_per_hour || 0).toFixed(1)}/h\`（不計分）\n\n`;
         }
 
         if (sc.tracks) {
@@ -4012,11 +4310,11 @@
         if (isEn) {
             md += `🕒 Audited: ${tsStr}\n`;
             md += `🔗 Direct Link: ${directUrl}\n`;
-            md += `※ Unofficial third-party stats audit; not affiliated with Ubisoft / Massive. For research & community reference only.`;
+            md += `SHD-Audit ｜ shd-audit1.com`;
         } else {
             md += `🕒 查詢時間：${tsStr}\n`;
             md += `🔗 報告直達：${directUrl}\n`;
-            md += `Data: ProtoTrack.gg (https://prototrack.gg/) ｜ shd-audit1.com`;
+            md += `SHD-Audit ｜ shd-audit1.com`;
         }
 
         navigator.clipboard.writeText(md)
@@ -4024,51 +4322,322 @@
             .catch(() => showToast(_tr('index.toast_copy_manual'), 'error'));
     }
 
-    // 本機最近查詢紀錄（LocalStorage，最多 8 筆，含風險色點與單筆刪除）
+    // 友善分類錯誤提示與 429 倒數計時器（含脫敏診斷資訊複製）
+    let _errorCountdownTimer = null;
+    let _lastErrorDiagnostic = null;
+
+    function copyLastErrorDiagnostics() {
+        const diag = _lastErrorDiagnostic || {
+            error_code: 'UNKNOWN',
+            http_status: null,
+            timestamp: new Date().toISOString(),
+            endpoint: '/api/audit',
+            trace_id: 'none',
+        };
+        const safeText = [
+            'SHD-Audit Diagnostics (Sanitized)',
+            `code=${diag.error_code}`,
+            `http_status=${diag.http_status ?? 'N/A'}`,
+            `timestamp=${diag.timestamp}`,
+            `endpoint=${diag.endpoint}`,
+            `retry_after_sec=${diag.retry_after_sec ?? 0}`,
+            `trace_id=${diag.trace_id}`,
+        ].join('\n');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(safeText)
+                .then(() => showToast(_tr('err.copy_diag_ok'), 'success'))
+                .catch(() => showToast(_tr('err.copy_diag_fail'), 'error'));
+        } else {
+            showToast(_tr('err.copy_diag_fail'), 'error');
+        }
+    }
+
+    function renderClassifiedError({ status, rawMessage, retryAfter, isNotFound, isRateLimit, isUpstream }) {
+        if (_errorCountdownTimer) {
+            clearInterval(_errorCountdownTimer);
+            _errorCountdownTimer = null;
+        }
+        const errCode = isNotFound ? 'NOT_FOUND' : (isRateLimit ? 'RATE_LIMIT' : (isUpstream ? 'UPSTREAM_ERROR' : 'INTERNAL_ERROR'));
+        _lastErrorDiagnostic = {
+            error_code: errCode,
+            http_status: Number.isFinite(Number(status)) ? Number(status) : null,
+            timestamp: new Date().toISOString(),
+            endpoint: '/api/audit',
+            retry_after_sec: Math.max(0, Number(retryAfter || 0) || 0),
+            trace_id: `ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        };
+        const alertEl = document.getElementById('error-alert');
+        const iconEl = document.getElementById('error-icon');
+        const titleEl = document.getElementById('error-title');
+        const msgEl = document.getElementById('error-message');
+        const hintEl = document.getElementById('error-hint');
+        const pillEl = document.getElementById('error-countdown-pill');
+        if (!alertEl) return;
+
+        const locErr = window.SHD_I18N ? window.SHD_I18N.localizeError(rawMessage) : rawMessage;
+        msgEl.textContent = locErr;
+        if (pillEl) {
+            pillEl.classList.add('hidden');
+            pillEl.textContent = '';
+        }
+
+        if (isNotFound) {
+            alertEl.className = 'p-5 rounded border border-sky-500/60 bg-sky-950/35 text-sky-100 text-sm sm:text-base flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+            if (iconEl) iconEl.className = 'fa-solid fa-user-slash text-sky-400 text-xl mt-0.5 flex-shrink-0';
+            if (titleEl) titleEl.textContent = _tr('err.cat_not_found');
+            if (hintEl) { hintEl.textContent = _tr('err.cat_not_found_hint'); hintEl.classList.remove('hidden'); }
+        } else if (isRateLimit) {
+            alertEl.className = 'p-5 rounded border border-amber-500/60 bg-amber-950/35 text-amber-100 text-sm sm:text-base flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+            if (iconEl) iconEl.className = 'fa-solid fa-hourglass-half text-amber-400 text-xl mt-0.5 flex-shrink-0';
+            if (titleEl) titleEl.textContent = _tr('err.cat_rate_limit');
+            if (hintEl) { hintEl.textContent = _tr('err.cat_rate_limit_hint'); hintEl.classList.remove('hidden'); }
+            let sec = Number(retryAfter || 0);
+            if (sec <= 0) {
+                const m = String(rawMessage || '').match(/(\d+)\s*秒/);
+                if (m) sec = parseInt(m[1], 10) || 0;
+            }
+            if (sec > 0 && pillEl) {
+                let rem = sec;
+                pillEl.textContent = _tr('err.cat_countdown', { sec: rem });
+                pillEl.classList.remove('hidden');
+                _errorCountdownTimer = setInterval(() => {
+                    rem -= 1;
+                    if (rem <= 0) {
+                        clearInterval(_errorCountdownTimer);
+                        _errorCountdownTimer = null;
+                        pillEl.textContent = _tr('err.cat_ready');
+                    } else {
+                        pillEl.textContent = _tr('err.cat_countdown', { sec: rem });
+                    }
+                }, 1000);
+            }
+        } else if (isUpstream) {
+            alertEl.className = 'p-5 rounded border border-orange-500/60 bg-orange-950/35 text-orange-100 text-sm sm:text-base flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+            if (iconEl) iconEl.className = 'fa-solid fa-server text-orange-400 text-xl mt-0.5 flex-shrink-0';
+            if (titleEl) titleEl.textContent = _tr('err.cat_upstream');
+            if (hintEl) { hintEl.textContent = _tr('err.cat_upstream_hint'); hintEl.classList.remove('hidden'); }
+        } else {
+            alertEl.className = 'p-5 rounded border border-red-500/60 bg-red-950/35 text-red-200 text-sm sm:text-base flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+            if (iconEl) iconEl.className = 'fa-solid fa-triangle-exclamation text-red-400 text-xl mt-0.5 flex-shrink-0';
+            if (titleEl) titleEl.textContent = _tr('index.err_title');
+            if (hintEl) { hintEl.textContent = ''; hintEl.classList.add('hidden'); }
+        }
+        alertEl.classList.remove('hidden');
+    }
+
+    // 本機最近查詢紀錄與快速收藏（LocalStorage，最多 12 筆，支援釘選、分級徽章、一鍵重查與加入對比）
     const RECENT_SEARCHES_KEY = 'shd_recent_searches_v1';
-    const RECENT_SEARCHES_MAX = 8;
+    const RECENT_SEARCHES_MAX = 12;
+
+    let _lastLookupDiff = null;
+    let _currentTrendSeries = [];
+    let _currentTrendMetric = 'hs_per_hour';
+
+    function computeSinceLastCheckDiff(username, platform, newHours, newScore) {
+        const cleanU = String(username || '').trim().toLowerCase();
+        const cleanP = String(platform || 'uplay').trim().toLowerCase();
+        const prev = loadRecentSearches().find(
+            i => i.username.toLowerCase() === cleanU && (i.platform || 'uplay').toLowerCase() === cleanP
+        );
+        if (!prev || typeof prev.hours !== 'number') return null;
+        const dh = Number(newHours || 0) - prev.hours;
+        const ds = (typeof prev.score === 'number') ? (Number(newScore || 0) - prev.score) : 0;
+        if (Math.abs(dh) < 0.1 && Math.abs(ds) < 0.1) return null;
+        return { dh, ds };
+    }
+
+    function renderSinceLastCheckBadge(diff) {
+        const el = document.getElementById('since-last-check-badge');
+        if (!el) return;
+        if (!diff) {
+            el.classList.add('hidden');
+            el.textContent = '';
+            return;
+        }
+        const parts = [];
+        if (Math.abs(diff.dh) >= 0.1) parts.push(`${diff.dh >= 0 ? '+' : ''}${diff.dh.toFixed(1)}h`);
+        if (Math.abs(diff.ds) >= 0.1) parts.push(`Score ${diff.ds >= 0 ? '+' : ''}${diff.ds.toFixed(1)}`);
+        if (!parts.length) {
+            el.classList.add('hidden');
+            return;
+        }
+        el.textContent = _tr('diff.since_last', { parts: parts.join(' · ') });
+        el.classList.remove('hidden');
+    }
+
+    function switchPublicTrendMetric(metric) {
+        _currentTrendMetric = metric || 'hs_per_hour';
+        document.querySelectorAll('.trend-metric-btn').forEach(btn => {
+            const active = btn.getAttribute('data-trend-metric') === _currentTrendMetric;
+            btn.className = active
+                ? 'trend-metric-btn px-2.5 py-1 rounded font-bold cursor-pointer bg-[#FF6B00] text-[#090C10]'
+                : 'trend-metric-btn px-2.5 py-1 rounded font-bold cursor-pointer text-slate-400 hover:text-white';
+        });
+        renderPublicTrendChart(_currentTrendSeries);
+    }
+
+    function renderPublicTrendChart(series) {
+        const card = document.getElementById('public-trend-svg-card');
+        const host = document.getElementById('public-trend-svg-host');
+        const countEl = document.getElementById('public-trend-count');
+        _currentTrendSeries = Array.isArray(series) ? series : [];
+        if (!card || !host) return;
+        if (_currentTrendSeries.length < 2) {
+            card.classList.add('hidden');
+            host.innerHTML = '';
+            return;
+        }
+        card.classList.remove('hidden');
+        if (countEl) countEl.textContent = `(${_tr('trend.points', { n: _currentTrendSeries.length })})`;
+
+        const metric = _currentTrendMetric;
+        const unit = metric === 'hs_rate_pct' ? '%' : '/h';
+        const decimals = metric === 'hs_rate_pct' ? 2 : 1;
+        const vals = _currentTrendSeries.map(pt => Number(pt[metric] || 0));
+        let minV = Math.min(...vals);
+        let maxV = Math.max(...vals);
+        if (Math.abs(maxV - minV) < 1e-6) {
+            minV = Math.max(0, minV - 5);
+            maxV = maxV + 5;
+        } else {
+            const pad = (maxV - minV) * 0.12;
+            minV = Math.max(0, minV - pad);
+            maxV = maxV + pad;
+        }
+
+        const W = 640, H = 175, PL = 54, PR = 18, PT = 18, PB = 30;
+        const plotW = W - PL - PR;
+        const plotH = H - PT - PB;
+        const n = _currentTrendSeries.length;
+        const coords = _currentTrendSeries.map((pt, idx) => {
+            const x = PL + (n > 1 ? (idx / (n - 1)) * plotW : plotW / 2);
+            const ratio = (Number(pt[metric] || 0) - minV) / (maxV - minV || 1);
+            const y = PT + plotH - ratio * plotH;
+            return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), v: Number(pt[metric] || 0), ts: String(pt.ts || '').slice(0, 10), pt };
+        });
+
+        const polyPts = coords.map(c => `${c.x},${c.y}`).join(' ');
+        const areaPath = `M ${coords[0].x},${PT + plotH} ` + coords.map(c => `L ${c.x},${c.y}`).join(' ') + ` L ${coords[coords.length - 1].x},${PT + plotH} Z`;
+        const midV = (minV + maxV) / 2;
+        const esc = window.SHD_SAFE ? window.SHD_SAFE.escHtml : (s => String(s || ''));
+
+        const dotsSvg = coords.map(c => {
+            const dField = metric === 'hs_rate_pct' ? 'delta_hs_rate_pct' : (metric === 'kills_per_hour' ? 'delta_kills_ph' : 'delta_hs_ph');
+            const dVal = c.pt[dField];
+            const dTip = (dVal !== null && dVal !== undefined) ? ` | Δ: ${Number(dVal).toFixed(decimals)}${unit} (+${Number(c.pt.delta_hours || 0).toFixed(1)}h)` : '';
+            const tip = `${c.ts} · ${c.pt.playtime_hours}h · ${c.v.toFixed(decimals)}${unit}${dTip}`;
+            return `<g><circle cx="${c.x}" cy="${c.y}" r="4" fill="#FF6B00" stroke="#090C10" stroke-width="1.5"><title>${esc(tip)}</title></circle></g>`;
+        }).join('');
+
+        host.innerHTML = `
+            <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto min-w-[320px] select-none" role="img" aria-label="Public Snapshot Trend">
+                <defs>
+                    <linearGradient id="shdTrendFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#FF6B00" stop-opacity="0.30"/>
+                        <stop offset="100%" stop-color="#FF6B00" stop-opacity="0.01"/>
+                    </linearGradient>
+                </defs>
+                <line x1="${PL}" y1="${PT}" x2="${W - PR}" y2="${PT}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                <line x1="${PL}" y1="${(PT + plotH / 2).toFixed(1)}" x2="${W - PR}" y2="${(PT + plotH / 2).toFixed(1)}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3"/>
+                <line x1="${PL}" y1="${PT + plotH}" x2="${W - PR}" y2="${PT + plotH}" stroke="rgba(255,255,255,0.12)"/>
+                <text x="${PL - 6}" y="${PT + 4}" text-anchor="end" fill="#94A3B8" font-size="10">${maxV.toFixed(decimals)}</text>
+                <text x="${PL - 6}" y="${(PT + plotH / 2 + 4).toFixed(1)}" text-anchor="end" fill="#64748B" font-size="10">${midV.toFixed(decimals)}</text>
+                <text x="${PL - 6}" y="${PT + plotH + 4}" text-anchor="end" fill="#94A3B8" font-size="10">${minV.toFixed(decimals)}</text>
+                <text x="${PL}" y="${H - 8}" text-anchor="start" fill="#94A3B8" font-size="10">${esc(coords[0].ts)}</text>
+                <text x="${W - PR}" y="${H - 8}" text-anchor="end" fill="#94A3B8" font-size="10">${esc(coords[coords.length - 1].ts)}</text>
+                <path d="${areaPath}" fill="url(#shdTrendFill)"/>
+                <polyline fill="none" stroke="#FF6B00" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="${polyPts}"/>
+                ${dotsSvg}
+            </svg>
+        `;
+    }
 
     function loadRecentSearches() {
         try {
             const raw = localStorage.getItem(RECENT_SEARCHES_KEY);
             const parsed = raw ? JSON.parse(raw) : [];
             if (!Array.isArray(parsed)) return [];
-            return parsed.filter(item => item && typeof item.username === 'string' && item.username.trim()).slice(0, RECENT_SEARCHES_MAX);
+            const valid = parsed
+                .filter(item => item && typeof item.username === 'string' && item.username.trim())
+                .map(item => ({
+                    username: item.username.trim(),
+                    platform: ['uplay', 'psn', 'xbl'].includes(String(item.platform || 'uplay').toLowerCase()) ? String(item.platform).toLowerCase() : 'uplay',
+                    risk_level: item.risk_level ? String(item.risk_level).toUpperCase() : '',
+                    score: typeof item.score === 'number' ? item.score : null,
+                    hours: typeof item.hours === 'number' ? item.hours : null,
+                    pinned: Boolean(item.pinned),
+                }));
+            const pinned = valid.filter(i => i.pinned);
+            const unpinned = valid.filter(i => !i.pinned);
+            return [...pinned, ...unpinned].slice(0, RECENT_SEARCHES_MAX);
         } catch (_) {
             return [];
         }
     }
 
-    function saveRecentSearch(username, platform, riskLevel) {
+    function _persistRecentSearches(list) {
+        const pinned = list.filter(i => i.pinned);
+        const unpinned = list.filter(i => !i.pinned);
+        const merged = [...pinned, ...unpinned].slice(0, RECENT_SEARCHES_MAX);
+        try {
+            if (merged.length) localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(merged));
+            else localStorage.removeItem(RECENT_SEARCHES_KEY);
+        } catch (_) {}
+        renderRecentSearches();
+    }
+
+    function saveRecentSearch(username, platform, riskLevel, score, hours) {
         const cleanUser = String(username || '').trim();
         const rawPlat = String(platform || 'uplay').trim().toLowerCase();
         const cleanPlat = ['uplay', 'psn', 'xbl'].includes(rawPlat) ? rawPlat : 'uplay';
         const cleanRisk = riskLevel ? String(riskLevel).toUpperCase() : '';
+        const cleanScore = (score !== undefined && score !== null && !isNaN(Number(score))) ? Number(score) : null;
+        const cleanHours = (hours !== undefined && hours !== null && !isNaN(Number(hours))) ? Number(hours) : null;
         if (!cleanUser) return;
-        const list = loadRecentSearches().filter(
+        const existing = loadRecentSearches();
+        const prev = existing.find(
+            item => item.username.toLowerCase() === cleanUser.toLowerCase() && (item.platform || 'uplay').toLowerCase() === cleanPlat
+        );
+        const filtered = existing.filter(
             item => !(item.username.toLowerCase() === cleanUser.toLowerCase() && (item.platform || 'uplay').toLowerCase() === cleanPlat)
         );
-        list.unshift({ username: cleanUser, platform: cleanPlat, risk_level: cleanRisk });
-        try {
-            localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(list.slice(0, RECENT_SEARCHES_MAX)));
-        } catch (_) {}
-        renderRecentSearches();
+        filtered.unshift({
+            username: cleanUser,
+            platform: cleanPlat,
+            risk_level: cleanRisk,
+            score: cleanScore,
+            hours: cleanHours !== null ? cleanHours : (prev && typeof prev.hours === 'number' ? prev.hours : null),
+            pinned: prev ? Boolean(prev.pinned) : false,
+        });
+        _persistRecentSearches(filtered);
+    }
+
+    function togglePinRecentSearch(username, platform) {
+        const list = loadRecentSearches().map(item => {
+            if (item.username.toLowerCase() === String(username || '').toLowerCase() && item.platform === String(platform || 'uplay').toLowerCase()) {
+                return Object.assign({}, item, { pinned: !item.pinned });
+            }
+            return item;
+        });
+        _persistRecentSearches(list);
     }
 
     function removeRecentSearch(username, platform) {
         const list = loadRecentSearches().filter(
             item => !(item.username.toLowerCase() === String(username || '').toLowerCase() && (item.platform || 'uplay').toLowerCase() === String(platform || 'uplay').toLowerCase())
         );
-        try {
-            if (list.length) localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(list));
-            else localStorage.removeItem(RECENT_SEARCHES_KEY);
-        } catch (_) {}
-        renderRecentSearches();
+        _persistRecentSearches(list);
     }
 
     function clearRecentSearches() {
-        try { localStorage.removeItem(RECENT_SEARCHES_KEY); } catch (_) {}
-        renderRecentSearches();
+        const list = loadRecentSearches();
+        const hasPinned = list.some(i => i.pinned);
+        const hasUnpinned = list.some(i => !i.pinned);
+        if (hasPinned && hasUnpinned) {
+            _persistRecentSearches(list.filter(i => i.pinned));
+        } else {
+            _persistRecentSearches([]);
+        }
         showToast(_tr('index.toast_recent_cleared'), 'info');
     }
 
@@ -4092,11 +4661,26 @@
         container.textContent = '';
         list.forEach(item => {
             const pill = document.createElement('div');
-            pill.className = 'inline-flex items-center rounded-full bg-[#0C1016] hover:bg-[#FF6B00]/15 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 transition text-xs sm:text-sm overflow-hidden';
+            pill.className = item.pinned
+                ? 'inline-flex items-center rounded-full bg-[#FF6B00]/12 hover:bg-[#FF6B00]/20 text-slate-100 border border-[#FF6B00]/55 transition text-xs sm:text-sm overflow-hidden'
+                : 'inline-flex items-center rounded-full bg-[#0C1016] hover:bg-[#FF6B00]/15 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 transition text-xs sm:text-sm overflow-hidden';
+
+            const pinBtn = document.createElement('button');
+            pinBtn.type = 'button';
+            pinBtn.className = item.pinned
+                ? 'pl-2 pr-1 py-1 text-[#FF6B00] hover:text-amber-300 transition cursor-pointer leading-none'
+                : 'pl-2 pr-1 py-1 text-slate-500 hover:text-[#FF6B00] transition cursor-pointer leading-none';
+            pinBtn.title = item.pinned ? _tr('history.unpin') : _tr('history.pin');
+            pinBtn.setAttribute('aria-label', pinBtn.title);
+            pinBtn.textContent = item.pinned ? '★' : '☆';
+            pinBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                togglePinRecentSearch(item.username, item.platform);
+            });
 
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'pl-2.5 pr-1.5 py-1 flex items-center space-x-1.5 hover:text-[#FF6B00] cursor-pointer';
+            btn.className = 'px-1.5 py-1 flex items-center space-x-1.5 hover:text-[#FF6B00] cursor-pointer';
             const dot = document.createElement('span');
             dot.className = `w-2 h-2 rounded-full flex-shrink-0 ${dotColors[item.risk_level] || 'bg-slate-500'}`;
             const nameSpan = document.createElement('span');
@@ -4108,27 +4692,351 @@
             btn.appendChild(dot);
             btn.appendChild(nameSpan);
             btn.appendChild(platSpan);
+            if (typeof item.score === 'number') {
+                const scSpan = document.createElement('span');
+                scSpan.className = 'text-[10px] font-mono text-slate-400 tabular-nums';
+                scSpan.textContent = item.score.toFixed(0);
+                btn.appendChild(scSpan);
+            }
             btn.addEventListener('click', () => {
                 document.getElementById('username').value = item.username;
                 document.getElementById('platform').value = item.platform || 'uplay';
                 document.getElementById('audit-form').dispatchEvent(new Event('submit'));
             });
 
+            const cmpBtn = document.createElement('button');
+            cmpBtn.type = 'button';
+            cmpBtn.className = 'px-1 py-1 text-slate-500 hover:text-sky-400 transition cursor-pointer leading-none text-[11px]';
+            cmpBtn.title = _tr('history.add_compare');
+            cmpBtn.setAttribute('aria-label', cmpBtn.title);
+            cmpBtn.textContent = '⇄';
+            cmpBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                addAgentToCompare(item.username, item.platform);
+            });
+
             const rmBtn = document.createElement('button');
             rmBtn.type = 'button';
             rmBtn.className = 'pr-2 pl-1 py-1 text-slate-500 hover:text-red-400 transition cursor-pointer leading-none';
-            rmBtn.setAttribute('aria-label', 'Remove');
+            rmBtn.setAttribute('aria-label', _tr('history.remove'));
             rmBtn.textContent = '×';
             rmBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 removeRecentSearch(item.username, item.platform);
             });
 
+            pill.appendChild(pinBtn);
             pill.appendChild(btn);
+            pill.appendChild(cmpBtn);
             pill.appendChild(rmBtn);
             container.appendChild(pill);
         });
         wrap.classList.remove('hidden');
+    }
+
+    // 雙人數據並排對比（Compare）狀態與 2x Retina 圖卡匯出邏輯
+    const _compareSlots = [null, null];
+    let _lastComparePair = null;
+
+    // 彈窗焦點歸還輔助器（a11y）
+    const _modalFocusReturn = {};
+    function _saveModalFocus(modalId) {
+        if (document.activeElement && document.activeElement !== document.body) {
+            _modalFocusReturn[modalId] = document.activeElement;
+        }
+    }
+    function _restoreModalFocus(modalId) {
+        const el = _modalFocusReturn[modalId];
+        delete _modalFocusReturn[modalId];
+        if (el && typeof el.focus === 'function' && document.contains(el)) {
+            try { el.focus(); } catch (_) {}
+        }
+    }
+
+    function openCompareModal() {
+        const modal = document.getElementById('index-compare-modal');
+        if (!modal) return;
+        _saveModalFocus('index-compare-modal');
+        const aIn = document.getElementById('cmp-input-a');
+        const aPl = document.getElementById('cmp-plat-a');
+        const bIn = document.getElementById('cmp-input-b');
+        const bPl = document.getElementById('cmp-plat-b');
+        if (_compareSlots[0] && aIn && !aIn.value.trim()) {
+            aIn.value = _compareSlots[0].username;
+            if (aPl) aPl.value = _compareSlots[0].platform || 'auto';
+        }
+        if (_compareSlots[1] && bIn && !bIn.value.trim()) {
+            bIn.value = _compareSlots[1].username;
+            if (bPl) bPl.value = _compareSlots[1].platform || 'auto';
+        }
+        modal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        if (window.SHD_I18N) window.SHD_I18N.applyDOM(modal);
+        const closeBtn = document.getElementById('btn-compare-modal-close');
+        if (closeBtn) closeBtn.focus();
+    }
+
+    function closeCompareModal() {
+        const modal = document.getElementById('index-compare-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        modal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        _restoreModalFocus('index-compare-modal');
+    }
+
+    function addAgentToCompare(username, platform) {
+        const clean = String(username || '').trim();
+        const plat = ['uplay', 'psn', 'xbl', 'auto'].includes(String(platform || 'auto').toLowerCase())
+            ? String(platform).toLowerCase()
+            : 'auto';
+        if (!clean) return;
+        const aIn = document.getElementById('cmp-input-a');
+        const aPl = document.getElementById('cmp-plat-a');
+        const bIn = document.getElementById('cmp-input-b');
+        const bPl = document.getElementById('cmp-plat-b');
+        if (!aIn.value.trim()) {
+            aIn.value = clean;
+            if (aPl) aPl.value = plat;
+            _compareSlots[0] = { username: clean, platform: plat };
+            showToast(`${clean} → ${_tr('compare.agent_a')}`, 'info');
+            openCompareModal();
+        } else if (aIn.value.trim().toLowerCase() !== clean.toLowerCase() && !bIn.value.trim()) {
+            bIn.value = clean;
+            if (bPl) bPl.value = plat;
+            _compareSlots[1] = { username: clean, platform: plat };
+            openCompareModal();
+            runSideBySideCompare();
+        } else {
+            bIn.value = clean;
+            if (bPl) bPl.value = plat;
+            _compareSlots[1] = { username: clean, platform: plat };
+            openCompareModal();
+            if (aIn.value.trim()) runSideBySideCompare();
+        }
+    }
+
+    function addCurrentAgentToCompare() {
+        if (!currentReport || !currentReport.player || !currentReport.player.username) return;
+        addAgentToCompare(currentReport.player.username, currentReport.player.platform || 'uplay');
+    }
+
+    function swapCompareInputs() {
+        const aIn = document.getElementById('cmp-input-a');
+        const aPl = document.getElementById('cmp-plat-a');
+        const bIn = document.getElementById('cmp-input-b');
+        const bPl = document.getElementById('cmp-plat-b');
+        [aIn.value, bIn.value] = [bIn.value, aIn.value];
+        [aPl.value, bPl.value] = [bPl.value, aPl.value];
+    }
+
+    function clearCompareInputs() {
+        document.getElementById('cmp-input-a').value = '';
+        document.getElementById('cmp-input-b').value = '';
+        document.getElementById('cmp-result-body').innerHTML = '';
+        document.getElementById('cmp-result-wrap').classList.add('hidden');
+        document.getElementById('cmp-error').classList.add('hidden');
+        _lastComparePair = null;
+        const expBtn = document.getElementById('btn-export-compare-png');
+        if (expBtn) expBtn.classList.add('hidden');
+    }
+
+    async function _fetchAuditForCompare(username, platform) {
+        const resp = await fetch('/api/audit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-SHD-Client': 'web-ui' },
+            body: JSON.stringify({ username, platform, mode: 'live' })
+        });
+        const ctype = (resp.headers.get('content-type') || '').toLowerCase();
+        const data = ctype.includes('application/json') ? await resp.json() : { detail: `HTTP ${resp.status}` };
+        if (!resp.ok) throw new Error(`${username}: ${data.detail || `HTTP ${resp.status}`}`);
+        return data;
+    }
+
+    async function runSideBySideCompare() {
+        const userA = (document.getElementById('cmp-input-a').value || '').trim();
+        const platA = document.getElementById('cmp-plat-a').value || 'auto';
+        const userB = (document.getElementById('cmp-input-b').value || '').trim();
+        const platB = document.getElementById('cmp-plat-b').value || 'auto';
+        const errEl = document.getElementById('cmp-error');
+        const wrapEl = document.getElementById('cmp-result-wrap');
+        const btn = document.getElementById('btn-run-compare');
+        if (!userA || !userB) {
+            errEl.textContent = `${_tr('compare.agent_a')} & ${_tr('compare.agent_b')} required`;
+            errEl.classList.remove('hidden');
+            return;
+        }
+        errEl.classList.add('hidden');
+        if (btn) btn.disabled = true;
+        try {
+            const [resA, resB] = await Promise.all([
+                _fetchAuditForCompare(userA, platA),
+                _fetchAuditForCompare(userB, platB),
+            ]);
+            _lastComparePair = [resA, resB];
+            _renderCompareTable(resA, resB);
+            wrapEl.classList.remove('hidden');
+            const expBtn = document.getElementById('btn-export-compare-png');
+            if (expBtn) expBtn.classList.remove('hidden');
+        } catch (err) {
+            errEl.textContent = window.SHD_I18N ? window.SHD_I18N.localizeError(err.message) : err.message;
+            errEl.classList.remove('hidden');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    function _renderCompareTable(a, b) {
+        const esc = window.SHD_SAFE ? window.SHD_SAFE.escHtml : (s => String(s || ''));
+        const pa = a.player || {}, pb = b.player || {};
+        const sa = a.scoring || {}, sb = b.scoring || {};
+        const scoreA = a.is_whitelisted ? 0.0 : Number(sa.total_score || 0);
+        const scoreB = b.is_whitelisted ? 0.0 : Number(sb.total_score || 0);
+        const skillPctA = pa.npc_kills > 0 ? ((Number(pa.skill_kills || 0) / Number(pa.npc_kills)) * 100) : 0;
+        const skillPctB = pb.npc_kills > 0 ? ((Number(pb.skill_kills || 0) / Number(pb.npc_kills)) * 100) : 0;
+        const deltaA = (a.recent_delta && a.recent_delta.has_window && a.recent_delta.hs_per_hour != null) ? Number(a.recent_delta.hs_per_hour) : null;
+        const deltaB = (b.recent_delta && b.recent_delta.has_window && b.recent_delta.hs_per_hour != null) ? Number(b.recent_delta.hs_per_hour) : null;
+
+        document.getElementById('cmp-head-a').textContent = `${pa.username || '-'} (${(pa.platform || 'uplay').toUpperCase()})`;
+        document.getElementById('cmp-head-b').textContent = `${pb.username || '-'} (${(pb.platform || 'uplay').toUpperCase()})`;
+
+        const rows = [
+            { label: _tr('compare.m_score'), va: `${scoreA.toFixed(1)} / 100 (${a.is_whitelisted ? 'WHITELIST' : (sa.risk_level || 'CLEAN')})`, vb: `${scoreB.toFixed(1)} / 100 (${b.is_whitelisted ? 'WHITELIST' : (sb.risk_level || 'CLEAN')})`, na: scoreA, nb: scoreB, higherRisk: true },
+            { label: _tr('compare.m_playtime'), va: `${Number(pa.total_playtime_hours || 0).toFixed(1)} h`, vb: `${Number(pb.total_playtime_hours || 0).toFixed(1)} h`, na: Number(pa.total_playtime_hours || 0), nb: Number(pb.total_playtime_hours || 0), higherRisk: false },
+            { label: _tr('compare.m_hs_ph'), va: `${Number(pa.headshots_per_hour || 0).toFixed(1)} /h`, vb: `${Number(pb.headshots_per_hour || 0).toFixed(1)} /h`, na: Number(pa.headshots_per_hour || 0), nb: Number(pb.headshots_per_hour || 0), higherRisk: true },
+            { label: _tr('compare.m_hs_rate'), va: `${Number(pa.real_hs_hit_rate || 0).toFixed(2)}%`, vb: `${Number(pb.real_hs_hit_rate || 0).toFixed(2)}%`, na: Number(pa.real_hs_hit_rate || 0), nb: Number(pb.real_hs_hit_rate || 0), higherRisk: true },
+            { label: _tr('compare.m_bs_hs'), va: Number(pa.bs_to_hs_ratio || 0).toFixed(2), vb: Number(pb.bs_to_hs_ratio || 0).toFixed(2), na: Number(pa.bs_to_hs_ratio || 0), nb: Number(pb.bs_to_hs_ratio || 0), higherRisk: false },
+            { label: _tr('compare.m_skill_pct'), va: `${skillPctA.toFixed(1)}%`, vb: `${skillPctB.toFixed(1)}%`, na: skillPctA, nb: skillPctB, higherRisk: false },
+            { label: _tr('compare.m_kills_ph'), va: `${Number(pa.kills_per_hour || 0).toFixed(1)} /h`, vb: `${Number(pb.kills_per_hour || 0).toFixed(1)} /h`, na: Number(pa.kills_per_hour || 0), nb: Number(pb.kills_per_hour || 0), higherRisk: true },
+            { label: _tr('compare.m_delta'), va: deltaA !== null ? `${deltaA.toFixed(1)} /h` : _tr('compare.no_delta'), vb: deltaB !== null ? `${deltaB.toFixed(1)} /h` : _tr('compare.no_delta'), na: deltaA, nb: deltaB, higherRisk: true },
+        ];
+
+        const flagsA = (sa.filter_tags || []).map(f => f.flag).join(', ') || _tr('compare.no_flags');
+        const flagsB = (sb.filter_tags || []).map(f => f.flag).join(', ') || _tr('compare.no_flags');
+
+        const tbody = document.getElementById('cmp-result-body');
+        tbody.innerHTML = rows.map(r => {
+            let clsA = 'text-slate-100', clsB = 'text-slate-100';
+            if (r.higherRisk && r.na !== null && r.nb !== null && Math.abs(r.na - r.nb) > 0.01) {
+                if (r.na > r.nb) { clsA = 'text-amber-300 font-bold'; clsB = 'text-emerald-300'; }
+                else { clsB = 'text-amber-300 font-bold'; clsA = 'text-emerald-300'; }
+            }
+            return `
+                <tr class="border-b border-white/10">
+                    <td class="py-2.5 px-3 text-xs sm:text-sm text-slate-400 font-medium">${esc(r.label)}</td>
+                    <td class="py-2.5 px-3 text-xs sm:text-sm font-mono tabular-nums text-right ${clsA}">${esc(r.va)}</td>
+                    <td class="py-2.5 px-3 text-xs sm:text-sm font-mono tabular-nums text-right ${clsB}">${esc(r.vb)}</td>
+                </tr>
+            `;
+        }).join('') + `
+            <tr>
+                <td class="py-2.5 px-3 text-xs sm:text-sm text-slate-400 font-medium align-top">${esc(_tr('compare.m_flags'))}</td>
+                <td class="py-2.5 px-3 text-[11px] sm:text-xs font-mono text-right text-slate-300 break-words">${esc(flagsA)}</td>
+                <td class="py-2.5 px-3 text-[11px] sm:text-xs font-mono text-right text-slate-300 break-words">${esc(flagsB)}</td>
+            </tr>
+        `;
+    }
+
+    async function exportComparePng() {
+        if (!_lastComparePair || !_lastComparePair[0] || !_lastComparePair[1]) return;
+        const [a, b] = _lastComparePair;
+        const pa = a.player || {}, pb = b.player || {};
+        const sa = a.scoring || {}, sb = b.scoring || {};
+        const SCALE = 2;
+        const W = 1200, H = 680, PAD = 32;
+        const SANS = '"Noto Sans TC", "Noto Sans SC", "PingFang TC", "PingFang SC", "Microsoft JhengHei", "Microsoft YaHei", system-ui, -apple-system, sans-serif';
+        const MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
+
+        const canvas = document.createElement('canvas');
+        canvas.width = W * SCALE;
+        canvas.height = H * SCALE;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(SCALE, SCALE);
+
+        ctx.fillStyle = '#090C10';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#FF6B00';
+        ctx.fillRect(0, 0, W, 4);
+
+        ctx.font = `800 14px ${MONO}`;
+        ctx.fillStyle = '#FF6B00';
+        ctx.fillText('SHD-AUDIT // SIDE-BY-SIDE 2-AGENT COMPARE', PAD, 34);
+        ctx.font = `700 22px ${SANS}`;
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillText(_tr('compare.title'), PAD, 66);
+
+        const nameA = _pngAnonymousMode ? `${_maskAgentNameForPng(pa.username)} (A)` : `${pa.username || 'Agent A'} (${(pa.platform || 'uplay').toUpperCase()})`;
+        const nameB = _pngAnonymousMode ? `${_maskAgentNameForPng(pb.username)} (B)` : `${pb.username || 'Agent B'} (${(pb.platform || 'uplay').toUpperCase()})`;
+
+        const tableX = PAD, tableY = 90, tableW = W - PAD * 2, rowH = 54;
+        _drawHudCard(ctx, tableX, tableY, tableW, H - tableY - 56, '#11161D', 'rgba(255,255,255,0.10)', false);
+
+        const colMetricX = tableX + 24;
+        const colAX = tableX + tableW * 0.62;
+        const colBX = tableX + tableW - 24;
+
+        ctx.font = `800 16px ${MONO}`;
+        ctx.fillStyle = '#94A3B8';
+        ctx.fillText(_tr('compare.metric'), colMetricX, tableY + 36);
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillText(nameA, colAX - ctx.measureText(nameA).width, tableY + 36);
+        ctx.fillStyle = '#FF6B00';
+        ctx.fillText(nameB, colBX - ctx.measureText(nameB).width, tableY + 36);
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+        ctx.beginPath();
+        ctx.moveTo(tableX + 16, tableY + 52);
+        ctx.lineTo(tableX + tableW - 16, tableY + 52);
+        ctx.stroke();
+
+        const scoreA = a.is_whitelisted ? 0.0 : Number(sa.total_score || 0);
+        const scoreB = b.is_whitelisted ? 0.0 : Number(sb.total_score || 0);
+        const skillPctA = pa.npc_kills > 0 ? ((Number(pa.skill_kills || 0) / Number(pa.npc_kills)) * 100) : 0;
+        const skillPctB = pb.npc_kills > 0 ? ((Number(pb.skill_kills || 0) / Number(pb.npc_kills)) * 100) : 0;
+        const deltaA = (a.recent_delta && a.recent_delta.has_window && a.recent_delta.hs_per_hour != null) ? `${Number(a.recent_delta.hs_per_hour).toFixed(1)} /h` : _tr('compare.no_delta');
+        const deltaB = (b.recent_delta && b.recent_delta.has_window && b.recent_delta.hs_per_hour != null) ? `${Number(b.recent_delta.hs_per_hour).toFixed(1)} /h` : _tr('compare.no_delta');
+
+        const cmpRows = [
+            [_tr('compare.m_score'), `${scoreA.toFixed(1)} (${a.is_whitelisted ? 'WHITELIST' : (sa.risk_level || 'CLEAN')})`, `${scoreB.toFixed(1)} (${b.is_whitelisted ? 'WHITELIST' : (sb.risk_level || 'CLEAN')})`],
+            [_tr('compare.m_playtime'), `${Number(pa.total_playtime_hours || 0).toFixed(1)} h`, `${Number(pb.total_playtime_hours || 0).toFixed(1)} h`],
+            [_tr('compare.m_hs_ph'), `${Number(pa.headshots_per_hour || 0).toFixed(1)} /h`, `${Number(pb.headshots_per_hour || 0).toFixed(1)} /h`],
+            [_tr('compare.m_hs_rate'), `${Number(pa.real_hs_hit_rate || 0).toFixed(2)}%`, `${Number(pb.real_hs_hit_rate || 0).toFixed(2)}%`],
+            [_tr('compare.m_bs_hs'), Number(pa.bs_to_hs_ratio || 0).toFixed(2), Number(pb.bs_to_hs_ratio || 0).toFixed(2)],
+            [_tr('compare.m_skill_pct'), `${skillPctA.toFixed(1)}%`, `${skillPctB.toFixed(1)}%`],
+            [_tr('compare.m_kills_ph'), `${Number(pa.kills_per_hour || 0).toFixed(1)} /h`, `${Number(pb.kills_per_hour || 0).toFixed(1)} /h`],
+            [_tr('compare.m_delta'), deltaA, deltaB],
+            [_tr('compare.m_flags'), ((sa.filter_tags || []).map(f => f.flag).join(', ') || _tr('compare.no_flags')).slice(0, 38), ((sb.filter_tags || []).map(f => f.flag).join(', ') || _tr('compare.no_flags')).slice(0, 38)],
+        ];
+
+        cmpRows.forEach((r, idx) => {
+            const ry = tableY + 86 + idx * 48;
+            ctx.font = `600 15px ${SANS}`;
+            ctx.fillStyle = '#94A3B8';
+            ctx.fillText(String(r[0]), colMetricX, ry);
+
+            ctx.font = `700 15px ${MONO}`;
+            ctx.fillStyle = '#E2E8F0';
+            ctx.fillText(String(r[1]), colAX - ctx.measureText(String(r[1])).width, ry);
+            ctx.fillText(String(r[2]), colBX - ctx.measureText(String(r[2])).width, ry);
+
+            if (idx < cmpRows.length - 1) {
+                ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+                ctx.beginPath();
+                ctx.moveTo(tableX + 16, ry + 15);
+                ctx.lineTo(tableX + tableW - 16, ry + 15);
+                ctx.stroke();
+            }
+        });
+
+        ctx.font = `600 13px ${MONO}`;
+        ctx.fillStyle = '#64748B';
+        ctx.fillText(`Audited: ${new Date().toLocaleString('en-US', { hour12: false })}`, PAD, H - 22);
+        const rightBrand = 'SHD-Audit  ｜  shd-audit1.com';
+        ctx.fillText(rightBrand, W - PAD - ctx.measureText(rightBrand).width, H - 22);
+
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) return;
+        const fn = _pngAnonymousMode ? 'SHD-Audit_Compare_Anonymous.png' : 'SHD-Audit_Compare_2x.png';
+        openReportPngModal(blob, fn, { context: 'compare' });
     }
 
     // 18 項特工流派稱號與觸發條件雙語彈窗
@@ -4169,17 +5077,23 @@
                 </div>
             </div>
         `).join('');
+        _saveModalFocus('titles-catalog-modal');
         modal.classList.remove('hidden');
+        const closeBtn = document.getElementById('btn-titles-modal-close');
+        if (closeBtn) closeBtn.focus();
     }
 
     function closeTitlesCatalogModal() {
         const modal = document.getElementById('titles-catalog-modal');
-        if (modal) modal.classList.add('hidden');
+        if (!modal || modal.classList.contains('hidden')) return;
+        modal.classList.add('hidden');
+        _restoreModalFocus('titles-catalog-modal');
     }
 
     function openDeltaHelpModal() {
         const modal = document.getElementById('delta-help-modal');
         if (!modal) return;
+        _saveModalFocus('delta-help-modal');
         modal.classList.remove('hidden');
         const closeBtn = document.getElementById('btn-delta-help-close');
         if (closeBtn) closeBtn.focus();
@@ -4187,14 +5101,18 @@
 
     function closeDeltaHelpModal() {
         const modal = document.getElementById('delta-help-modal');
-        if (!modal) return;
+        if (!modal || modal.classList.contains('hidden')) return;
         modal.classList.add('hidden');
+        _restoreModalFocus('delta-help-modal');
     }
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            closeCompareModal();
+            closeLootDetailModal();
             closeTitlesCatalogModal();
             closeDeltaHelpModal();
+            closeReportPngModal();
         }
     });
 
@@ -5224,6 +6142,246 @@
         }
     }
 
+    function closeLootDetailModal() {
+        const modal = document.getElementById('loot-detail-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        modal.classList.add('hidden');
+        _restoreModalFocus('loot-detail-modal');
+    }
+
+    function _escLootHtml(val) {
+        return String(val || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function filterLootSchematicList(inputEl) {
+        const q = String(inputEl ? inputEl.value : '').trim().toLowerCase();
+        const items = document.querySelectorAll('#loot-detail-body .loot-schematic-entry');
+        let visible = 0;
+        items.forEach(el => {
+            const hay = (el.getAttribute('data-search') || '').toLowerCase();
+            const show = !q || hay.includes(q);
+            el.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        const emptyEl = document.getElementById('loot-schematic-empty');
+        if (emptyEl) emptyEl.classList.toggle('hidden', visible > 0);
+    }
+
+    async function openLootDetailModal(lootEn) {
+        const modal = document.getElementById('loot-detail-modal');
+        const kindEl = document.getElementById('loot-detail-kind');
+        const titleEl = document.getElementById('loot-detail-title');
+        const searchWrap = document.getElementById('loot-detail-search-wrap');
+        const filterInput = document.getElementById('loot-schematic-filter');
+        const bodyEl = document.getElementById('loot-detail-body');
+        if (!modal || !kindEl || !titleEl || !bodyEl) return;
+        _saveModalFocus('loot-detail-modal');
+        const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+        if (searchWrap) searchWrap.classList.add('hidden');
+        if (filterInput) filterInput.value = '';
+        kindEl.textContent = isEn ? 'TARGETED LOOT DETAIL' : '目標掉落詳情';
+        titleEl.textContent = lootEn;
+        bodyEl.innerHTML = `<div class="text-slate-400 text-sm py-4">${isEn ? 'Loading...' : '載入中...'}</div>`;
+        bodyEl.scrollTop = 0;
+        modal.classList.remove('hidden');
+
+        try {
+            const resp = await fetch(`/api/targeted-loot/detail?name=${encodeURIComponent(lootEn)}`, { cache: 'no-store' });
+            const d = await resp.json();
+            if (!resp.ok || !d || !d.available) {
+                bodyEl.innerHTML = `<div class="text-slate-400 text-sm py-4">${isEn ? 'No set bonuses or named gear details available for this item.' : '此品項無套裝效果或具名裝備詳細資料。'}</div>`;
+                return;
+            }
+            if (d.type === 'set') {
+                const kindLabel = d.kind === 'Gear Set'
+                    ? (isEn ? 'Gear Set' : '裝備套裝（綠裝）')
+                    : (isEn ? 'Brand Set' : '品牌套裝（金裝）');
+                if (isEn) {
+                    kindEl.textContent = d.core ? `${kindLabel} · Core: ${d.core}` : kindLabel;
+                    titleEl.textContent = d.name;
+                } else {
+                    kindEl.textContent = d.core_zh ? `${kindLabel} · 核心：${d.core_zh}` : kindLabel;
+                    titleEl.textContent = d.name_zh && d.name_zh !== d.name ? `${d.name_zh}（${d.name}）` : d.name;
+                }
+
+                let html = '';
+                if (Array.isArray(d.bonuses) && d.bonuses.length) {
+                    html += `<div class="space-y-2.5"><div class="text-[13px] font-mono uppercase tracking-wider text-slate-400 font-bold">${isEn ? 'Set Bonuses' : '套裝效果'}</div><div class="space-y-2">`;
+                    d.bonuses.forEach(b => {
+                        const effArr = isEn ? (b.effects || b.effects_zh || []) : (b.effects_zh || b.effects || []);
+                        const eff = effArr.map(_escLootHtml).join(isEn ? ', ' : '、');
+                        const pieceLbl = isEn ? `${b.pieces}-Piece` : `${b.pieces} 件`;
+                        html += `<div class="hud-inset px-4 py-3 flex items-baseline gap-2.5 text-[14.5px] leading-[1.6]"><span class="text-[13.5px] font-mono text-[#FF6B00] font-bold whitespace-nowrap">${pieceLbl}</span><span class="text-slate-100">${eff}</span></div>`;
+                    });
+                    html += `</div></div>`;
+                }
+                if (d.talents && typeof d.talents === 'object') {
+                    html += `<div class="space-y-2.5"><div class="text-[13px] font-mono uppercase tracking-wider text-slate-400 font-bold">${isEn ? 'Set Talents' : '套裝天賦'}</div><div class="space-y-3">`;
+                    const slots = isEn
+                        ? [['base', '4-Piece Set'], ['chest', 'Chest'], ['backpack', 'Backpack']]
+                        : [['base', '4件套裝'], ['chest', '防彈衣'], ['backpack', '背包']];
+                    slots.forEach(([key, label]) => {
+                        const t = d.talents[key];
+                        if (!t) return;
+                        const tName = isEn ? (t.name || t.name_zh || '') : (t.name_zh || t.name || '');
+                        const tText = isEn ? (t.text || t.text_zh || '') : (t.text_zh || t.text || '');
+                        html += `<div class="hud-inset px-4 py-3.5 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-base sm:text-[17px] font-bold text-[#FF6B00]">${_escLootHtml(tName)}</span><span class="text-[13px] font-mono text-slate-400">${label}</span></div><div class="text-[14px] sm:text-[15px] text-slate-300 whitespace-pre-line leading-[1.6]">${_escLootHtml(tText)}</div></div>`;
+                    });
+                    html += `</div></div>`;
+                }
+                if (Array.isArray(d.named_items) && d.named_items.length) {
+                    html += `<div class="space-y-2.5"><div class="text-[13px] font-mono uppercase tracking-wider text-slate-400 font-bold">${isEn ? 'Named Items' : '具名裝備列表'}</div><div class="space-y-3">`;
+                    d.named_items.forEach(item => {
+                        const sep = isEn ? ': ' : '：';
+                        const tHtml = (item.talents || []).map(t => {
+                            const tName = isEn ? (t.name || t.name_zh || '') : (t.name_zh || t.name || '');
+                            const tText = isEn ? (t.text || t.text_zh || '') : (t.text_zh || t.text || '');
+                            return `<div class="text-[14px] sm:text-[15px] text-slate-300 whitespace-pre-line leading-[1.6]"><span class="text-[#FBBF24] font-semibold">${_escLootHtml(tName)}</span>${sep}${_escLootHtml(tText)}</div>`;
+                        }).join('');
+                        const sHtml = (item.special || []).map(s => {
+                            const sName = isEn ? (s.name || s.name_zh || '') : (s.name_zh || s.name || '');
+                            return `<div class="text-[14px] text-emerald-300 font-mono leading-[1.55]">${_escLootHtml(sName)} ${_escLootHtml(s.display || '')}</div>`;
+                        }).join('');
+                        const itemTitleHtml = isEn
+                            ? `<span class="text-base sm:text-[17px] font-bold text-white">${_escLootHtml(item.name || item.name_zh)}</span>`
+                            : `<span class="text-base sm:text-[17px] font-bold text-white">${_escLootHtml(item.name_zh || item.name)} <span class="text-[13px] sm:text-[14px] font-normal text-slate-400 ml-1">${_escLootHtml(item.name)}</span></span>`;
+                        const slotLbl = isEn ? (item.slot || item.slot_zh || '') : (item.slot_zh || item.slot || '');
+                        html += `<div class="hud-inset px-4 py-3.5 space-y-2"><div class="flex flex-wrap items-baseline justify-between gap-2">${itemTitleHtml}<span class="text-[13px] sm:text-[14px] font-mono text-slate-400">${_escLootHtml(slotLbl)}</span></div>${tHtml}${sHtml}</div>`;
+                    });
+                    html += `</div></div>`;
+                }
+                bodyEl.innerHTML = html || `<div class="text-slate-400 text-[15px]">${isEn ? 'No details.' : '無詳細資料。'}</div>`;
+                return;
+            }
+            if (d.type === 'slot' || d.type === 'weapon') {
+                const isWeapon = d.type === 'weapon';
+                kindEl.textContent = isWeapon
+                    ? (isEn ? 'NAMED WEAPONS BY CATEGORY' : '具名武器一覽')
+                    : (isEn ? 'NAMED GEAR BY SLOT' : '部位具名裝備一覽');
+                const titleZh = isWeapon ? d.weapon_zh : d.slot_zh;
+                const titleEn = isWeapon ? d.weapon_en : d.slot_en;
+                titleEl.textContent = isEn ? titleEn : (titleZh ? `${titleZh}（${titleEn}）` : titleEn);
+                const items = Array.isArray(d.items) ? d.items : [];
+                const sep = isEn ? ': ' : '：';
+                let html = `<div class="space-y-3">`;
+                items.forEach(item => {
+                    const tHtml = (item.talents || []).map(t => {
+                        const tName = isEn ? (t.name || t.name_zh || '') : (t.name_zh || t.name || '');
+                        const tText = isEn ? (t.text || t.text_zh || '') : (t.text_zh || t.text || '');
+                        return `<div class="text-[14px] sm:text-[15px] text-slate-300 whitespace-pre-line leading-[1.6]"><span class="text-[#FBBF24] font-semibold">${_escLootHtml(tName)}</span>${sep}${_escLootHtml(tText)}</div>`;
+                    }).join('');
+                    const sHtml = (item.special || []).map(s => {
+                        const sTitle = isEn ? (s.name || s.name_zh || '') : (s.name_zh || s.name || '');
+                        const sVal = s.display || '';
+                        const sDesc = isEn ? (s.text || s.text_zh || '') : (s.text_zh || s.text || '');
+                        if (sVal) {
+                            return `<div class="text-[14px] text-emerald-300 font-mono leading-[1.55]">${_escLootHtml(sTitle)} ${_escLootHtml(sVal)}</div>`;
+                        }
+                        return `<div class="text-[14px] sm:text-[15px] text-slate-300 whitespace-pre-line leading-[1.6]"><span class="text-emerald-300 font-semibold">${_escLootHtml(sTitle)}</span>${sDesc ? `${sep}${_escLootHtml(sDesc)}` : ''}</div>`;
+                    }).join('');
+                    const subBadge = isWeapon
+                        ? (item.model || '')
+                        : (isEn ? (item.brand || item.brand_zh || '') : (item.brand_zh || item.brand || ''));
+                    const displayName = isEn ? (item.name_en || item.name) : (item.name_zh || item.name);
+                    const enName = item.name_en || item.name;
+                    const enSub = !isEn && item.name_zh && item.name_zh !== enName ? `<span class="text-[13px] sm:text-[14px] font-normal text-slate-400 ml-1">${_escLootHtml(enName)}</span>` : '';
+                    html += `<div class="hud-inset px-4 py-3.5 space-y-2"><div class="flex flex-wrap items-baseline justify-between gap-2"><span class="text-base sm:text-[17px] font-bold text-white">${_escLootHtml(displayName)}${enSub}</span><span class="text-[13px] sm:text-[14px] font-mono text-[#FF6B00]">${_escLootHtml(subBadge)}</span></div>${tHtml}${sHtml}</div>`;
+                });
+                html += `</div>`;
+                bodyEl.innerHTML = html;
+                return;
+            }
+            if (d.type === 'schematic_cache') {
+                const isTalent = d.kind === 'talent';
+                const kindBadge = isTalent
+                    ? (isEn ? 'Talent Schematics' : '天賦設計圖')
+                    : (isEn ? 'Attribute Schematics' : '屬性設計圖');
+                const totalText = isEn ? `${d.count} schematics` : `共 ${d.count} 張`;
+                kindEl.textContent = `${kindBadge} · ${totalText}`;
+                titleEl.textContent = isEn
+                    ? d.cache_en
+                    : (d.cache_zh && d.cache_zh !== d.cache_en ? `${d.cache_zh}（${d.cache_en}）` : d.cache_en);
+
+                const items = Array.isArray(d.items) ? d.items : [];
+                const searchPlaceholder = isEn
+                    ? 'Search schematic name, scope, stat, or drop source...'
+                    : '搜尋設計圖名稱、適用範圍、屬性或掉落來源...';
+                const emptyText = isEn ? 'No schematics match your search.' : '查無符合關鍵字的設計圖。';
+
+                const effStyleMap = {
+                    add: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35',
+                    replace: 'bg-sky-500/15 text-sky-300 border-sky-400/35',
+                    boost: 'bg-purple-500/15 text-purple-300 border-purple-400/35',
+                    replace_talent: 'bg-amber-500/15 text-amber-300 border-amber-400/35',
+                };
+
+                const cardsHtml = items.map(it => {
+                    const mainName = isEn ? it.name_en : (it.name_zh || it.name_en);
+                    const subName = !isEn && it.name_zh && it.name_zh !== it.name_en
+                        ? `<span class="text-[13px] sm:text-[14px] font-normal text-slate-400 ml-1.5">${_escLootHtml(it.name_en)}</span>`
+                        : '';
+                    const scopeLbl = isEn ? (it.scope_en || '') : (it.scope_zh || it.scope_en || '');
+                    const expLbl = isEn ? `Expertise ${it.expertise || 0}` : `專精 ${it.expertise || 0}`;
+                    const effsHtml = (it.effects || []).map(e => {
+                        const lbl = isEn ? (e.label_en || e.kind) : (e.label_zh || e.label_en || e.kind);
+                        const txt = isEn ? (e.text_en || '') : (e.text_zh || e.text_en || '');
+                        const cls = effStyleMap[e.kind] || 'bg-white/10 text-slate-200 border-white/20';
+                        return `<div class="flex flex-wrap items-center gap-2 text-[13.5px] sm:text-[14px]"><span class="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold border ${cls} whitespace-nowrap">${_escLootHtml(lbl)}</span><span class="text-slate-200">${_escLootHtml(txt)}</span></div>`;
+                    }).join('');
+                    const sourcesHtml = (it.sources || []).map(src => {
+                        const sTxt = isEn ? (src.en || src.zh) : (src.zh || src.en);
+                        const prefix = isEn ? 'Free Drop | ' : '免費掉落｜';
+                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11.5px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/40">✦ ${_escLootHtml(prefix + sTxt)}</span>`;
+                    }).join('');
+                    const searchStr = [
+                        it.name_en, it.name_zh, it.scope_en, it.scope_zh,
+                        ...(it.effects || []).flatMap(e => [e.label_en, e.label_zh, e.text_en, e.text_zh]),
+                        ...(it.sources || []).flatMap(s => [s.en, s.zh]),
+                    ].filter(Boolean).join(' ').replace(/"/g, '&quot;');
+
+                    return `
+                        <div class="loot-schematic-entry hud-inset px-4 py-3.5 space-y-2" data-search="${searchStr}">
+                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                <div class="text-base sm:text-[17px] font-bold text-white leading-snug">${_escLootHtml(mainName)}${subName}</div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    ${scopeLbl ? `<span class="px-2 py-0.5 rounded text-[11.5px] font-mono bg-white/10 text-slate-200 border border-white/15">${_escLootHtml(scopeLbl)}</span>` : ''}
+                                    <span class="px-2 py-0.5 rounded text-[11.5px] font-mono font-bold bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/35">${_escLootHtml(expLbl)}</span>
+                                </div>
+                            </div>
+                            ${effsHtml ? `<div class="space-y-1.5">${effsHtml}</div>` : ''}
+                            ${sourcesHtml ? `<div class="flex flex-wrap items-center gap-1.5 pt-0.5">${sourcesHtml}</div>` : ''}
+                        </div>
+                    `;
+                }).join('');
+
+                if (filterInput) {
+                    filterInput.placeholder = searchPlaceholder;
+                    filterInput.value = '';
+                }
+                if (searchWrap) searchWrap.classList.remove('hidden');
+                bodyEl.innerHTML = `
+                    <div class="space-y-2.5">${cardsHtml}</div>
+                    <div id="loot-schematic-empty" class="hidden text-center text-sm font-mono text-slate-400 py-6">${_escLootHtml(emptyText)}</div>
+                `;
+                bodyEl.scrollTop = 0;
+            }
+        } catch (_) {
+            bodyEl.innerHTML = `<div class="text-rose-400 text-sm py-4">${isEn ? 'Failed to load details.' : '載入詳細資料失敗。'}</div>`;
+        }
+    }
+
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('.metric-tip-wrap')) return;
+        const card = e.target.closest('[data-loot-detail]');
+        if (!card) return;
+        const lootEn = card.getAttribute('data-loot-detail');
+        if (lootEn) openLootDetailModal(lootEn);
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeLootDetailModal();
+    });
+
     function syncIndexPageLang() {
         if (!window.SHD_I18N) return;
         document.title = window.SHD_I18N.t('index.title');
@@ -5232,7 +6390,7 @@
             'lbl-rate-hs': isEn ? 'Headshots / hr' : '每小時爆頭',
             'lbl-rate-kills': isEn ? 'NPC Kills / hr' : '每小時 NPC 擊殺',
             'lbl-rate-hits': isEn ? 'Weapon Hits / hr' : '每小時武器命中',
-            'lbl-rate-hits-ref': isEn ? 'Ref Only' : '僅供參考',
+            'lbl-rate-hits-ref': isEn ? 'Unscored' : '不計分',
             'lbl-rate-xp': isEn ? 'Open World XP / hr' : '每小時開放世界經驗',
             'prd-title-label': isEn ? 'Recent Active Window Comparison (≥ 10h Public Snapshots)' : '近期活躍區間對比（≥ 10h 公開快照）',
             'prd-lbl-hs-ph': isEn ? 'Window ΔHS/h' : '區間 ΔHS/h',
@@ -5254,6 +6412,9 @@
         if (deltaHsHelpBtn) deltaHsHelpBtn.setAttribute('title', deltaHelpAria);
         const deltaHelpCloseBtn = document.getElementById('btn-delta-help-close');
         if (deltaHelpCloseBtn) deltaHelpCloseBtn.setAttribute('aria-label', deltaHelpCloseAria);
+        if (typeof syncMySlicesLang === 'function') {
+            syncMySlicesLang();
+        }
         if (currentReport) {
             renderReport(currentReport, { fromLangChange: true });
         }
@@ -5292,10 +6453,92 @@
         if (window.SHD_DISCORD_AUTH) {
             window.SHD_DISCORD_AUTH.openClaimModal = () => openClaimOrEditModal(null);
         }
+        if (params.get('open_bind') === '1') {
+            setTimeout(() => openClaimOrEditModal(null), 200);
+        }
     });
 </script>
 
-<!-- Discord 綁定特工檔案 Modal（僅負責帳號綁定與管理已綁定檔案，稱號與特效請於戰績頁內嵌區塊編輯） -->
+{# 雙人數據並排對比 Modal（Compare） #}
+<div id="index-compare-modal" role="dialog" aria-modal="true" aria-labelledby="compare-modal-title" class="hidden fixed inset-0 z-[92] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4" onclick="if (event.target === this) closeCompareModal()">
+    <div class="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-xl border border-sky-500/50 bg-[#0D1117] text-slate-200 shadow-2xl">
+        <div class="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10 bg-[#11161D]">
+            <div class="min-w-0">
+                <h3 id="compare-modal-title" class="font-black text-lg sm:text-xl text-white flex items-center gap-2">
+                    <i class="fa-solid fa-code-compare text-sky-400" aria-hidden="true"></i>
+                    <span data-i18n="compare.title">雙人數據並排對比（Compare）</span>
+                </h3>
+                <p data-i18n="compare.subtitle" class="text-xs sm:text-sm text-slate-400 mt-0.5">輸入兩位特工 ID 或從查詢結果／歷史一鍵帶入，快速比較核心戰鬥與異常指標落差</p>
+            </div>
+            <button type="button" id="btn-compare-modal-close" onclick="closeCompareModal()" aria-label="關閉雙人對比視窗" class="p-1.5 text-slate-400 hover:text-white cursor-pointer flex-shrink-0">
+                <i class="fa-solid fa-xmark text-xl" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="p-4 sm:p-6 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="space-y-1.5">
+                    <label data-i18n="compare.agent_a" class="text-xs font-mono font-bold text-slate-400">特工 A</label>
+                    <div class="flex gap-1.5">
+                        <input id="cmp-input-a" type="text" placeholder="Agent A ID" class="hud-input flex-grow h-[42px] px-3 text-sm font-agent-id">
+                        <select id="cmp-plat-a" class="hud-input w-24 h-[42px] px-2 text-xs font-mono">
+                            <option value="auto">AUTO</option>
+                            <option value="uplay">PC</option>
+                            <option value="psn">PSN</option>
+                            <option value="xbl">XBL</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="space-y-1.5">
+                    <label data-i18n="compare.agent_b" class="text-xs font-mono font-bold text-slate-400">特工 B</label>
+                    <div class="flex gap-1.5">
+                        <input id="cmp-input-b" type="text" placeholder="Agent B ID" class="hud-input flex-grow h-[42px] px-3 text-sm font-agent-id">
+                        <select id="cmp-plat-b" class="hud-input w-24 h-[42px] px-2 text-xs font-mono">
+                            <option value="auto">AUTO</option>
+                            <option value="uplay">PC</option>
+                            <option value="psn">PSN</option>
+                            <option value="xbl">XBL</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-run-compare" onclick="runSideBySideCompare()"
+                    class="h-[42px] px-5 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] font-black text-sm rounded transition cursor-pointer flex items-center gap-2">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span data-i18n="compare.run">開始並排對比</span>
+                </button>
+                <button type="button" onclick="swapCompareInputs()"
+                    class="h-[42px] px-3.5 bg-[#0C1016] hover:bg-white/10 text-slate-200 border border-white/15 rounded text-xs sm:text-sm font-bold transition cursor-pointer">
+                    <i class="fa-solid fa-right-left mr-1"></i><span data-i18n="compare.swap">互換左右</span>
+                </button>
+                <button type="button" onclick="clearCompareInputs()"
+                    class="h-[42px] px-3.5 bg-[#0C1016] hover:bg-white/10 text-slate-400 hover:text-red-300 border border-white/15 rounded text-xs sm:text-sm font-bold transition cursor-pointer">
+                    <span data-i18n="compare.clear">清空</span>
+                </button>
+                <button type="button" id="btn-export-compare-png" onclick="exportComparePng()"
+                    class="hidden h-[42px] px-4 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-500/50 rounded text-xs sm:text-sm font-bold transition cursor-pointer flex items-center gap-1.5">
+                    <i class="fa-solid fa-image text-sky-400"></i>
+                    <span data-i18n="compare.export_png">匯出對比圖卡 (2x PNG)</span>
+                </button>
+            </div>
+            <div id="cmp-error" class="hidden p-3 rounded border border-red-500/50 bg-red-950/40 text-red-200 text-xs sm:text-sm"></div>
+            <div id="cmp-result-wrap" class="hidden overflow-x-auto rounded-lg border border-white/10 bg-[#090C10]">
+                <table class="w-full text-left border-collapse min-w-[340px]">
+                    <thead>
+                        <tr class="border-b border-white/15 bg-[#11161D] text-xs font-mono text-slate-300">
+                            <th data-i18n="compare.metric" class="py-2.5 px-3">核心指標</th>
+                            <th id="cmp-head-a" class="py-2.5 px-3 text-right text-sky-300 font-agent-id">Agent A</th>
+                            <th id="cmp-head-b" class="py-2.5 px-3 text-right text-[#FF6B00] font-agent-id">Agent B</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cmp-result-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# Discord 綁定特工檔案 Modal（僅負責帳號綁定與管理已綁定檔案，稱號與特效請於戰績頁內嵌區塊編輯） #}
 <div id="claim-profile-modal" class="hidden fixed inset-0 z-[90] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
     <div class="w-full max-w-2xl md:max-w-[680px] rounded-xl border border-[#5865F2]/55 bg-[#0D1117] text-slate-200 shadow-2xl overflow-hidden">
         <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#121629]">
@@ -5308,7 +6551,7 @@
             </button>
         </div>
         <div class="p-6 space-y-5 max-h-[84vh] overflow-y-auto text-base">
-            <!-- 未登入提示 -->
+            {# 未登入提示 #}
             <div id="claim-step-login" class="hidden space-y-4 text-center py-6">
                 <p class="text-base text-slate-300 leading-relaxed">請先透過指定Discord社群帳號登入，即可驗證並綁定您的Ubisoft特工檔案</p>
                 <a href="/auth/discord/login"
@@ -5318,14 +6561,14 @@
                 </a>
             </div>
 
-            <!-- 已登入：已綁定清單（達上限時自動隱藏新增綁定表單） -->
+            {# 已登入：已綁定清單（達上限時自動隱藏新增綁定表單） #}
             <div id="claim-step-main" class="hidden space-y-5">
                 <div id="claim-owned-list-box" class="hidden space-y-3">
                     <div class="text-sm font-mono uppercase tracking-wider text-slate-400">已綁定的特工檔案</div>
                     <div id="claim-owned-list" class="space-y-2.5"></div>
                 </div>
 
-                <!-- 發起綁定區塊（僅尚未達綁定上限時顯示） -->
+                {# 發起綁定區塊（僅尚未達綁定上限時顯示） #}
                 <div id="claim-verify-section" class="space-y-3.5 p-4 rounded-lg border border-white/10 bg-[#090C10]">
                     <div class="text-base font-bold text-white">綁定新的Ubisoft特工檔案</div>
                     <div class="flex flex-col sm:flex-row gap-2.5">
@@ -6208,9 +7451,371 @@
         }
     }
 
+    let _mySlicesLoadedPid = '';
+    let _mySlicesCurrentPid = '';
+    let _mySlicesCache = [];
+
+    function _isCurrentReportOwnedByUser(report) {
+        const pid = report && report.player ? String(report.player.profile_id || '').trim() : '';
+        if (!pid) return false;
+        const authState = (window.SHD_DISCORD_AUTH && window.SHD_DISCORD_AUTH.state) || {};
+        const isAdmin = Boolean(window.SHD_IS_ADMIN) || Boolean(authState.is_admin);
+        if (isAdmin) return true;
+        const isAuthed = Boolean(authState.authenticated);
+        const claimedList = Array.isArray(authState.claimed_profiles) ? authState.claimed_profiles : [];
+        if (!isAuthed) return false;
+        return claimedList.some(c => c && String(c.ubi_profile_id || '').trim() === pid);
+    }
+
+    function syncMySlicesOwnerControls(report) {
+        const wrap = document.getElementById('my-slices-owner-wrap');
+        const drawer = document.getElementById('my-slices-drawer');
+        const tbody = document.getElementById('my-slices-tbody');
+        const tableWrap = document.getElementById('my-slices-table-wrap');
+        const statusEl = document.getElementById('my-slices-status');
+        const lbl = document.getElementById('lbl-toggle-my-slices');
+        const deltaBtn = document.getElementById('atab-btn-delta');
+        if (!wrap) return;
+
+        const pid = report && report.player ? String(report.player.profile_id || '').trim() : '';
+        const isOwner = _isCurrentReportOwnedByUser(report);
+        if (!isOwner) {
+            wrap.classList.add('hidden');
+            if (drawer) drawer.classList.add('hidden');
+            if (tableWrap) tableWrap.classList.add('hidden');
+            if (statusEl) {
+                statusEl.classList.add('hidden');
+                statusEl.textContent = '';
+            }
+            if (tbody) tbody.innerHTML = '';
+            if (lbl) lbl.textContent = '查看我的歷史切片明細';
+            _mySlicesCurrentPid = '';
+            _mySlicesLoadedPid = '';
+            _mySlicesCache = [];
+            return;
+        }
+
+        if (deltaBtn) deltaBtn.classList.remove('hidden');
+        wrap.classList.remove('hidden');
+        if (_mySlicesCurrentPid !== pid) {
+            _mySlicesCurrentPid = pid;
+            _mySlicesLoadedPid = '';
+            _mySlicesCache = [];
+            if (drawer) drawer.classList.add('hidden');
+            if (tableWrap) tableWrap.classList.add('hidden');
+            if (statusEl) {
+                statusEl.classList.add('hidden');
+                statusEl.textContent = '';
+            }
+            if (tbody) tbody.innerHTML = '';
+            if (lbl) lbl.textContent = '查看我的歷史切片明細';
+        }
+    }
+
+    function _isMySlicesEn() {
+        return Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+    }
+
+    function syncMySlicesLang() {
+        const isEn = _isMySlicesEn();
+        const drawer = document.getElementById('my-slices-drawer');
+        const isExpanded = Boolean(drawer && !drawer.classList.contains('hidden'));
+        const map = {
+            'my-slices-title': isEn ? 'Historical Slice Breakdown' : '歷史切片明細',
+            'my-slices-help-title': isEn ? 'How to Read Your Slice Data' : '如何看懂自己的數據正不正常',
+            'lbl-show-zero-slices': isEn ? 'Show zero-playtime slices' : '顯示無遊玩增量紀錄',
+            'lbl-toggle-my-slices': isExpanded
+                ? (isEn ? 'Hide Historical Slices' : '收合歷史切片明細')
+                : (isEn ? 'View My Historical Slices' : '查看我的歷史切片明細'),
+            'lbl-export-slices-csv': isEn ? 'Export CSV' : '匯出 CSV',
+            'lbl-export-slices-md': isEn ? 'Export Markdown' : '匯出 Markdown',
+            'th-slice-range': isEn ? 'Time Range (UTC+8)' : '時間區間 (UTC+8)',
+            'th-slice-total-hr': isEn ? 'Total Hours' : '累積時數',
+            'th-slice-dur': isEn ? 'Playtime' : '遊玩時長',
+            'th-slice-hs-ph': isEn ? 'HS / hr' : '每小時爆頭',
+            'th-slice-hits-ph': isEn ? 'Hits / hr' : '每小時命中',
+            'th-slice-hs-pct': isEn ? 'HS %' : '爆頭率',
+            'th-slice-kills-ph': isEn ? 'Kills / hr' : '每小時擊殺',
+            'th-slice-hpk': isEn ? 'Hits / Kill' : '平均命中/殺',
+        };
+        Object.keys(map).forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = map[id];
+        });
+        const helpBtn = document.getElementById('btn-my-slices-help');
+        if (helpBtn) {
+            const tip = isEn ? 'How to read slice data' : '如何看懂切片數據';
+            helpBtn.setAttribute('aria-label', tip);
+            helpBtn.setAttribute('title', tip);
+        }
+        const helpList = document.getElementById('my-slices-help-list');
+        if (helpList) {
+            helpList.innerHTML = isEn
+                ? `<li><strong class="text-white">Don't panic over a single &gt;1,000/h slice:</strong> During fast speedruns, Hits/hr rises too—check whether your HS% also spiked abnormally.</li>
+                   <li><strong class="text-white">Compare against your own baseline:</strong> A few percent variation when swapping builds is normal; what stands out is a sudden multi-slice vertical jump after long stability.</li>
+                   <li><strong class="text-white">"Short sample" is just for reference:</strong> Slices under 15 minutes may just be a few quick kills or a one-shot build, so ratios fluctuate widely.</li>
+                   <li><strong class="text-white">Skill / Electronics builds:</strong> Very high Hits with very low HS% and high Hits/Kill are typical of skill-damage or support builds.</li>`
+                : `<li><strong class="text-white">單段破千別先慌：</strong>高速刷圖時「每小時命中」也會同步拉高，先看「爆頭率」有沒有跟著異常飆升。</li>
+                   <li><strong class="text-white">跟自己平常比最準：</strong>換配裝會有幾%小波動很正常，真正值得注意的是原本長期穩定，後來卻突然連續多段垂直跳升。</li>
+                   <li><strong class="text-white">「樣本短」參考就好：</strong>不滿 15 分鐘的切片可能只是上線打了幾隻怪或玩一槍流，比例容易大幅波動，不用太在意。</li>
+                   <li><strong class="text-white">技能／電工特徵：</strong>若出現命中數很高、爆頭率極低且「平均命中/殺」偏高，通常是技能傷害或輔助配裝的正常現象。</li>`;
+        }
+        if (_mySlicesLoadedPid && isExpanded) {
+            if (_mySlicesCache.length === 0) {
+                const statusEl = document.getElementById('my-slices-status');
+                if (statusEl && !statusEl.classList.contains('hidden')) {
+                    statusEl.textContent = isEn ? 'Not enough snapshots to calculate slices yet' : '尚無足夠快照計算切片';
+                }
+            } else {
+                renderMySlicesTable();
+            }
+        }
+    }
+
+    function _formatSliceDurationHuman(deltaHours) {
+        const isEn = _isMySlicesEn();
+        const dh = Number(deltaHours || 0);
+        if (dh <= 0) return isEn ? '0m (0.00h) (No delta)' : '0分 (0.00h)（無增量）';
+        let mins = Math.round(dh * 60);
+        if (mins <= 0) mins = 1;
+        const hrs = Math.floor(mins / 60);
+        const rem = mins % 60;
+        if (isEn) {
+            if (hrs > 0) {
+                return rem > 0 ? `+${hrs}h ${rem}m (${dh.toFixed(2)}h)` : `+${hrs}h (${dh.toFixed(2)}h)`;
+            }
+            return `+${rem}m (${dh.toFixed(2)}h)`;
+        }
+        if (hrs > 0) {
+            return rem > 0 ? `+${hrs}時${rem}分 (${dh.toFixed(2)}h)` : `+${hrs}時 (${dh.toFixed(2)}h)`;
+        }
+        return `+${rem}分 (${dh.toFixed(2)}h)`;
+    }
+
+    function renderMySlicesTable() {
+        const isEn = _isMySlicesEn();
+        const statusEl = document.getElementById('my-slices-status');
+        const legacyNoteEl = document.getElementById('my-slices-legacy-note');
+        const tableWrap = document.getElementById('my-slices-table-wrap');
+        const tbody = document.getElementById('my-slices-tbody');
+        const chkZero = document.getElementById('chk-show-zero-slices');
+        if (!tbody) return;
+
+        const showZero = Boolean(chkZero && chkZero.checked);
+        const filtered = showZero
+            ? _mySlicesCache
+            : _mySlicesCache.filter(s => Number(s.delta_hours || 0) > 0);
+
+        if (legacyNoteEl) {
+            const noteTextEl = document.getElementById('my-slices-legacy-note-text');
+            const hasLegacy = filtered.some(s => s && s.kills_source === 'legacy_npc_kills');
+            if (hasLegacy) {
+                const msg = isEn
+                    ? 'Slices before 2026/12/21 are elevated due to double-counted kills; counts are accurate after the fix (headshot rate and hit rate are unaffected).'
+                    : '2026/12/21 前之歷史切片因重複計入擊殺數而偏高；修正後已恢復正確計數（爆頭率與命中速率不受影響）。';
+                if (noteTextEl) noteTextEl.textContent = msg;
+                else legacyNoteEl.textContent = msg;
+                legacyNoteEl.style.display = 'flex';
+                legacyNoteEl.classList.remove('hidden');
+            } else {
+                if (noteTextEl) noteTextEl.textContent = '';
+                legacyNoteEl.style.display = 'none';
+                legacyNoteEl.classList.add('hidden');
+            }
+        }
+
+        tbody.innerHTML = '';
+        if (_mySlicesCache.length === 0) {
+            if (tableWrap) tableWrap.classList.add('hidden');
+            return;
+        }
+        if (filtered.length === 0) {
+            if (tableWrap) tableWrap.classList.add('hidden');
+            if (statusEl) {
+                statusEl.textContent = isEn
+                    ? 'Only zero-playtime snapshots exist (check "Show zero-playtime slices" to view)'
+                    : '目前僅有無遊玩增量的快照紀錄（可勾選「顯示無遊玩增量紀錄」查看）';
+                statusEl.classList.remove('hidden');
+            }
+            return;
+        }
+
+        if (statusEl) statusEl.classList.add('hidden');
+        const fmtNum = (val, dec = 1) => (
+            val === null || val === undefined
+                ? '—'
+                : Number(val).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })
+        );
+        const fmtInt = (val) => Number(val || 0).toLocaleString('en-US');
+
+        const makeCell = (mainText, subText, alignRight = true, isLast = false, badgeText = '') => {
+            const td = document.createElement('td');
+            td.className = alignRight
+                ? (isLast ? 'py-3 pl-4 text-right align-top' : 'py-3 px-3.5 text-right align-top')
+                : 'py-3 pr-4 text-slate-300 align-top';
+            const mainDiv = document.createElement('div');
+            mainDiv.className = 'font-medium';
+            mainDiv.textContent = mainText;
+            if (badgeText) {
+                const badge = document.createElement('span');
+                badge.className = 'ml-1.5 px-1.5 py-0.5 text-[11px] rounded bg-white/5 text-slate-400 border border-white/10';
+                badge.textContent = badgeText;
+                mainDiv.appendChild(badge);
+            }
+            td.appendChild(mainDiv);
+            if (subText) {
+                const subDiv = document.createElement('div');
+                subDiv.className = 'text-xs text-slate-400 mt-1';
+                subDiv.textContent = subText;
+                td.appendChild(subDiv);
+            }
+            return td;
+        };
+
+        for (const s of filtered) {
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-white/[0.03]';
+            const dhVal = Number(s.delta_hours || 0);
+            const isShortSample = dhVal > 0 && dhVal < 0.25;
+            const durText = _formatSliceDurationHuman(dhVal);
+            const badgeLbl = isShortSample ? (isEn ? 'Short sample' : '樣本短') : '';
+
+            tr.appendChild(makeCell(s.time_range || s.captured_at || '-', '', false, false, ''));
+            tr.appendChild(makeCell(`${fmtNum(s.cumulative_hours, 2)} h`, '', true, false, ''));
+            tr.appendChild(makeCell(durText, '', true, false, badgeLbl));
+            tr.appendChild(makeCell(
+                fmtNum(s.delta_hs_per_hour, 1),
+                isEn ? `${fmtInt(s.delta_hs)} HS` : `共 ${fmtInt(s.delta_hs)} 爆頭`,
+                true,
+                false,
+                ''
+            ));
+            tr.appendChild(makeCell(
+                fmtNum(s.delta_hits_per_hour, 1),
+                isEn ? `${fmtInt(s.delta_hits)} Hits` : `共 ${fmtInt(s.delta_hits)} 命中`,
+                true,
+                false,
+                ''
+            ));
+            tr.appendChild(makeCell(
+                s.delta_hs_pct === null || s.delta_hs_pct === undefined ? '—' : `${fmtNum(s.delta_hs_pct, 2)}%`,
+                '',
+                true,
+                false,
+                ''
+            ));
+            tr.appendChild(makeCell(
+                fmtNum(s.delta_kills_per_hour, 1),
+                isEn ? `${fmtInt(s.delta_kills)} Kills` : `共 ${fmtInt(s.delta_kills)} 殺`,
+                true,
+                false,
+                ''
+            ));
+            tr.appendChild(makeCell(fmtNum(s.hits_per_kill, 2), '', true, true, ''));
+            tbody.appendChild(tr);
+        }
+        if (tableWrap) tableWrap.classList.remove('hidden');
+    }
+
+    async function toggleMySlicesDrawer() {
+        const isEn = _isMySlicesEn();
+        const drawer = document.getElementById('my-slices-drawer');
+        const lbl = document.getElementById('lbl-toggle-my-slices');
+        const statusEl = document.getElementById('my-slices-status');
+        const tableWrap = document.getElementById('my-slices-table-wrap');
+        if (!drawer || !_mySlicesCurrentPid) return;
+
+        const isHidden = drawer.classList.contains('hidden');
+        if (!isHidden) {
+            drawer.classList.add('hidden');
+            if (lbl) lbl.textContent = isEn ? 'View My Historical Slices' : '查看我的歷史切片明細';
+            return;
+        }
+
+        drawer.classList.remove('hidden');
+        if (lbl) lbl.textContent = isEn ? 'Hide Historical Slices' : '收合歷史切片明細';
+        if (_mySlicesLoadedPid === _mySlicesCurrentPid) {
+            renderMySlicesTable();
+            return;
+        }
+
+        if (tableWrap) tableWrap.classList.add('hidden');
+        if (statusEl) {
+            statusEl.textContent = isEn ? 'Loading slice breakdown...' : '正在載入切片明細...';
+            statusEl.classList.remove('hidden');
+        }
+
+        try {
+            const langParam = isEn ? 'en' : 'zh-TW';
+            const res = await fetch(`/api/player/${encodeURIComponent(_mySlicesCurrentPid)}/my-slices?lang=${langParam}`, {
+                cache: 'no-store',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                if (statusEl) {
+                    statusEl.textContent = data.detail || (isEn ? 'Unable to load slice breakdown' : '無法載入切片明細');
+                    statusEl.classList.remove('hidden');
+                }
+                return;
+            }
+
+            _mySlicesLoadedPid = _mySlicesCurrentPid;
+            const slices = Array.isArray(data.slices) ? data.slices : [];
+            _mySlicesCache = slices;
+            if (!data.has_enough_snapshots || slices.length === 0) {
+                if (statusEl) {
+                    statusEl.textContent = data.message || (isEn ? 'Not enough snapshots to calculate slices yet' : '尚無足夠快照計算切片');
+                    statusEl.classList.remove('hidden');
+                }
+                return;
+            }
+
+            renderMySlicesTable();
+        } catch (err) {
+            if (statusEl) {
+                statusEl.textContent = isEn ? 'Failed to load slice breakdown, please try again later' : '載入切片明細時發生錯誤，請稍後再試';
+                statusEl.classList.remove('hidden');
+            }
+        }
+    }
+
+    function toggleMySlicesHelpPopover(evt) {
+        if (evt) evt.stopPropagation();
+        const pop = document.getElementById('my-slices-help-popover');
+        if (!pop) return;
+        pop.classList.toggle('hidden');
+    }
+
+    function closeMySlicesHelpPopover() {
+        const pop = document.getElementById('my-slices-help-popover');
+        if (pop) pop.classList.add('hidden');
+    }
+
+    document.addEventListener('click', (evt) => {
+        const pop = document.getElementById('my-slices-help-popover');
+        const btn = document.getElementById('btn-my-slices-help');
+        if (!pop || pop.classList.contains('hidden')) return;
+        if (!pop.contains(evt.target) && (!btn || !btn.contains(evt.target))) {
+            pop.classList.add('hidden');
+        }
+    });
+
+    function downloadMySlices(format) {
+        if (!_mySlicesCurrentPid) return;
+        const fmt = format === 'markdown' ? 'markdown' : 'csv';
+        const langParam = _isMySlicesEn() ? 'en' : 'zh-TW';
+        const a = document.createElement('a');
+        a.href = `/api/player/${encodeURIComponent(_mySlicesCurrentPid)}/my-slices?format=${fmt}&lang=${langParam}`;
+        a.download = '';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    }
+
     window.addEventListener('shd-discord-auth-updated', () => {
         if (typeof currentReport !== 'undefined' && currentReport) {
             syncInlineBindButtons(currentReport);
+            syncMySlicesOwnerControls(currentReport);
         } else {
             syncInlineBindButtons(null);
         }

@@ -323,8 +323,9 @@ def test_avatar_proxy_and_modal_markup():
     assert home.status_code == 200
     assert "btn-png-mode-full" in home.text
     assert "btn-png-mode-card" in home.text
-    assert "/static/agent_card.js?v=20261210-6" in home.text
-    assert "/static/i18n.js?v=20261223-004" in home.text
+    import re
+    assert re.search(r"/static/agent_card\.js\?v=[0-9a-f]{10}", home.text)
+    assert re.search(r"/static/i18n\.js\?v=[0-9a-f]{10}", home.text)
     assert "index.tip_body_hits" in home.text
 
     i18n_text = I18N_JS.read_text(encoding="utf-8")

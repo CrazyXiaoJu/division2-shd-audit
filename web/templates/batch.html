@@ -72,58 +72,95 @@
 
         {# 進度指示條 #}
         <div id="progress-container" class="hidden pt-4 border-t border-white/10 space-y-2.5">
-            <div class="flex items-center justify-between text-sm font-mono tabular-nums">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-mono tabular-nums">
                 <span id="progress-status" class="text-[#FF6B00] flex items-center space-x-2">
                     <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping"></span>
                     <span data-i18n="batch.progress_init">正在掃描特工名單...</span>
                 </span>
-                <span id="progress-count" class="text-slate-300 font-bold">0 / 0</span>
+                <div class="flex items-center gap-3">
+                    <span id="progress-count" class="text-slate-300 font-bold">0 / 0</span>
+                    <button type="button" id="btn-cancel-batch" onclick="cancelBatchScan()"
+                        class="hidden px-2.5 py-1 rounded bg-red-950/70 hover:bg-red-900 text-red-200 border border-red-500/50 text-xs font-bold transition cursor-pointer">
+                        <i class="fa-solid fa-stop mr-1"></i><span data-i18n="batch.cancel">停止掃描</span>
+                    </button>
+                </div>
             </div>
             <div class="w-full bg-white/10 h-2.5 rounded-sm overflow-hidden">
                 <div id="progress-bar" class="bg-[#FF6B00] h-2.5 transition-all duration-300" style="width: 0%"></div>
             </div>
+            <div class="text-xs font-mono text-slate-400 flex items-center gap-1.5">
+                <i class="fa-solid fa-gauge-high text-[#FF6B00]/80"></i>
+                <span data-i18n="batch.throttle_hint">已啟用分批節流保護，避免過度消耗查詢通道</span>
+            </div>
         </div>
     </div>
 
-    {# 表格工具欄：篩選器、一鍵重掃失敗目標與匯出 #}
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 hud-panel px-5 py-4">
-        <div class="flex flex-wrap items-center gap-4 text-sm">
-            <label class="flex items-center space-x-2.5 text-slate-200 cursor-pointer select-none">
-                <input type="checkbox" id="filter-hsk-overflow" onchange="applyFilters()"
-                    class="w-4 h-4 rounded bg-[#0C1016] border-white/20 text-[#FF6B00] focus:ring-0 cursor-pointer">
-                <span data-i18n="batch.filter_hsk" class="font-medium text-amber-300">只顯示爆頭擊殺 &gt; 總擊殺計數異常</span>
-            </label>
-            <span class="text-slate-600">|</span>
-            <span class="text-slate-400 font-mono tabular-nums"><span data-i18n="batch.total_count_label">總筆數:</span> <span id="table-total-count" class="text-white font-bold">0</span></span>
-        </div>
+    {# 表格工具欄：快速排序、風險篩選、1v1 對照、Discord 摘要表與匯出 CSV #}
+    <div class="flex flex-col gap-3 hud-panel px-4 sm:px-5 py-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-1.5">
+                    <label for="batch-sort-select" data-i18n="batch.sort_label" class="text-xs font-mono text-slate-400 whitespace-nowrap">排序依據</label>
+                    <select id="batch-sort-select" onchange="applyQuickSort()"
+                        class="hud-input h-[36px] px-2.5 text-xs sm:text-sm font-mono cursor-pointer">
+                        <option value="default" data-i18n="batch.sort_default">輸入順序</option>
+                        <option value="score" data-i18n="batch.sort_score">總分（高→低）</option>
+                        <option value="hs_ph" data-i18n="batch.sort_hs_ph">HS/h（高→低）</option>
+                        <option value="playtime" data-i18n="batch.sort_playtime">遊玩時數（高→低）</option>
+                        <option value="delta" data-i18n="batch.sort_delta">近期增量（高→低）</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <label for="batch-risk-filter" data-i18n="batch.filter_label" class="text-xs font-mono text-slate-400 whitespace-nowrap">風險篩選</label>
+                    <select id="batch-risk-filter" onchange="applyFilters()"
+                        class="hud-input h-[36px] px-2.5 text-xs sm:text-sm font-mono cursor-pointer">
+                        <option value="all" data-i18n="batch.filter_all">全部顯示</option>
+                        <option value="flagged" data-i18n="batch.filter_flagged">僅異常／高風險</option>
+                        <option value="high" data-i18n="batch.filter_high">僅高風險</option>
+                        <option value="clean" data-i18n="batch.filter_clean">僅正常</option>
+                    </select>
+                </div>
+                <label class="flex items-center space-x-2 text-slate-200 cursor-pointer select-none">
+                    <input type="checkbox" id="filter-hsk-overflow" onchange="applyFilters()"
+                        class="w-4 h-4 rounded bg-[#0C1016] border-white/20 text-[#FF6B00] focus:ring-0 cursor-pointer">
+                    <span data-i18n="batch.filter_hsk" class="text-xs sm:text-sm font-medium text-amber-300">只顯示爆頭擊殺 &gt; 總擊殺計數異常</span>
+                </label>
+                <span class="text-slate-400 font-mono tabular-nums text-xs sm:text-sm"><span data-i18n="batch.total_count_label">總筆數:</span> <span id="table-total-count" class="text-white font-bold">0</span></span>
+            </div>
 
-        <div class="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-            <button type="button" id="btn-compare-1v1" onclick="openCompareModal()" disabled
-                class="px-4 py-2 bg-[#0C1016] text-slate-400 border border-white/15 rounded text-sm font-bold transition flex items-center space-x-2 whitespace-nowrap cursor-not-allowed">
-                <i class="fa-solid fa-scale-balanced"></i>
-                <span id="compare-1v1-label">⚖️ 1v1並排對照 (0/2)</span>
-            </button>
-            <button type="button" id="btn-retry-failed" onclick="retryFailedTargets()"
-                class="hidden px-4 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] rounded text-sm font-black transition flex items-center space-x-2 whitespace-nowrap">
-                <i class="fa-solid fa-arrows-rotate"></i>
-                <span id="retry-failed-label">重新掃描失敗目標（0筆）</span>
-            </button>
-            <button type="button" onclick="exportCSV()"
-                class="px-4 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 rounded text-sm font-bold transition flex items-center space-x-2 whitespace-nowrap">
-                <i class="fa-solid fa-file-csv text-base"></i>
-                <span data-i18n="batch.btn_export_csv">匯出CSV</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-compare-1v1" onclick="openCompareModal()" disabled
+                    class="px-3.5 py-2 bg-[#0C1016] text-slate-400 border border-white/15 rounded text-xs sm:text-sm font-bold transition flex items-center space-x-1.5 whitespace-nowrap cursor-not-allowed">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                    <span id="compare-1v1-label">⚖️ 1v1並排對照 (0/2)</span>
+                </button>
+                <button type="button" id="btn-retry-failed" onclick="retryFailedTargets()"
+                    class="hidden px-3.5 py-2 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] rounded text-xs sm:text-sm font-black transition flex items-center space-x-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                    <span id="retry-failed-label">重新掃描失敗目標（0筆）</span>
+                </button>
+                <button type="button" id="btn-copy-batch-md" onclick="copyBatchDiscordMarkdown()"
+                    class="px-3.5 py-2 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 border border-indigo-500/40 rounded text-xs sm:text-sm font-bold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer">
+                    <i class="fa-brands fa-discord text-sm"></i>
+                    <span data-i18n="batch.copy_md">複製 Discord 摘要表</span>
+                </button>
+                <button type="button" onclick="exportCSV()"
+                    class="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 rounded text-xs sm:text-sm font-bold transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer">
+                    <i class="fa-solid fa-file-csv text-sm"></i>
+                    <span data-i18n="batch.btn_export_csv">匯出CSV</span>
+                </button>
+            </div>
         </div>
     </div>
 
-    {# 掃描結果表格（手機橫向捲動 + 固定首欄） #}
+    {# 掃描結果表格（手機橫向捲動 + 桌機固定首欄，行動端不遮擋勾選框） #}
     <div class="hud-panel overflow-hidden">
         <div class="overflow-x-auto">
             <table id="batch-table" class="w-full text-sm sm:text-base text-left tabular-nums">
                 <thead class="bg-[#0C1016] text-slate-300 font-mono text-sm border-b border-white/10 select-none whitespace-nowrap">
                     <tr>
                         <th data-i18n="batch.th_compare" data-i18n-title="batch.th_compare_title" class="px-3 py-3.5 text-center w-11" title="勾選 2 位特工進行 1v1 對照">對照</th>
-                        <th class="sticky left-0 z-10 bg-[#0C1016] px-4 py-3.5 cursor-pointer hover:text-white border-r border-white/10" onclick="sortTable(0)"><span data-i18n="batch.th_player">Player</span> <i class="fa-solid fa-sort ml-1"></i></th>
+                        <th class="sm:sticky sm:left-0 sm:z-10 bg-[#0C1016] px-4 py-3.5 cursor-pointer hover:text-white border-r border-white/10" onclick="sortTable(0)"><span data-i18n="batch.th_player">Player</span> <i class="fa-solid fa-sort ml-1"></i></th>
                         <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(1)"><span data-i18n="batch.th_playtime">時數</span> <i class="fa-solid fa-sort ml-1"></i></th>
                         <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(2)"><span data-i18n="batch.th_npc_kills">NPC擊殺</span> <i class="fa-solid fa-sort ml-1"></i></th>
                         <th class="px-3.5 py-3.5 cursor-pointer hover:text-white text-right" onclick="sortTable(3)"><span data-i18n="batch.th_pvp_kills">PvP擊殺</span> <i class="fa-solid fa-sort ml-1"></i></th>
@@ -312,7 +349,8 @@
             s = s.trim();
             if (s === prev) break;
         }
-        return s;
+        // 只去頭尾空白、連續空白縮為單一空格，保留字間單一空格（相容 Xbox Gamertag）
+        return s.replace(/\s+/g, ' ');
     }
 
     function collectCleanedUniqueAgents() {
@@ -385,12 +423,12 @@
         input.value = initialValue;
         input.addEventListener('input', updateDetectedCount);
 
-        // 支援多行智慧貼上：自動清洗雜訊、去重並依序填入／新增欄位（上限 15 筆）
+        // 支援多行／逗號／分號智慧貼上（不可用空白切分，避免切斷 Xbox 玩家暱稱）
         input.addEventListener('paste', (e) => {
             const pasted = (e.clipboardData || window.clipboardData).getData('text');
-            if (!pasted || !/[\r\n]/.test(pasted)) return;
+            if (!pasted || !/[\r\n,;，；]/.test(pasted)) return;
             e.preventDefault();
-            const rawLines = pasted.split(/[\r\n]+/).map(cleanBatchAgentName).filter(Boolean);
+            const rawLines = pasted.split(/[\r\n,;，；]+/).map(cleanBatchAgentName).filter(Boolean);
             const seenPaste = new Set();
             const lines = [];
             rawLines.forEach(name => {
@@ -555,20 +593,39 @@
 
         const total = names.length;
         let completed = 0;
+        let cachedCount = 0;
+        let failedCount = 0;
+        window._batchScanCancelled = false;
+        const cancelBtn = document.getElementById('btn-cancel-batch');
+        if (cancelBtn) cancelBtn.classList.remove('hidden');
 
         for (let i = 0; i < total; i++) {
+            if (window._batchScanCancelled) break;
             const username = names[i];
             document.getElementById('progress-status').innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-[#FF6B00] animate-ping"></span><span>${_btr('batch.progress_scanning_item', { idx: i + 1, total })} <b class="font-agent-id">${escHtml(username)}</b>...</span>`;
             const res = await querySingleAgent(username, lastPlatform);
+            res._origIdx = i;
             batchResults.push(res);
+            if (res.success && res.data && res.data.is_cached) cachedCount++;
+            if (!res.success) failedCount++;
 
             completed++;
             const pct = Math.round((completed / total) * 100);
             document.getElementById('progress-bar').style.width = `${pct}%`;
-            document.getElementById('progress-count').textContent = window.SHD_I18N ? window.SHD_I18N.t('batch.progress_done_count', { done: completed, total }) : `${completed} / ${total} 完成`;
+            document.getElementById('progress-count').textContent = _btr('batch.progress_label', { done: completed, total, cached: cachedCount, failed: failedCount });
             renderTableRows();
+
+            // 分批節流：未命中快取時緩衝 350ms，每 5 筆額外短暫退讓，避免瞬間塞爆 12 條通道
+            if (i + 1 < total && !window._batchScanCancelled) {
+                const wasCached = Boolean(res.success && res.data && res.data.is_cached);
+                if (!wasCached) {
+                    const pauseMs = ((i + 1) % 5 === 0) ? 700 : 350;
+                    await new Promise(resolve => setTimeout(resolve, pauseMs));
+                }
+            }
         }
 
+        if (cancelBtn) cancelBtn.classList.add('hidden');
         isScanning = false;
         startBtn.disabled = false;
         startBtn.innerHTML = `<i class="fa-solid fa-play text-sm"></i><span data-i18n="batch.btn_start">${window.SHD_I18N ? window.SHD_I18N.t('batch.btn_start') : '開始批次掃描'}</span>`;
@@ -576,9 +633,18 @@
         const retryCount = batchResults.filter(r => !r.success && r.errorType === 'retryable').length;
         const okCount = batchResults.filter(r => r.success).length;
         const retrySuffix = retryCount > 0 ? _btr('batch.progress_scan_retry_suffix', { retry: retryCount }) : '';
-        document.getElementById('progress-status').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">${_btr('batch.progress_scan_complete', { ok: okCount, retrySuffix })}</span>`;
+        if (window._batchScanCancelled) {
+            document.getElementById('progress-status').innerHTML = `<i class="fa-solid fa-circle-pause text-amber-400 mr-1.5"></i><span class="text-amber-300 font-bold">${_btr('batch.cancelled')} (${okCount}/${total})</span>`;
+            showToast(_btr('batch.cancelled'), 'info');
+        } else {
+            document.getElementById('progress-status').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i><span class="text-emerald-400 font-bold">${_btr('batch.progress_scan_complete', { ok: okCount, retrySuffix })}</span>`;
+            showToast(_btr('batch.toast_scan_done', { ok: okCount, total }), retryCount > 0 ? 'info' : 'success');
+        }
         updateRetryButton();
-        showToast(_btr('batch.toast_scan_done', { ok: okCount, total }), retryCount > 0 ? 'info' : 'success');
+    }
+
+    function cancelBatchScan() {
+        window._batchScanCancelled = true;
     }
 
     async function retryFailedTargets() {
@@ -631,11 +697,13 @@
         const isEn = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
 
         const onlyHskOverflow = document.getElementById('filter-hsk-overflow').checked;
+        const riskFilterEl = document.getElementById('batch-risk-filter');
+        const riskFilter = riskFilterEl ? riskFilterEl.value : 'all';
         let displayedCount = 0;
 
         batchResults.forEach(item => {
             if (!item.success) {
-                if (onlyHskOverflow) return;
+                if (onlyHskOverflow || riskFilter !== 'all') return;
                 const isNotFound = item.errorType === 'not_found';
                 const errText = window.SHD_I18N ? window.SHD_I18N.localizeError(item.error) : item.error;
                 const badgeHtml = isNotFound
@@ -645,7 +713,7 @@
                 tr.className = "hover:bg-white/[0.03] font-mono";
                 tr.innerHTML = `
                     <td class="px-3 py-3.5 text-center text-slate-600">—</td>
-                    <td class="sticky left-0 z-10 bg-[#11161D] px-4 py-3.5 font-bold font-agent-id border-r border-white/10 whitespace-nowrap ${isNotFound ? 'text-slate-400' : 'text-amber-300'}">${escHtml(item.username)}</td>
+                    <td class="sm:sticky sm:left-0 sm:z-10 bg-[#11161D] px-4 py-3.5 font-bold font-agent-id border-r border-white/10 whitespace-nowrap ${isNotFound ? 'text-slate-400' : 'text-amber-300'}">${escHtml(item.username)}</td>
                     <td colspan="9" class="px-4 py-3.5">${badgeHtml}</td>
                     <td class="px-4 py-3.5 text-right text-slate-500 font-bold">N/A</td>
                 `;
@@ -656,6 +724,11 @@
 
             const p = item.data.player;
             const sc = item.data.scoring || { total_score: 0, risk_level: 'CLEAN', filter_tags: [] };
+            const rkLvl = item.data.is_whitelisted ? 'CLEAN' : String(sc.risk_level || 'CLEAN').toUpperCase();
+
+            if (riskFilter === 'flagged' && rkLvl !== 'SUSPICIOUS' && rkLvl !== 'HIGH_RISK') return;
+            if (riskFilter === 'high' && rkLvl !== 'HIGH_RISK') return;
+            if (riskFilter === 'clean' && rkLvl !== 'CLEAN') return;
 
             const isOverflow = p.hsk_to_total_ratio > 1.0;
             if (onlyHskOverflow && !isOverflow) return;
@@ -674,26 +747,19 @@
                 }
             }
             if (sc.filter_tags && sc.filter_tags.length > 0) {
-                const FILTER_TAG_BADGE_MAP = {
-                    TOXIC_DZ_PVE_FILTERED: { zh: '毒性暗區', en: 'Toxic DZ' },
-                    SKILL_HIT_INFLATION: { zh: '電工防誤判', en: 'Skill/Oxi Shield' },
-                    LOW_PLAYTIME_EXEMPT: { zh: '低時數豁免', en: 'Low Playtime Exempt' },
-                    LOW_PLAYTIME_WATCHLIST: { zh: '新手期保護', en: 'New-Player Cap' },
-                    WHITELIST_OVERRIDE: { zh: '認證白名單', en: 'Whitelisted' },
-                    AFK_KILL_FARM: { zh: '掛機刷怪特徵', en: 'AFK Farm Pattern' },
-                    DATA_INTEGRITY_ANOMALY: { zh: '數據倒掛', en: 'Counter Anomaly' },
-                    HEADSHOT_RATE_SUSPECT: { zh: '爆頭嫌疑', en: 'HS Suspect' },
-                    HEADSHOT_RATE_CHEATER: { zh: '高風險紅線', en: 'High-Risk Redline' },
-                    EXTREME_XP_ANOMALY: { zh: '極端經驗異常', en: 'Extreme XP' },
-                };
+                const ssotFlags = (window.SHD_SCORE_META && window.SHD_SCORE_META.filter_flags) || {};
+                const curLang = (window.SHD_I18N && window.SHD_I18N.getLang) ? window.SHD_I18N.getLang() : (isEn ? 'en' : 'zh-TW');
                 sc.filter_tags.forEach(t => {
-                    const isBlue = t.color === 'blue';
-                    const isRed = t.color === 'red';
+                    const meta = ssotFlags[t.flag] || null;
+                    const effColor = t.color || (meta && meta.color) || 'amber';
+                    const isBlue = effColor === 'blue' || effColor === 'emerald';
+                    const isRed = effColor === 'red';
                     const cls = isRed
                         ? 'bg-red-500/20 text-red-300 border border-red-500/50'
                         : (isBlue ? 'bg-blue-500/10 text-blue-300 border border-blue-500/30' : 'bg-amber-500/10 text-amber-300 border border-amber-500/30');
-                    const meta = FILTER_TAG_BADGE_MAP[t.flag];
-                    const label = meta ? (isEn ? meta.en : meta.zh) : (t.title || t.flag || '');
+                    const label = meta
+                        ? (curLang === 'en' ? meta.en : meta.zh_tw)
+                        : (t.title || t.flag || '');
                     tagsHtml += `<span class="inline-block px-2 py-0.5 rounded text-xs font-bold mr-1 mb-0.5 ${cls}">${escHtml(label)}</span>`;
                 });
             }
@@ -707,8 +773,9 @@
             else if (sc.risk_level === 'HIGH_RISK') riskBadgeClass = 'text-red-400 bg-red-500/10 border-red-500/30';
 
             const avatarUrl = p.avatar_url || (p.profile_id ? `https://ubisoft-avatars.akamaized.net/${p.profile_id}/default_256_256.png` : '');
-            const avatarHtml = avatarUrl
-                ? `<span class="relative inline-flex w-7 h-7 rounded overflow-hidden bg-[#0C1016] border border-white/15 flex-shrink-0 items-center justify-center"><img src="${avatarUrl}" alt="" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');"><i class="fa-solid fa-user-secret text-xs text-slate-500 hidden"></i></span>`
+            const safeAvatarUrl = (window.SHD_SAFE && avatarUrl) ? window.SHD_SAFE.sanitizeHttpUrl(avatarUrl) : avatarUrl;
+            const avatarHtml = safeAvatarUrl
+                ? `<span class="relative inline-flex w-7 h-7 rounded overflow-hidden bg-[#0C1016] border border-white/15 flex-shrink-0 items-center justify-center"><img src="${escHtml(safeAvatarUrl)}" alt="" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');"><i class="fa-solid fa-user-secret text-xs text-slate-500 hidden"></i></span>`
                 : `<span class="inline-flex w-7 h-7 rounded bg-[#0C1016] border border-white/15 flex-shrink-0 items-center justify-center"><i class="fa-solid fa-user-secret text-xs text-slate-500"></i></span>`;
 
             const platCode = String(p.platform || 'uplay').toLowerCase();
@@ -721,15 +788,23 @@
 
             const cmpKey = getCompareKey(item);
             const isChecked = selectedCompareKeys.has(cmpKey);
+            const hsMeta = (window.SHD_SCORE_META && window.SHD_SCORE_META.headshots_per_hour) || {};
+            const kMeta = (window.SHD_SCORE_META && window.SHD_SCORE_META.kills_per_hour) || {};
+            const hsDanger = Number(hsMeta.danger_min != null ? hsMeta.danger_min : 1300);
+            const hsElev = Number(hsMeta.elevated_min != null ? hsMeta.elevated_min : 1000);
+            const hsWarn = Number(hsMeta.warn_min != null ? hsMeta.warn_min : 700);
+            const kWarn = Number(kMeta.warn_min != null ? kMeta.warn_min : 500);
+            const hsPh = Number(p.headshots_per_hour || 0);
+            const hsColorCls = hsPh >= hsDanger ? 'text-red-400 font-bold' : (hsPh >= hsElev ? 'text-[#FF6B00] font-bold' : (hsPh >= hsWarn ? 'text-amber-400 font-bold' : 'text-slate-200'));
             const tr = document.createElement('tr');
             tr.className = "hover:bg-white/[0.03] font-mono transition whitespace-nowrap";
             tr.innerHTML = `
                 <td class="px-3 py-3.5 text-center">
-                    <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleCompareSelect('${escHtml(cmpKey)}', this)"
+                    <input type="checkbox" ${isChecked ? 'checked' : ''} data-cmp-key="${escHtml(cmpKey)}" onchange="toggleCompareSelect(this.dataset.cmpKey, this)"
                         class="w-4 h-4 rounded bg-[#0C1016] border-white/25 text-[#FF6B00] focus:ring-0 cursor-pointer">
                 </td>
-                <td class="sticky left-0 z-10 bg-[#11161D] px-4 py-3.5 font-bold text-white border-r border-white/10">
-                    <a href="/?u=${encodeURIComponent(p.username)}&p=${p.platform}" class="hover:text-[#FF6B00] hover:underline flex items-center space-x-2">
+                <td class="sm:sticky sm:left-0 sm:z-10 bg-[#11161D] px-4 py-3.5 font-bold text-white border-r border-white/10">
+                    <a href="/?u=${encodeURIComponent(p.username)}&p=${encodeURIComponent(p.platform)}" class="hover:text-[#FF6B00] hover:underline flex items-center space-x-2">
                         ${avatarHtml}
                         <span class="font-agent-id">${escHtml(p.username)}</span>
                         <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${platBadgeCls}">${platBadgeText}</span>
@@ -739,8 +814,8 @@
                 <td class="px-3.5 py-3.5 text-right text-slate-200">${p.total_playtime_hours.toFixed(1)}h</td>
                 <td class="px-3.5 py-3.5 text-right text-slate-200">${p.npc_kills.toLocaleString()}</td>
                 <td class="px-3.5 py-3.5 text-right text-slate-200">${p.pvp_kills.toLocaleString()}</td>
-                <td class="px-3.5 py-3.5 text-right ${(p.headshots_per_hour || 0) >= 1000 ? 'text-red-400 font-bold' : ((p.headshots_per_hour || 0) >= 700 ? 'text-amber-400 font-bold' : 'text-slate-200')}">${(p.headshots_per_hour || 0).toFixed(1)}/h</td>
-                <td class="px-3.5 py-3.5 text-right ${(p.kills_per_hour || 0) >= 500 ? 'text-amber-400 font-bold' : 'text-slate-200'}">${(p.kills_per_hour || 0).toFixed(1)}/h</td>
+                <td class="px-3.5 py-3.5 text-right ${hsColorCls}">${hsPh.toFixed(1)}/h</td>
+                <td class="px-3.5 py-3.5 text-right ${(p.kills_per_hour || 0) >= kWarn ? 'text-amber-400 font-bold' : 'text-slate-200'}">${(p.kills_per_hour || 0).toFixed(1)}/h</td>
                 <td class="px-3.5 py-3.5 text-right ${isOverflow ? 'text-amber-400 font-bold' : 'text-slate-200'}">
                     ${(p.hsk_to_total_ratio * 100).toFixed(1)}%
                     ${isOverflow ? '<i class="fa-solid fa-triangle-exclamation text-xs ml-0.5"></i>' : ''}
@@ -807,26 +882,96 @@
         renderTableRows();
     }
 
+    function _getRecentDeltaScore(item) {
+        if (!item || !item.success || !item.data) return -1;
+        const rd = item.data.recent_delta;
+        if (rd && rd.has_window && rd.hs_per_hour != null) return Number(rd.hs_per_hour);
+        const sd = item.data.snapshot_delta;
+        if (sd && sd.hs_per_hour != null) return Number(sd.hs_per_hour);
+        return -1;
+    }
+
+    function applyQuickSort() {
+        const mode = (document.getElementById('batch-sort-select') || {}).value || 'default';
+        batchResults.sort((a, b) => {
+            if (mode === 'default') return (a._origIdx || 0) - (b._origIdx || 0);
+            if (!a.success && !b.success) return (a._origIdx || 0) - (b._origIdx || 0);
+            if (!a.success) return 1;
+            if (!b.success) return -1;
+            const pA = a.data.player || {}, pB = b.data.player || {};
+            const scA = a.data.scoring || {}, scB = b.data.scoring || {};
+            if (mode === 'score') return Number(scB.total_score || 0) - Number(scA.total_score || 0);
+            if (mode === 'hs_ph') return Number(pB.headshots_per_hour || 0) - Number(pA.headshots_per_hour || 0);
+            if (mode === 'playtime') return Number(pB.total_playtime_hours || 0) - Number(pA.total_playtime_hours || 0);
+            if (mode === 'delta') return _getRecentDeltaScore(b) - _getRecentDeltaScore(a);
+            return 0;
+        });
+        renderTableRows();
+    }
+
+    function copyBatchDiscordMarkdown() {
+        if (batchResults.length === 0) {
+            showToast(_btr('batch.toast_csv_empty'), 'error');
+            return;
+        }
+        const okItems = batchResults.filter(r => r.success);
+        const lines = [];
+        lines.push(`**SHD-Audit Batch Summary** (${okItems.length}/${batchResults.length})`);
+        lines.push('```');
+        lines.push('Agent                | Plat | Score | Risk       |  Hours |   HS/h |  HS%');
+        lines.push('---------------------+------+-------+------------+--------+--------+------');
+        batchResults.forEach(item => {
+            if (!item.success) {
+                const nm = String(item.username || '').slice(0, 20).padEnd(20);
+                lines.push(`${nm} | N/A  |  N/A  | FAILED     |      - |      - |    -`);
+                return;
+            }
+            const p = item.data.player || {};
+            const sc = item.data.scoring || { total_score: 0, risk_level: 'CLEAN' };
+            const rk = item.data.is_whitelisted ? 'WHITELIST' : String(sc.risk_level || 'CLEAN');
+            const nm = String(p.username || '').slice(0, 20).padEnd(20);
+            const plat = String(p.platform || 'uplay').toUpperCase().slice(0, 4).padEnd(4);
+            const scoreStr = Number(item.data.is_whitelisted ? 0 : (sc.total_score || 0)).toFixed(1).padStart(5);
+            const rkStr = rk.slice(0, 10).padEnd(10);
+            const hrsStr = `${Number(p.total_playtime_hours || 0).toFixed(0)}h`.padStart(6);
+            const hsStr = Number(p.headshots_per_hour || 0).toFixed(0).padStart(6);
+            const hsPctStr = `${Number(p.real_hs_hit_rate || 0).toFixed(1)}%`.padStart(5);
+            lines.push(`${nm} | ${plat} | ${scoreStr} | ${rkStr} | ${hrsStr} | ${hsStr} | ${hsPctStr}`);
+        });
+        lines.push('```');
+        lines.push('SHD-Audit ｜ shd-audit1.com');
+
+        navigator.clipboard.writeText(lines.join('\n'))
+            .then(() => showToast(_btr('batch.md_copied'), 'success'))
+            .catch(() => showToast('Copy failed', 'error'));
+    }
+
     function exportCSV() {
         if (batchResults.length === 0) {
             showToast(_btr('batch.toast_csv_empty'), 'error');
             return;
         }
 
-        const headers = ["Player", "Platform", "Playtime_Hours", "NPC_Kills", "PVP_Kills", "Headshots_Per_Hour", "Kills_Per_Hour", "Headshot_Kills", "HSK_To_Total_Pct", "Headshot_Hit_Pct", "DZ_XP_Per_PVP", "Filter_Tags", "Risk_Score", "Risk_Level"];
+        const csvCell = (v) => {
+            let s = String(v == null ? '' : v).replace(/"/g, '""');
+            if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+            return `"${s}"`;
+        };
+        const headers = ["Player", "Platform", "Playtime_Hours", "NPC_Kills", "PVP_Kills", "Headshots_Per_Hour", "Kills_Per_Hour", "Headshot_Kills", "HSK_To_Total_Pct", "Headshot_Hit_Pct", "DZ_XP_Per_PVP", "Recent_Delta_HS_Per_Hour", "Filter_Tags", "Risk_Score", "Risk_Level"];
         const rows = [headers];
 
         batchResults.forEach(item => {
             if (!item.success) {
-                rows.push([`"${item.username}"`, "N/A", "0", "0", "0", "0", "0", "0", "0", "0", "0", `"${item.error}"`, "0", item.errorType === 'not_found' ? "NOT_FOUND" : "RETRYABLE_ERROR"]);
+                rows.push([csvCell(item.username), "N/A", "0", "0", "0", "0", "0", "0", "0", "0", "0", "", csvCell(item.error), "0", item.errorType === 'not_found' ? "NOT_FOUND" : "RETRYABLE_ERROR"]);
                 return;
             }
             const p = item.data.player;
             const sc = item.data.scoring;
             const tags = (sc.filter_tags || []).map(t => t.flag).join(';');
+            const deltaVal = _getRecentDeltaScore(item);
 
             rows.push([
-                `"${p.username}"`,
+                csvCell(p.username),
                 p.platform,
                 p.total_playtime_hours.toFixed(1),
                 p.npc_kills,
@@ -837,7 +982,8 @@
                 (p.hsk_to_total_ratio * 100).toFixed(2),
                 p.real_hs_hit_rate.toFixed(2),
                 p.dz_xp_per_pvp_kill.toFixed(2),
-                `"${tags}"`,
+                deltaVal >= 0 ? deltaVal.toFixed(1) : "",
+                csvCell(tags),
                 sc.total_score.toFixed(1),
                 sc.risk_level
             ]);

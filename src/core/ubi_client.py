@@ -10,6 +10,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import time
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -360,9 +361,9 @@ class UbisoftClient:
 
     @staticmethod
     def _normalize_single_flight_key(platform: Platform, username: str) -> Tuple[str, str]:
-        """標準化 Single-Flight 快取鍵：(platform, player_name)，保留 Xbox/XBL ID 中間空白字元。"""
+        """標準化 Single-Flight 快取鍵：(platform, player_name)，去頭尾空白並壓縮連續空白為單一空白（保留 Xbox/XBL 字間單一空格）。"""
         plat_str = platform.value.lower() if isinstance(platform, Platform) else str(platform).strip().lower()
-        normalized_name = (username or "").strip().lower()
+        normalized_name = re.sub(r"\s+", " ", (username or "").strip()).lower()
         return (plat_str, normalized_name)
 
     def _get_upstream_semaphore(self) -> asyncio.Semaphore:
@@ -562,8 +563,16 @@ class UbisoftClient:
                 debug_raw=debug_raw,
             )
 
-        # 2. 優先檢查共享 SQLite 快取（命中快取不消耗任何通道配額，亦不受上游併發限制）
+        # 2. 優先檢查 Single-Flight 進行中查詢（O(1) 記憶體查找，避免高併發下重複開 SQLite 查 miss）
+        sf_key = self._normalize_single_flight_key(platform, username)
+        loop = asyncio.get_running_loop()
         if not force_refresh:
+            existing_task = self._inflight_queries.get(sf_key)
+            if existing_task is not None and not existing_task.done() and existing_task.get_loop() is loop:
+                logger.debug("Single-Flight 命中進行中查詢: %s", sf_key)
+                return await asyncio.shield(existing_task)
+
+            # 3. 檢查共享 SQLite 快取（命中快取不消耗任何通道配額，亦不受上游併發限制）
             cached_result = await self.cache_db.get_cached_player(username, platform)
             if cached_result:
                 player_stats, updated_at = cached_result
@@ -575,9 +584,7 @@ class UbisoftClient:
                 logger.debug("命中 Negative Cache [%s (%s)]，略過上游查詢", username, platform.value)
                 raise PlayerNotFoundError(neg_msg)
 
-        # 3. Single-Flight（進行中請求合併）：相同 (platform, player_name) 併發未命中快取時共用同一個 Task
-        sf_key = self._normalize_single_flight_key(platform, username)
-        loop = asyncio.get_running_loop()
+        # 4. Single-Flight（進行中請求合併）：再檢一次避免 await 期間其他協程已建立 Task
         existing_task = self._inflight_queries.get(sf_key)
         if existing_task is not None and not existing_task.done() and existing_task.get_loop() is loop:
             logger.debug("Single-Flight 命中進行中查詢: %s", sf_key)
