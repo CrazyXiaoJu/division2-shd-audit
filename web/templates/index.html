@@ -1062,45 +1062,50 @@
                 </div>
                 <div id="public-recent-delta-card" class="hidden hud-inset p-4 space-y-2.5 border border-white/10 font-mono tabular-nums">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
-                        <span id="prd-title-label" class="font-bold text-slate-200">近期活躍區間對比（&ge; 10h 公開快照）</span>
+                        <span id="prd-title-label" class="font-bold text-slate-200">近期遊玩效率</span>
                         <span id="prd-window-meta" class="text-slate-400"></span>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs sm:text-sm">
                         <div>
-                            <div id="prd-lbl-hs-ph" class="text-slate-400">區間 ΔHS/h</div>
+                            <div id="prd-lbl-hs-ph" class="text-slate-400">每小時爆頭</div>
                             <div id="prd-hs-ph" class="text-base font-black text-white">-</div>
                         </div>
                         <div>
-                            <div id="prd-lbl-hits-ph" class="text-slate-400">區間 ΔHits/h</div>
+                            <div id="prd-lbl-hits-ph" class="text-slate-400">每小時命中</div>
                             <div id="prd-hits-ph" class="text-base font-black text-white">-</div>
                         </div>
                         <div>
-                            <div id="prd-lbl-hs-rate" class="text-slate-400">區間 ΔHS%</div>
+                            <div id="prd-lbl-hs-rate" class="text-slate-400">近期真實爆頭率</div>
                             <div id="prd-hs-rate" class="text-base font-black text-white">-</div>
                         </div>
                         <div>
-                            <div id="prd-lbl-kills-ph" class="text-slate-400">區間 ΔKills/h</div>
+                            <div id="prd-lbl-kills-ph" class="text-slate-400">每小時擊殺</div>
                             <div id="prd-kills-ph" class="text-base font-black text-white">-</div>
                         </div>
                     </div>
                 </div>
-                {# 公開歷史快照原生 SVG 趨勢折線圖（僅讀 passive_24h / manual，未滿 2 筆自動隱藏） #}
+                {# 公開歷史數據走勢 SVG 折線圖（僅讀 passive_24h / manual，未滿 2 筆自動隱藏） #}
                 <div id="public-trend-svg-card" class="hidden hud-inset p-4 space-y-3 border border-white/10 font-mono tabular-nums">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 text-xs sm:text-sm">
-                            <i class="fa-solid fa-chart-line text-[#FF6B00]"></i>
-                            <span data-i18n="trend.title" class="font-bold text-slate-200">公開歷史快照趨勢圖</span>
-                            <span id="public-trend-count" class="text-xs text-slate-400"></span>
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div class="space-y-0.5 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                                <i class="fa-solid fa-chart-line text-[#FF6B00]" aria-hidden="true"></i>
+                                <span data-i18n="trend.title" class="font-bold text-slate-200">歷史數據走勢</span>
+                                <span id="public-trend-count" class="text-xs text-slate-400"></span>
+                                <span id="public-trend-change" class="hidden px-2 py-0.5 rounded text-xs font-bold border border-white/10 bg-[#090C10]"></span>
+                            </div>
+                            <div data-i18n="trend.subtitle" class="text-[11px] sm:text-xs text-slate-400">呈現生涯累計平均數值隨時間的變化</div>
                         </div>
-                        <div class="inline-flex items-center gap-1 bg-[#090C10] p-0.5 rounded border border-white/10 text-xs">
+                        <div class="inline-flex flex-wrap items-center gap-1 bg-[#090C10] p-0.5 rounded border border-white/10 text-xs">
                             <button type="button" data-trend-metric="hs_per_hour" onclick="switchPublicTrendMetric('hs_per_hour')"
-                                class="trend-metric-btn px-2.5 py-1 rounded font-bold cursor-pointer bg-[#FF6B00] text-[#090C10]" data-i18n="trend.m_hs_ph">時均爆頭 (HS/h)</button>
+                                class="trend-metric-btn px-2.5 py-1 rounded font-bold cursor-pointer bg-[#FF6B00] text-[#090C10]" data-i18n="trend.m_hs_ph">每小時爆頭</button>
                             <button type="button" data-trend-metric="hs_rate_pct" onclick="switchPublicTrendMetric('hs_rate_pct')"
-                                class="trend-metric-btn px-2.5 py-1 rounded font-bold cursor-pointer text-slate-400 hover:text-white" data-i18n="trend.m_hs_rate">真實爆頭率 (%)</button>
+                                class="trend-metric-btn px-2.5 py-1 rounded font-bold cursor-pointer text-slate-400 hover:text-white" data-i18n="trend.m_hs_rate">真實爆頭率</button>
                             <button type="button" data-trend-metric="kills_per_hour" onclick="switchPublicTrendMetric('kills_per_hour')"
-                                class="trend-metric-btn px-2.5 py-1 rounded font-bold cursor-pointer text-slate-400 hover:text-white" data-i18n="trend.m_kills_ph">擊殺效率 (Kills/h)</button>
+                                class="trend-metric-btn px-2.5 py-1 rounded font-bold cursor-pointer text-slate-400 hover:text-white" data-i18n="trend.m_kills_ph">每小時擊殺</button>
                         </div>
                     </div>
+                    <div id="public-trend-yaxis-label" class="text-[11px] sm:text-xs text-slate-400 font-bold"></div>
                     <div id="public-trend-svg-host" class="w-full overflow-x-auto"></div>
                 </div>
                 <div id="my-slices-owner-wrap" class="hidden hud-inset p-4 space-y-3 border border-[#FF6B00]/30 font-mono">
@@ -2655,8 +2660,8 @@
             if (hasPublicRecentDelta) {
                 const fmtOpt = (v, d = 1, suf = '') => (v === null || v === undefined ? '-' : `${Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })}${suf}`);
                 document.getElementById('prd-window-meta').textContent = isEnNow
-                    ? `+${fmtOpt(recentDelta.delta_hours, 1, 'h')} · ${recentDelta.sample_points || 0} public snapshots`
-                    : `+${fmtOpt(recentDelta.delta_hours, 1, 'h')} · ${recentDelta.sample_points || 0} 次公開快照`;
+                    ? `+${fmtOpt(recentDelta.delta_hours, 1, 'h')} · ${recentDelta.sample_points || 0} records`
+                    : `+${fmtOpt(recentDelta.delta_hours, 1, 'h')} · ${recentDelta.sample_points || 0} 筆紀錄`;
                 document.getElementById('prd-hs-ph').textContent = fmtOpt(recentDelta.delta_hs_per_hour, 1, ' /h');
                 document.getElementById('prd-hits-ph').textContent = fmtOpt(recentDelta.delta_hits_per_hour, 1, ' /h');
                 document.getElementById('prd-hs-rate').textContent = fmtOpt(recentDelta.delta_hs_rate_pct, 2, '%');
@@ -4480,11 +4485,14 @@
         const card = document.getElementById('public-trend-svg-card');
         const host = document.getElementById('public-trend-svg-host');
         const countEl = document.getElementById('public-trend-count');
+        const yAxisEl = document.getElementById('public-trend-yaxis-label');
+        const changeEl = document.getElementById('public-trend-change');
         _currentTrendSeries = Array.isArray(series) ? series : [];
         if (!card || !host) return;
         if (_currentTrendSeries.length < 2) {
             card.classList.add('hidden');
             host.innerHTML = '';
+            if (changeEl) changeEl.classList.add('hidden');
             return;
         }
         card.classList.remove('hidden');
@@ -4493,7 +4501,20 @@
         const metric = _currentTrendMetric;
         const unit = metric === 'hs_rate_pct' ? '%' : '/h';
         const decimals = metric === 'hs_rate_pct' ? 2 : 1;
+        const yKey = metric === 'hs_rate_pct' ? 'trend.y_hs_rate' : (metric === 'kills_per_hour' ? 'trend.y_kills_ph' : 'trend.y_hs_ph');
+        const yLabelText = _tr(yKey);
+        if (yAxisEl) yAxisEl.textContent = yLabelText;
         const vals = _currentTrendSeries.map(pt => Number(pt[metric] || 0));
+        if (changeEl && vals.length >= 2) {
+            const firstV = vals[0];
+            const lastV = vals[vals.length - 1];
+            const absDiff = lastV - firstV;
+            const sign = absDiff > 0 ? '+' : '';
+            const pctStr = Math.abs(firstV) > 1e-6 ? ` (${sign}${((absDiff / firstV) * 100).toFixed(1)}%)` : '';
+            changeEl.textContent = `${sign}${absDiff.toFixed(decimals)}${unit}${pctStr}`;
+            changeEl.classList.remove('hidden', 'text-emerald-300', 'text-amber-300', 'text-slate-300');
+            changeEl.classList.add(absDiff > 0 ? 'text-amber-300' : (absDiff < 0 ? 'text-emerald-300' : 'text-slate-300'));
+        }
         let minV = Math.min(...vals);
         let maxV = Math.max(...vals);
         if (Math.abs(maxV - minV) < 1e-6) {
@@ -6392,11 +6413,11 @@
             'lbl-rate-hits': isEn ? 'Weapon Hits / hr' : '每小時武器命中',
             'lbl-rate-hits-ref': isEn ? 'Unscored' : '不計分',
             'lbl-rate-xp': isEn ? 'Open World XP / hr' : '每小時開放世界經驗',
-            'prd-title-label': isEn ? 'Recent Active Window Comparison (≥ 10h Public Snapshots)' : '近期活躍區間對比（≥ 10h 公開快照）',
-            'prd-lbl-hs-ph': isEn ? 'Window ΔHS/h' : '區間 ΔHS/h',
-            'prd-lbl-hits-ph': isEn ? 'Window ΔHits/h' : '區間 ΔHits/h',
-            'prd-lbl-hs-rate': isEn ? 'Window ΔHS%' : '區間 ΔHS%',
-            'prd-lbl-kills-ph': isEn ? 'Window ΔKills/h' : '區間 ΔKills/h',
+            'prd-title-label': isEn ? 'Recent Performance' : '近期遊玩效率',
+            'prd-lbl-hs-ph': isEn ? 'Headshots / hr' : '每小時爆頭',
+            'prd-lbl-hits-ph': isEn ? 'Weapon Hits / hr' : '每小時命中',
+            'prd-lbl-hs-rate': isEn ? 'Recent True HS%' : '近期真實爆頭率',
+            'prd-lbl-kills-ph': isEn ? 'Kills / hr' : '每小時擊殺',
         };
         Object.keys(lbls).forEach(id => {
             const el = document.getElementById(id);
