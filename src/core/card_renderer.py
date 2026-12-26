@@ -678,14 +678,24 @@ def render_share_card_png(
 
     tz_taipei = timezone(timedelta(hours=8))
     ts_local = ts_obj.astimezone(tz_taipei) if ts_obj.tzinfo else ts_obj.replace(tzinfo=timezone.utc).astimezone(tz_taipei)
-    watermark = f"資料更新：{ts_local.strftime('%Y-%m-%d %H:%M')} (UTC+8)  |  Data: ProtoTrack.gg  |  shd-audit1.com"
+    watermark = f"資料更新：{ts_local.strftime('%Y-%m-%d %H:%M')} (UTC+8)  |  shd-audit1.com"
     wm_w = _measure_mixed_width(draw, watermark, 18, "medium")
     _draw_mixed_text(draw, (1150 - wm_w, 582), watermark, 18, weight="medium", fill=(168, 179, 197, 255))
 
-    merged = Image.alpha_composite(canvas, overlay).convert("RGB")
-    buf = BytesIO()
-    merged.save(buf, format="PNG", optimize=True)
-    png_bytes = buf.getvalue()
+    merged = None
+    buf = None
+    try:
+        merged = Image.alpha_composite(canvas, overlay).convert("RGB")
+        buf = BytesIO()
+        merged.save(buf, format="PNG", optimize=True)
+        png_bytes = buf.getvalue()
+    finally:
+        if buf is not None:
+            buf.close()
+        if merged is not None:
+            merged.close()
+        overlay.close()
+        canvas.close()
 
     _png_cache[cache_key] = png_bytes
     if len(_png_cache) > _PNG_CACHE_MAX:
@@ -743,11 +753,21 @@ def render_fallback_card_png(username: str, platform: str, message: str = "尚�
         fill=(203, 213, 225, 255),
     )
 
-    wm = "Data: ProtoTrack.gg  |  shd-audit1.com"
+    wm = "shd-audit1.com"
     wm_w = _measure_mixed_width(draw, wm, 18, "medium")
     _draw_mixed_text(draw, (1150 - wm_w, 582), wm, 18, weight="medium", fill=(168, 179, 197, 255))
 
-    merged = Image.alpha_composite(canvas, overlay).convert("RGB")
-    buf = BytesIO()
-    merged.save(buf, format="PNG", optimize=True)
-    return buf.getvalue()
+    merged = None
+    buf = None
+    try:
+        merged = Image.alpha_composite(canvas, overlay).convert("RGB")
+        buf = BytesIO()
+        merged.save(buf, format="PNG", optimize=True)
+        return buf.getvalue()
+    finally:
+        if buf is not None:
+            buf.close()
+        if merged is not None:
+            merged.close()
+        overlay.close()
+        canvas.close()

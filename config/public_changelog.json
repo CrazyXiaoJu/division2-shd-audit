@@ -1,13 +1,40 @@
 {
-  "current_version": "2.3.0",
+  "current_version": "2.3.2",
   "releases": [
     {
-      "version": "v2.3.0",
-      "date": "2026-12-25",
+      "version": "v2.3.2",
+      "date": "2026-12-27",
       "highlight": true,
       "badge": {
         "zh-TW": "最新升級",
         "en": "Latest"
+      },
+      "items": [
+        {
+          "zh-TW": "補齊全站雙語 zh-TW / en（含 /methodology、/weights 雙語 OG Meta 與 /admin/reports 英文介面）",
+          "en": "Completed full zh-TW / en bilingual support across /, /weights, /methodology OG meta, and /admin/reports"
+        },
+        {
+          "zh-TW": "升級管理後台為 Linear 深藍灰寬版工作區、分組導覽列、高密度收合佇列與多筆記審核時間軸",
+          "en": "Upgraded /admin/reports with Linear deep-slate wide layout, grouped navigation, collapsible queues, and multi-note review timeline"
+        },
+        {
+          "zh-TW": "新增公開版防外洩浮水印（ADMIN_WATERMARK_ENABLED 預設啟用，無固定鹽值）與放大版頂部內部審核警語",
+          "en": "Added sanitized anti-leak admin watermark (enabled by default via ADMIN_WATERMARK_ENABLED) and enlarged top audit banner"
+        },
+        {
+          "zh-TW": "修正手機版 Discord OAuth2 導向網址、分享圖卡 Pillow 記憶體清理與長玩家 ID 行動端 RWD 破版",
+          "en": "Fixed mobile Discord OAuth2 authorize URL, Pillow share-card memory cleanup, ProtoTrack attribution scope, and long agent ID mobile RWD"
+        }
+      ]
+    },
+    {
+      "version": "v2.3.0",
+      "date": "2026-12-25",
+      "highlight": false,
+      "badge": {
+        "zh-TW": "功能更新",
+        "en": "Release"
       },
       "items": [
         {

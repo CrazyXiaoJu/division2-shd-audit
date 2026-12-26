@@ -476,7 +476,7 @@
                     <i class="fa-solid fa-clock-rotate-left text-[#FF6B00]/80"></i>
                     <span data-i18n="index.recent_label">最近查詢：</span>
                 </span>
-                <div id="recent-searches-list" class="flex flex-wrap items-center gap-1.5"></div>
+                <div id="recent-searches-list" class="flex flex-wrap items-center gap-1.5 max-w-full min-w-0"></div>
             </div>
             <button type="button" onclick="clearRecentSearches()"
                 class="text-xs sm:text-sm text-slate-400 hover:text-red-400 font-mono transition flex items-center space-x-1 flex-shrink-0">
@@ -5070,14 +5070,14 @@
         list.forEach(item => {
             const pill = document.createElement('div');
             pill.className = item.pinned
-                ? 'inline-flex items-center rounded-full bg-[#FF6B00]/12 hover:bg-[#FF6B00]/20 text-slate-100 border border-[#FF6B00]/55 transition text-xs sm:text-sm overflow-hidden'
-                : 'inline-flex items-center rounded-full bg-[#0C1016] hover:bg-[#FF6B00]/15 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 transition text-xs sm:text-sm overflow-hidden';
+                ? 'inline-flex items-center max-w-full min-w-0 rounded-full bg-[#FF6B00]/12 hover:bg-[#FF6B00]/20 text-slate-100 border border-[#FF6B00]/55 transition text-xs sm:text-sm overflow-hidden'
+                : 'inline-flex items-center max-w-full min-w-0 rounded-full bg-[#0C1016] hover:bg-[#FF6B00]/15 text-slate-200 border border-white/15 hover:border-[#FF6B00]/60 transition text-xs sm:text-sm overflow-hidden';
 
             const pinBtn = document.createElement('button');
             pinBtn.type = 'button';
             pinBtn.className = item.pinned
-                ? 'pl-2 pr-1 py-1 text-[#FF6B00] hover:text-amber-300 transition cursor-pointer leading-none'
-                : 'pl-2 pr-1 py-1 text-slate-500 hover:text-[#FF6B00] transition cursor-pointer leading-none';
+                ? 'pl-2 pr-1 py-1 flex-shrink-0 text-[#FF6B00] hover:text-amber-300 transition cursor-pointer leading-none'
+                : 'pl-2 pr-1 py-1 flex-shrink-0 text-slate-500 hover:text-[#FF6B00] transition cursor-pointer leading-none';
             pinBtn.title = item.pinned ? _tr('history.unpin') : _tr('history.pin');
             pinBtn.setAttribute('aria-label', pinBtn.title);
             pinBtn.textContent = item.pinned ? '★' : '☆';
@@ -5088,11 +5088,11 @@
 
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'px-1.5 py-1 flex items-center space-x-1.5 hover:text-[#FF6B00] cursor-pointer';
+            btn.className = 'px-1.5 py-1 flex items-center space-x-1.5 min-w-0 max-w-full hover:text-[#FF6B00] cursor-pointer';
             const dot = document.createElement('span');
             dot.className = `w-2 h-2 rounded-full flex-shrink-0 ${dotColors[item.risk_level] || 'bg-slate-500'}`;
             const nameSpan = document.createElement('span');
-            nameSpan.className = 'font-agent-id font-semibold';
+            nameSpan.className = 'font-agent-id font-semibold truncate max-w-[200px] sm:max-w-[280px]';
             nameSpan.textContent = item.username;
             const platSpan = document.createElement('span');
             platSpan.className = 'text-[11px] font-mono text-slate-400';

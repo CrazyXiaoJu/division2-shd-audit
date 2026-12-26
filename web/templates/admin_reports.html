@@ -3,7 +3,40 @@
 {% block title %}管理員舉報審核與認證名單後台 - SHD-Audit{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+<style>
+    /* Linear 深藍灰 + SHD 語意色系與 1800px 寬版工作區 */
+    main { max-width: 1800px !important; }
+    .admin-linear-shell .hud-panel {
+        background: linear-gradient(180deg, rgba(24, 33, 48, 0.96) 0%, rgba(18, 25, 38, 0.98) 100%);
+        border-color: rgba(148, 163, 184, 0.18);
+        box-shadow: 0 10px 30px rgba(2, 6, 23, 0.35);
+    }
+    .admin-linear-shell .hud-inset {
+        background: rgba(15, 22, 34, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 0.75rem;
+    }
+    .admin-linear-shell .admin-nav-group {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.25rem 0.45rem;
+        border-radius: 0.65rem;
+        background: rgba(12, 18, 29, 0.75);
+        border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .admin-linear-shell details.admin-queue-item > summary {
+        list-style: none;
+    }
+    .admin-linear-shell details.admin-queue-item > summary::-webkit-details-marker {
+        display: none;
+    }
+    .admin-linear-shell details.admin-queue-item[open] .queue-chevron {
+        transform: rotate(90deg);
+    }
+</style>
+<div class="admin-linear-shell space-y-6">
     <!-- 未登入：管理員登入區塊 -->
     <div id="admin-login-box" class="{% if is_reviewer %}hidden {% endif %}max-w-lg mx-auto hud-panel p-7 space-y-5">
         <div class="space-y-1.5">
@@ -25,34 +58,38 @@
 
     <!-- 已登入：完整審核與建檔控制台 -->
     <div id="admin-dashboard" class="{% if not is_reviewer %}hidden {% endif %}space-y-6">
-        <div class="hud-panel p-6 flex flex-wrap items-center justify-between gap-4">
+        <div id="admin-guard-banner-slot"></div>
+        <div class="hud-panel p-6 sm:p-7 flex flex-wrap items-center justify-between gap-4">
             <div>
-                <div class="flex flex-wrap items-center gap-2.5">
-                    <h1 class="text-2xl sm:text-3xl font-black text-white flex items-center space-x-2.5">
+                <div class="flex flex-wrap items-center gap-3">
+                    <h1 class="text-2xl sm:text-3xl font-black text-white flex items-center space-x-2.5 tracking-tight">
                         <i class="fa-solid fa-gavel text-[#FF6B00]"></i>
                         <span data-i18n="admin.title">社群舉報審核與認證名單管理後台</span>
                     </h1>
-                    <span id="auth-identity-badge" class="px-2.5 py-1 rounded text-sm font-mono font-bold bg-[#0C1016] text-sky-300 border border-sky-500/40">
+                    <span id="auth-identity-badge" class="px-3 py-1 rounded-md text-sm font-mono font-bold bg-[#0F1726] text-sky-300 border border-sky-500/40">
                         {{ auth_actor or '' }}
                     </span>
+                    <span id="admin-channel-health-badge" class="px-3 py-1 rounded-md text-xs sm:text-sm font-mono font-bold bg-[#0F1726] text-slate-300 border border-slate-500/35">
+                        <span data-i18n="admin.channel_checking">通道檢查中…</span>
+                    </span>
                 </div>
-                <p class="text-sm sm:text-base text-slate-400 mt-1.5 tabular-nums">
+                <p class="text-sm sm:text-base text-slate-300 mt-2 tabular-nums">
                     <span data-i18n="admin.stat_pending">待審案件：</span><span id="stat-pending" class="text-amber-400 font-mono font-bold">0</span> <span data-i18n="admin.stat_unit">筆</span> ｜
                     <span data-i18n="admin.stat_verified">已認證名單：</span><span id="stat-verified" class="text-red-400 font-mono font-bold">0</span> <span data-i18n="admin.stat_unit">筆</span>
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
                 <button type="button" id="btn-refresh-names" onclick="refreshAllNames()"
-                    class="px-4 py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold rounded transition flex items-center space-x-2">
+                    class="px-4 py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-sm sm:text-base font-bold rounded-lg transition flex items-center space-x-2">
                     <i class="fa-solid fa-arrows-rotate"></i>
                     <span data-i18n="admin.btn_check_names">一鍵檢查改名狀態</span>
                 </button>
                 <button type="button" onclick="loadAdminData()" data-i18n="admin.btn_refresh"
-                    class="px-4 py-2.5 bg-[#0C1016] hover:bg-white/10 text-slate-200 text-sm font-mono rounded border border-white/15 transition">
+                    class="px-4 py-2.5 bg-[#0F1726] hover:bg-white/10 text-slate-200 text-sm sm:text-base font-mono rounded-lg border border-white/15 transition">
                     重新整理
                 </button>
                 <button type="button" onclick="adminLogout()" data-i18n="admin.btn_logout"
-                    class="px-4 py-2.5 bg-red-950/60 hover:bg-red-900/80 text-red-200 text-sm font-bold rounded border border-red-500/50 transition">
+                    class="px-4 py-2.5 bg-red-950/60 hover:bg-red-900/80 text-red-200 text-sm sm:text-base font-bold rounded-lg border border-red-500/50 transition">
                     登出
                 </button>
             </div>
@@ -79,44 +116,53 @@
             </button>
         </div>
 
-        <!-- SHD 戰術分頁切換列（Tab Bar） -->
-        <div class="hud-panel p-2 flex flex-wrap items-center gap-2 text-sm sm:text-base font-bold">
-            <button type="button" id="tab-btn-reviews" onclick="switchAdminTab('reviews')"
-                class="px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]">
-                <span data-i18n="admin.tab_reviews">⚖️ 舉報審核與名單管理</span>
-            </button>
-            <button type="button" id="tab-btn-delta-monitor" onclick="switchAdminTab('delta-monitor')"
-                class="px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
-                <span>📈 近期活躍監測 / 白名單觀察</span>
-                <span id="tab-badge-needs-review" class="hidden px-1.5 py-0.5 rounded-full bg-red-600 text-white text-xs font-mono font-black">0</span>
-            </button>
-            <button type="button" id="tab-btn-v2-overview" onclick="switchAdminTab('v2-overview')"
-                class="{% if auth_role not in ['owner', 'senior_admin', 'reviewer'] %}hidden {% endif %}px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
-                <span>📊 V2.0 綁定總覽</span>
-            </button>
-            <button type="button" id="tab-btn-custom-titles" onclick="switchAdminTab('custom-titles')"
-                class="{% if auth_role not in ['owner', 'senior_admin'] %}hidden {% endif %}px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
-                <span data-i18n="admin.tab_titles">🏅 專屬稱號</span>
-            </button>
-            <button type="button" id="tab-btn-audit-logs" onclick="switchAdminTab('audit-logs')"
-                class="{% if auth_role not in ['owner', 'senior_admin'] %}hidden {% endif %}px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
-                <span data-i18n="admin.tab_logs">📋 團隊操作稽核日誌</span>
-            </button>
-            <button type="button" id="tab-btn-owner-keys" onclick="switchAdminTab('owner-keys')"
-                class="{% if auth_role != 'owner' %}hidden {% endif %}px-4 py-2.5 rounded transition flex items-center space-x-2 bg-[#0C1016] text-slate-300 hover:text-white border border-white/10">
-                <span data-i18n="admin.tab_keys">🔑 金鑰管理與流量監控</span>
-            </button>
+        <!-- SHD 分組導覽列（Grouped Navigation Bar） -->
+        <div class="hud-panel p-3 flex flex-wrap items-center justify-between gap-3 text-sm sm:text-base font-bold">
+            <div class="admin-nav-group">
+                <span data-i18n="admin.nav_group_ops" class="px-2 text-xs font-mono uppercase tracking-wider text-slate-400">審核作業</span>
+                <button type="button" id="tab-btn-reviews" onclick="switchAdminTab('reviews')"
+                    class="px-4 py-2.5 rounded-lg transition flex items-center space-x-2 bg-[#FF6B00] text-[#090C10]">
+                    <span data-i18n="admin.tab_reviews">⚖️ 舉報審核與名單管理</span>
+                </button>
+                <button type="button" id="tab-btn-delta-monitor" onclick="switchAdminTab('delta-monitor')"
+                    class="px-4 py-2.5 rounded-lg transition flex items-center space-x-2 bg-[#0F1726] text-slate-200 hover:text-white border border-white/10">
+                    <span data-i18n="admin.tab_monitor">📈 近期活躍監測 / 白名單觀察</span>
+                    <span id="tab-badge-needs-review" class="hidden px-1.5 py-0.5 rounded-full bg-red-600 text-white text-xs font-mono font-black">0</span>
+                </button>
+                <button type="button" id="tab-btn-v2-overview" onclick="switchAdminTab('v2-overview')"
+                    class="{% if auth_role not in ['owner', 'senior_admin', 'reviewer'] %}hidden {% endif %}px-4 py-2.5 rounded-lg transition flex items-center space-x-2 bg-[#0F1726] text-slate-200 hover:text-white border border-white/10">
+                    <span data-i18n="admin.tab_v2">📊 V2.0 綁定總覽</span>
+                </button>
+            </div>
+            <div class="admin-nav-group">
+                <span data-i18n="admin.nav_group_gov" class="px-2 text-xs font-mono uppercase tracking-wider text-slate-400">系統治理</span>
+                <button type="button" id="tab-btn-custom-titles" onclick="switchAdminTab('custom-titles')"
+                    class="{% if auth_role not in ['owner', 'senior_admin'] %}hidden {% endif %}px-4 py-2.5 rounded-lg transition flex items-center space-x-2 bg-[#0F1726] text-slate-200 hover:text-white border border-white/10">
+                    <span data-i18n="admin.tab_titles">🏅 專屬稱號</span>
+                </button>
+                <button type="button" id="tab-btn-audit-logs" onclick="switchAdminTab('audit-logs')"
+                    class="{% if auth_role not in ['owner', 'senior_admin'] %}hidden {% endif %}px-4 py-2.5 rounded-lg transition flex items-center space-x-2 bg-[#0F1726] text-slate-200 hover:text-white border border-white/10">
+                    <span data-i18n="admin.tab_logs">📋 團隊操作稽核日誌</span>
+                </button>
+                <button type="button" id="tab-btn-owner-keys" onclick="switchAdminTab('owner-keys')"
+                    class="{% if auth_role != 'owner' %}hidden {% endif %}px-4 py-2.5 rounded-lg transition flex items-center space-x-2 bg-[#0F1726] text-slate-200 hover:text-white border border-white/10">
+                    <span data-i18n="admin.tab_keys">🔑 金鑰管理與流量監控</span>
+                </button>
+            </div>
         </div>
 
         <!-- 分頁一：舉報審核與名單管理（全部角色可見） -->
         <div id="tab-panel-reviews" class="space-y-6">
-        <!-- 區塊一：待審舉報佇列 -->
+        <!-- 區塊一：高密度收合式待審舉報／白名單申覆佇列 -->
         <div class="hud-panel p-6 sm:p-7 space-y-4">
-            <h2 class="text-xl font-black text-white flex items-center space-x-2.5">
-                <i class="fa-solid fa-inbox text-amber-400"></i>
-                <span data-i18n="admin.queue_title">訪客舉報審核佇列</span>
-            </h2>
-            <div id="reports-list" class="space-y-4 text-base"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-xl sm:text-2xl font-black text-white flex items-center space-x-2.5">
+                    <i class="fa-solid fa-inbox text-amber-400"></i>
+                    <span data-i18n="admin.queue_title">訪客舉報審核佇列</span>
+                </h2>
+                <span data-i18n="admin.queue_subtitle" class="text-xs sm:text-sm text-slate-400 font-mono">高密度收合式審核／白名單申覆佇列（支援多筆記時間軸）</span>
+            </div>
+            <div id="reports-list" class="space-y-3 text-base"></div>
         </div>
 
         <!-- 區塊二：手動建檔／編輯 -->
@@ -1842,8 +1888,32 @@
     });
 
     async function adminLogout() {
+        if (window.SHDAdminGuard && typeof window.SHDAdminGuard.destroy === 'function') {
+            window.SHDAdminGuard.destroy();
+        }
         await fetch('/api/admin/logout', { method: 'POST' });
         location.reload();
+    }
+
+    async function refreshChannelHealthBadge() {
+        const el = document.getElementById('admin-channel-health-badge');
+        if (!el) return;
+        const isEn = window.SHD_I18N && window.SHD_I18N.getLang && window.SHD_I18N.getLang() === 'en';
+        try {
+            const resp = await fetch('/health');
+            if (!resp.ok) throw new Error('status');
+            const st = await resp.json();
+            const ok = st && (st.status === 'ok' || st.status === 'healthy');
+            el.className = ok
+                ? 'px-3 py-1 rounded-md text-xs sm:text-sm font-mono font-bold bg-emerald-950/55 text-emerald-300 border border-emerald-500/40'
+                : 'px-3 py-1 rounded-md text-xs sm:text-sm font-mono font-bold bg-amber-950/55 text-amber-300 border border-amber-500/40';
+            el.textContent = ok
+                ? (isEn ? '● Service Online' : '● 服務通道正常')
+                : (isEn ? '● Degraded' : '● 通道降級');
+        } catch (_) {
+            el.className = 'px-3 py-1 rounded-md text-xs sm:text-sm font-mono font-bold bg-slate-800/70 text-slate-300 border border-slate-500/35';
+            el.textContent = isEn ? '● Status Unavailable' : '● 狀態未回報';
+        }
     }
 
     async function loadAdminData() {
@@ -1860,6 +1930,10 @@
             if (data.actor || currentAuthSignature) {
                 document.getElementById('auth-identity-badge').textContent = `${ROLE_LABELS[currentAuthRole] || currentAuthRole} · ${currentAuthSignature || data.actor}`;
             }
+            if (window.SHDAdminGuard && typeof window.SHDAdminGuard.init === 'function') {
+                window.SHDAdminGuard.init();
+            }
+            refreshChannelHealthBadge();
             syncSignatureFields();
             applyRolePermissionsUI(currentAuthRole);
             document.getElementById('stat-pending').textContent = data.pending_count || 0;
@@ -2056,8 +2130,61 @@
         }
     }
 
+    function _isAdminEn() {
+        return Boolean(window.SHD_I18N && window.SHD_I18N.getLang && window.SHD_I18N.getLang() === 'en');
+    }
+
+    function _renderNotesTimelineHtml(report) {
+        const isEn = _isAdminEn();
+        const notes = Array.isArray(report.notes) && report.notes.length
+            ? report.notes
+            : (report.triage_note ? [{ id: 0, author: report.triage_by || '', content: report.triage_note, created_at: report.created_at, is_edited: false, is_legacy: true }] : []);
+        const itemsHtml = notes.map(n => {
+            const editedTag = n.is_edited ? `<span class="text-xs text-amber-300 font-mono">(${isEn ? 'edited' : '已編輯'})</span>` : '';
+            const legacyTag = n.is_legacy ? `<span class="text-xs text-slate-400 font-mono">(${isEn ? 'legacy' : '舊版相容'})</span>` : '';
+            const actionBtns = !n.is_legacy && n.id > 0 ? `
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="editReportNote(${report.id}, ${n.id}, ${JSON.stringify(n.content || '')})"
+                        class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold">${isEn ? 'Edit' : '編輯'}</button>
+                    <button type="button" onclick="deleteReportNote(${report.id}, ${n.id})"
+                        class="px-2 py-0.5 rounded bg-red-950/60 hover:bg-red-900 text-red-300 text-xs font-bold">${isEn ? 'Delete' : '刪除'}</button>
+                </div>` : '';
+            return `
+                <div class="p-3 rounded-lg bg-[#0D1522] border border-sky-500/25 space-y-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-400">
+                        <div class="flex items-center gap-2">
+                            <span class="text-sky-300 font-bold">${esc(n.author || (isEn ? 'Reviewer' : '初審員'))}</span>
+                            <span>${formatTaipeiTime(n.created_at)}</span>
+                            ${editedTag}${legacyTag}
+                        </div>
+                        ${actionBtns}
+                    </div>
+                    <div class="text-slate-100 text-sm whitespace-pre-wrap break-words">${esc(n.content)}</div>
+                </div>
+            `;
+        }).join('');
+        return `
+            <div class="mt-3 pt-3 border-t border-white/10 space-y-2.5">
+                <div class="flex items-center justify-between text-xs sm:text-sm font-mono text-sky-300 font-bold">
+                    <span><i class="fa-regular fa-comments mr-1.5"></i>${isEn ? `Review Notes Timeline (${notes.length})` : `初審備註時間軸（${notes.length} 條）`}</span>
+                </div>
+                ${itemsHtml ? `<div class="space-y-2">${itemsHtml}</div>` : ''}
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <input type="text" id="triage-note-${report.id}" maxlength="2000"
+                        placeholder="${isEn ? 'Add a review note to the timeline (auto-signed, preserves previous notes)' : '新增一條初審備註至時間軸（自動帶入簽名，不覆蓋舊備註）'}"
+                        class="hud-input flex-grow h-[44px] px-3.5 text-sm sm:text-base">
+                    <button type="button" onclick="addReportNote(${report.id})"
+                        class="h-[44px] px-5 bg-sky-600 hover:bg-sky-500 text-white text-sm sm:text-base font-bold rounded-lg whitespace-nowrap">
+                        ${isEn ? 'Add Note' : '新增備註'}
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
     function renderReports(reports) {
         const box = document.getElementById('reports-list');
+        const isEn = _isAdminEn();
         if (!reports.length) {
             box.innerHTML = `<div class="text-gray-500 font-mono">${_tr('admin.empty_reports')}</div>`;
             return;
@@ -2080,20 +2207,24 @@
             groupMap.get(key).push(r);
         });
 
-        const pendingHtml = Array.from(groupMap.values()).map(group => {
+        const pendingHtml = Array.from(groupMap.values()).map((group, idx) => {
             const r = group[0];
             const isAppeal = (r.category || '').trim() === WHITELIST_APPEAL_CAT;
             const count = group.length;
+            const noteCount = typeof r.note_count === 'number' ? r.note_count : (Array.isArray(r.notes) ? r.notes.length : (r.triage_note ? 1 : 0));
             const mergedUrls = Array.from(new Set(group.flatMap(item => item.evidence_urls || [])));
             const urlsHtml = mergedUrls.map(u =>
                 `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline break-all block">🔗 ${esc(u)}</a>`
             ).join('');
             const groupBadge = count > 1
-                ? `<span class="px-2.5 py-0.5 rounded ${isAppeal ? 'bg-emerald-600' : 'bg-amber-600'} text-white text-sm font-black">${isAppeal ? `同目標累計 ${count} 筆申覆` : `同目標累計 ${count} 筆舉報`}</span>`
+                ? `<span class="px-2.5 py-0.5 rounded ${isAppeal ? 'bg-emerald-600' : 'bg-amber-600'} text-white text-xs sm:text-sm font-black">${isEn ? `${count} merged` : (isAppeal ? `同目標累計 ${count} 筆申覆` : `同目標累計 ${count} 筆舉報`)}</span>`
+                : '';
+            const notesBadge = noteCount > 0
+                ? `<span class="px-2 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-500/35 text-xs font-mono font-bold">${isEn ? `${noteCount} notes` : `${noteCount} 條備註`}</span>`
                 : '';
             const groupDetailsHtml = count > 1 ? `
                 <details class="rounded bg-[#090C10]/70 border border-white/10 p-3 text-sm">
-                    <summary class="cursor-pointer font-bold ${isAppeal ? 'text-emerald-300' : 'text-amber-300'} select-none">展開檢視同目標全部 ${count} 筆${isAppeal ? '申覆' : '舉報'}說明與備註（共 ${mergedUrls.length} 筆不重複佐證）</summary>
+                    <summary class="cursor-pointer font-bold ${isAppeal ? 'text-emerald-300' : 'text-amber-300'} select-none">${isEn ? `Expand all ${count} submissions (${mergedUrls.length} unique links)` : `展開檢視同目標全部 ${count} 筆${isAppeal ? '申覆' : '舉報'}說明與備註（共 ${mergedUrls.length} 筆不重複佐證）`}</summary>
                     <div class="mt-2.5 space-y-2 border-t border-white/10 pt-2.5">
                         ${group.map(item => `
                             <div class="p-2.5 rounded bg-[#0C1016] border border-white/5 space-y-1">
@@ -2102,80 +2233,70 @@
                                     <span>${formatTaipeiTime(item.created_at)}</span>
                                 </div>
                                 <div class="text-slate-200">${esc(item.description)}</div>
-                                ${item.reporter_note ? `<div class="text-slate-400 text-xs">${isAppeal ? '申請人備註' : '舉報人備註'}：${esc(item.reporter_note)}</div>` : ''}
+                                ${item.reporter_note ? `<div class="text-slate-400 text-xs">${isEn ? 'Note' : (isAppeal ? '申請人備註' : '舉報人備註')}：${esc(item.reporter_note)}</div>` : ''}
                             </div>
                         `).join('')}
                     </div>
                 </details>` : '';
-            const triageBoxHtml = r.triage_note ? `
-                <div class="px-3.5 py-2.5 rounded bg-sky-950/40 border border-sky-500/40 text-sky-200 text-sm">
-                    <span class="font-bold">初審內部備註（${esc(r.triage_by || '初審員')}）：</span>${esc(r.triage_note)}
-                </div>` : '';
-            const triageInputHtml = `
-                <div class="mt-3 pt-3 border-t border-white/10 flex flex-col sm:flex-row gap-2.5">
-                    <input type="text" id="triage-note-${r.id}" value="${esc(r.triage_note)}" maxlength="500"
-                        placeholder="填寫初審內部備註（供上級管理員複核，自動帶入您的專屬簽名）"
-                        class="hud-input flex-grow h-[44px] px-3.5 text-sm sm:text-base">
-                    <button type="button" onclick="saveTriageNote(${r.id})"
-                        class="h-[44px] px-5 bg-sky-600 hover:bg-sky-500 text-white text-sm sm:text-base font-bold rounded whitespace-nowrap">
-                        儲存初審備註
-                    </button>
-                </div>`;
+            const notesTimelineHtml = _renderNotesTimelineHtml(r);
             const typeOptionsHtml = isAppeal
-                ? `<option value="verified_clean" selected>認證白名單 (verified_clean)</option>`
+                ? `<option value="verified_clean" selected>${isEn ? 'Verified Whitelist (verified_clean)' : '認證白名單 (verified_clean)'}</option>`
                 : `
-                    <option value="confirmed_cheater">確認作弊者</option>
-                    <option value="cheater_companion">確認外掛同夥</option>
-                    <option value="watchlist">社群觀察名單</option>
+                    <option value="confirmed_cheater">${isEn ? 'Confirmed Cheater' : '確認作弊者'}</option>
+                    <option value="cheater_companion">${isEn ? 'Cheater Companion' : '確認外掛同夥'}</option>
+                    <option value="watchlist">${isEn ? 'Community Watchlist' : '社群觀察名單'}</option>
                 `;
             const approveBtnHtml = (isAppeal && isReviewer)
-                ? `<span class="text-xs sm:text-sm text-amber-300 font-mono px-3 py-2 rounded bg-amber-950/40 border border-amber-500/40">需高階管理員或站長權限方可核准認證白名單</span>`
-                : `<button type="button" onclick="approveReport(${r.id})" class="h-[44px] px-6 bg-emerald-600 hover:bg-emerald-500 text-white text-sm sm:text-base font-bold rounded">${count > 1 ? `核准並合併建檔（${count} 筆）` : '核准並建檔'}</button>`;
+                ? `<span class="text-xs sm:text-sm text-amber-300 font-mono px-3 py-2 rounded bg-amber-950/40 border border-amber-500/40">${isEn ? 'Senior Admin / Owner required to approve whitelist' : '需高階管理員或站長權限方可核准認證白名單'}</span>`
+                : `<button type="button" onclick="approveReport(${r.id})" class="h-[44px] px-6 bg-emerald-600 hover:bg-emerald-500 text-white text-sm sm:text-base font-bold rounded-lg">${isEn ? (count > 1 ? `Approve & Merge (${count})` : 'Approve') : (count > 1 ? `核准並合併建檔（${count} 筆）` : '核准並建檔')}</button>`;
             const actionsHtml = !isTriageViewer ? `
                 <div class="mt-4 pt-4 border-t border-white/10 grid grid-cols-1 md:grid-cols-3 gap-3">
                     <select id="ap-type-${r.id}" class="hud-input h-[46px] px-3.5 text-sm sm:text-base" ${isAppeal ? 'disabled' : ''}>
                         ${typeOptionsHtml}
                     </select>
-                    <input type="text" id="ap-pid-${r.id}" value="${esc(r.profile_id)}" placeholder="Profile ID（若空可補填）"
+                    <input type="text" id="ap-pid-${r.id}" value="${esc(r.profile_id)}" placeholder="${isEn ? 'Profile ID (optional)' : 'Profile ID（若空可補填）'}"
                         class="hud-input h-[46px] px-3.5 text-sm sm:text-base font-mono">
-                    <input type="text" id="ap-sum-${r.id}" value="${esc(r.description)}" placeholder="公開備註"
+                    <input type="text" id="ap-sum-${r.id}" value="${esc(r.description)}" placeholder="${isEn ? 'Public summary' : '公開備註'}"
                         class="hud-input h-[46px] px-3.5 text-sm sm:text-base">
                 </div>
                 <div class="mt-3 flex flex-wrap items-center justify-end gap-2.5">
-                    ${count > 1 ? `<button type="button" onclick="rejectReport(${r.id}, true)" class="h-[44px] px-5 bg-[#0C1016] hover:bg-white/10 text-slate-200 rounded border border-white/15 text-sm sm:text-base font-bold">一鍵全部駁回（${count} 筆）</button>` : `<button type="button" onclick="rejectReport(${r.id}, false)" class="h-[44px] px-5 bg-[#0C1016] hover:bg-white/10 text-slate-200 rounded border border-white/15 text-sm sm:text-base font-bold">駁回</button>`}
+                    ${count > 1 ? `<button type="button" onclick="rejectReport(${r.id}, true)" class="h-[44px] px-5 bg-[#0C1016] hover:bg-white/10 text-slate-200 rounded-lg border border-white/15 text-sm sm:text-base font-bold">${isEn ? `Reject All (${count})` : `一鍵全部駁回（${count} 筆）`}</button>` : `<button type="button" onclick="rejectReport(${r.id}, false)" class="h-[44px] px-5 bg-[#0C1016] hover:bg-white/10 text-slate-200 rounded-lg border border-white/15 text-sm sm:text-base font-bold">${isEn ? 'Reject' : '駁回'}</button>`}
                     ${approveBtnHtml}
                 </div>` : '';
 
             const cardBorder = isAppeal
-                ? 'border-l-2 border-l-emerald-500'
-                : (count > 1 ? 'border-l-2 border-l-amber-500' : '');
+                ? 'border-l-4 border-l-emerald-500'
+                : (count > 1 ? 'border-l-4 border-l-amber-500' : 'border-l-4 border-l-[#FF6B00]/70');
             const statusBadge = isAppeal
-                ? `<span class="px-2.5 py-0.5 rounded border text-sm font-bold bg-emerald-950/60 text-emerald-300 border-emerald-600">白名單申覆</span>`
-                : `<span class="px-2.5 py-0.5 rounded border text-sm font-bold bg-amber-950/60 text-amber-300 border-amber-700">待審核</span>`;
+                ? `<span class="px-2.5 py-0.5 rounded border text-xs sm:text-sm font-bold bg-emerald-950/60 text-emerald-300 border-emerald-600">${isEn ? 'Whitelist Appeal' : '白名單申覆'}</span>`
+                : `<span class="px-2.5 py-0.5 rounded border text-xs sm:text-sm font-bold bg-amber-950/60 text-amber-300 border-amber-700">${isEn ? 'Pending' : '待審核'}</span>`;
             const catBadgeClass = isAppeal
                 ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/40'
                 : 'bg-red-950/60 text-red-300 border border-red-500/40';
 
             return `
-                <div class="hud-inset p-5 space-y-2.5 ${cardBorder}">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex flex-wrap items-center gap-2.5">
+                <details class="admin-queue-item hud-inset ${cardBorder}" ${idx < 3 ? 'open' : ''}>
+                    <summary class="cursor-pointer select-none px-5 py-4 flex flex-wrap items-center justify-between gap-2 hover:bg-white/[0.03] transition rounded-xl">
+                        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                            <i class="fa-solid fa-chevron-right queue-chevron text-slate-400 text-xs transition-transform"></i>
                             ${statusBadge}
                             ${groupBadge}
-                            <span class="text-white font-black text-lg font-agent-id">#${r.id} ${esc(r.target_username)}</span>
-                            <span class="text-slate-400 font-mono uppercase text-sm">(${esc(r.platform)})</span>
-                            <span class="px-2.5 py-0.5 rounded text-sm ${catBadgeClass}">${esc(r.category)}</span>
+                            <span class="text-white font-black text-base sm:text-lg font-agent-id truncate max-w-[260px]">#${r.id} ${esc(r.target_username)}</span>
+                            <span class="text-slate-400 font-mono uppercase text-xs sm:text-sm">(${esc(r.platform)})</span>
+                            <span class="px-2.5 py-0.5 rounded text-xs sm:text-sm ${catBadgeClass}">${esc(r.category)}</span>
+                            ${notesBadge}
                         </div>
-                        <span class="text-slate-400 font-mono text-sm tabular-nums">${formatTaipeiTime(r.created_at)}</span>
+                        <span class="text-slate-400 font-mono text-xs sm:text-sm tabular-nums">${formatTaipeiTime(r.created_at)}</span>
+                    </summary>
+                    <div class="px-5 pb-5 pt-2 border-t border-white/10 space-y-2.5">
+                        <div class="text-slate-200 text-base leading-relaxed">${esc(r.description)}</div>
+                        <div class="space-y-1 text-sm sm:text-base">${urlsHtml}</div>
+                        ${r.reporter_note ? `<div class="text-slate-400 text-sm">${isEn ? 'Reporter Note' : (isAppeal ? '申請人備註' : '舉報人備註')}：${esc(r.reporter_note)}</div>` : ''}
+                        ${groupDetailsHtml}
+                        ${notesTimelineHtml}
+                        ${actionsHtml}
                     </div>
-                    <div class="text-slate-200 text-base leading-relaxed">${esc(r.description)}</div>
-                    <div class="space-y-1 text-sm sm:text-base">${urlsHtml}</div>
-                    ${r.reporter_note ? `<div class="text-slate-400 text-sm">${isAppeal ? '申請人備註' : '舉報人備註'}：${esc(r.reporter_note)}</div>` : ''}
-                    ${groupDetailsHtml}
-                    ${triageBoxHtml}
-                    ${triageInputHtml}
-                    ${actionsHtml}
-                </div>
+                </details>
             `;
         }).join('');
 
@@ -2183,25 +2304,30 @@
             const statusCls = r.status === 'approved'
                 ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700'
                 : 'bg-gray-800 text-gray-400 border-gray-700';
-            const statusText = r.status === 'approved' ? '已核准' : '已駁回';
+            const statusText = r.status === 'approved'
+                ? (isEn ? 'Approved' : '已核准')
+                : (isEn ? 'Rejected' : '已駁回');
             const urlsHtml = (r.evidence_urls || []).map(u =>
                 `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline break-all block">🔗 ${esc(u)}</a>`
             ).join('');
             return `
-                <div class="hud-inset p-5 space-y-2 opacity-80">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
+                <details class="admin-queue-item hud-inset opacity-85">
+                    <summary class="cursor-pointer select-none px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 hover:bg-white/[0.03] transition rounded-xl">
                         <div class="flex flex-wrap items-center gap-2.5">
-                            <span class="px-2.5 py-0.5 rounded border text-sm font-bold ${statusCls}">${statusText}</span>
-                            <span class="text-white font-black text-lg font-agent-id">#${r.id} ${esc(r.target_username)}</span>
-                            <span class="text-slate-400 font-mono uppercase text-sm">(${esc(r.platform)})</span>
-                            <span class="px-2.5 py-0.5 rounded text-sm bg-red-950/60 text-red-300 border border-red-500/40">${esc(r.category)}</span>
+                            <i class="fa-solid fa-chevron-right queue-chevron text-slate-500 text-xs transition-transform"></i>
+                            <span class="px-2.5 py-0.5 rounded border text-xs sm:text-sm font-bold ${statusCls}">${statusText}</span>
+                            <span class="text-white font-black text-base font-agent-id">#${r.id} ${esc(r.target_username)}</span>
+                            <span class="text-slate-400 font-mono uppercase text-xs sm:text-sm">(${esc(r.platform)})</span>
+                            <span class="px-2.5 py-0.5 rounded text-xs sm:text-sm bg-red-950/60 text-red-300 border border-red-500/40">${esc(r.category)}</span>
                         </div>
-                        <span class="text-slate-400 font-mono text-sm tabular-nums">${formatTaipeiTime(r.created_at)}</span>
+                        <span class="text-slate-400 font-mono text-xs sm:text-sm tabular-nums">${formatTaipeiTime(r.created_at)}</span>
+                    </summary>
+                    <div class="px-5 pb-4 pt-2 border-t border-white/10 space-y-2">
+                        <div class="text-slate-200 text-base leading-relaxed">${esc(r.description)}</div>
+                        <div class="space-y-1 text-sm">${urlsHtml}</div>
+                        ${r.reviewed_by ? `<div class="text-sky-300 font-mono text-sm">${isEn ? 'Reviewed by' : '審核操作者'}：${esc(r.reviewed_by)}</div>` : ''}
                     </div>
-                    <div class="text-slate-200 text-base leading-relaxed">${esc(r.description)}</div>
-                    <div class="space-y-1 text-sm">${urlsHtml}</div>
-                    ${r.reviewed_by ? `<div class="text-sky-300 font-mono text-sm">審核操作者：${esc(r.reviewed_by)}</div>` : ''}
-                </div>
+                </details>
             `;
         }).join('');
 
@@ -2265,22 +2391,69 @@
         window.scrollTo({ top: document.getElementById('manual-verified-form').offsetTop - 90, behavior: 'smooth' });
     }
 
-    async function saveTriageNote(id) {
+    async function addReportNote(id) {
         const input = document.getElementById(`triage-note-${id}`);
-        const note = input ? input.value.trim() : '';
+        const content = input ? input.value.trim() : '';
+        if (!content) {
+            showToast(_isAdminEn() ? 'Review note cannot be empty' : '請輸入初審備註內容', 'error');
+            return;
+        }
         try {
-            const resp = await fetch(`/api/admin/reports/${id}/triage`, {
+            const resp = await fetch(`/api/admin/reports/${id}/notes`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ triage_note: note })
+                body: JSON.stringify({ content })
             });
             const data = await resp.json();
-            if (!resp.ok) throw new Error(data.detail || '儲存初審備註失敗');
+            if (!resp.ok) throw new Error(data.detail || '新增初審備註失敗');
+            if (input) input.value = '';
             showToast(data.message, 'success');
             loadAdminData();
         } catch (err) {
             showToast(err.message, 'error');
         }
+    }
+
+    async function editReportNote(reportId, noteId, currentContent) {
+        const next = prompt(_isAdminEn() ? 'Edit review note:' : '編輯初審備註：', currentContent || '');
+        if (next === null) return;
+        const content = next.trim();
+        if (!content) {
+            showToast(_isAdminEn() ? 'Review note cannot be empty' : '初審備註內容不可為空', 'error');
+            return;
+        }
+        try {
+            const resp = await fetch(`/api/admin/reports/${reportId}/notes/${noteId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content })
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || '編輯初審備註失敗');
+            showToast(data.message, 'success');
+            loadAdminData();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    }
+
+    async function deleteReportNote(reportId, noteId) {
+        if (!confirm(_isAdminEn() ? `Delete review note #${noteId}?` : `確定要刪除初審備註 #${noteId} 嗎？`)) return;
+        try {
+            const resp = await fetch(`/api/admin/reports/${reportId}/notes/${noteId}`, {
+                method: 'DELETE'
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || '刪除初審備註失敗');
+            showToast(data.message, 'success');
+            loadAdminData();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    }
+
+    async function saveTriageNote(id) {
+        return addReportNote(id);
     }
 
     async function approveReport(id) {
@@ -2784,5 +2957,10 @@
         applyRolePermissionsUI(currentAuthRole);
         if (IS_ADMIN_INIT) loadAdminData();
     });
+    document.addEventListener('shd:langchange', () => {
+        refreshChannelHealthBadge();
+        if (IS_ADMIN_INIT) loadAdminData();
+    });
 </script>
+<script src="/static/admin_guard.js?v=232"></script>
 {% endblock %}

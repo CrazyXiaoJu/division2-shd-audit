@@ -2,7 +2,7 @@
 認領驗證專用 Ubisoft 好友驗證客戶端（12 通道自動輪詢派發 + 單次挑戰鎖定）
 - 嚴禁自行拿帳密重複打 /v3/profiles/sessions 搶 Token
 - /api/claim/start 時從健康在線通道輪詢挑選 1 條（或優先使用手動指定通道），鎖定並寫入挑戰紀錄
-- /api/claim/verify 時僅使用該筆挑戰綁定的單一通道既有 Session、WireProxy 與 3.0 秒節流鎖，絕不掃描其他未綁定通道
+- /api/claim/verify 時僅使用該筆挑戰綁定的單一通道既有 Session、SOCKS5 代理與 3.0 秒節流鎖，絕不掃描其他未綁定通道
 - 內建每通道 10 秒記憶體快取防止連點觸發 429
 """
 
@@ -66,7 +66,7 @@ class UbiVerifyClient:
         if cached_pid and (not need_name or cached_name):
             return ticket, session_id, app_id, cached_pid, cached_name
 
-        # 僅在缺少 profile_id 或需要自動讀取 nameOnPlatform 時，透過該通道原本的節流鎖與 WireProxy 查一次 /v3/profiles
+        # 僅在缺少 profile_id 或需要自動讀取 nameOnPlatform 時，透過該通道原本的節流鎖與 SOCKS5 代理查一次 /v3/profiles
         headers = self._build_headers(ticket, session_id, app_id)
         url = f"{UBI_BASE_URL}/v3/profiles/{cached_pid}" if cached_pid else f"{UBI_BASE_URL}/v3/profiles/me"
         await prov._throttle()
@@ -172,7 +172,7 @@ class UbiVerifyClient:
     async def get_pending_incoming_requests(self, channel_id: str, *, target_profile_id: str = "") -> Set[str]:
         """
         僅使用挑戰鎖定的單一通道查詢待處理好友邀請清單（PendingReceivedInvite）。
-        共用該通道 3.0 秒節流鎖與 WireProxy：
+        共用該通道 3.0 秒節流鎖與 SOCKS5 代理：
         - 若目標已命中快取或清單非空且未滿 10 秒，直接回傳快取
         - 若前次為空清單或尚未命中目標，最短 3 秒後即允許重試查詢，避免誤判未送出
         """

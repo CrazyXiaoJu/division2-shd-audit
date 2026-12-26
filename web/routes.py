@@ -910,6 +910,10 @@ class ReportTriageRequest(BaseModel):
     triage_note: str
 
 
+class ReportReviewNoteRequest(BaseModel):
+    content: str
+
+
 class AlertTestRequest(BaseModel):
     kind: str = "both"
 
@@ -1114,15 +1118,30 @@ async def page_index(
     init_platform = raw_plat if raw_plat in ("uplay", "psn", "xbl") else "uplay"
 
     public_base = get_public_base_url()
-    og = {
-        "site_name": "SHD-Audit",
-        "title": "SHD-Audit｜全境封鎖 2 戰績稽核系統",
-        "description": "《全境封鎖 2》非官方第三方數據稽核與異常評估工具，支援四項主要判斷標準、批次名單掃描與社群人工複核認證。",
-        "image": f"{public_base}/static/og-banner.png?v=4",
-        "url": f"{public_base}/",
-        "theme_color": "#FF6B00",
-        "twitter_card": "summary_large_image",
-    }
+    raw_lang = (request.query_params.get("lang") or "").strip().lower()
+    is_en = raw_lang == "en" or raw_lang.startswith("en-")
+    ctx["is_en"] = is_en
+    ctx["page_lang"] = "en" if is_en else "zh-TW"
+    if is_en:
+        og = {
+            "site_name": "SHD-Audit",
+            "title": "SHD-Audit | The Division 2 Stats Audit System",
+            "description": "Unofficial third-party stats audit and anomaly evaluation tool for The Division 2, featuring 4-track scoring, batch scanning, and community whitelist verification",
+            "image": f"{public_base}/static/og-banner.png?v=4",
+            "url": f"{public_base}/?lang=en",
+            "theme_color": "#FF6B00",
+            "twitter_card": "summary_large_image",
+        }
+    else:
+        og = {
+            "site_name": "SHD-Audit",
+            "title": "SHD-Audit｜全境封鎖 2 戰績稽核系統",
+            "description": "《全境封鎖 2》非官方第三方數據稽核與異常評估工具，支援四項主要判斷標準、批次名單掃描與社群人工複核認證",
+            "image": f"{public_base}/static/og-banner.png?v=4",
+            "url": f"{public_base}/",
+            "theme_color": "#FF6B00",
+            "twitter_card": "summary_large_image",
+        }
 
     if init_user:
         try:
@@ -1211,6 +1230,31 @@ async def page_auth(request: Request):
 async def page_weights(request: Request):
     """權重檢視與熱重載設定頁面（雲端模式預設為唯讀檢視）"""
     ctx = _base_page_context(request, "weights")
+    public_base = get_public_base_url()
+    raw_lang = (request.query_params.get("lang") or "").strip().lower()
+    is_en = raw_lang == "en" or raw_lang.startswith("en-")
+    ctx["is_en"] = is_en
+    ctx["page_lang"] = "en" if is_en else "zh-TW"
+    if is_en:
+        ctx["og"] = {
+            "site_name": "SHD-Audit",
+            "title": "SHD-Audit | Scoring Weights & Rules",
+            "description": "4-track scoring weights (45/20/30/10), 6-step risk evaluation pipeline, agent playstyle titles, and public benchmark reference",
+            "image": f"{public_base}/static/og-banner.png?v=4",
+            "url": f"{public_base}/weights?lang=en",
+            "theme_color": "#FF6B00",
+            "twitter_card": "summary_large_image",
+        }
+    else:
+        ctx["og"] = {
+            "site_name": "SHD-Audit",
+            "title": "SHD-Audit｜評分權重與規則說明",
+            "description": "四項主要判斷標準權重（45/20/30/10）、6 步驟計分順序、特工流派稱號與公開基準對照",
+            "image": f"{public_base}/static/og-banner.png?v=4",
+            "url": f"{public_base}/weights",
+            "theme_color": "#FF6B00",
+            "twitter_card": "summary_large_image",
+        }
     ctx["yaml_content"] = get_scorer().get_raw_yaml()
     return templates.TemplateResponse(
         request=request,
@@ -3280,6 +3324,143 @@ async def api_admin_triage_report(request: Request, report_id: int, req: ReportT
         "status": "ok",
         "message": f"已儲存舉報 #{report_id} 的初審內部備註（簽署：{ident['signature_name']}）。",
         "report": updated,
+    }
+
+
+@router.get("/api/admin/watermark-config")
+async def api_admin_watermark_config(request: Request):
+    """管理後台脫敏版防外洩浮水印設定（預設啟用，由 ADMIN_WATERMARK_ENABLED 與 ADMIN_WATERMARK_SECRET 控制）"""
+    import hashlib
+    import hmac as _hmac
+    from src.config import get_admin_watermark_secret, is_admin_watermark_enabled
+
+    ident = await _require_reviewer_identity(request)
+    enabled = is_admin_watermark_enabled()
+    wm_code = ""
+    if enabled:
+        secret = get_admin_watermark_secret().encode("utf-8")
+        day_tag = datetime.now(timezone.utc).strftime("%Y%m%d")
+        msg = f"{ident.get('role', '')}|{ident.get('actor', '')}|{day_tag}".encode("utf-8")
+        digest = _hmac.new(secret, msg, hashlib.sha256).hexdigest()[:8].upper()
+        wm_code = f"SHD-WM-{digest}"
+
+    return {
+        "enabled": enabled,
+        "watermark_code": wm_code,
+        "role": ident.get("role", ""),
+        "signature_name": ident.get("signature_name", ""),
+    }
+
+
+@router.post("/api/admin/reports/{report_id}/notes")
+async def api_admin_create_report_note(request: Request, report_id: int, req: ReportReviewNoteRequest):
+    """新增一條初審內部備註（所有後台角色皆可使用，自動帶入當前簽名與時間，不覆蓋舊備註）"""
+    ident = await _require_reviewer_identity(request)
+    content = (req.content or "").strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="初審備註內容不可為空。")
+    if len(content) > 2000:
+        raise HTTPException(status_code=400, detail="單條初審備註不可超過 2000 字。")
+    client = get_ubi_client()
+    rep = await client.cache_db.get_community_report(report_id)
+    if not rep:
+        raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
+
+    note = await client.cache_db.add_report_review_note(
+        report_id=report_id,
+        author=ident["signature_name"],
+        content=content,
+    )
+    notes = await client.cache_db.list_report_review_notes(report_id)
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="add_triage_note",
+        target_username=rep["target_username"],
+        target_profile_id=rep.get("profile_id", ""),
+        summary=f"於舉報 #{report_id} 新增初審備註 #{note['id']}：{content[:120]}",
+    )
+    return {
+        "status": "ok",
+        "message": f"已新增舉報 #{report_id} 的初審備註。",
+        "note": note,
+        "notes": notes,
+        "note_count": len(notes),
+    }
+
+
+@router.patch("/api/admin/reports/{report_id}/notes/{note_id}")
+@router.put("/api/admin/reports/{report_id}/notes/{note_id}")
+async def api_admin_update_report_note(
+    request: Request,
+    report_id: int,
+    note_id: int,
+    req: ReportReviewNoteRequest,
+):
+    """編輯指定單條初審備註並更新 updated_at"""
+    ident = await _require_reviewer_identity(request)
+    content = (req.content or "").strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="初審備註內容不可為空。")
+    if len(content) > 2000:
+        raise HTTPException(status_code=400, detail="單條初審備註不可超過 2000 字。")
+    client = get_ubi_client()
+    rep = await client.cache_db.get_community_report(report_id)
+    if not rep:
+        raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
+
+    updated = await client.cache_db.update_report_review_note(
+        report_id=report_id,
+        note_id=note_id,
+        content=content,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="找不到指定的初審備註。")
+    notes = await client.cache_db.list_report_review_notes(report_id)
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="edit_triage_note",
+        target_username=rep["target_username"],
+        target_profile_id=rep.get("profile_id", ""),
+        summary=f"編輯舉報 #{report_id} 初審備註 #{note_id}：{content[:120]}",
+    )
+    return {
+        "status": "ok",
+        "message": f"已更新備註 #{note_id}。",
+        "note": updated,
+        "notes": notes,
+        "note_count": len(notes),
+    }
+
+
+@router.delete("/api/admin/reports/{report_id}/notes/{note_id}")
+async def api_admin_delete_report_note(request: Request, report_id: int, note_id: int):
+    """刪除指定單條初審備註"""
+    ident = await _require_reviewer_identity(request)
+    client = get_ubi_client()
+    rep = await client.cache_db.get_community_report(report_id)
+    if not rep:
+        raise HTTPException(status_code=404, detail="找不到該筆舉報紀錄。")
+
+    deleted = await client.cache_db.delete_report_review_note(report_id=report_id, note_id=note_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="找不到指定的初審備註。")
+    notes = await client.cache_db.list_report_review_notes(report_id)
+    await client.cache_db.append_admin_audit_log(
+        actor_signature=ident["signature_name"],
+        actor_role=ident["role"],
+        action="delete_triage_note",
+        target_username=rep["target_username"],
+        target_profile_id=rep.get("profile_id", ""),
+        summary=f"刪除舉報 #{report_id} 初審備註 #{note_id}",
+    )
+    return {
+        "status": "ok",
+        "message": f"已刪除備註 #{note_id}。",
+        "deleted_note_id": note_id,
+        "notes": notes,
+        "note_count": len(notes),
     }
 
 

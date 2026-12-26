@@ -473,6 +473,22 @@ class CacheDB:
                 ON community_reports(reporter_ip_hash, created_at DESC)
             """)
 
+            # 6b. report_review_notes: 舉報／申覆案件多條時間軸初審備註（向下相容保留 community_reports.triage_note）
+            await db.execute("""
+                CREATE TABLE IF NOT EXISTS report_review_notes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    report_id INTEGER NOT NULL,
+                    author TEXT NOT NULL DEFAULT '',
+                    content TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_report_review_notes_report_id
+                ON report_review_notes(report_id, created_at ASC, id ASC)
+            """)
+
             # 7. verified_records: 人工認證紀錄（作弊者／同夥／觀察／白名單，以 profile_id 為唯一鍵，追蹤歷史名稱）
             await db.execute("""
                 CREATE TABLE IF NOT EXISTS verified_records (
@@ -1576,7 +1592,14 @@ class CacheDB:
                 (report_id,),
             ) as cursor:
                 row = await cursor.fetchone()
-                return self._row_to_report_dict(row) if row else None
+                if not row:
+                    return None
+                rep = self._row_to_report_dict(row)
+                notes_map = await self._fetch_review_notes_map(db, [rep])
+                rep_notes = notes_map.get(int(rep["id"]), [])
+                rep["notes"] = rep_notes
+                rep["note_count"] = len(rep_notes)
+                return rep
 
     async def list_community_reports(self, status: Optional[str] = None, limit: int = 200) -> List[dict]:
         """列出社群舉報佇列（可依狀態篩選）"""
@@ -1606,7 +1629,13 @@ class CacheDB:
                 params = (limit,)
             async with db.execute(sql, params) as cursor:
                 rows = await cursor.fetchall()
-                return [self._row_to_report_dict(r) for r in rows]
+                reports = [self._row_to_report_dict(r) for r in rows]
+                notes_map = await self._fetch_review_notes_map(db, reports)
+                for r in reports:
+                    rep_notes = notes_map.get(int(r["id"]), [])
+                    r["notes"] = rep_notes
+                    r["note_count"] = len(rep_notes)
+                return reports
 
     async def update_community_report_status(
         self,
@@ -1641,13 +1670,214 @@ class CacheDB:
             await db.commit()
         return await self.get_community_report(report_id)
 
+    async def _fetch_review_notes_map(
+        self,
+        db: aiosqlite.Connection,
+        reports: List[dict],
+    ) -> Dict[int, List[dict]]:
+        """批次讀取 report_review_notes，並對尚未遷入之舊 triage_note 提供無損相容顯示。"""
+        if not reports:
+            return {}
+        report_ids = [int(r["id"]) for r in reports if r.get("id") is not None]
+        if not report_ids:
+            return {}
+        placeholders = ",".join("?" for _ in report_ids)
+        notes_map: Dict[int, List[dict]] = {rid: [] for rid in report_ids}
+        async with db.execute(
+            f"""
+            SELECT id, report_id, author, content, created_at, updated_at
+            FROM report_review_notes
+            WHERE report_id IN ({placeholders})
+            ORDER BY created_at ASC, id ASC
+            """,
+            tuple(report_ids),
+        ) as cur:
+            for row in await cur.fetchall():
+                rid = int(row[1])
+                notes_map.setdefault(rid, []).append({
+                    "id": int(row[0]),
+                    "report_id": rid,
+                    "author": str(row[2] or ""),
+                    "content": str(row[3] or ""),
+                    "created_at": str(row[4] or ""),
+                    "updated_at": str(row[5] or ""),
+                    "is_edited": bool(row[5] and row[4] and str(row[5]) != str(row[4])),
+                    "is_legacy": False,
+                })
+
+        for r in reports:
+            rid = int(r["id"])
+            if notes_map.get(rid):
+                continue
+            legacy_note = str(r.get("triage_note") or "").strip()
+            if legacy_note:
+                ts = str(r.get("reviewed_at") or r.get("created_at") or "")
+                notes_map[rid] = [{
+                    "id": 0,
+                    "report_id": rid,
+                    "author": str(r.get("triage_by") or ""),
+                    "content": legacy_note,
+                    "created_at": ts,
+                    "updated_at": ts,
+                    "is_edited": False,
+                    "is_legacy": True,
+                }]
+        return notes_map
+
+    async def _sync_latest_triage_summary(self, db: aiosqlite.Connection, report_id: int) -> None:
+        """將最新一條 report_review_notes 同步回 community_reports.triage_note / triage_by 以維持向下相容。"""
+        async with db.execute(
+            """
+            SELECT author, content
+            FROM report_review_notes
+            WHERE report_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+            """,
+            (report_id,),
+        ) as cur:
+            row = await cur.fetchone()
+        if row:
+            await db.execute(
+                "UPDATE community_reports SET triage_by = ?, triage_note = ? WHERE id = ?",
+                (str(row[0] or ""), str(row[1] or ""), report_id),
+            )
+        else:
+            await db.execute(
+                "UPDATE community_reports SET triage_by = '', triage_note = '' WHERE id = ?",
+                (report_id,),
+            )
+
+    async def list_report_review_notes(self, report_id: int) -> List[dict]:
+        """取得單筆舉報之多條初審備註時間軸（含舊欄位無損相容）。"""
+        rep = await self.get_community_report(report_id)
+        if not rep:
+            return []
+        return list(rep.get("notes") or [])
+
+    async def add_report_review_note(
+        self,
+        report_id: int,
+        author: str,
+        content: str,
+    ) -> dict:
+        """新增一條初審備註至 report_review_notes（若原本僅有舊 triage_note，先無損遷移保留）。"""
+        await self.init_db()
+        clean_author = author.strip()
+        clean_content = content.strip()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with self._connect() as db:
+            async with db.execute(
+                "SELECT COUNT(*) FROM report_review_notes WHERE report_id = ?",
+                (report_id,),
+            ) as cur:
+                existing_count = int((await cur.fetchone())[0])
+            if existing_count == 0:
+                async with db.execute(
+                    "SELECT triage_note, triage_by, created_at FROM community_reports WHERE id = ?",
+                    (report_id,),
+                ) as cur:
+                    rep_row = await cur.fetchone()
+                if rep_row:
+                    old_note = str(rep_row[0] or "").strip()
+                    old_author = str(rep_row[1] or "").strip()
+                    old_ts = str(rep_row[2] or now_iso)
+                    if old_note:
+                        await db.execute(
+                            """
+                            INSERT INTO report_review_notes (report_id, author, content, created_at, updated_at)
+                            VALUES (?, ?, ?, ?, ?)
+                            """,
+                            (report_id, old_author, old_note, old_ts, old_ts),
+                        )
+
+            cur = await db.execute(
+                """
+                INSERT INTO report_review_notes (report_id, author, content, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (report_id, clean_author, clean_content, now_iso, now_iso),
+            )
+            note_id = int(cur.lastrowid)
+            await self._sync_latest_triage_summary(db, report_id)
+            await db.commit()
+
+        return {
+            "id": note_id,
+            "report_id": report_id,
+            "author": clean_author,
+            "content": clean_content,
+            "created_at": now_iso,
+            "updated_at": now_iso,
+            "is_edited": False,
+            "is_legacy": False,
+        }
+
+    async def update_report_review_note(
+        self,
+        report_id: int,
+        note_id: int,
+        content: str,
+    ) -> Optional[dict]:
+        """更新指定單條初審備註並更新 updated_at。"""
+        await self.init_db()
+        clean_content = content.strip()
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with self._connect() as db:
+            async with db.execute(
+                "SELECT id, report_id, author, created_at FROM report_review_notes WHERE id = ? AND report_id = ?",
+                (note_id, report_id),
+            ) as cur:
+                row = await cur.fetchone()
+            if not row:
+                return None
+            await db.execute(
+                "UPDATE report_review_notes SET content = ?, updated_at = ? WHERE id = ? AND report_id = ?",
+                (clean_content, now_iso, note_id, report_id),
+            )
+            await self._sync_latest_triage_summary(db, report_id)
+            await db.commit()
+            return {
+                "id": int(row[0]),
+                "report_id": int(row[1]),
+                "author": str(row[2] or ""),
+                "content": clean_content,
+                "created_at": str(row[3] or ""),
+                "updated_at": now_iso,
+                "is_edited": True,
+                "is_legacy": False,
+            }
+
+    async def delete_report_review_note(self, report_id: int, note_id: int) -> bool:
+        """刪除指定單條初審備註並同步最新摘要回 community_reports。"""
+        await self.init_db()
+        async with self._connect() as db:
+            cur = await db.execute(
+                "DELETE FROM report_review_notes WHERE id = ? AND report_id = ?",
+                (note_id, report_id),
+            )
+            if cur.rowcount == 0:
+                return False
+            await self._sync_latest_triage_summary(db, report_id)
+            await db.commit()
+            return True
+
     async def update_community_report_triage(
         self,
         report_id: int,
         triage_note: str,
         triage_by: str,
     ) -> Optional[dict]:
-        """更新待審舉報之初審內部備註與初審簽署人"""
+        """向下相容介面：寫入初審內部備註（非空時同步追加至 report_review_notes）"""
+        clean_note = triage_note.strip()
+        clean_by = triage_by.strip()
+        if clean_note:
+            await self.add_report_review_note(
+                report_id=report_id,
+                author=clean_by,
+                content=clean_note,
+            )
+            return await self.get_community_report(report_id)
         await self.init_db()
         async with self._connect() as db:
             await db.execute(
@@ -1656,7 +1886,7 @@ class CacheDB:
                 SET triage_note = ?, triage_by = ?
                 WHERE id = ?
                 """,
-                (triage_note.strip(), triage_by.strip(), report_id),
+                ("", clean_by, report_id),
             )
             await db.commit()
         return await self.get_community_report(report_id)

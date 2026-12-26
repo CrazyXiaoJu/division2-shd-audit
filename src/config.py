@@ -4,10 +4,13 @@
 
 import hmac
 import os
+import secrets
 from typing import Dict, Optional
 from dotenv import load_dotenv
 
 load_dotenv(override=False)
+
+_EPHEMERAL_ADMIN_WATERMARK_SECRET: Optional[str] = None
 
 
 def get_deploy_mode() -> str:
@@ -46,6 +49,23 @@ def get_test_review_key_role() -> str:
 def get_owner_display_name() -> str:
     """取得站長專屬對外審核簽名（預設「站長」）"""
     return os.getenv("OWNER_DISPLAY_NAME", "站長").strip() or "站長"
+
+
+def is_admin_watermark_enabled() -> bool:
+    """管理後台防外洩浮水印是否啟用（預設 true，可於 .env 設為 false 關閉）"""
+    raw = os.getenv("ADMIN_WATERMARK_ENABLED", "true").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
+def get_admin_watermark_secret() -> str:
+    """取得管理後台浮水印簽章密鑰（未設定時自動於本行程產生隨機密鑰，絕無固定鹽值）"""
+    global _EPHEMERAL_ADMIN_WATERMARK_SECRET
+    configured = _configured_secret(os.getenv("ADMIN_WATERMARK_SECRET", ""))
+    if configured:
+        return configured
+    if _EPHEMERAL_ADMIN_WATERMARK_SECRET is None:
+        _EPHEMERAL_ADMIN_WATERMARK_SECRET = secrets.token_hex(32)
+    return _EPHEMERAL_ADMIN_WATERMARK_SECRET
 
 
 def get_cloud_sync_url() -> str:

@@ -19,7 +19,7 @@ from src.config import get_discord_oauth_config, get_public_base_url, get_sessio
 logger = logging.getLogger("shd_audit.discord_auth")
 
 DISCORD_API_BASE = "https://discord.com/api/v10"
-DISCORD_OAUTH_AUTHORIZE_URL = "https://discord.com/api/oauth2/authorize"
+DISCORD_OAUTH_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 DISCORD_OAUTH_TOKEN_URL = f"{DISCORD_API_BASE}/oauth2/token"
 
 DISCORD_SESSION_COOKIE_NAME = "shd_discord_session"
