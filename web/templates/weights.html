@@ -300,6 +300,22 @@
                         </div>
                         <p data-i18n="weights.acc2_isac_desc">178,543筆公開射擊樣本，用來抓爆頭門檻；僅含射擊數據，不含經驗、掉寶與暗區</p>
                     </div>
+                    <a href="/methodology"
+                        class="mt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-[#FF6B00]/45 bg-[#FF6B00]/10 hover:bg-[#FF6B00]/15 hover:border-[#FF6B00]/75 px-5 py-4 transition group">
+                        <div class="flex items-start sm:items-center gap-3">
+                            <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FF6B00]/20 text-[#FF6B00] border border-[#FF6B00]/40">
+                                <i class="fa-solid fa-scale-balanced"></i>
+                            </span>
+                            <div class="space-y-0.5">
+                                <div class="text-base font-bold text-white group-hover:text-[#FF6B00] transition">方法論與公開模型對照附錄</div>
+                                <div class="text-xs sm:text-sm text-slate-300">以白話說明兩套公開評估工具的計算方式差異與1,150位玩家實測結果</div>
+                            </div>
+                        </div>
+                        <span class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#FF6B00] text-[#090C10] text-sm font-black whitespace-nowrap self-start sm:self-center">
+                            <span>查看完整對照</span>
+                            <i class="fa-solid fa-arrow-right text-xs"></i>
+                        </span>
+                    </a>
                 </div>
             </details>
 
@@ -357,6 +373,26 @@
                         class="w-full min-h-[520px] p-5 bg-[#090C10] text-emerald-300 font-mono text-sm sm:text-base leading-relaxed focus:outline-none resize-y">{{ yaml_content }}</textarea>
                 </div>
             </details>
+
+            {# 明顯獨立連結卡片：方法論與公開模型對照附錄 #}
+            <a href="/methodology"
+                class="hud-panel block rounded-xl border border-[#FF6B00]/50 bg-gradient-to-r from-[#FF6B00]/15 via-[#FF6B00]/5 to-transparent hover:border-[#FF6B00] hover:from-[#FF6B00]/20 px-6 py-5 transition group">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div class="flex items-start sm:items-center gap-3.5">
+                        <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FF6B00]/20 text-[#FF6B00] border border-[#FF6B00]/40 text-lg">
+                            <i class="fa-solid fa-book-open"></i>
+                        </span>
+                        <div class="space-y-1">
+                            <div class="text-base sm:text-lg font-bold text-white group-hover:text-[#FF6B00] transition">方法論與公開模型對照附錄</div>
+                            <p class="text-sm text-slate-300 leading-relaxed">以白話說明兩套公開評估工具的計算方式差異與1,150位玩家實測結果</p>
+                        </div>
+                    </div>
+                    <span class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#FF6B00] group-hover:bg-[#E05E00] text-[#090C10] text-sm sm:text-base font-black whitespace-nowrap self-start sm:self-center transition">
+                        <span>前往閱讀</span>
+                        <i class="fa-solid fa-arrow-right text-xs"></i>
+                    </span>
+                </div>
+            </a>
         </div>
     </div>
 

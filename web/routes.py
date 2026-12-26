@@ -1238,6 +1238,27 @@ async def page_report(
     )
 
 
+@router.get("/methodology", response_class=HTMLResponse)
+async def page_methodology(request: Request):
+    """公開深層技術附錄：方法論與公開模型對照"""
+    ctx = _base_page_context(request, "methodology")
+    public_base = get_public_base_url()
+    ctx["og"] = {
+        "site_name": "SHD-Audit",
+        "title": "SHD-Audit 方法論與公開模型對照附錄",
+        "description": "以白話說明兩套公開評估工具的計算方式差異與1,150位玩家實測結果",
+        "image": f"{public_base}/static/og-banner.png?v=4",
+        "url": f"{public_base}/methodology",
+        "theme_color": "#FF6B00",
+        "twitter_card": "summary_large_image",
+    }
+    return templates.TemplateResponse(
+        request=request,
+        name="methodology.html",
+        context=ctx,
+    )
+
+
 @router.get("/admin/reports", response_class=HTMLResponse)
 async def page_admin_reports(request: Request):
     """管理員／審核員舉報審核、改名追蹤與專屬金鑰管理後台"""
