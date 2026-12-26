@@ -1394,6 +1394,11 @@
                         class="px-3 py-1.5 rounded text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white">
                         🪪 特工名片卡
                     </button>
+                    <button type="button" id="btn-png-mode-insights" onclick="switchReportPngMode('key_insights')"
+                        data-i18n="index.png_mode_insights"
+                        class="px-3 py-1.5 rounded text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white">
+                        📊 重點解讀卡
+                    </button>
                 </div>
                 <button type="button" id="btn-png-anon-toggle" onclick="togglePngAnonymousMode()" aria-pressed="false"
                     class="px-3 py-1.5 rounded text-xs sm:text-sm font-mono font-bold border border-white/15 bg-[#090C10] text-slate-300 hover:border-[#FF6B00]/60 hover:text-white transition cursor-pointer inline-flex items-center gap-1.5">
@@ -4003,19 +4008,401 @@
         return `${p.profile_id || p.username}|${currentReport.cache_updated_at || ''}|${curLang}|${isAnna ? 'anna' : 'shd'}|${_pngAnonymousMode ? 'anon' : 'raw'}`;
     }
 
+    let _cleanBaselineSummaryCache = null;
+
+    async function _fetchCleanBaselineSummary() {
+        if (_cleanBaselineSummaryCache) return _cleanBaselineSummaryCache;
+        const fallback = {
+            source: 'fallback',
+            sample_count: 951,
+            generated_at_utc: '2026-12-26T00:00:00+00:00',
+            metrics: {
+                total_playtime_hours: { median: 1281.89, mad: 805.22, p99: 11193.03 },
+                kills_per_hour: { median: 196.2, mad: 58.3, p99: 494.45 },
+                headshots_per_hour: { median: 319.7, mad: 89.0, p99: 1141.9 },
+                real_hs_hit_rate: { median: 7.52, mad: 2.07, p99: 22.21 },
+                bs_to_hs_ratio: { median: 12.29, mad: 3.60, p99: 470.17 },
+                items_looted_per_hour: { median: 43.7, mad: 16.5, p99: 127.25 },
+            },
+        };
+        try {
+            const resp = await fetch('/api/baseline/summary', { cache: 'no-store' });
+            if (resp.ok) {
+                const data = await resp.json();
+                if (data && data.metrics) {
+                    _cleanBaselineSummaryCache = data;
+                    return data;
+                }
+            }
+        } catch (_) {}
+        return fallback;
+    }
+
+    function _wrapCanvasLines(ctx, text, maxWidth) {
+        const str = String(text || '');
+        const lines = [];
+        let cur = '';
+        for (let i = 0; i < str.length; i++) {
+            const ch = str[i];
+            if (ch === '\n') {
+                lines.push(cur);
+                cur = '';
+                continue;
+            }
+            const next = cur + ch;
+            if (ctx.measureText(next).width > maxWidth && cur.length > 0) {
+                lines.push(cur);
+                cur = ch === ' ' ? '' : ch;
+            } else {
+                cur = next;
+            }
+        }
+        if (cur) lines.push(cur);
+        return lines;
+    }
+
+    async function _renderKeyInsightsPng() {
+        const p = currentReport.player || {};
+        const sc = currentReport.scoring || {};
+        const baseline = await _fetchCleanBaselineSummary();
+        const bm = baseline.metrics || {};
+        const _isEnPng = Boolean(window.SHD_I18N && window.SHD_I18N.isEn());
+
+        const SCALE = 2;
+        const W = 1200;
+        const H = 680;
+        const PAD = 32;
+        const SANS = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
+        const MONO = '"JetBrains Mono", "Consolas", "Courier New", monospace';
+
+        const isAnnaMode = document.documentElement.getAttribute('data-network') === 'anna';
+        const ACCENT_MAIN = isAnnaMode ? '#D92B2B' : '#FF6B00';
+        const ACCENT_TEXT = isAnnaMode ? '#EF4444' : '#FF6B00';
+        const BG_PAGE = isAnnaMode ? '#090B10' : '#090C10';
+        const BG_CARD = isAnnaMode ? '#11141B' : '#11161D';
+        const BG_INSET = isAnnaMode ? '#0D1016' : '#0C1016';
+        const BORDER_CARD = 'rgba(255,255,255,0.10)';
+
+        const canvas = document.createElement('canvas');
+        canvas.width = W * SCALE;
+        canvas.height = H * SCALE;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(SCALE, SCALE);
+
+        // 1. 背景與頂部橘條
+        ctx.fillStyle = BG_PAGE;
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(255,255,255,0.024)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 32) {
+            ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+        }
+        for (let gy = 0; gy <= H; gy += 32) {
+            ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+        }
+        ctx.fillStyle = ACCENT_MAIN;
+        ctx.fillRect(0, 0, W, 4);
+
+        // 2. 頂部列
+        ctx.font = `800 13px ${MONO}`;
+        ctx.fillStyle = ACCENT_TEXT;
+        ctx.fillText(_isEnPng ? 'SHD-AUDIT // KEY INSIGHTS SUMMARY' : 'SHD-AUDIT // 重點解讀卡', PAD, 32);
+
+        const queryTs = currentReport.cache_updated_at || currentReport.query_time || new Date().toISOString();
+        const dt = new Date(queryTs);
+        const tsStr = isNaN(dt.getTime())
+            ? new Date().toLocaleString(_isEnPng ? 'en-US' : 'zh-TW', { hour12: false })
+            : dt.toLocaleString(_isEnPng ? 'en-US' : 'zh-TW', { hour12: false });
+        const dataTimeText = _isEnPng ? `DATA: ${tsStr}` : `資料時間：${tsStr}`;
+        ctx.font = `600 12.5px ${MONO}`;
+        ctx.fillStyle = '#94A3B8';
+        ctx.fillText(dataTimeText, W - PAD - ctx.measureText(dataTimeText).width, 32);
+
+        // 3. 頂部身分與風險卡片
+        const HEAD_Y = 50;
+        const HEAD_H = 88;
+        _drawHudCard(ctx, PAD, HEAD_Y, W - PAD * 2, HEAD_H, BG_CARD, BORDER_CARD, false);
+
+        const agentName = _pngAnonymousMode ? _maskAgentNameForPng(p.username) : String(p.username || 'Unknown');
+        const platTag = String(p.platform || 'uplay').toUpperCase();
+        const hoursVal = Number(p.total_playtime_hours || 0);
+        const hoursStr = hoursVal.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+        ctx.font = `900 30px ${MONO}`;
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillText(agentName, PAD + 24, HEAD_Y + 42);
+
+        const metaLine = _isEnPng
+            ? `${platTag}  ·  Playtime ${hoursStr}h`
+            : `${platTag} ｜ 總遊玩時數${hoursStr}小時`;
+        ctx.font = `600 14px ${SANS}`;
+        ctx.fillStyle = '#94A3B8';
+        ctx.fillText(metaLine, PAD + 24, HEAD_Y + 68);
+
+        // 風險等級徽章
+        const riskLevel = String(sc.risk_level || 'CLEAN').toUpperCase();
+        const totalScore = Number(sc.total_score || 0);
+        const riskMeta = {
+            CLEAN: { zh: '正常', en: 'CLEAN', fg: '#34D399', bg: 'rgba(16,185,129,0.16)', bd: 'rgba(52,211,153,0.45)' },
+            WATCHLIST: { zh: '數據偏高', en: 'WATCHLIST', fg: '#FBBF24', bg: 'rgba(245,158,11,0.16)', bd: 'rgba(251,191,36,0.45)' },
+            SUSPICIOUS: { zh: '數據異常', en: 'SUSPICIOUS', fg: '#FF6B00', bg: 'rgba(255,107,0,0.16)', bd: 'rgba(255,107,0,0.55)' },
+            HIGH_RISK: { zh: '高風險', en: 'HIGH RISK', fg: '#F87171', bg: 'rgba(239,68,68,0.18)', bd: 'rgba(248,113,113,0.55)' },
+        }[riskLevel] || { zh: '正常', en: 'CLEAN', fg: '#34D399', bg: 'rgba(16,185,129,0.16)', bd: 'rgba(52,211,153,0.45)' };
+
+        const badgeText = _isEnPng
+            ? `${riskMeta.en}  ${totalScore.toFixed(1)}/100`
+            : `${riskMeta.zh}  ${totalScore.toFixed(1)}/100`;
+        ctx.font = `800 18px ${SANS}`;
+        const badgeW = Math.max(190, ctx.measureText(badgeText).width + 40);
+        const badgeH = 44;
+        const badgeX = W - PAD - 24 - badgeW;
+        const badgeY = HEAD_Y + (HEAD_H - badgeH) / 2;
+        _canvasRoundRect(ctx, badgeX, badgeY, badgeW, badgeH, 10);
+        ctx.fillStyle = riskMeta.bg;
+        ctx.fill();
+        ctx.strokeStyle = riskMeta.bd;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = riskMeta.fg;
+        ctx.fillText(badgeText, badgeX + (badgeW - ctx.measureText(badgeText).width) / 2, badgeY + 29);
+
+        // 4. 白話總結區塊
+        const filterTags = Array.isArray(sc.filter_tags) ? sc.filter_tags.map(t => String(t.flag || t || '').toUpperCase()) : [];
+        const hasSkillInfl = filterTags.includes('SKILL_HIT_INFLATION');
+        const hasAfkFarm = filterTags.includes('AFK_KILL_FARM');
+        const ratioSkipped = Boolean(sc.ratio_rules_skipped);
+        const npcKills = Number(p.sum_npc_kills != null ? p.sum_npc_kills : (p.npc_kills || 0));
+        const skillShare = npcKills > 0 ? (Number(p.skill_kills || 0) / npcKills) : 0;
+        const isHighSkill = hasSkillInfl || (skillShare >= 0.30 && Number(p.skill_kills || 0) >= 5000);
+
+        let summaryText = '';
+        if (_isEnPng) {
+            const parts = [];
+            if (riskLevel === 'CLEAN') parts.push('Overall combat metrics sit within the typical clean-player distribution with no strong anomaly triggers');
+            else if (riskLevel === 'WATCHLIST') parts.push('Some efficiency indicators are elevated compared to typical players and warrant routine observation');
+            else if (riskLevel === 'SUSPICIOUS') parts.push('Multiple combat or efficiency metrics exceed normal thresholds and are recommended for manual review');
+            else parts.push('High-risk thresholds were triggered on core combat metrics, strong manual verification recommended');
+            if (isHighSkill) parts.push('Skill or oxidizer hit-inflation pattern detected, anti-false-positive protection applied');
+            if (hasAfkFarm) parts.push('High kill rate paired with unusually low loot ratio matches AFK kill-farming patterns');
+            if (ratioSkipped) parts.push('Upstream hit data anomaly detected so ratio-based rules were safely skipped');
+            summaryText = parts.slice(0, 2).join(' · ');
+        } else {
+            const parts = [];
+            if (riskLevel === 'CLEAN') parts.push('整體戰鬥數據落在多數正常玩家常見範圍內，未觸發明顯異常門檻');
+            else if (riskLevel === 'WATCHLIST') parts.push('部分輸出或效率指標偏高，可能來自高熟練度或特定活動加成，建議列為一般觀察');
+            else if (riskLevel === 'SUSPICIOUS') parts.push('核心指標明顯高於常態分布，建議搭配近期區間變化與實戰表現進行人工覆核');
+            else parts.push('核心戰鬥指標觸發高風險紅線，強烈建議結合實戰影像與近期紀錄進行人工複查');
+            if (isHighSkill) parts.push('偵測到電工或高技能擊殺特徵，已套用命中膨脹防誤判保護');
+            if (hasAfkFarm) parts.push('每小時擊殺極高但掉寶比例偏低，符合掛機刷怪特徵');
+            if (ratioSkipped) parts.push('上游原始命中資料異常，已自動略過比例規則以避免誤判');
+            summaryText = parts.slice(0, 2).join('；');
+        }
+
+        const SUM_Y = HEAD_Y + HEAD_H + 16;
+        const SUM_H = 92;
+        _drawHudCard(ctx, PAD, SUM_Y, W - PAD * 2, SUM_H, BG_CARD, 'rgba(255,107,0,0.35)', false);
+        ctx.font = `800 13px ${SANS}`;
+        ctx.fillStyle = ACCENT_TEXT;
+        ctx.fillText(_isEnPng ? 'PLAIN-LANGUAGE SUMMARY' : '白話總結', PAD + 24, SUM_Y + 28);
+
+        ctx.font = `600 16px ${SANS}`;
+        ctx.fillStyle = '#E2E8F0';
+        const sumLines = _wrapCanvasLines(ctx, summaryText, W - PAD * 2 - 48).slice(0, 2);
+        sumLines.forEach((ln, idx) => {
+            ctx.fillText(ln, PAD + 24, SUM_Y + 54 + idx * 24);
+        });
+
+        // 5. 4 項核心指標對照條
+        const BARS_Y = SUM_Y + SUM_H + 16;
+        const BARS_H = 368;
+        _drawHudCard(ctx, PAD, BARS_Y, W - PAD * 2, BARS_H, BG_CARD, BORDER_CARD, false);
+
+        ctx.font = `800 14px ${SANS}`;
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillText(_isEnPng ? 'CORE METRICS VS CLEAN BASELINE (MEDIAN & TOP 1%)' : '4項核心指標對照（乾淨基準中位數與前1%高標）', PAD + 24, BARS_Y + 30);
+
+        const hsPh = hoursVal > 0 ? (Number(p.headshot_hits || 0) / hoursVal) : Number(p.headshots_per_hour || 0);
+        const hsRate = Number(p.real_hs_hit_rate != null ? p.real_hs_hit_rate : (Number(p.weapon_hits || 0) > 0 ? (Number(p.headshot_hits || 0) / Number(p.weapon_hits) * 100) : 0));
+        const killsPh = hoursVal > 0 ? (npcKills / hoursVal) : Number(p.kills_per_hour || 0);
+        const lootPh = hoursVal > 0 && p.items_looted != null ? (Number(p.items_looted) / hoursVal) : Number(p.items_looted_per_hour || 0);
+
+        const rowsSpec = [
+            {
+                label: _isEnPng ? 'Headshots / hr' : '每小時爆頭',
+                val: hsPh,
+                fmt: v => `${Math.round(v).toLocaleString('en-US')}/h`,
+                med: Number((bm.headshots_per_hour || {}).median || 319.7),
+                p99: Number((bm.headshots_per_hour || {}).p99 || 1141.9),
+                skipped: false,
+            },
+            {
+                label: _isEnPng ? 'Headshot Hit Rate' : '真實爆頭率',
+                val: hsRate,
+                fmt: v => `${v.toFixed(2)}%`,
+                med: Number((bm.real_hs_hit_rate || {}).median || 7.52),
+                p99: Number((bm.real_hs_hit_rate || {}).p99 || 22.21),
+                skipped: ratioSkipped,
+            },
+            {
+                label: _isEnPng ? 'NPC Kills / hr' : '每小時擊殺',
+                val: killsPh,
+                fmt: v => `${v.toFixed(1)}/h`,
+                med: Number((bm.kills_per_hour || {}).median || 196.2),
+                p99: Number((bm.kills_per_hour || {}).p99 || 494.45),
+                skipped: false,
+            },
+            {
+                label: _isEnPng ? 'Items Looted / hr' : '每小時拾取',
+                val: lootPh,
+                fmt: v => `${v.toFixed(1)}/h`,
+                med: Number((bm.items_looted_per_hour || {}).median || 43.7),
+                p99: Number((bm.items_looted_per_hour || {}).p99 || 127.25),
+                skipped: false,
+            },
+        ];
+
+        const INNER_X = PAD + 24;
+        const INNER_W = W - PAD * 2 - 48;
+        const ROW_STEP = 78;
+
+        rowsSpec.forEach((r, idx) => {
+            const ry = BARS_Y + 52 + idx * ROW_STEP;
+            // 左側名稱
+            ctx.font = `700 15px ${SANS}`;
+            ctx.fillStyle = '#E2E8F0';
+            ctx.fillText(r.label, INNER_X, ry + 16);
+
+            if (r.skipped) {
+                const skipMsg = _isEnPng ? 'Data Fault · Skipped' : '原始資料異常・略過';
+                ctx.font = `700 14px ${SANS}`;
+                ctx.fillStyle = '#FBBF24';
+                ctx.fillText(skipMsg, INNER_X + INNER_W - ctx.measureText(skipMsg).width, ry + 16);
+
+                _canvasRoundRect(ctx, INNER_X, ry + 28, INNER_W, 20, 6);
+                ctx.fillStyle = 'rgba(245,158,11,0.10)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(251,191,36,0.35)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                ctx.font = `600 12px ${SANS}`;
+                ctx.fillStyle = '#FCD34D';
+                ctx.fillText(skipMsg, INNER_X + 12, ry + 42);
+                return;
+            }
+
+            const ratio = r.med > 0 ? (r.val / r.med) : 0;
+            const isTop1 = r.val >= r.p99;
+            const isLow = r.val < r.med * 0.45;
+            const statusText = isTop1
+                ? (_isEnPng ? 'High · Top 1%' : '偏高・前1%')
+                : (isLow ? (_isEnPng ? 'Low' : '偏低') : (_isEnPng ? 'Typical' : '常見區間'));
+            const statusColor = isTop1 ? '#F87171' : (isLow ? '#38BDF8' : '#34D399');
+
+            const valStr = r.fmt(r.val);
+            const multStr = _isEnPng ? `${ratio.toFixed(1)}x Median` : `${ratio.toFixed(1)}x中位數`;
+
+            // 右側數值 + 倍數 + 狀態標籤
+            ctx.font = `800 14px ${SANS}`;
+            const stW = ctx.measureText(statusText).width + 18;
+            const stX = INNER_X + INNER_W - stW;
+            _canvasRoundRect(ctx, stX, ry + 1, stW, 22, 6);
+            ctx.fillStyle = isTop1 ? 'rgba(239,68,68,0.16)' : (isLow ? 'rgba(56,189,248,0.15)' : 'rgba(16,185,129,0.15)');
+            ctx.fill();
+            ctx.fillStyle = statusColor;
+            ctx.fillText(statusText, stX + 9, ry + 16);
+
+            ctx.font = `600 13px ${MONO}`;
+            ctx.fillStyle = '#94A3B8';
+            const multW = ctx.measureText(multStr).width;
+            ctx.fillText(multStr, stX - multW - 14, ry + 16);
+
+            ctx.font = `800 16px ${MONO}`;
+            ctx.fillStyle = '#FFFFFF';
+            const valW = ctx.measureText(valStr).width;
+            ctx.fillText(valStr, stX - multW - valW - 28, ry + 16);
+
+            // 橫條視覺化
+            const barY = ry + 30;
+            const barH = 16;
+            const scaleMax = Math.max(r.p99 * 1.22, r.val * 1.08, r.med * 2, 1);
+            const posVal = Math.max(0.015, Math.min(1, r.val / scaleMax));
+            const posMed = Math.max(0.04, Math.min(0.92, r.med / scaleMax));
+            const posP99 = Math.max(posMed + 0.08, Math.min(0.96, r.p99 / scaleMax));
+
+            _canvasRoundRect(ctx, INNER_X, barY, INNER_W, barH, 8);
+            ctx.fillStyle = BG_INSET;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // 玩家進度條
+            _canvasRoundRect(ctx, INNER_X, barY, Math.max(12, INNER_W * posVal), barH, 8);
+            ctx.fillStyle = isTop1 ? 'rgba(248,113,113,0.75)' : (isLow ? 'rgba(56,189,248,0.68)' : 'rgba(255,107,0,0.78)');
+            ctx.fill();
+
+            // 中位數與 P99 標記線
+            const medX = INNER_X + INNER_W * posMed;
+            const p99X = INNER_X + INNER_W * posP99;
+            ctx.strokeStyle = '#94A3B8';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.moveTo(medX, barY - 3); ctx.lineTo(medX, barY + barH + 3); ctx.stroke();
+
+            ctx.strokeStyle = '#FBBF24';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.moveTo(p99X, barY - 3); ctx.lineTo(p99X, barY + barH + 3); ctx.stroke();
+
+            // 標記文字
+            ctx.font = `600 11px ${SANS}`;
+            ctx.fillStyle = '#94A3B8';
+            const medLbl = _isEnPng ? `Med ${r.fmt(r.med)}` : `中位數${r.fmt(r.med)}`;
+            ctx.fillText(medLbl, Math.max(INNER_X, Math.min(INNER_X + INNER_W - ctx.measureText(medLbl).width, medX - 18)), barY + barH + 15);
+
+            ctx.fillStyle = '#FBBF24';
+            const p99Lbl = _isEnPng ? `P99 ${r.fmt(r.p99)}` : `前1% ${r.fmt(r.p99)}`;
+            ctx.fillText(p99Lbl, Math.max(INNER_X, Math.min(INNER_X + INNER_W - ctx.measureText(p99Lbl).width, p99X - 18)), barY + barH + 15);
+        });
+
+        // 6. 底部動態基準註腳
+        const sampleCnt = Number(baseline.sample_count || 951).toLocaleString('en-US');
+        const updRaw = String(baseline.generated_at_utc || '2026-12-26');
+        const updDate = updRaw.length >= 10 ? updRaw.slice(0, 10) : '2026-12-26';
+        const footerLeft = _isEnPng
+            ? `SHD-Audit Key Insights | Baseline: ${sampleCnt} clean players (updated ${updDate})`
+            : `SHD-Audit 重點解讀卡｜對照基準：${sampleCnt}位乾淨玩家（更新 ${updDate}）`;
+        ctx.font = `600 13px ${SANS}`;
+        ctx.fillStyle = '#94A3B8';
+        ctx.fillText(footerLeft, PAD, H - 20);
+
+        const footerRight = _isEnPng ? 'shd-audit1.com · Reference Only' : 'shd-audit1.com｜僅供輔助參考';
+        ctx.fillStyle = '#64748B';
+        ctx.fillText(footerRight, W - PAD - ctx.measureText(footerRight).width, H - 20);
+
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('無法產出 PNG 圖片');
+        const safeName = _pngAnonymousMode ? 'Anonymous_Agent' : String(p.username || 'agent').replace(/[^a-zA-Z0-9._-]/g, '_');
+        return { blob, filename: `SHD-Audit_Insights_${safeName}_${platTag}.png` };
+    }
+
     function _updatePngModeButtonsUI(mode) {
         const isCard = mode === 'agent_card';
+        const isInsights = mode === 'key_insights';
         const btnFull = document.getElementById('btn-png-mode-full');
         const btnCard = document.getElementById('btn-png-mode-card');
+        const btnInsights = document.getElementById('btn-png-mode-insights');
         const activeCls = 'px-3 py-1.5 rounded text-xs sm:text-sm font-black transition cursor-pointer bg-[#FF6B00] text-[#090C10]';
         const idleCls = 'px-3 py-1.5 rounded text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white';
-        if (btnFull) btnFull.className = isCard ? idleCls : activeCls;
+        if (btnFull) btnFull.className = (!isCard && !isInsights) ? activeCls : idleCls;
         if (btnCard) btnCard.className = isCard ? activeCls : idleCls;
+        if (btnInsights) btnInsights.className = isInsights ? activeCls : idleCls;
     }
 
     async function switchReportPngMode(mode) {
         if (!currentReport || !currentReport.player) return;
-        const nextMode = window.SHD_AGENT_CARD ? window.SHD_AGENT_CARD.normalizeReportMode(mode) : (mode === 'agent_card' ? 'agent_card' : 'full');
+        const nextMode = window.SHD_AGENT_CARD
+            ? window.SHD_AGENT_CARD.normalizeReportMode(mode)
+            : (mode === 'agent_card' ? 'agent_card' : (mode === 'key_insights' ? 'key_insights' : 'full'));
         _currentPngMode = nextMode;
         _updatePngModeButtonsUI(nextMode);
 
@@ -4037,7 +4424,7 @@
             }
             const res = nextMode === 'agent_card'
                 ? await _renderAgentCardPng()
-                : await _renderFullReportPng();
+                : (nextMode === 'key_insights' ? await _renderKeyInsightsPng() : await _renderFullReportPng());
             _pngModeCache[nextMode] = res;
             if (_currentPngMode === nextMode) {
                 openReportPngModal(res.blob, res.filename);

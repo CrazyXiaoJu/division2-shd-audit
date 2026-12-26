@@ -1,181 +1,167 @@
 {% extends "base.html" %}
-{% block title %}方法論與公開模型對照附錄 | SHD-Audit{% endblock %}
+{% block title %}{{ 'Methodology & Public Model Comparison | SHD-Audit' if is_en else '方法論與公開模型對照附錄 | SHD-Audit' }}{% endblock %}
 
 {% block content %}
-<div style="width: min(94vw, 1080px);" class="mx-auto space-y-7 py-4 sm:py-6">
+<div id="methodology-root" style="width: min(94vw, 1080px);" class="mx-auto space-y-7 py-4 sm:py-6">
     {# Header #}
     <header class="hud-panel rounded-xl border border-white/10 px-6 py-5 sm:px-8 sm:py-6">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div class="flex items-center gap-3 flex-wrap">
                 <span class="w-3 h-3 rounded-full bg-[#FF6B00] inline-block shrink-0"></span>
-                <h1 class="text-2xl sm:text-3xl font-bold tracking-wide text-slate-100 leading-tight">方法論與公開模型對照附錄</h1>
+                <h1 data-i18n="methodology.title" class="text-2xl sm:text-3xl font-bold tracking-wide text-slate-100 leading-tight">{{ 'Methodology & Public Model Comparison' if is_en else '方法論與公開模型對照附錄' }}</h1>
             </div>
             <a href="/weights"
                 class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-white/15 hover:border-[#FF6B00]/60 bg-white/[0.03] hover:bg-[#FF6B00]/10 text-[15px] font-medium text-slate-100 transition whitespace-nowrap self-start sm:self-center">
                 <i class="fa-solid fa-arrow-left text-[#FF6B00] text-xs"></i>
-                <span>返回/weights計分規則</span>
+                <span data-i18n="methodology.back_weights">{{ 'Back to /weights' if is_en else '返回/weights計分規則' }}</span>
             </a>
         </div>
     </header>
 
-    {# 1分鐘白話重點 #}
+    {# 1-Minute Summary #}
     <section class="rounded-xl border border-[#FF6B00]/45 bg-[#FF6B00]/[0.06] p-6 sm:px-8 sm:py-7 space-y-5">
         <div class="flex items-center gap-2.5 border-b border-[#FF6B00]/25 pb-3">
             <i class="fa-solid fa-bolt text-[#FF6B00] text-lg"></i>
-            <h2 class="text-lg sm:text-xl font-bold text-white">1分鐘白話重點</h2>
+            <h2 data-i18n="methodology.tldr_title" class="text-lg sm:text-xl font-bold text-white">{{ '1-Minute Summary' if is_en else '1分鐘白話重點' }}</h2>
         </div>
         <ul class="space-y-4 text-[16px] sm:text-[17px] text-slate-100 leading-[1.75]">
             <li class="flex items-start gap-3.5">
                 <span class="mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FF6B00]/20 text-[#FF6B00] text-sm font-bold">1</span>
-                <span><strong class="text-white">兩套系統差在哪：</strong>ISAC公開版只看「單次生涯總數」，只要每小時爆頭超過1,000次就會在未經人工審查下直接自動標記為Confirmed Cheater（介面固定顯示100%）；SHD-Audit除了公開權重，還多看了「這段時間跟過去比有沒有突然暴衝」的變化紀錄</span>
+                <span data-i18n-html="methodology.tldr_1">{% if is_en %}<strong class="text-white">How the two systems differ:</strong> Public ISAC looks at a single lifetime snapshot and auto-flags anyone over 1,000 headshots/hour as Confirmed Cheater (fixed 100% display) with no manual review. SHD-Audit combines public weights with snapshot-over-snapshot changes to spot sudden spikes.{% else %}<strong class="text-white">兩套系統差在哪：</strong>ISAC公開版只看「單次生涯總數」，只要每小時爆頭超過1,000次就會在未經人工審查下直接自動標記為Confirmed Cheater（介面固定顯示100%）；SHD-Audit除了公開權重，還多看了「這段時間跟過去比有沒有突然暴衝」的變化紀錄{% endif %}</span>
             </li>
             <li class="flex items-start gap-3.5">
                 <span class="mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FF6B00]/20 text-[#FF6B00] text-sm font-bold">2</span>
-                <span><strong class="text-white">大方向幾乎一致：</strong>實測1,150位玩家，兩邊大方向一致率高達<strong class="text-white">96.09%</strong>（1,105人），差別只在剩下<strong class="text-white">3.91%</strong>（45人）的邊緣案例</span>
+                <span data-i18n-html="methodology.tldr_2">{% if is_en %}<strong class="text-white">They mostly agree:</strong> Across 1,150 tested players, both tools agree on the overall call <strong class="text-white">96.09%</strong> of the time (1,105 players), differing only on <strong class="text-white">3.91%</strong> (45) edge cases.{% else %}<strong class="text-white">大方向幾乎一致：</strong>實測1,150位玩家，兩邊大方向一致率高達<strong class="text-white">96.09%</strong>（1,105人），差別只在剩下<strong class="text-white">3.91%</strong>（45人）的邊緣案例{% endif %}</span>
             </li>
             <li class="flex items-start gap-3.5">
                 <span class="mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FF6B00]/20 text-[#FF6B00] text-sm font-bold">3</span>
-                <span><strong class="text-white">重複加總會推高誤傷：</strong>實測抓出若把重疊的「NPC擊殺」與「PvE擊殺」硬加在一起（膨脹約1.9倍），會讓原本兩邊都判正常的<strong class="text-white">75位玩家</strong>無端被推進觀察名單</span>
+                <span data-i18n-html="methodology.tldr_3">{% if is_en %}<strong class="text-white">Double-counted kills inflate false flags:</strong> Adding overlapping NPC Kills and PvE Kills together inflates kills by ~1.9×, pushing <strong class="text-white">75 players</strong> who both tools called clean onto the monitor list.{% else %}<strong class="text-white">重複加總會推高誤傷：</strong>實測抓出若把重疊的「NPC擊殺」與「PvE擊殺」硬加在一起（膨脹約1.9倍），會讓原本兩邊都判正常的<strong class="text-white">75位玩家</strong>無端被推進觀察名單{% endif %}</span>
             </li>
             <li class="flex items-start gap-3.5">
                 <span class="mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FF6B00]/20 text-[#FF6B00] text-sm font-bold">4</span>
-                <span><strong class="text-white">無法百分之百定罪：</strong>兩套工具都無法做到100%絕對定罪，數據只用來協助篩選與人工覆核，最終仍需看實戰表現</span>
+                <span data-i18n-html="methodology.tldr_4">{% if is_en %}<strong class="text-white">No stat tool proves cheating 100%:</strong> Public API stats cannot convict on their own. Scores help narrow down manual review—final calls still come from actual gameplay context.{% else %}<strong class="text-white">無法百分之百定罪：</strong>兩套工具都無法做到100%絕對定罪，數據只用來協助篩選與人工覆核，最終仍需看實戰表現{% endif %}</span>
             </li>
         </ul>
     </section>
 
-    {# 1. 為什麼要做這份對照 #}
+    {# 01. Why This Comparison Exists #}
     <section class="hud-panel rounded-xl border border-white/10 p-6 sm:px-8 sm:py-7 space-y-5">
         <div class="flex items-center gap-3 border-b border-white/10 pb-3">
             <span class="text-sm font-mono font-bold text-[#FF6B00]">01</span>
-            <h2 class="text-lg sm:text-xl font-bold text-slate-100">為什麼要做這份對照</h2>
+            <h2 data-i18n="methodology.s1_title" class="text-lg sm:text-xl font-bold text-slate-100">{{ 'Why This Comparison Exists' if is_en else '為什麼要做這份對照' }}</h2>
         </div>
         <div class="space-y-4 text-[16px] sm:text-[17px] text-slate-200 leading-[1.75]">
-            <p>這份附錄整理SHD-Audit與開源工具ISAC公開版在判斷方式、資料計算與實際結果上的差異，不需要懂程式也能看懂兩邊各自的設計取捨</p>
+            <p data-i18n="methodology.s1_intro">{{ 'This appendix compares how SHD-Audit and the open-source public ISAC tool evaluate players, compute stats, and behave on real data—written so you can follow every tradeoff without reading code.' if is_en else '這份附錄整理SHD-Audit與開源工具ISAC公開版在判斷方式、資料計算與實際結果上的差異，不需要懂程式也能看懂兩邊各自的設計取捨' }}</p>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
                 <div class="hud-inset rounded-xl p-5 sm:p-6 space-y-2 border border-white/10">
-                    <div class="text-base sm:text-lg font-bold text-slate-100">ISAC公開版</div>
-                    <p class="text-slate-300 text-[15px] sm:text-[16px] leading-[1.7]">著重單次生涯總計快照的快速初篩，不用長期追蹤紀錄，就能用固定門檻加上排序工具先挑出需要優先看的名單</p>
+                    <div data-i18n="methodology.s1_isac_title" class="text-base sm:text-lg font-bold text-slate-100">{{ 'ISAC (Public)' if is_en else 'ISAC公開版' }}</div>
+                    <p data-i18n="methodology.s1_isac_desc" class="text-slate-300 text-[15px] sm:text-[16px] leading-[1.7]">{{ 'Built for fast first-pass triage from a single lifetime snapshot—no tracking history needed—using fixed thresholds plus a ranking model to surface priority accounts.' if is_en else '著重單次生涯總計快照的快速初篩，不用長期追蹤紀錄，就能用固定門檻加上排序工具先挑出需要優先看的名單' }}</p>
                 </div>
                 <div class="hud-inset rounded-xl p-5 sm:p-6 space-y-2 border border-white/10">
-                    <div class="text-base sm:text-lg font-bold text-slate-100">SHD-Audit（本站）</div>
-                    <p class="text-slate-300 text-[15px] sm:text-[16px] leading-[1.7]">著重公開計分規則搭配前後兩個時間點的變化對照，除了避免特定流派被誤傷，也能看出帳號近期有沒有突然改變打法或異常暴衝</p>
+                    <div data-i18n="methodology.s1_shd_title" class="text-base sm:text-lg font-bold text-slate-100">{{ 'SHD-Audit (This Site)' if is_en else 'SHD-Audit（本站）' }}</div>
+                    <p data-i18n="methodology.s1_shd_desc" class="text-slate-300 text-[15px] sm:text-[16px] leading-[1.7]">{{ 'Combines transparent scoring weights with before-and-after change tracking, reducing false flags on legitimate builds while catching sudden shifts in account behavior.' if is_en else '著重公開計分規則搭配前後兩個時間點的變化對照，除了避免特定流派被誤傷，也能看出帳號近期有沒有突然改變打法或異常暴衝' }}</p>
                 </div>
             </div>
-            <p class="text-slate-400 text-[15px]">這裡只呈現可公開查驗的計算方式、基準統計與匿名實測數字，不對任何工具或單一玩家下定論</p>
+            <p data-i18n="methodology.s1_note" class="text-slate-400 text-[15px]">{{ 'Everything here shows verifiable calculation logic, published baseline stats, and anonymized test numbers—without passing a final verdict on any tool or player.' if is_en else '這裡只呈現可公開查驗的計算方式、基準統計與匿名實測數字，不對任何工具或單一玩家下定論' }}</p>
         </div>
     </section>
 
-    {# 2. 兩套工具的運作方式對照 #}
+    {# 02. How the Two Tools Work Side by Side #}
     <section class="hud-panel rounded-xl border border-white/10 p-6 sm:px-8 sm:py-7 space-y-5">
         <div class="flex items-center gap-3 border-b border-white/10 pb-3">
             <span class="text-sm font-mono font-bold text-[#FF6B00]">02</span>
-            <h2 class="text-lg sm:text-xl font-bold text-slate-100">兩套工具的運作方式對照</h2>
+            <h2 data-i18n="methodology.s2_title" class="text-lg sm:text-xl font-bold text-slate-100">{{ 'How the Two Tools Work Side by Side' if is_en else '兩套工具的運作方式對照' }}</h2>
         </div>
         <div class="overflow-x-auto rounded-xl border border-white/10">
             <table class="w-full min-w-[720px] text-left text-[15px] leading-[1.65] border-collapse">
                 <thead>
                     <tr class="bg-white/[0.04] border-b border-white/10 text-slate-100">
-                        <th class="px-5 py-4 font-bold w-40 whitespace-nowrap">比較項目</th>
-                        <th class="px-5 py-4 font-bold">ISAC公開版</th>
-                        <th class="px-5 py-4 font-bold">SHD-Audit（本站）</th>
+                        <th data-i18n="methodology.s2_th_item" class="px-5 py-4 font-bold w-40 whitespace-nowrap">{{ 'Dimension' if is_en else '比較項目' }}</th>
+                        <th data-i18n="methodology.s2_th_isac" class="px-5 py-4 font-bold">{{ 'ISAC (Public)' if is_en else 'ISAC公開版' }}</th>
+                        <th data-i18n="methodology.s2_th_shd" class="px-5 py-4 font-bold">{{ 'SHD-Audit (This Site)' if is_en else 'SHD-Audit（本站）' }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/10 text-slate-200">
                     <tr class="hover:bg-white/[0.02]">
-                        <td class="px-5 py-4 font-semibold text-slate-100 whitespace-nowrap">怎麼看數據</td>
-                        <td class="px-5 py-4">單次生涯總計快照，把歷史累積一次看完</td>
-                        <td class="px-5 py-4">透明權重規則加上前後時間變化對照，看近期跟過去比有沒有突變</td>
+                        <td data-i18n="methodology.s2_r1_k" class="px-5 py-4 font-semibold text-slate-100 whitespace-nowrap">{{ 'Data View' if is_en else '怎麼看數據' }}</td>
+                        <td data-i18n="methodology.s2_r1_isac" class="px-5 py-4">{{ 'Single lifetime total snapshot evaluated all at once.' if is_en else '單次生涯總計快照，把歷史累積一次看完' }}</td>
+                        <td data-i18n="methodology.s2_r1_shd" class="px-5 py-4">{{ 'Transparent scoring weights paired with snapshot-over-snapshot delta checks.' if is_en else '透明權重規則加上前後時間變化對照，看近期跟過去比有沒有突變' }}</td>
                     </tr>
                     <tr class="hover:bg-white/[0.02]">
-                        <td class="px-5 py-4 font-semibold text-slate-100 whitespace-nowrap">第一關判斷</td>
-                        <td class="px-5 py-4">固定紅線：只要觸發每小時爆頭超過1,000次規則，即未經人工審查直接<strong class="text-white">系統自動標記（Confirmed Cheater）</strong>且固定顯示100%；700到1,000次之間一律送人工審查</td>
-                        <td class="px-5 py-4">公開權重計分，分成正常、數據偏高、數據異常、高風險四級，同時看爆頭、命中、經驗獲取速度與多項比例防呆</td>
+                        <td data-i18n="methodology.s2_r2_k" class="px-5 py-4 font-semibold text-slate-100 whitespace-nowrap">{{ 'First Gate' if is_en else '第一關判斷' }}</td>
+                        <td data-i18n-html="methodology.s2_r2_isac" class="px-5 py-4">{% if is_en %}Hard cutoff: over 1,000 headshots/hour triggers an automatic <strong class="text-white">RULE_FLAG (Confirmed Cheater)</strong> at a fixed 100% display with no manual review; 700–1,000/hr goes to manual review.{% else %}固定紅線：只要觸發每小時爆頭超過1,000次規則，即未經人工審查直接<strong class="text-white">系統自動標記（Confirmed Cheater）</strong>且固定顯示100%；700到1,000次之間一律送人工審查{% endif %}</td>
+                        <td data-i18n="methodology.s2_r2_shd" class="px-5 py-4">{{ 'Public weighted score split into Clean, Watchlist, Suspicious, and High Risk, checking headshots, accuracy, XP rate, and multiple ratio safeguards together.' if is_en else '公開權重計分，分成正常、數據偏高、數據異常、高風險四級，同時看爆頭、命中、經驗獲取速度與多項比例防呆' }}</td>
                     </tr>
                     <tr class="hover:bg-white/[0.02]">
-                        <td class="px-5 py-4 font-semibold text-slate-100 whitespace-nowrap">第二關排序</td>
-                        <td class="px-5 py-4">決策樹排序模型（用來排人工審查順序，並非神經網路），分數夠高才推去優先審查或列入觀察；另附介面顯示用的作弊機率估算，不影響實際判定</td>
-                        <td class="px-5 py-4">不使用黑箱機率推測，改用長期平均與近期變化雙欄對照，並內建電工／技能命中膨脹防誤判保護</td>
+                        <td data-i18n="methodology.s2_r3_k" class="px-5 py-4 font-semibold text-slate-100 whitespace-nowrap">{{ 'Second Gate' if is_en else '第二關排序' }}</td>
+                        <td data-i18n="methodology.s2_r3_isac" class="px-5 py-4">{{ 'Tree-based ranking model (orders review priority; not a neural net). High scores trigger priority review or monitor status. A separate UI probability estimate is shown without changing the verdict.' if is_en else '決策樹排序模型（用來排人工審查順序，並非神經網路），分數夠高才推去優先審查或列入觀察；另附介面顯示用的作弊機率估算，不影響實際判定' }}</td>
+                        <td data-i18n="methodology.s2_r3_shd" class="px-5 py-4">{{ 'No black-box probability estimate. Compares long-term averages against recent changes side by side, with built-in Skill Hit Inflation protection.' if is_en else '不使用黑箱機率推測，改用長期平均與近期變化雙欄對照，並內建電工／技能命中膨脹防誤判保護' }}</td>
                     </tr>
                     <tr class="hover:bg-white/[0.02]">
-                        <td class="px-5 py-4 font-semibold text-slate-100 whitespace-nowrap">新手低時數保護</td>
-                        <td class="px-5 py-4">依總遊玩時數分段縮小每小時數值：未滿100小時除以3、100到200小時除以2.5，800小時以上才用原值</td>
-                        <td class="px-5 py-4">不改寫原始數字，改採保護級距：未滿10小時豁免計分、10到30小時一般加總最高壓在數據偏高</td>
+                        <td data-i18n="methodology.s2_r4_k" class="px-5 py-4 font-semibold text-slate-100 whitespace-nowrap">{{ 'Low-Playtime Protection' if is_en else '新手低時數保護' }}</td>
+                        <td data-i18n="methodology.s2_r4_isac" class="px-5 py-4">{{ 'Scales hourly metrics down by total hours: divided by 3 under 100h, divided by 2.5 for 100–200h, and unscaled only at 800h+.' if is_en else '依總遊玩時數分段縮小每小時數值：未滿100小時除以3、100到200小時除以2.5，800小時以上才用原值' }}</td>
+                        <td data-i18n="methodology.s2_r4_shd" class="px-5 py-4">{{ 'Keeps raw numbers intact and uses protection tiers: exempt under 10h, and capped at Watchlist for standard sums between 10–30h.' if is_en else '不改寫原始數字，改採保護級距：未滿10小時豁免計分、10到30小時一般加總最高壓在數據偏高' }}</td>
                     </tr>
                     <tr class="hover:bg-white/[0.02]">
-                        <td class="px-5 py-4 font-semibold text-slate-100 whitespace-nowrap">遇到壞資料時</td>
-                        <td class="px-5 py-4">遊玩時數或命中數為0就略過不評；爆頭數比總命中數還高這種異常資料，就跳過比例判斷</td>
-                        <td class="px-5 py-4">同步檢查時數、命中與爆頭是否合理，一旦發現上游資料缺漏或矛盾，就跳過比例規則並標註異常原因</td>
+                        <td data-i18n="methodology.s2_r5_k" class="px-5 py-4 font-semibold text-slate-100 whitespace-nowrap">{{ 'Bad or Missing Data' if is_en else '遇到壞資料時' }}</td>
+                        <td data-i18n="methodology.s2_r5_isac" class="px-5 py-4">{{ 'Skips players with 0 playtime or 0 hits; skips ratio checks when headshots exceed total hits.' if is_en else '遊玩時數或命中數為0就略過不評；爆頭數比總命中數還高這種異常資料，就跳過比例判斷' }}</td>
+                        <td data-i18n="methodology.s2_r5_shd" class="px-5 py-4">{{ 'Validates playtime, hits, and headshots together. If upstream data is missing or contradictory, ratio rules are skipped and flagged.' if is_en else '同步檢查時數、命中與爆頭是否合理，一旦發現上游資料缺漏或矛盾，就跳過比例規則並標註異常原因' }}</td>
                     </tr>
                 </tbody>
             </table>
         </div>
     </section>
 
-    {# 3. 三個影響判斷的資料計算方式差異 #}
+    {# 03. Three Data Calculation Differences #}
     <section class="hud-panel rounded-xl border border-white/10 p-6 sm:px-8 sm:py-7 space-y-5">
         <div class="flex items-center gap-3 border-b border-white/10 pb-3">
             <span class="text-sm font-mono font-bold text-[#FF6B00]">03</span>
-            <h2 class="text-lg sm:text-xl font-bold text-slate-100">三個影響判斷的資料計算方式差異</h2>
+            <h2 data-i18n="methodology.s3_title" class="text-lg sm:text-xl font-bold text-slate-100">{{ 'Three Data Calculation Differences That Shift Results' if is_en else '三個影響判斷的資料計算方式差異' }}</h2>
         </div>
-        <p class="text-[16px] sm:text-[17px] text-slate-300 leading-[1.75]">核對公開程式碼與統計基準檔後，我們確認有三個容易影響結果的計算差異，用生活化比喻說明如下：</p>
+        <p data-i18n="methodology.s3_intro" class="text-[16px] sm:text-[17px] text-slate-300 leading-[1.75]">{{ 'After checking the public code and baseline files, three calculation differences clearly move the numbers. Here they are in plain English:' if is_en else '核對公開程式碼與統計基準檔後，我們確認有三個容易影響結果的計算差異，用生活化比喻說明如下：' }}</p>
         <div class="space-y-4">
             <div class="hud-inset rounded-xl p-5 sm:p-6 space-y-2.5 border border-white/10">
-                <h3 class="font-bold text-slate-100 text-base sm:text-lg">1. 總擊殺被算了將近兩倍</h3>
-                <p class="text-[16px] text-slate-200 leading-[1.75]">
-                    就像是把「今天買的便當」跟「今天花的餐費」分開記兩次再加總一樣，ISAC公開版的資料整理程式把「NPC擊殺」與「PvE擊殺」兩組重疊數字重複相加了
-                </p>
-                <p class="text-[15px] sm:text-[16px] text-slate-300 leading-[1.75] tabular-nums">
-                    實測這樣相加會讓每小時擊殺數平均膨脹<strong class="text-white">+89.97%</strong>（中位數+92.12%，前5%高標值+105.60%），同時把爆頭擊殺佔總擊殺比例直接壓縮砍半，平均少掉約47%
-                </p>
+                <h3 data-i18n="methodology.s3_c1_title" class="font-bold text-slate-100 text-base sm:text-lg">{{ '1. Total kills counted nearly twice' if is_en else '1. 總擊殺被算了將近兩倍' }}</h3>
+                <p data-i18n="methodology.s3_c1_p1" class="text-[16px] text-slate-200 leading-[1.75]">{{ 'Like logging “lunch bought today” and “total food spent today” separately and adding them together, the public ISAC processor sums overlapping NPC Kills and PvE Kills.' if is_en else '就像是把「今天買的便當」跟「今天花的餐費」分開記兩次再加總一樣，ISAC公開版的資料整理程式把「NPC擊殺」與「PvE擊殺」兩組重疊數字重複相加了' }}</p>
+                <p data-i18n-html="methodology.s3_c1_p2" class="text-[15px] sm:text-[16px] text-slate-300 leading-[1.75] tabular-nums">{% if is_en %}In testing, that inflates kills per hour by an average of <strong class="text-white">+89.97%</strong> (median +92.12%, P95 +105.60%) and cuts headshot-kill ratio roughly in half (about −47%).{% else %}實測這樣相加會讓每小時擊殺數平均膨脹<strong class="text-white">+89.97%</strong>（中位數+92.12%，前5%高標值+105.60%），同時把爆頭擊殺佔總擊殺比例直接壓縮砍半，平均少掉約47%{% endif %}</p>
             </div>
             <div class="hud-inset rounded-xl p-5 sm:p-6 space-y-2.5 border border-white/10">
-                <h3 class="font-bold text-slate-100 text-base sm:text-lg">2. 換裝次數被當成擊殺數</h3>
-                <p class="text-[16px] text-slate-200 leading-[1.75]">
-                    這就像把「打開衣櫃換衣服的次數」記成「穿這件衣服出門贏了幾場比賽」一樣
-                </p>
-                <p class="text-[15px] sm:text-[16px] text-slate-300 leading-[1.75]">
-                    原版三大專精Ubisoft其實有提供實際擊殺數，但ISAC公開版的資料整理程式卻把全部六種專精（含爆破、生存、神射手與後續三專精）統一對應到專精「裝備／切換次數」，並非實際擊殺數；本站則在戰報與評分裡明確分開，不會把切換次數當成戰鬥表現
-                </p>
+                <h3 data-i18n="methodology.s3_c2_title" class="font-bold text-slate-100 text-base sm:text-lg">{{ '2. Loadout swaps counted as kills' if is_en else '2. 換裝次數被當成擊殺數' }}</h3>
+                <p data-i18n="methodology.s3_c2_p1" class="text-[16px] text-slate-200 leading-[1.75]">{{ 'Like counting “how many times you changed outfits” as “how many matches you won in that outfit.”' if is_en else '這就像把「打開衣櫃換衣服的次數」記成「穿這件衣服出門贏了幾場比賽」一樣' }}</p>
+                <p data-i18n="methodology.s3_c2_p2" class="text-[15px] sm:text-[16px] text-slate-300 leading-[1.75]">{{ 'Ubisoft exposes real kill counts for the three launch specializations, yet the public ISAC processor maps all six specializations (Demolitionist, Survivalist, Sharpshooter, and the three newer ones) to equip/switch count instead of kills. SHD-Audit keeps switches and combat stats separate.' if is_en else '原版三大專精Ubisoft其實有提供實際擊殺數，但ISAC公開版的資料整理程式卻把全部六種專精（含爆破、生存、神射手與後續三專精）統一對應到專精「裝備／切換次數」，並非實際擊殺數；本站則在戰報與評分裡明確分開，不會把切換次數當成戰鬥表現' }}</p>
             </div>
             <div class="hud-inset rounded-xl p-5 sm:p-6 space-y-2.5 border border-white/10">
-                <h3 class="font-bold text-slate-100 text-base sm:text-lg">3. 爆頭擊殺佔總擊殺比例在舊基準裡甚至超過100%</h3>
-                <p class="text-[16px] text-slate-200 leading-[1.75]">
-                    正常情況下，用爆頭擊殺的敵人一定是總擊殺敵人的一部分，這個比例最多只可能到100%，不可能超過
-                </p>
-                <p class="text-[15px] sm:text-[16px] text-slate-300 leading-[1.75] tabular-nums">
-                    但在ISAC公開版隨附的訓練統計基準裡，中位數是<strong class="text-white">41.23%</strong>，前1%高標值高達<strong class="text-white">137.35%</strong>；對比我們1,150位玩家的乾淨實測資料，中位數只有<strong class="text-white">25.77%</strong>、前1%高標值<strong class="text-white">75.94%</strong>、最高<strong class="text-white">99.47%</strong>，沒有任何人超過100%；一旦把兩組擊殺重複相加，中位數更會掉到<strong class="text-white">13.57%</strong>，顯示訓練當下與實際查詢的資料分布落差明顯
-                </p>
+                <h3 data-i18n="methodology.s3_c3_title" class="font-bold text-slate-100 text-base sm:text-lg">{{ '3. Headshot-kill ratio exceeded 100% in the old baseline' if is_en else '3. 爆頭擊殺佔總擊殺比例在舊基準裡甚至超過100%' }}</h3>
+                <p data-i18n="methodology.s3_c3_p1" class="text-[16px] text-slate-200 leading-[1.75]">{{ 'Headshot kills are a subset of total kills, so the ratio can never legitimately exceed 100%.' if is_en else '正常情況下，用爆頭擊殺的敵人一定是總擊殺敵人的一部分，這個比例最多只可能到100%，不可能超過' }}</p>
+                <p data-i18n-html="methodology.s3_c3_p2" class="text-[15px] sm:text-[16px] text-slate-300 leading-[1.75] tabular-nums">{% if is_en %}Yet ISAC’s bundled training baseline shows a median of <strong class="text-white">41.23%</strong> and a P99 of <strong class="text-white">137.35%</strong>. In our clean 1,150-player test set, the median is <strong class="text-white">25.77%</strong>, P99 is <strong class="text-white">75.94%</strong>, and the max is <strong class="text-white">99.47%</strong> (none over 100%). With double-counted kills, the median drops further to <strong class="text-white">13.57%</strong>—a large gap between training and live query distributions.{% else %}但在ISAC公開版隨附的訓練統計基準裡，中位數是<strong class="text-white">41.23%</strong>，前1%高標值高達<strong class="text-white">137.35%</strong>；對比我們1,150位玩家的乾淨實測資料，中位數只有<strong class="text-white">25.77%</strong>、前1%高標值<strong class="text-white">75.94%</strong>、最高<strong class="text-white">99.47%</strong>，沒有任何人超過100%；一旦把兩組擊殺重複相加，中位數更會掉到<strong class="text-white">13.57%</strong>，顯示訓練當下與實際查詢的資料分布落差明顯{% endif %}</p>
             </div>
         </div>
     </section>
 
-    {# 4. 實測數據總覽 #}
+    {# 04. Test Data Overview #}
     <section class="hud-panel rounded-xl border border-white/10 p-6 sm:px-8 sm:py-7 space-y-5">
         <div class="flex items-center gap-3 border-b border-white/10 pb-3">
             <span class="text-sm font-mono font-bold text-[#FF6B00]">04</span>
-            <h2 class="text-lg sm:text-xl font-bold text-slate-100">實測數據總覽（共1,178位匿名玩家）</h2>
+            <h2 data-i18n="methodology.s4_title" class="text-lg sm:text-xl font-bold text-slate-100">{{ 'Test Data Overview (1,178 Anonymized Players)' if is_en else '實測數據總覽（共1,178位匿名玩家）' }}</h2>
         </div>
-        <p class="text-[16px] sm:text-[17px] text-slate-300 leading-[1.75] tabular-nums">
-            我們使用站內去識別化的<strong class="text-white">1,178</strong>位玩家快取資料，先排除<strong class="text-white">28位（2.38%）</strong>欄位缺漏或異常而無法正常計算比率的紀錄（遊玩時數為0共25筆、總命中為0共27筆、爆頭高於總命中1筆、爆頭為0共27筆，部分重複），再把剩下的<strong class="text-white">1,150位（97.62%）</strong>有效玩家同時丟進兩套工具跑完對照：
-        </p>
+        <p data-i18n-html="methodology.s4_intro" class="text-[16px] sm:text-[17px] text-slate-300 leading-[1.75] tabular-nums">{% if is_en %}Using <strong class="text-white">1,178</strong> anonymized cached player profiles, we excluded <strong class="text-white">28 records (2.38%)</strong> with missing or invalid values that break ratio math (25 with 0 playtime, 27 with 0 hits, 1 with headshots &gt; hits, 27 with 0 headshots; overlaps included), then ran the remaining <strong class="text-white">1,150 valid players (97.62%)</strong> through both tools:{% else %}我們使用站內去識別化的<strong class="text-white">1,178</strong>位玩家快取資料，先排除<strong class="text-white">28位（2.38%）</strong>欄位缺漏或異常而無法正常計算比率的紀錄（遊玩時數為0共25筆、總命中為0共27筆、爆頭高於總命中1筆、爆頭為0共27筆，部分重複），再把剩下的<strong class="text-white">1,150位（97.62%）</strong>有效玩家同時丟進兩套工具跑完對照：{% endif %}</p>
 
-        <h3 class="text-base sm:text-lg font-bold text-slate-100 pt-1">4.1 1,150位玩家實測對照表（乾淨單一擊殺數輸入）</h3>
+        <h3 data-i18n="methodology.s4_sub1" class="text-base sm:text-lg font-bold text-slate-100 pt-1">{{ '4.1 1,150-Player Matrix (Clean Single Kill Count Input)' if is_en else '4.1 1,150位玩家實測對照表（乾淨單一擊殺數輸入）' }}</h3>
         <div class="overflow-x-auto rounded-xl border border-white/10">
             <table class="w-full min-w-[660px] text-[15px] leading-[1.6] border-collapse tabular-nums">
                 <thead>
                     <tr class="bg-white/[0.04] border-b border-white/10 text-slate-100">
-                        <th class="px-5 py-4 text-left font-bold whitespace-nowrap">SHD-Audit \ ISAC公開版</th>
-                        <th class="px-5 py-4 text-right font-bold whitespace-nowrap">正常</th>
-                        <th class="px-5 py-4 text-right font-bold whitespace-nowrap">列入觀察</th>
-                        <th class="px-5 py-4 text-right font-bold whitespace-nowrap">人工審查</th>
-                        <th class="px-5 py-4 text-right font-bold whitespace-nowrap">系統自動標記<br><span class="text-xs font-normal text-slate-300">Confirmed Cheater</span></th>
-                        <th class="px-5 py-4 text-right font-bold whitespace-nowrap">這列合計</th>
+                        <th data-i18n="methodology.s4_th_corner" class="px-5 py-4 text-left font-bold whitespace-nowrap">{{ 'SHD-Audit \\ ISAC (Public)' if is_en else 'SHD-Audit \\ ISAC公開版' }}</th>
+                        <th data-i18n="methodology.s4_th_clear" class="px-5 py-4 text-right font-bold whitespace-nowrap">{{ 'CLEAR' if is_en else '正常' }}</th>
+                        <th data-i18n="methodology.s4_th_monitor" class="px-5 py-4 text-right font-bold whitespace-nowrap">{{ 'LOW monitor' if is_en else '列入觀察' }}</th>
+                        <th data-i18n="methodology.s4_th_review" class="px-5 py-4 text-right font-bold whitespace-nowrap">{{ 'REVIEW' if is_en else '人工審查' }}</th>
+                        <th data-i18n-html="methodology.s4_th_flag" class="px-5 py-4 text-right font-bold whitespace-nowrap">{% if is_en %}RULE_FLAG<br><span class="text-xs font-normal text-slate-300">Confirmed Cheater</span>{% else %}系統自動標記<br><span class="text-xs font-normal text-slate-300">Confirmed Cheater</span>{% endif %}</th>
+                        <th data-i18n="methodology.s4_th_rowsum" class="px-5 py-4 text-right font-bold whitespace-nowrap">{{ 'Row Total' if is_en else '這列合計' }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/10 text-slate-200">
                     <tr class="hover:bg-white/[0.02]">
-                        <td class="px-5 py-3.5 font-bold text-emerald-300 whitespace-nowrap">正常</td>
+                        <td data-i18n="methodology.s4_r_clean" class="px-5 py-3.5 font-bold text-emerald-300 whitespace-nowrap">{{ 'CLEAN' if is_en else '正常' }}</td>
                         <td class="px-5 py-3.5 text-right">893</td>
                         <td class="px-5 py-3.5 text-right">27</td>
                         <td class="px-5 py-3.5 text-right text-amber-300">23</td>
@@ -183,7 +169,7 @@
                         <td class="px-5 py-3.5 text-right font-bold text-white">943</td>
                     </tr>
                     <tr class="hover:bg-white/[0.02]">
-                        <td class="px-5 py-3.5 font-bold text-amber-300 whitespace-nowrap">數據偏高</td>
+                        <td data-i18n="methodology.s4_r_watch" class="px-5 py-3.5 font-bold text-amber-300 whitespace-nowrap">{{ 'WATCHLIST' if is_en else '數據偏高' }}</td>
                         <td class="px-5 py-3.5 text-right">3</td>
                         <td class="px-5 py-3.5 text-right">1</td>
                         <td class="px-5 py-3.5 text-right">3</td>
@@ -191,7 +177,7 @@
                         <td class="px-5 py-3.5 text-right font-bold text-white">23</td>
                     </tr>
                     <tr class="hover:bg-white/[0.02]">
-                        <td class="px-5 py-3.5 font-bold text-[#FF6B00] whitespace-nowrap">數據異常</td>
+                        <td data-i18n="methodology.s4_r_susp" class="px-5 py-3.5 font-bold text-[#FF6B00] whitespace-nowrap">{{ 'SUSPICIOUS' if is_en else '數據異常' }}</td>
                         <td class="px-5 py-3.5 text-right">0</td>
                         <td class="px-5 py-3.5 text-right">1</td>
                         <td class="px-5 py-3.5 text-right">1</td>
@@ -199,7 +185,7 @@
                         <td class="px-5 py-3.5 text-right font-bold text-white">15</td>
                     </tr>
                     <tr class="hover:bg-white/[0.02]">
-                        <td class="px-5 py-3.5 font-bold text-red-400 whitespace-nowrap">高風險</td>
+                        <td data-i18n="methodology.s4_r_high" class="px-5 py-3.5 font-bold text-red-400 whitespace-nowrap">{{ 'HIGH_RISK' if is_en else '高風險' }}</td>
                         <td class="px-5 py-3.5 text-right">1</td>
                         <td class="px-5 py-3.5 text-right">1</td>
                         <td class="px-5 py-3.5 text-right">1</td>
@@ -209,7 +195,7 @@
                 </tbody>
                 <tfoot>
                     <tr class="bg-white/[0.03] border-t border-white/10 font-bold text-white">
-                        <td class="px-5 py-3.5 whitespace-nowrap">這欄合計</td>
+                        <td data-i18n="methodology.s4_f_colsum" class="px-5 py-3.5 whitespace-nowrap">{{ 'Col Total' if is_en else '這欄合計' }}</td>
                         <td class="px-5 py-3.5 text-right">897</td>
                         <td class="px-5 py-3.5 text-right">30</td>
                         <td class="px-5 py-3.5 text-right">28</td>
@@ -220,80 +206,72 @@
             </table>
         </div>
 
-        <h3 class="text-base sm:text-lg font-bold text-slate-100 pt-2">4.2 四個最關鍵的實測發現</h3>
+        <h3 data-i18n="methodology.s4_sub2" class="text-base sm:text-lg font-bold text-slate-100 pt-2">{{ '4.2 Four Key Findings' if is_en else '4.2 四個最關鍵的實測發現' }}</h3>
         <ul class="space-y-3.5 list-disc pl-6 text-[16px] text-slate-200 leading-[1.75] tabular-nums">
-            <li><strong class="text-white">兩邊大方向判定一致率：</strong>把數據異常與高風險對齊人工審查與系統自動標記（Confirmed Cheater）來看，一致的有<strong class="text-white">1,105人（96.09%）</strong>，意見不同的有<strong class="text-white">45人（3.91%）</strong></li>
-            <li><strong class="text-white">本站判正常但被推去人工審查的人：</strong>在943位本站判正常的玩家中，有<strong class="text-white">23位（2.44%）</strong>被ISAC公開版送去人工審查，全數是因為每小時爆頭落在700到1,000次之間，決策樹排序分數中位數只有0.0826、遠低於送審門檻0.9057；其中<strong class="text-white">6位（0.64%）</strong>介面顯示用的作弊機率估算達到50%以上（中位數75.47%、最高81.83%），但這群人遊玩時數中位數高達<strong class="text-white">1,888.4小時</strong>、爆頭命中率中位數只有<strong class="text-white">11.56%</strong>，屬於高效率資深老手</li>
-            <li><strong class="text-white">電工／技能流派的差異：</strong>在本站觸發電工／技能命中膨脹防誤判保護的51位玩家中，有<strong class="text-white">8位（15.69%）</strong>被ISAC公開版列為人工審查或系統自動標記（Confirmed Cheater），其中1位本站判正常且介面顯示機率估算達70.70%，另有<strong class="text-white">8位</strong>本站判正常的玩家被推進列入觀察；在216位技能擊殺佔比超過30%的玩家裡，有<strong class="text-white">3位（1.39%）</strong>被送進人工審查，介面顯示機率估算中位數70.70%</li>
+            <li data-i18n-html="methodology.s4_b1">{% if is_en %}<strong class="text-white">Overall agreement:</strong> Grouping Suspicious + High Risk against REVIEW + RULE_FLAG (Confirmed Cheater), both tools agree on <strong class="text-white">1,105 players (96.09%)</strong> and differ on <strong class="text-white">45 (3.91%)</strong>.{% else %}<strong class="text-white">兩邊大方向判定一致率：</strong>把數據異常與高風險對齊人工審查與系統自動標記（Confirmed Cheater）來看，一致的有<strong class="text-white">1,105人（96.09%）</strong>，意見不同的有<strong class="text-white">45人（3.91%）</strong>{% endif %}</li>
+            <li data-i18n-html="methodology.s4_b2">{% if is_en %}<strong class="text-white">Clean here, sent to REVIEW there:</strong> Out of 943 players rated CLEAN by SHD-Audit, <strong class="text-white">23 (2.44%)</strong> landed in ISAC REVIEW purely for 700–1,000 headshots/hr, with a median ranking score of just 0.0826 (far below the 0.9057 threshold). <strong class="text-white">6 (0.64%)</strong> showed UI probability estimates of 50%+ (median 75.47%, max 81.83%), yet had a median playtime of <strong class="text-white">1,888.4 hours</strong> and median headshot accuracy of only <strong class="text-white">11.56%</strong>—high-efficiency veterans.{% else %}<strong class="text-white">本站判正常但被推去人工審查的人：</strong>在943位本站判正常的玩家中，有<strong class="text-white">23位（2.44%）</strong>被ISAC公開版送去人工審查，全數是因為每小時爆頭落在700到1,000次之間，決策樹排序分數中位數只有0.0826、遠低於送審門檻0.9057；其中<strong class="text-white">6位（0.64%）</strong>介面顯示用的作弊機率估算達到50%以上（中位數75.47%、最高81.83%），但這群人遊玩時數中位數高達<strong class="text-white">1,888.4小時</strong>、爆頭命中率中位數只有<strong class="text-white">11.56%</strong>，屬於高效率資深老手{% endif %}</li>
+            <li data-i18n-html="methodology.s4_b3">{% if is_en %}<strong class="text-white">Skill-build impact:</strong> Among 51 players triggering SHD-Audit’s Skill Hit Inflation safeguard, <strong class="text-white">8 (15.69%)</strong> were flagged as REVIEW or RULE_FLAG (Confirmed Cheater) by ISAC (including 1 CLEAN here with a 70.70% UI estimate), and another <strong class="text-white">8</strong> CLEAN players entered LOW monitor. Among 216 players with &gt;30% skill kills, <strong class="text-white">3 (1.39%)</strong> hit REVIEW with a median UI estimate of 70.70%.{% else %}<strong class="text-white">電工／技能流派的差異：</strong>在本站觸發電工／技能命中膨脹防誤判保護的51位玩家中，有<strong class="text-white">8位（15.69%）</strong>被ISAC公開版列為人工審查或系統自動標記（Confirmed Cheater），其中1位本站判正常且介面顯示機率估算達70.70%，另有<strong class="text-white">8位</strong>本站判正常的玩家被推進列入觀察；在216位技能擊殺佔比超過30%的玩家裡，有<strong class="text-white">3位（1.39%）</strong>被送進人工審查，介面顯示機率估算中位數70.70%{% endif %}</li>
             <li>
-                <strong class="text-white">把「NPC擊殺」與「PvE擊殺」兩組重疊數字重複相加後的實際偏移：</strong>
+                <strong data-i18n="methodology.s4_b4_title" class="text-white">{{ 'Shift after double-counting NPC Kills + PvE Kills:' if is_en else '把「NPC擊殺」與「PvE擊殺」兩組重疊數字重複相加後的實際偏移：' }}</strong>
                 <ul class="space-y-2 list-[circle] pl-6 mt-2 text-slate-300">
-                    <li>決策樹排序分數（滿分1分）：平均往上偏<strong class="text-white">+0.0659</strong>、前5%高標值偏移<strong class="text-white">+0.4961</strong>、前1%高標值<strong class="text-white">+0.6022</strong>（724人上升、320人下降）</li>
-                    <li>介面顯示用的作弊機率估算：平均偏移<strong class="text-white">−0.59個百分點</strong>、前5%高標值偏移<strong class="text-white">+1.68個百分點</strong>，單人最大跳動範圍達<strong class="text-white">−30.60到+17.22個百分點</strong></li>
-                    <li>人工審查比例維持<strong class="text-white">2.435%（28人）</strong>，但列入觀察的人數從<strong class="text-white">30人（2.609%）暴增到99人（8.609%，多出6.000個百分點、足足3.30倍）</strong>，其中有<strong class="text-white">75位原本兩邊都判正常的玩家</strong>因此無端被推進觀察名單</li>
+                    <li data-i18n-html="methodology.s4_b4_1">{% if is_en %}Ranking score (0–1 scale): mean shift <strong class="text-white">+0.0659</strong>, P95 <strong class="text-white">+0.4961</strong>, P99 <strong class="text-white">+0.6022</strong> (724 up, 320 down).{% else %}決策樹排序分數（滿分1分）：平均往上偏<strong class="text-white">+0.0659</strong>、前5%高標值偏移<strong class="text-white">+0.4961</strong>、前1%高標值<strong class="text-white">+0.6022</strong>（724人上升、320人下降）{% endif %}</li>
+                    <li data-i18n-html="methodology.s4_b4_2">{% if is_en %}UI probability estimate: mean shift <strong class="text-white">−0.59 pp</strong>, P95 <strong class="text-white">+1.68 pp</strong>, per-player swing from <strong class="text-white">−30.60 to +17.22 pp</strong>.{% else %}介面顯示用的作弊機率估算：平均偏移<strong class="text-white">−0.59個百分點</strong>、前5%高標值偏移<strong class="text-white">+1.68個百分點</strong>，單人最大跳動範圍達<strong class="text-white">−30.60到+17.22個百分點</strong>{% endif %}</li>
+                    <li data-i18n-html="methodology.s4_b4_3">{% if is_en %}REVIEW stayed at <strong class="text-white">2.435% (28 players)</strong>, but LOW monitor jumped from <strong class="text-white">30 (2.609%) to 99 (8.609%, +6.000 pp, 3.30×)</strong>—pushing <strong class="text-white">75 players who both tools called clean</strong> onto the monitor list.{% else %}人工審查比例維持<strong class="text-white">2.435%（28人）</strong>，但列入觀察的人數從<strong class="text-white">30人（2.609%）暴增到99人（8.609%，多出6.000個百分點、足足3.30倍）</strong>，其中有<strong class="text-white">75位原本兩邊都判正常的玩家</strong>因此無端被推進觀察名單{% endif %}</li>
                 </ul>
             </li>
         </ul>
     </section>
 
-    {# 5. 已知限制 #}
+    {# 05. Shared Limits #}
     <section class="hud-panel rounded-xl border border-white/10 p-6 sm:px-8 sm:py-7 space-y-5">
         <div class="flex items-center gap-3 border-b border-white/10 pb-3">
             <span class="text-sm font-mono font-bold text-[#FF6B00]">05</span>
-            <h2 class="text-lg sm:text-xl font-bold text-slate-100">所有統計工具都有的共同限制</h2>
+            <h2 data-i18n="methodology.s5_title" class="text-lg sm:text-xl font-bold text-slate-100">{{ 'Shared Limits of Public Stat Tools' if is_en else '所有統計工具都有的共同限制' }}</h2>
         </div>
-        <p class="text-[16px] sm:text-[17px] text-slate-300 leading-[1.75]">不管是規則計分、決策樹排序，還是追蹤前後變化，只要看公開數據就有以下三個限制：</p>
+        <p data-i18n="methodology.s5_intro" class="text-[16px] sm:text-[17px] text-slate-300 leading-[1.75]">{{ 'Whether using rules, ranking models, or trend tracking, public-stat evaluation shares three practical limits:' if is_en else '不管是規則計分、決策樹排序，還是追蹤前後變化，只要看公開數據就有以下三個限制：' }}</p>
         <ul class="space-y-3.5 list-disc pl-6 text-[16px] text-slate-200 leading-[1.75]">
-            <li><strong class="text-white">知道自己被觀察而暫時收斂：</strong>只要被測者知道自己正在被統計或追蹤，就可能暫時改變玩法、收斂數據，讓短期變化看起來好像很正常</li>
-            <li><strong class="text-white">換流派與手感波動：</strong>從全火步槍換成純狙擊（獵頭者一槍流）、改玩電工氧化劑，或是碰上全域加倍活動（黃金子彈、守護者等），都會讓每小時的爆頭、命中與擊殺數大幅起伏，短期變高不代表一定有問題</li>
-            <li><strong class="text-white">單靠公開戰績無法100%絕對定罪：</strong>遊戲官方公開介面只提供總次數，沒有實際彈道、準心軌跡、操作裝置或場次錄影；任何工具算出的分數、標籤或百分比，都只能當作協助篩選與人工覆核的參考，不能當作百分之百的定罪鐵證</li>
+            <li data-i18n-html="methodology.s5_b1">{% if is_en %}<strong class="text-white">Changing behavior once watched:</strong> When someone knows they are being tracked, they can temporarily tone down play so short-term deltas look ordinary.{% else %}<strong class="text-white">知道自己被觀察而暫時收斂：</strong>只要被測者知道自己正在被統計或追蹤，就可能暫時改變玩法、收斂數據，讓短期變化看起來好像很正常{% endif %}</li>
+            <li data-i18n-html="methodology.s5_b2">{% if is_en %}<strong class="text-white">Build swaps and hot streaks:</strong> Switching from ARs to one-shot Headhunter sniper or Oxidizer skill builds—or playing during Golden Bullet / Guardians—moves hourly numbers sharply. A spike alone does not automatically mean foul play.{% else %}<strong class="text-white">換流派與手感波動：</strong>從全火步槍換成純狙擊（獵頭者一槍流）、改玩電工氧化劑，或是碰上全域加倍活動（黃金子彈、守護者等），都會讓每小時的爆頭、命中與擊殺數大幅起伏，短期變高不代表一定有問題{% endif %}</li>
+            <li data-i18n-html="methodology.s5_b3">{% if is_en %}<strong class="text-white">Public API stats cannot give a 100% verdict:</strong> Ubisoft’s public endpoints only return totals—no bullet trajectories, crosshair paths, input devices, or match replays. Tool scores and labels help prioritize manual review, not serve as absolute proof.{% else %}<strong class="text-white">單靠公開戰績無法100%絕對定罪：</strong>遊戲官方公開介面只提供總次數，沒有實際彈道、準心軌跡、操作裝置或場次錄影；任何工具算出的分數、標籤或百分比，都只能當作協助篩選與人工覆核的參考，不能當作百分之百的定罪鐵證{% endif %}</li>
         </ul>
     </section>
 
-    {# 折疊區塊：給開發者核對 #}
+    {# Collapsible Developer Details #}
     <details class="hud-panel group rounded-xl border border-white/10 overflow-hidden">
         <summary class="px-6 sm:px-8 py-5 cursor-pointer list-none flex items-center justify-between gap-3 text-slate-200 hover:bg-white/[0.02] transition select-none">
             <span class="flex items-center gap-3 font-bold text-[16px] sm:text-lg">
                 <i class="fa-solid fa-code text-[#FF6B00]"></i>
-                <span>給開發者：原始欄位名稱、模型細節與公開來源對照</span>
+                <span data-i18n="methodology.dev_summary">{{ 'For Developers: Raw Field Names, Model Details & Public Sources' if is_en else '給開發者：原始欄位名稱、模型細節與公開來源對照' }}</span>
             </span>
             <i class="fa-solid fa-chevron-down text-slate-400 text-sm transition-transform group-open:rotate-180"></i>
         </summary>
         <div class="px-6 sm:px-8 pb-7 pt-4 border-t border-white/10 space-y-5 text-[15px] text-slate-300 leading-[1.7]">
             <div class="space-y-2">
-                <div class="font-bold text-slate-100">公開參考來源（查閱日期：<code class="font-mono text-slate-200">2026-12-26</code>）</div>
+                <div data-i18n-html="methodology.dev_src_title" class="font-bold text-slate-100">{% if is_en %}Public Reference Sources (Checked: <code class="font-mono text-slate-200">2026-12-26</code>){% else %}公開參考來源（查閱日期：<code class="font-mono text-slate-200">2026-12-26</code>）{% endif %}</div>
                 <ul class="list-disc pl-6 space-y-1.5">
-                    <li>
-                        GitHub
-                        <a href="https://github.com/alexanderthegreat96/isac-ml-anti-cheat" target="_blank" rel="noopener noreferrer" class="font-mono text-[#FF6B00] hover:underline break-all">alexanderthegreat96/isac-ml-anti-cheat</a>
-                        （MIT授權）：含<code class="font-mono text-slate-200">internal/statsprocessor/format.go</code>、<code class="font-mono text-slate-200">cheat_detector.py</code>、<code class="font-mono text-slate-200">v8_manifest.json</code>、<code class="font-mono text-slate-200">v8_stats_stage2.json</code>與公開模型權重
-                    </li>
-                    <li>
-                        GitHub
-                        <a href="https://github.com/alexanderthegreat96/isac-ml" target="_blank" rel="noopener noreferrer" class="font-mono text-[#FF6B00] hover:underline break-all">alexanderthegreat96/isac-ml</a>
-                        （MIT授權）：Python訓練庫與公開資料集
-                    </li>
+                    <li data-i18n-html="methodology.dev_src_1">{% if is_en %}GitHub <a href="https://github.com/alexanderthegreat96/isac-ml-anti-cheat" target="_blank" rel="noopener noreferrer" class="font-mono text-[#FF6B00] hover:underline break-all">alexanderthegreat96/isac-ml-anti-cheat</a> (MIT): includes <code class="font-mono text-slate-200">internal/statsprocessor/format.go</code>, <code class="font-mono text-slate-200">cheat_detector.py</code>, <code class="font-mono text-slate-200">v8_manifest.json</code>, <code class="font-mono text-slate-200">v8_stats_stage2.json</code>, and public weights.{% else %}GitHub <a href="https://github.com/alexanderthegreat96/isac-ml-anti-cheat" target="_blank" rel="noopener noreferrer" class="font-mono text-[#FF6B00] hover:underline break-all">alexanderthegreat96/isac-ml-anti-cheat</a>（MIT授權）：含<code class="font-mono text-slate-200">internal/statsprocessor/format.go</code>、<code class="font-mono text-slate-200">cheat_detector.py</code>、<code class="font-mono text-slate-200">v8_manifest.json</code>、<code class="font-mono text-slate-200">v8_stats_stage2.json</code>與公開模型權重{% endif %}</li>
+                    <li data-i18n-html="methodology.dev_src_2">{% if is_en %}GitHub <a href="https://github.com/alexanderthegreat96/isac-ml" target="_blank" rel="noopener noreferrer" class="font-mono text-[#FF6B00] hover:underline break-all">alexanderthegreat96/isac-ml</a> (MIT): Python training repo and public dataset.{% else %}GitHub <a href="https://github.com/alexanderthegreat96/isac-ml" target="_blank" rel="noopener noreferrer" class="font-mono text-[#FF6B00] hover:underline break-all">alexanderthegreat96/isac-ml</a>（MIT授權）：Python訓練庫與公開資料集{% endif %}</li>
                 </ul>
             </div>
 
             <div class="space-y-2">
-                <div class="font-bold text-slate-100">模型架構與關鍵參數</div>
+                <div data-i18n="methodology.dev_arch_title" class="font-bold text-slate-100">{{ 'Model Architecture & Key Parameters' if is_en else '模型架構與關鍵參數' }}</div>
                 <ul class="list-disc pl-6 space-y-1.5">
-                    <li>Stage 1確定性規則：<code class="font-mono text-slate-200">headshotsPerHour &gt; 1000</code>直接標記<code class="font-mono text-slate-200">RULE_FLAG</code>（Confirmed Cheater，固定顯示<code class="font-mono text-slate-200">cheater_percentage = 100.0</code>）；<code class="font-mono text-slate-200">700–1000</code>進入<code class="font-mono text-slate-200">REVIEW</code></li>
-                    <li>Stage 2排序模型：<code class="font-mono text-slate-200">HistGradientBoostingClassifier</code>（<code class="font-mono text-slate-200">threshold = 0.9057</code>；<code class="font-mono text-slate-200">LOW monitor</code>門檻<code class="font-mono text-slate-200">0.4529</code>）</li>
-                    <li>顯示機率估算：<code class="font-mono text-slate-200">CalibratedClassifierCV</code>產出之<code class="font-mono text-slate-200">cheater_percentage</code>（不影響實際判定）</li>
-                    <li>時數除數縮放：<code class="font-mono text-slate-200">IsacCalculator</code>（<code class="font-mono text-slate-200">&lt;100h: 3.0</code>、<code class="font-mono text-slate-200">100–200h: 2.5</code>、<code class="font-mono text-slate-200">&gt;=800h: 1.0</code>）</li>
+                    <li data-i18n-html="methodology.dev_arch_1">{% if is_en %}Stage 1 deterministic rule: <code class="font-mono text-slate-200">headshotsPerHour &gt; 1000</code> immediately sets <code class="font-mono text-slate-200">RULE_FLAG</code> (Confirmed Cheater, fixed <code class="font-mono text-slate-200">cheater_percentage = 100.0</code>); <code class="font-mono text-slate-200">700–1000</code> enters <code class="font-mono text-slate-200">REVIEW</code>.{% else %}Stage 1確定性規則：<code class="font-mono text-slate-200">headshotsPerHour &gt; 1000</code>直接標記<code class="font-mono text-slate-200">RULE_FLAG</code>（Confirmed Cheater，固定顯示<code class="font-mono text-slate-200">cheater_percentage = 100.0</code>）；<code class="font-mono text-slate-200">700–1000</code>進入<code class="font-mono text-slate-200">REVIEW</code>{% endif %}</li>
+                    <li data-i18n-html="methodology.dev_arch_2">{% if is_en %}Stage 2 ranker: <code class="font-mono text-slate-200">HistGradientBoostingClassifier</code> (<code class="font-mono text-slate-200">threshold = 0.9057</code>; <code class="font-mono text-slate-200">LOW monitor</code> threshold <code class="font-mono text-slate-200">0.4529</code>).{% else %}Stage 2排序模型：<code class="font-mono text-slate-200">HistGradientBoostingClassifier</code>（<code class="font-mono text-slate-200">threshold = 0.9057</code>；<code class="font-mono text-slate-200">LOW monitor</code>門檻<code class="font-mono text-slate-200">0.4529</code>）{% endif %}</li>
+                    <li data-i18n-html="methodology.dev_arch_3">{% if is_en %}Display probability estimate: <code class="font-mono text-slate-200">CalibratedClassifierCV</code> output <code class="font-mono text-slate-200">cheater_percentage</code> (does not alter the verdict).{% else %}顯示機率估算：<code class="font-mono text-slate-200">CalibratedClassifierCV</code>產出之<code class="font-mono text-slate-200">cheater_percentage</code>（不影響實際判定）{% endif %}</li>
+                    <li data-i18n-html="methodology.dev_arch_4">{% if is_en %}Playtime divisor scaling: <code class="font-mono text-slate-200">IsacCalculator</code> (<code class="font-mono text-slate-200">&lt;100h: 3.0</code>, <code class="font-mono text-slate-200">100–200h: 2.5</code>, <code class="font-mono text-slate-200">&gt;=800h: 1.0</code>).{% else %}時數除數縮放：<code class="font-mono text-slate-200">IsacCalculator</code>（<code class="font-mono text-slate-200">&lt;100h: 3.0</code>、<code class="font-mono text-slate-200">100–200h: 2.5</code>、<code class="font-mono text-slate-200">&gt;=800h: 1.0</code>）{% endif %}</li>
                 </ul>
             </div>
 
             <div class="space-y-2">
-                <div class="font-bold text-slate-100">原始API欄位與標籤對照</div>
+                <div data-i18n="methodology.dev_fields_title" class="font-bold text-slate-100">{{ 'Raw API Fields & Label Mapping' if is_en else '原始API欄位與標籤對照' }}</div>
                 <ul class="list-disc pl-6 space-y-1.5">
-                    <li>重複加總欄位：<code class="font-mono text-slate-200">SumNpcKills + SumPveKills</code>（見<code class="font-mono text-slate-200">internal/statsprocessor/format.go</code>）</li>
-                    <li>專精切換次數映射：<code class="font-mono text-slate-200">specializationEquipCount</code>（全部六種專精皆由此映射）</li>
-                    <li>爆頭擊殺比欄位：<code class="font-mono text-slate-200">headshotKillRatio</code>（<code class="font-mono text-slate-200">v8_stats_stage2.json</code>中位數<code class="font-mono text-slate-200">0.4123</code>、P99為<code class="font-mono text-slate-200">1.3735</code>）</li>
-                    <li>ISAC判定標籤：<code class="font-mono text-slate-200">CLEAR</code> / <code class="font-mono text-slate-200">LOW monitor</code> / <code class="font-mono text-slate-200">REVIEW</code> / <code class="font-mono text-slate-200">RULE_FLAG</code></li>
-                    <li>SHD-Audit標籤：<code class="font-mono text-slate-200">CLEAN</code> / <code class="font-mono text-slate-200">WATCHLIST</code> / <code class="font-mono text-slate-200">SUSPICIOUS</code> / <code class="font-mono text-slate-200">HIGH_RISK</code>；保護旗標：<code class="font-mono text-slate-200">SKILL_HIT_INFLATION</code></li>
+                    <li data-i18n-html="methodology.dev_fields_1">{% if is_en %}Double-counted fields: <code class="font-mono text-slate-200">SumNpcKills + SumPveKills</code> (see <code class="font-mono text-slate-200">internal/statsprocessor/format.go</code>).{% else %}重複加總欄位：<code class="font-mono text-slate-200">SumNpcKills + SumPveKills</code>（見<code class="font-mono text-slate-200">internal/statsprocessor/format.go</code>）{% endif %}</li>
+                    <li data-i18n-html="methodology.dev_fields_2">{% if is_en %}Specialization switch mapping: <code class="font-mono text-slate-200">specializationEquipCount</code> (used for all six specializations).{% else %}專精切換次數映射：<code class="font-mono text-slate-200">specializationEquipCount</code>（全部六種專精皆由此映射）{% endif %}</li>
+                    <li data-i18n-html="methodology.dev_fields_3">{% if is_en %}Headshot-kill ratio field: <code class="font-mono text-slate-200">headshotKillRatio</code> (<code class="font-mono text-slate-200">v8_stats_stage2.json</code> median <code class="font-mono text-slate-200">0.4123</code>, P99 <code class="font-mono text-slate-200">1.3735</code>).{% else %}爆頭擊殺比欄位：<code class="font-mono text-slate-200">headshotKillRatio</code>（<code class="font-mono text-slate-200">v8_stats_stage2.json</code>中位數<code class="font-mono text-slate-200">0.4123</code>、P99為<code class="font-mono text-slate-200">1.3735</code>）{% endif %}</li>
+                    <li data-i18n-html="methodology.dev_fields_4">{% if is_en %}ISAC labels: <code class="font-mono text-slate-200">CLEAR</code> / <code class="font-mono text-slate-200">LOW monitor</code> / <code class="font-mono text-slate-200">REVIEW</code> / <code class="font-mono text-slate-200">RULE_FLAG</code>.{% else %}ISAC判定標籤：<code class="font-mono text-slate-200">CLEAR</code> / <code class="font-mono text-slate-200">LOW monitor</code> / <code class="font-mono text-slate-200">REVIEW</code> / <code class="font-mono text-slate-200">RULE_FLAG</code>{% endif %}</li>
+                    <li data-i18n-html="methodology.dev_fields_5">{% if is_en %}SHD-Audit labels: <code class="font-mono text-slate-200">CLEAN</code> / <code class="font-mono text-slate-200">WATCHLIST</code> / <code class="font-mono text-slate-200">SUSPICIOUS</code> / <code class="font-mono text-slate-200">HIGH_RISK</code>; safeguard flag: <code class="font-mono text-slate-200">SKILL_HIT_INFLATION</code>.{% else %}SHD-Audit標籤：<code class="font-mono text-slate-200">CLEAN</code> / <code class="font-mono text-slate-200">WATCHLIST</code> / <code class="font-mono text-slate-200">SUSPICIOUS</code> / <code class="font-mono text-slate-200">HIGH_RISK</code>；保護旗標：<code class="font-mono text-slate-200">SKILL_HIT_INFLATION</code>{% endif %}</li>
                 </ul>
             </div>
         </div>
@@ -303,12 +281,30 @@
     <div class="flex flex-wrap items-center justify-between gap-4 pt-2 pb-6 text-[15px]">
         <a href="/weights" class="text-slate-300 hover:text-[#FF6B00] transition inline-flex items-center gap-2">
             <i class="fa-solid fa-arrow-left text-xs"></i>
-            <span>返回/weights計分規則</span>
+            <span data-i18n="methodology.back_weights">{{ 'Back to /weights' if is_en else '返回/weights計分規則' }}</span>
         </a>
         <a href="/" class="text-slate-400 hover:text-slate-200 transition inline-flex items-center gap-2">
-            <span>返回首頁查詢</span>
+            <span data-i18n="methodology.back_home">{{ 'Back to Home' if is_en else '返回首頁查詢' }}</span>
             <i class="fa-solid fa-arrow-right text-xs"></i>
         </a>
     </div>
 </div>
+<script>
+(function() {
+    function syncTitle() {
+        if (window.SHD_I18N && typeof window.SHD_I18N.t === 'function') {
+            var title = window.SHD_I18N.t('methodology.page_title');
+            if (title && title !== 'methodology.page_title') {
+                document.title = title;
+            }
+        }
+    }
+    window.addEventListener('shd:langchange', syncTitle);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncTitle);
+    } else {
+        syncTitle();
+    }
+})();
+</script>
 {% endblock %}

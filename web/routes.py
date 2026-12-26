@@ -1243,20 +1243,115 @@ async def page_methodology(request: Request):
     """公開深層技術附錄：方法論與公開模型對照"""
     ctx = _base_page_context(request, "methodology")
     public_base = get_public_base_url()
-    ctx["og"] = {
-        "site_name": "SHD-Audit",
-        "title": "SHD-Audit 方法論與公開模型對照附錄",
-        "description": "以白話說明兩套公開評估工具的計算方式差異與1,150位玩家實測結果",
-        "image": f"{public_base}/static/og-banner.png?v=4",
-        "url": f"{public_base}/methodology",
-        "theme_color": "#FF6B00",
-        "twitter_card": "summary_large_image",
-    }
+    raw_lang = (request.query_params.get("lang") or "").strip().lower()
+    is_en = raw_lang == "en" or raw_lang.startswith("en-")
+    ctx["is_en"] = is_en
+    ctx["page_lang"] = "en" if is_en else "zh-TW"
+    if is_en:
+        ctx["og"] = {
+            "site_name": "SHD-Audit",
+            "title": "SHD-Audit Methodology & Public Model Comparison",
+            "description": "A plain-language breakdown of how two public evaluation tools differ in calculation and results across 1,150 players.",
+            "image": f"{public_base}/static/og-banner.png?v=4",
+            "url": f"{public_base}/methodology?lang=en",
+            "theme_color": "#FF6B00",
+            "twitter_card": "summary_large_image",
+        }
+    else:
+        ctx["og"] = {
+            "site_name": "SHD-Audit",
+            "title": "SHD-Audit 方法論與公開模型對照附錄",
+            "description": "以白話說明兩套公開評估工具的計算方式差異與1,150位玩家實測結果",
+            "image": f"{public_base}/static/og-banner.png?v=4",
+            "url": f"{public_base}/methodology",
+            "theme_color": "#FF6B00",
+            "twitter_card": "summary_large_image",
+        }
     return templates.TemplateResponse(
         request=request,
         name="methodology.html",
         context=ctx,
     )
+
+
+_CLEAN_BASELINE_PATH = BASE_DIR.parent / "data" / "shd_clean_baseline.json"
+_CLEAN_BASELINE_CACHE: Dict[str, Any] = {"sig": None, "payload": None}
+_CLEAN_BASELINE_REQUIRED_METRICS = (
+    "total_playtime_hours",
+    "kills_per_hour",
+    "headshots_per_hour",
+    "real_hs_hit_rate",
+    "bs_to_hs_ratio",
+    "items_looted_per_hour",
+)
+_CLEAN_BASELINE_FALLBACK: Dict[str, Any] = {
+    "source": "fallback",
+    "sample_count": 951,
+    "generated_at_utc": "2026-12-26T00:00:00+00:00",
+    "metrics": {
+        "total_playtime_hours": {"median": 1281.89, "mad": 805.22, "p99": 11193.03},
+        "kills_per_hour": {"median": 196.2, "mad": 58.3, "p99": 494.45},
+        "headshots_per_hour": {"median": 319.7, "mad": 89.0, "p99": 1141.9},
+        "real_hs_hit_rate": {"median": 7.52, "mad": 2.07, "p99": 22.21},
+        "bs_to_hs_ratio": {"median": 12.29, "mad": 3.60, "p99": 470.17},
+        "items_looted_per_hour": {"median": 43.7, "mad": 16.5, "p99": 127.25},
+    },
+}
+
+
+def _load_clean_baseline_summary(path: Optional[Path] = None) -> Dict[str, Any]:
+    """依 mtime 快取並自動熱重載乾淨基準摘要，缺檔或損毀時安全回退至內建預設常數。"""
+    target = path or _CLEAN_BASELINE_PATH
+    try:
+        st = target.stat()
+        sig = (str(target), st.st_mtime_ns, st.st_size)
+        if _CLEAN_BASELINE_CACHE["sig"] == sig and _CLEAN_BASELINE_CACHE["payload"] is not None:
+            return _CLEAN_BASELINE_CACHE["payload"]
+        raw = json.loads(target.read_text(encoding="utf-8"))
+        raw_metrics = raw.get("metrics") if isinstance(raw, dict) else None
+        if not isinstance(raw_metrics, dict):
+            raise ValueError("invalid baseline metrics")
+        sample_count = int(
+            raw.get("sample_count")
+            or (raw.get("summary") or {}).get("included_sample_count")
+            or 0
+        )
+        generated_at_utc = str(
+            raw.get("generated_at_utc") or raw.get("generated_at") or ""
+        )
+        metrics_clean: Dict[str, Dict[str, Optional[float]]] = {}
+        for key in _CLEAN_BASELINE_REQUIRED_METRICS:
+            src_m = raw_metrics.get(key)
+            if isinstance(src_m, dict):
+                metrics_clean[key] = {
+                    "median": src_m.get("median"),
+                    "mad": src_m.get("mad"),
+                    "p99": src_m.get("p99"),
+                }
+            else:
+                metrics_clean[key] = dict(_CLEAN_BASELINE_FALLBACK["metrics"][key])
+        payload = {
+            "source": "live",
+            "sample_count": sample_count,
+            "generated_at_utc": generated_at_utc,
+            "metrics": metrics_clean,
+        }
+        _CLEAN_BASELINE_CACHE["sig"] = sig
+        _CLEAN_BASELINE_CACHE["payload"] = payload
+        return payload
+    except Exception:
+        return {
+            "source": _CLEAN_BASELINE_FALLBACK["source"],
+            "sample_count": _CLEAN_BASELINE_FALLBACK["sample_count"],
+            "generated_at_utc": _CLEAN_BASELINE_FALLBACK["generated_at_utc"],
+            "metrics": {k: dict(v) for k, v in _CLEAN_BASELINE_FALLBACK["metrics"].items()},
+        }
+
+
+@router.get("/api/baseline/summary")
+async def api_baseline_summary():
+    """公開唯讀端點：回傳去識別化乾淨基準摘要（僅中位數／MAD／P99／樣本數／更新時間）。"""
+    return _load_clean_baseline_summary()
 
 
 @router.get("/admin/reports", response_class=HTMLResponse)

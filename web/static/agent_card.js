@@ -24,7 +24,9 @@
     }
 
     function normalizeReportMode(mode) {
-        return mode === 'agent_card' ? 'agent_card' : 'full';
+        if (mode === 'agent_card') return 'agent_card';
+        if (mode === 'key_insights') return 'key_insights';
+        return 'full';
     }
 
     function sortTitlesCustomFirst(styleTags) {
