@@ -68,6 +68,8 @@ class ScoringResult(BaseModel):
     tracks: List[TrackScore] = Field(default_factory=list)
     rate_alerts: List[Dict[str, Any]] = Field(default_factory=list)
     calculation_summary: str = ""
+    ratio_rules_skipped: bool = False
+    data_anomaly_reasons: List[str] = Field(default_factory=list)
 
 
 # 保留向後相容的舊標籤 Enum

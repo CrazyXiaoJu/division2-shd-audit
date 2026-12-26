@@ -533,11 +533,29 @@ class AuditScorer:
 
         return alerts
 
-    def _check_skill_hit_inflation(self, player: PlayerStats) -> bool:
+    def _detect_ratio_data_anomalies(self, player: PlayerStats) -> List[str]:
+        """
+        偵測 Ubisoft API 上游漏欄位或數值倒掛等壞資料原因。
+        只要命中任一條件，評分引擎將自動跳過比率型規則（如爆頭率／身爆比），避免誤判成純自瞄。
+        """
+        reasons: List[str] = []
+        if float(player.total_playtime_hours or 0.0) <= 0.0:
+            reasons.append("time_played_non_positive")
+        weapon_hits = int(player.weapon_hits or 0)
+        headshot_hits = int(player.headshot_hits or 0)
+        if weapon_hits <= 0:
+            reasons.append("weapon_hits_non_positive")
+        if headshot_hits > weapon_hits:
+            reasons.append("headshots_gt_weapon_hits")
+        return reasons
+
+    def _check_skill_hit_inflation(self, player: PlayerStats, ratio_rules_skipped: bool = False) -> bool:
         """
         判斷是否觸發 SKILL_HIT_INFLATION（電工／氧化劑命中膨脹特徵）：
         true_hs_rate < 1.5 且 bs_to_hs_ratio > 100.0
         """
+        if ratio_rules_skipped:
+            return False
         cfg = self._weights.get("filters", {}).get("skill_hit_inflation", {})
         if not cfg.get("enabled", True):
             return False
@@ -545,11 +563,17 @@ class AuditScorer:
         min_bs_hs = float(cfg.get("min_bs_to_hs_ratio", 100.0))
         return player.real_hs_hit_rate < max_hs_rate and player.bs_to_hs_ratio > min_bs_hs
 
-    def _check_afk_kill_farm(self, player: PlayerStats) -> Tuple[bool, Optional[float]]:
+    def _check_afk_kill_farm(
+        self,
+        player: PlayerStats,
+        ratio_rules_skipped: bool = False,
+    ) -> Tuple[bool, Optional[float]]:
         """
         判斷是否觸發 AFK_KILL_FARM：
         kills_per_hour >= 1000.0 且 loot_to_kill_ratio < 0.05 (5.0%) 且 true_hs_rate < 2.0
         """
+        if ratio_rules_skipped:
+            return False, None
         cfg = self._weights.get("filters", {}).get("afk_kill_farm", {})
         if not cfg.get("enabled", True):
             return False, None
@@ -577,8 +601,14 @@ class AuditScorer:
             player.total_playtime_hours
         )
 
+        # 上游壞資料防呆：偵測到 timePlayed <= 0 / weaponHits <= 0 / headshots > weaponHits 時跳過比率型規則
+        data_anomaly_reasons = self._detect_ratio_data_anomalies(player)
+        ratio_rules_skipped = bool(data_anomaly_reasons)
+
         # 預先計算 SKILL_HIT_INFLATION（必須在 Rule 3 前求值）
-        is_skill_hit_inflation = self._check_skill_hit_inflation(player)
+        is_skill_hit_inflation = self._check_skill_hit_inflation(
+            player, ratio_rules_skipped=ratio_rules_skipped
+        )
         if is_skill_hit_inflation:
             filter_tags.append(
                 FilterTag(
@@ -638,9 +668,15 @@ class AuditScorer:
         else:
             t1_parts.append(f"時數 {player.total_playtime_hours:.1f}h 未滿 {t1_min_hours:.0f}h（時均爆頭不計分）")
 
-        t1_parts.append(f"真實爆頭率 {player.real_hs_hit_rate:.2f}%（僅參與硬覆寫與膨脹過濾，不重複疊分）")
+        if ratio_rules_skipped:
+            t1_parts.append(
+                f"上游資料異常（{', '.join(data_anomaly_reasons)}），已自動跳過爆頭率／身爆比等比率型規則"
+            )
+            t1_val_str = f"{hs_ph:,.1f} 爆頭/h ｜ N/A（資料異常）"
+        else:
+            t1_parts.append(f"真實爆頭率 {player.real_hs_hit_rate:.2f}%（僅參與硬覆寫與膨脹過濾，不重複疊分）")
+            t1_val_str = f"{hs_ph:,.1f} 爆頭/h ｜ {player.real_hs_hit_rate:.1f}%"
         t1_score = min(t1_score, t1_max)
-        t1_val_str = f"{hs_ph:,.1f} 爆頭/h ｜ {player.real_hs_hit_rate:.1f}%"
         t1_formula = "；".join(t1_parts) + f"（判斷依據 1 得分: {t1_score:.0f}/{t1_max:.0f}）"
         t1_desc = (
             "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。"
@@ -975,7 +1011,8 @@ class AuditScorer:
             # Step 3: 四條 HIGH_RISK (85.0) 硬覆寫（嚴禁 weapon_hits_per_hour >= 50,000）
             rule1_hit = hs_ph >= r1_hs_min  # 不受 SKILL_HIT_INFLATION 豁免
             rule2_hit = (
-                hs_ph >= r2_hs_min
+                not ratio_rules_skipped
+                and hs_ph >= r2_hs_min
                 and (player.real_hs_hit_rate >= r2_rate_min or (player.headshot_hits > 0 and player.bs_to_hs_ratio < r2_bs_hs_max))
             )
             rule3_hit = (
@@ -1011,7 +1048,9 @@ class AuditScorer:
                 )
 
             # Step 5: 掛機刷怪起跳判定
-            is_afk_farm, loot_ratio_val = self._check_afk_kill_farm(player)
+            is_afk_farm, loot_ratio_val = self._check_afk_kill_farm(
+                player, ratio_rules_skipped=ratio_rules_skipped
+            )
             if is_afk_farm:
                 afk_cfg = self._weights.get("filters", {}).get("afk_kill_farm", {})
                 afk_floor = float(afk_cfg.get("floor_score", 50.0))
@@ -1093,6 +1132,9 @@ class AuditScorer:
                 )
             )
 
+        if ratio_rules_skipped:
+            hs_rule_note += f" ｜ 上游資料異常跳過比率規則({', '.join(data_anomaly_reasons)})"
+
         calc_summary = (
             f"總風險分數: {total_score:.1f}/100 ｜ 評定分級: {risk_level.value} "
             f"(判斷依據 1: {tracks[0].score:.0f}/{tracks[0].max_score:.0f}, "
@@ -1110,6 +1152,8 @@ class AuditScorer:
             tracks=tracks,
             rate_alerts=rate_alerts,
             calculation_summary=calc_summary,
+            ratio_rules_skipped=ratio_rules_skipped,
+            data_anomaly_reasons=data_anomaly_reasons,
         )
 
 
