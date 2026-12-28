@@ -1,0 +1,190 @@
+# ==============================================================================
+# 可開源通用版 /recruit 志願者招募設定範本 (config/recruit.example.yaml)
+# ==============================================================================
+# 使用方式：
+# 1. 可複製本檔為 config/recruit.yaml（已加入 .gitignore，不會被誤提交）
+# 2. 預設 enabled: false；可由環境變數 RECRUIT_ENABLED=true/false 覆寫
+#    （關閉時 /recruit 與 /api/recruit/* 回傳 404，公開導覽列不顯示）
+# 3. reward_note 留空時，頁面完全不渲染任何獎勵區塊
+# 4. 任何角色將 quota 設為 0 時，頁面會自動隱藏該角色並動態重算總名額
+# 5. eligibility 為前後端共用單一來源（頂部摘要、資格清單與報名檢核同步更新）
+# 6. survey_questions 可自由增刪改順序；空陣列會隱藏題目，題號自動連號 ① → ② → ③
+# ==============================================================================
+
+# 預設關閉（可由環境變數 RECRUIT_ENABLED=true/false 覆寫）
+enabled: false
+
+# 招募狀態：open（開放收件）或 closed（已額滿／暫停）
+status: open
+
+# 待審佇列上限（超過時暫停收件，避免審核積壓）
+pending_limit: 30
+
+# 頁首識別標籤
+badge_zh: "VOLUNTEER SIGNUP // FUNCTIONAL TESTING"
+badge_en: "VOLUNTEER SIGNUP // FUNCTIONAL TESTING"
+
+# 站長自訂標題
+title_zh: "功能測試與回報志願者招募"
+title_en: "Feature Testing & Feedback Volunteer Signup"
+
+# 關閉橫幅文案
+closed_title_zh: "本次招募已額滿截止"
+closed_title_en: "This volunteer round is now closed"
+closed_desc_zh: "本梯次名額已收滿截止，感謝大家的關注與支持"
+closed_desc_en: "All spots for this round have been filled — thank you for your interest"
+
+# 選填：獎勵說明（預設留空；留空時頁面完全不顯示任何獎勵區塊）
+reward_note:
+  zh-TW: ""
+  en: ""
+
+# Discord 聯繫提示（中性聯繫流程）
+dm_notice_zh: "錄取與後續聯繫通知將透過 Discord 私訊發送，請確認綁定的 Discord 帳號已開啟接收私訊與好友邀請"
+dm_notice_en: "Approval updates and follow-up notices will be sent via Discord DM — please ensure your linked Discord account accepts DMs and friend requests"
+
+# 前後端共用資格條件（頂部摘要、資格清單與後端驗證同步讀取）
+eligibility:
+  # 允許平台：可填 uplay / psn / xbl（留空 [] 代表不限平台）
+  allowed_platforms:
+    - uplay
+  # 最低總遊戲時數（設為 0 代表不限制）
+  min_total_hours: 100
+  # 近期活躍天數視窗（設為 0 代表不限制）
+  recent_active_days: 30
+
+# 參與說明條列
+rules:
+  - zh: "接下來建議每週穩定上線遊玩並回報異常體驗或資料問題"
+    en: "Aim to play regularly each week and report any unexpected behavior or data issues"
+  - zh: "每次上線照平常的配裝與習慣正常遊玩即可，不需要刻意改變玩法"
+    en: "Play normally with your usual builds and habits — no need to alter how you play"
+  - zh: "系統僅讀取公開生涯戰績作為功能驗證參考，不會公開點名任何志願者 ID"
+    en: "Only public career stats are read for feature validation; volunteer IDs are never publicly named"
+
+# 角色名額（設定 quota: 0 會自動隱藏該角色；總名額由啟用角色動態加總）
+roles:
+  - id: dps
+    code: ALL_RED_DPS
+    short:
+      zh-TW: "全火輸出"
+      en: "All-Red DPS"
+    label:
+      zh-TW: "全火輸出（突襲全火 / 金裝全火 / 打破平衡 / 心碎 / 談判 / 悖論警長）"
+      en: "All-Red DPS (Striker / High-End Red / Umbra / Heartbreaker / Negotiator / Breaking Point)"
+    quota: 4
+  - id: sniper
+    code: HEADHUNTER_SNIPER
+    short:
+      zh-TW: "獵頭／狙擊流"
+      en: "Headhunter / Sniper"
+    label:
+      zh-TW: "獵頭／狙擊流（頂尖堅定狙 / 1886 / 小槍獵頭 / A8 核心人物）"
+      en: "Headhunter / Sniper (Hotshot Determined / 1886 / Pistol HH / Aces & Eights)"
+    quota: 4
+  - id: healer_cc
+    code: HEALER_CC_SUPPORT
+    short:
+      zh-TW: "奶媽／控場輔助"
+      en: "Healer / CC Support"
+    label:
+      zh-TW: "奶媽／控場輔助（未來奶 / 海馬奶 / 四分衛 / 日蝕控場 / 餘燼引擎）"
+      en: "Healer / CC Support (Future Initiative / Refactor / Eclipse CC / Support)"
+    quota: 3
+  - id: skill
+    code: SKILL_DPS
+    short:
+      zh-TW: "電工／技能輸出"
+      en: "Skill DPS"
+    label:
+      zh-TW: "電工／技能輸出（金裝塔防 / 海馬塔防 / 氧化劑 / 爆破電工）"
+      en: "Skill DPS (High-End Turret/Drone / Refactor / Oxidizer / Explosive)"
+    quota: 2
+  - id: flex
+    code: FLEX_MULTI
+    short:
+      zh-TW: "多流派切換／全能位"
+      en: "Flex / Multi-Build"
+    label:
+      zh-TW: "多流派切換／全能位（每週依隊伍切換 2 種以上配裝，含主坦 / 菁防）"
+      en: "Flex / Multi-Build (Switches 2+ builds weekly incl. Tank / PfE)"
+    quota: 3
+
+# 動態調查題目（接在「① 主力流派」之後自動連號為 ②、③、④…；設為 [] 可全部隱藏）
+# 支援 type: single（單選）| multi（複選）| text（簡答）
+survey_questions:
+  - id: weekly_commitment
+    type: single
+    required: true
+    label:
+      zh-TW: "預估每週可上線天數（單選）"
+      en: "Estimated days you can play per week (choose one)"
+    options:
+      - value: "4_days"
+        label:
+          zh-TW: "每週 4 天（多半連打，較少連休超過 2 天）"
+          en: "4 days/week (mostly consecutive, rarely 2+ days off)"
+      - value: "5_plus_days"
+        label:
+          zh-TW: "每週 5～7 天（幾乎每天都會上線）"
+          en: "5–7 days/week (almost every day)"
+      - value: "irregular"
+        label:
+          zh-TW: "目前時間較不固定，每週不到 4 天（將自動排入候補）"
+          en: "Irregular schedule, <4 days/week (auto-waitlisted)"
+
+  - id: modes
+    type: multi
+    required: true
+    min_select: 1
+    label:
+      zh-TW: "平常最常打的模式（可複選，至少選 1 項）"
+      en: "Modes you usually play (select at least 1)"
+    options:
+      - value: "MISSIONS"
+        label:
+          zh-TW: "英雄／傳奇副本／戰鬥升級"
+          en: "Heroic / Legendary Missions / Escalation"
+      - value: "OPEN_WORLD"
+        label:
+          zh-TW: "開放世界／控制點"
+          en: "Open World / Control Points"
+      - value: "RAIDS_INCURSION"
+        label:
+          zh-TW: "八人本／襲擊（破雨行動 / 失樂園）"
+          en: "Raids / Incursion"
+      - value: "COUNTDOWN_SUMMIT"
+        label:
+          zh-TW: "分秒必爭（核電廠）／高峰大廈"
+          en: "Countdown / The Summit"
+      - value: "DZ_CONFLICT"
+        label:
+          zh-TW: "暗區／衝突戰"
+          en: "Dark Zone / Conflict"
+      - value: "DESCENT"
+        label:
+          zh-TW: "深潛 (Descent)"
+          en: "Descent"
+
+# 常見問題（預設不含任何獎勵問答；若有填寫 reward_note 才會額外顯示獎勵區塊）
+faq:
+  - q_zh: "Q1：需要安裝軟體、截圖或錄影嗎？"
+    a_zh: "不需要，完成 Discord 登入與 Ubisoft 帳號綁定後，系統會自動讀取公開生涯戰績，照平常習慣遊玩即可"
+    q_en: "Q1: Do I need to install software, take screenshots, or record video?"
+    a_en: "No — after signing in with Discord and linking your Ubisoft account, public career stats are read automatically while you play normally"
+  - q_zh: "Q2：之前常玩其他流派，最近才轉型還能報名嗎？"
+    a_zh: "可以，請選擇未來預計主力遊玩的組別；若歷史紀錄與選擇不同，勾選轉型確認即可送出"
+    q_en: "Q2: I used to play another role and recently switched — can I still apply?"
+    a_en: "Yes — pick the main role you plan to play and check the role-switch confirmation box if prompted"
+  - q_zh: "Q3：遊戲總時數有上限嗎？"
+    a_zh: "沒有上限，資深玩家一樣歡迎報名；為讓樣本分布均衡，部分時數區間設有配額，暫滿時會自動排入候補"
+    q_en: "Q3: Is there an upper playtime limit?"
+    a_en: "No upper limit — veterans are welcome; some playtime tiers may use balanced quotas and route overflow signups to the waitlist"
+  - q_zh: "Q4：臨時有事沒辦法上線怎麼辦？"
+    a_zh: "完全沒關係，臨時忙碌或外出時透過 Discord 私訊告知管理員即可"
+    q_en: "Q4: What if something comes up and I cannot play for a few days?"
+    a_en: "No problem — just send a quick Discord DM to an admin if you are busy or away"
+  - q_zh: "Q5：我的帳號與戰績會被公開點名或展示嗎？"
+    a_zh: "不會，所有測試紀錄僅用於功能驗證與異常回報彙整，絕不會公開點名任何志願者 ID"
+    q_en: "Q5: Will my account or stats be publicly named or showcased?"
+    a_en: "Never — records are only used for feature validation and feedback aggregation, and no volunteer ID is ever publicly named"

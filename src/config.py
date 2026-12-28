@@ -208,3 +208,52 @@ def get_ubi_verify_config() -> Dict[str, object]:
         "dev_mock_verify": dev_mock,
         "max_profiles_per_user": max_profiles,
     }
+
+
+def get_recruit_config_path() -> str:
+    """取得招募範本 YAML 路徑（RECRUIT_CONFIG_PATH；未設時由 loader 依序找 config/recruit.yaml 或 config/recruit.example.yaml）"""
+    return os.getenv("RECRUIT_CONFIG_PATH", "").strip()
+
+
+def is_recruit_enabled() -> bool:
+    """是否啟用可開源通用版 /recruit 志願者招募頁面與 API（環境變數 RECRUIT_ENABLED 優先，未設時讀取 YAML enabled，預設 false）"""
+    raw = os.getenv("RECRUIT_ENABLED")
+    if raw is not None and raw.strip() != "":
+        return raw.strip().lower() in ("true", "1", "yes")
+    try:
+        from src.core.recruit_config import load_recruit_config
+        return bool(load_recruit_config(get_recruit_config_path()).get("enabled", False))
+    except Exception:
+        return False
+
+
+def is_recruit_open() -> bool:
+    """是否開放志願者招募報名（RECRUIT_OPEN，預設 true）"""
+    return os.getenv("RECRUIT_OPEN", "true").strip().lower() in ("true", "1", "yes")
+
+
+def is_recruit_show_nav() -> bool:
+    """是否在主導覽列顯示「測試招募」分頁（RECRUIT_SHOW_NAV，預設 false）"""
+    return os.getenv("RECRUIT_SHOW_NAV", "false").strip().lower() in ("true", "1", "yes")
+
+
+def get_recruit_max_approved() -> int:
+    try:
+        return max(1, int(os.getenv("RECRUIT_MAX_APPROVED", "16").strip() or "16"))
+    except ValueError:
+        return 16
+
+
+def get_recruit_max_pending() -> int:
+    try:
+        return max(1, int(os.getenv("RECRUIT_MAX_PENDING", "30").strip() or "30"))
+    except ValueError:
+        return 30
+
+
+def is_recruit_auto_approve() -> bool:
+    return os.getenv("RECRUIT_AUTO_APPROVE", "true").strip().lower() in ("true", "1", "yes")
+
+
+def get_recruit_webhook_url() -> str:
+    return os.getenv("RECRUIT_WEBHOOK_URL", "").strip()

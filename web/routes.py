@@ -38,10 +38,14 @@ from src.config import (
     get_ip_rate_limit_per_minute,
     get_owner_display_name,
     get_public_base_url,
+    get_recruit_config_path,
     get_test_review_key,
     get_test_review_key_role,
     get_ubi_verify_config,
     is_cloud_mode,
+    is_recruit_enabled,
+    is_recruit_open,
+    is_recruit_show_nav,
     verify_bot_api_key,
 )
 from src.core.alerts import get_owner_alert_notifier
@@ -1090,6 +1094,18 @@ def _base_page_context(request: Request, active_page: str) -> dict:
     any_ready = client.is_any_channel_ready()
     is_admin = _is_admin_authorized(request)
     sess = _verify_session_token(request.cookies.get(SESSION_COOKIE_NAME, "").strip())
+    recruit_enabled = is_recruit_enabled()
+    recruit_show_nav = is_recruit_show_nav()
+    recruit_open = is_recruit_open()
+    if recruit_enabled:
+        try:
+            from src.core.recruit_config import load_recruit_config
+            _cfg_nav = load_recruit_config(get_recruit_config_path())
+            if not _cfg_nav.get("is_open", True):
+                recruit_open = False
+        except Exception:
+            pass
+    recruit_open_eff = bool(recruit_enabled and recruit_open)
     return {
         "active_page": active_page,
         "is_cloud": cloud,
@@ -1099,7 +1115,29 @@ def _base_page_context(request: Request, active_page: str) -> dict:
         "cloud_maintenance": cloud and not any_ready,
         "batch_max_ids": get_batch_max_ids_cloud() if cloud else 100,
         "public_base_url": get_public_base_url(),
+        "recruit_enabled": recruit_enabled,
+        "recruit_open": recruit_open_eff,
+        "recruit_show_nav": recruit_show_nav,
+        "recruit_nav_visible": bool(recruit_enabled and recruit_show_nav and recruit_open_eff),
     }
+
+
+@router.get("/recruit", response_class=HTMLResponse)
+async def page_recruit(request: Request):
+    """可開源通用版志願者招募頁面（預設由 RECRUIT_ENABLED=false 關閉並回傳 404）"""
+    if not is_recruit_enabled():
+        raise HTTPException(status_code=404, detail="Not Found")
+    from src.core.recruit_config import load_recruit_config
+
+    recruit_cfg = load_recruit_config(get_recruit_config_path())
+    ctx = _base_page_context(request, "recruit")
+    ctx["recruit_cfg"] = recruit_cfg
+    ctx["recruit_open"] = bool(ctx["recruit_open"] and recruit_cfg["is_open"])
+    return templates.TemplateResponse(
+        request=request,
+        name="recruit.html",
+        context=ctx,
+    )
 
 
 @router.get("/", response_class=HTMLResponse)

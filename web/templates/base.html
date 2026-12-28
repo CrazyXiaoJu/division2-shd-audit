@@ -1377,14 +1377,58 @@
     </div>
 
     <script>
+        function _navTr(k, vars) {
+            if (window.SHD_I18N && typeof window.SHD_I18N.t === 'function') {
+                const res = window.SHD_I18N.t(k, vars);
+                if (res && res !== k) return res;
+            }
+            const lang = (document.documentElement.getAttribute('lang') || '').toLowerCase();
+            const isEn = lang === 'en' || lang.startsWith('en-');
+            const fb = isEn ? {
+                'nav.online': 'Online',
+                'nav.degraded': 'Degraded',
+                'nav.offline': 'Offline',
+                'nav.verifying': 'Verifying',
+                'nav.unverified': 'Unverified',
+                'nav.channels_empty': 'No channel data',
+                'nav.channels_online_suffix': 'Online',
+                'nav.channel_n': 'Node {n}',
+                'nav.channel_n_region': 'Node {n} · {region}',
+                'nav.channel_online': 'Online',
+                'nav.channel_offline': 'Offline',
+                'nav.theme_light': 'Switch to Light Mode',
+                'nav.theme_dark': 'Switch to Dark Mode',
+            } : {
+                'nav.online': '運作中',
+                'nav.degraded': '部分降級',
+                'nav.offline': '離線',
+                'nav.verifying': '驗證中',
+                'nav.unverified': '未驗證',
+                'nav.channels_empty': '無節點資料',
+                'nav.channels_online_suffix': '在線',
+                'nav.channel_n': '節點 {n}',
+                'nav.channel_n_region': '節點 {n} · {region}',
+                'nav.channel_online': '線上',
+                'nav.channel_offline': '離線',
+                'nav.theme_light': '切換為淺色模式',
+                'nav.theme_dark': '切換為深色模式',
+            };
+            let val = fb[k] || k;
+            if (vars && typeof val === 'string') {
+                Object.keys(vars).forEach(vk => {
+                    val = val.replace(new RegExp(`\\{${vk}\\}`, 'g'), String(vars[vk]));
+                });
+            }
+            return val;
+        }
+
         function syncThemeToggleUI() {
             const isLight = document.documentElement.classList.contains('light');
             const btn = document.getElementById('theme-toggle-btn');
             const icon = document.getElementById('theme-toggle-icon');
             const mIcon = document.getElementById('mobile-theme-icon');
             const mLabel = document.getElementById('mobile-theme-label');
-            const tr = (k) => (window.SHD_I18N ? window.SHD_I18N.t(k) : k);
-            const nextTip = isLight ? tr('nav.theme_dark') : tr('nav.theme_light');
+            const nextTip = isLight ? _navTr('nav.theme_dark') : _navTr('nav.theme_light');
             if (btn) {
                 btn.title = nextTip;
                 btn.setAttribute('aria-label', nextTip);
@@ -1558,7 +1602,7 @@
             _lastNavTotal = totalCount;
             const listEl = document.getElementById('nav-channel-list');
             const sumEl = document.getElementById('nav-channel-summary');
-            const tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
+            const tr = _navTr;
             if (!listEl) return;
             if (!Array.isArray(channels) || channels.length === 0) {
                 listEl.innerHTML = `<div class="text-slate-400 text-center py-1">${tr('nav.channels_empty')}</div>`;
@@ -1734,7 +1778,7 @@
             if (!banner) return;
             const icon = document.getElementById('cloud-maintenance-icon');
             const textEl = document.getElementById('cloud-maintenance-text');
-            const tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
+            const tr = _navTr;
 
             if (mode === 'partial') {
                 banner.className = 'mb-6 p-4 rounded border border-amber-500/50 bg-amber-950/30 text-amber-200 text-sm flex items-center space-x-3';
@@ -1768,7 +1812,7 @@
         // 全域導覽列憑證與多通道健康狀態更新（快取回應，切換語系時直接重繪不重複打 API）
         let _navAuthCache = null;
         async function updateNavAuthBadge(forceFetch = true) {
-            const tr = (k, v) => (window.SHD_I18N ? window.SHD_I18N.t(k, v) : k);
+            const tr = _navTr;
             try {
                 let data = {};
                 let health = null;

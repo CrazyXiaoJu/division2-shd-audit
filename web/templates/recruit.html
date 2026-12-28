@@ -1,0 +1,959 @@
+{% extends "base.html" %}
+{% set _cfg = recruit_cfg if recruit_cfg is defined and recruit_cfg else {} %}
+{% set _title_zh = _cfg.get('title_zh', '功能測試與回報志願者招募') %}
+{% set _title_en = _cfg.get('title_en', 'Feature Testing & Feedback Volunteer Signup') %}
+{% set _subtitle_zh = _cfg.get('subtitle_zh', '') %}
+{% set _subtitle_en = _cfg.get('subtitle_en', '') %}
+{% set _badge_zh = _cfg.get('badge_zh', 'VOLUNTEER SIGNUP // FUNCTIONAL TESTING') %}
+{% set _badge_en = _cfg.get('badge_en', 'VOLUNTEER SIGNUP // FUNCTIONAL TESTING') %}
+{% set _closed_title_zh = _cfg.get('closed_title_zh', '本次招募已額滿截止') %}
+{% set _closed_title_en = _cfg.get('closed_title_en', 'This volunteer round is now closed') %}
+{% set _closed_desc_zh = _cfg.get('closed_desc_zh', '本梯次名額已收滿截止，感謝大家的關注與支持') %}
+{% set _closed_desc_en = _cfg.get('closed_desc_en', 'All spots for this round have been filled — thank you for your interest') %}
+{% set _reward_zh = _cfg.get('reward_note_zh', '') %}
+{% set _reward_en = _cfg.get('reward_note_en', '') %}
+{% set _has_reward = (_cfg.get('has_reward', false) and (_reward_zh or _reward_en)) %}
+{% set _dm_zh = _cfg.get('dm_notice_zh', '錄取與後續聯繫通知將透過 Discord 私訊發送，請確認綁定的 Discord 帳號已開啟接收私訊與好友邀請') %}
+{% set _dm_en = _cfg.get('dm_notice_en', 'Approval updates and follow-up notices will be sent via Discord DM — please ensure your linked Discord account accepts DMs and friend requests') %}
+{% set _rules = _cfg.get('rules', []) %}
+{% set _faq = _cfg.get('faq', []) %}
+{% set _total_quota = _cfg.get('total_quota', 0) %}
+{% set _pending_limit = _cfg.get('pending_limit', 0) %}
+
+{% block title %}{{ _title_zh }} - SHD-Audit{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-6 items-start">
+    {# 左側常見問題側邊欄 #}
+    <aside class="order-2 lg:order-1 lg:sticky lg:top-20 hud-panel p-5 sm:p-6 space-y-4 border-t-2 border-t-[#FF6B00] lg:border-t-0 lg:border-l-2 lg:border-l-[#FF6B00]">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+            <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+                <i class="fa-solid fa-circle-question text-[#FF6B00]"></i>
+                <span data-i18n="recruit.faq_title">常見問題 FAQ</span>
+            </h2>
+            <span class="text-[11px] font-mono text-slate-400">INFO // Q&amp;A</span>
+        </div>
+        <div id="recruit-faq-list" class="space-y-3 text-xs sm:text-[13px] leading-relaxed">
+            {% if _faq %}
+                {% for item in _faq %}
+                <div class="rounded-lg bg-[#0C1016] border border-white/10 p-3.5 space-y-1.5">
+                    <div class="font-bold text-[#FF6B00]" data-rc-zh="{{ item.q_zh }}" data-rc-en="{{ item.q_en }}">{{ item.q_zh }}</div>
+                    <div class="text-slate-200" data-rc-zh="{{ item.a_zh }}" data-rc-en="{{ item.a_en }}">{{ item.a_zh }}</div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="rounded-lg bg-[#0C1016] border border-white/10 p-3.5 space-y-1.5">
+                    <div class="font-bold text-[#FF6B00]" data-i18n="recruit.faq_q1">Q1：需要安裝軟體、截圖或錄影嗎？</div>
+                    <div class="text-slate-200" data-i18n="recruit.faq_a1">不需要，完成 Discord 登入與 Ubisoft 帳號綁定後，系統會自動讀取公開生涯戰績，照平常習慣遊玩即可</div>
+                </div>
+                <div class="rounded-lg bg-[#0C1016] border border-white/10 p-3.5 space-y-1.5">
+                    <div class="font-bold text-[#FF6B00]" data-i18n="recruit.faq_q2">Q2：之前常玩其他流派，最近才轉型還能報名嗎？</div>
+                    <div class="text-slate-200" data-i18n="recruit.faq_a2">可以，請選擇未來 30 天預計主力遊玩的組別；若歷史紀錄與選擇不同，勾選轉型確認即可送出</div>
+                </div>
+                <div class="rounded-lg bg-[#0C1016] border border-white/10 p-3.5 space-y-1.5">
+                    <div class="font-bold text-[#FF6B00]" data-i18n="recruit.faq_q3">Q3：遊戲總時數超過 100 小時有上限嗎？</div>
+                    <div class="text-slate-200" data-i18n="recruit.faq_a3">沒有上限，資深玩家一樣歡迎報名；為讓樣本分布均衡，部分時數區間設有配額，暫滿時會自動排入候補</div>
+                </div>
+                <div class="rounded-lg bg-[#0C1016] border border-white/10 p-3.5 space-y-1.5">
+                    <div class="font-bold text-[#FF6B00]" data-i18n="recruit.faq_q4">Q4：臨時有事沒辦法上線怎麼辦？</div>
+                    <div class="text-slate-200" data-i18n="recruit.faq_a4">完全沒關係，臨時忙碌或外出時透過 Discord 私訊告知管理員即可</div>
+                </div>
+                <div class="rounded-lg bg-[#0C1016] border border-white/10 p-3.5 space-y-1.5">
+                    <div class="font-bold text-[#FF6B00]" data-i18n="recruit.faq_q5">Q5：我的帳號與戰績會被公開點名或展示嗎？</div>
+                    <div class="text-slate-200" data-i18n="recruit.faq_a5">不會，所有測試紀錄僅用於功能驗證與異常回報彙整，絕不會公開點名任何志願者 ID</div>
+                </div>
+            {% endif %}
+        </div>
+    </aside>
+
+    {# 右側主體 #}
+    <div class="order-1 lg:order-2 space-y-6">
+        {# 招募關閉橫幅 #}
+        <div id="recruit-closed-banner" class="{% if recruit_open %}hidden {% endif %}rounded-lg border-2 border-red-500/70 bg-red-950/45 p-6 text-center space-y-2">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/20 border border-red-500/50 text-red-300 text-xs font-mono font-bold uppercase tracking-wider">
+                <i class="fa-solid fa-lock"></i>
+                <span>RECRUITMENT CLOSED</span>
+            </div>
+            <h2 id="recruit-closed-title" class="text-2xl sm:text-3xl font-black text-red-200" data-rc-zh="{{ _closed_title_zh }}" data-rc-en="{{ _closed_title_en }}">{{ _closed_title_zh }}</h2>
+            <p id="recruit-closed-desc" class="text-sm sm:text-base text-red-200/80" data-rc-zh="{{ _closed_desc_zh }}" data-rc-en="{{ _closed_desc_en }}">{{ _closed_desc_zh }}</p>
+        </div>
+
+        {# 頁首說明卡片 #}
+        <div class="hud-panel p-6 sm:p-7 space-y-5 border-l-2 border-l-[#FF6B00]">
+            <div class="space-y-2">
+                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-[#FF6B00]/15 border border-[#FF6B00]/40 text-[#FF6B00] text-xs font-mono font-bold">
+                    <i class="fa-solid fa-flask-vial"></i>
+                    <span data-rc-zh="{{ _badge_zh }}" data-rc-en="{{ _badge_en }}">{{ _badge_zh }}</span>
+                </div>
+                <h1 id="recruit-hero-title" class="text-xl sm:text-2xl font-black text-white leading-snug" data-rc-zh="{{ _title_zh }}" data-rc-en="{{ _title_en }}">
+                    {{ _title_zh }}
+                </h1>
+                <p id="recruit-hero-subtitle" class="text-[13px] sm:text-sm text-slate-200 font-medium leading-relaxed" data-rc-zh="{{ _subtitle_zh }}" data-rc-en="{{ _subtitle_en }}">
+                    {{ _subtitle_zh }}
+                </p>
+            </div>
+
+            {% if _rules %}
+            <ul class="space-y-3 text-sm sm:text-base text-slate-200">
+                {% for rule in _rules %}
+                <li class="flex items-start gap-3 p-3 rounded bg-[#0C1016] border border-white/10">
+                    <span class="mt-0.5 flex-shrink-0 w-6 h-6 rounded-full bg-[#FF6B00]/20 border border-[#FF6B00]/50 text-[#FF6B00] font-mono text-xs font-black flex items-center justify-center">{{ loop.index }}</span>
+                    <span data-rc-zh="{{ rule.zh }}" data-rc-en="{{ rule.en }}">{{ rule.zh }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <ul class="space-y-3 text-sm sm:text-base text-slate-200">
+                <li class="flex items-start gap-3 p-3 rounded bg-[#0C1016] border border-white/10">
+                    <span class="mt-0.5 flex-shrink-0 w-6 h-6 rounded-full bg-[#FF6B00]/20 border border-[#FF6B00]/50 text-[#FF6B00] font-mono text-xs font-black flex items-center justify-center">1</span>
+                    <span data-i18n="recruit.rule_1">接下來 30 天建議每週穩定上線遊玩並回報異常體驗或資料問題</span>
+                </li>
+                <li class="flex items-start gap-3 p-3 rounded bg-[#0C1016] border border-white/10">
+                    <span class="mt-0.5 flex-shrink-0 w-6 h-6 rounded-full bg-[#FF6B00]/20 border border-[#FF6B00]/50 text-[#FF6B00] font-mono text-xs font-black flex items-center justify-center">2</span>
+                    <span data-i18n="recruit.rule_2">每次上線照平常的配裝與習慣正常遊玩即可，不需要刻意改變玩法</span>
+                </li>
+                <li class="flex items-start gap-3 p-3 rounded bg-[#0C1016] border border-white/10">
+                    <span class="mt-0.5 flex-shrink-0 w-6 h-6 rounded-full bg-[#FF6B00]/20 border border-[#FF6B00]/50 text-[#FF6B00] font-mono text-xs font-black flex items-center justify-center">3</span>
+                    <span data-i18n="recruit.rule_3">系統僅讀取公開生涯戰績作為功能驗證參考，不會公開點名任何志願者 ID</span>
+                </li>
+            </ul>
+            {% endif %}
+
+            {# 選填獎勵區塊：reward_note_zh / reward_note_en 皆留空時完全不渲染 #}
+            {% if _has_reward %}
+            <div id="recruit-reward-block" class="rounded-lg border border-amber-500/40 bg-amber-950/30 px-4 py-3 text-sm text-amber-200 flex items-start gap-2.5">
+                <i class="fa-solid fa-gift text-amber-400 mt-0.5 flex-shrink-0"></i>
+                <div class="space-y-0.5">
+                    <div class="font-bold text-amber-300 text-xs uppercase tracking-wider" data-i18n="recruit.reward_title">參與回饋說明</div>
+                    <div data-rc-zh="{{ _reward_zh }}" data-rc-en="{{ _reward_en }}">{{ _reward_zh or _reward_en }}</div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        {# 自動資格檢查卡片 #}
+        <div class="hud-panel p-6 sm:p-7 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+                        <i class="fa-solid fa-shield-check text-[#FF6B00]"></i>
+                        <span data-i18n="recruit.elig_title">資格檢查</span>
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-0.5" data-i18n="recruit.elig_sub">
+                        自動比對您的帳號狀態與公開統計是否符合報名條件；若尚無紀錄會自動嘗試同步
+                    </p>
+                </div>
+                <div id="recruit-account-pill" class="hidden text-xs font-mono px-3 py-1.5 rounded bg-[#0C1016] border border-white/15 text-slate-200"></div>
+            </div>
+
+            <div id="recruit-checks-loading" class="text-sm font-mono text-slate-400 py-3">
+                <i class="fa-solid fa-circle-notch fa-spin mr-2 text-[#FF6B00]"></i>
+                <span data-i18n="recruit.checking">檢查帳號與資格狀態中</span>
+            </div>
+
+            <div id="recruit-checks-list" class="hidden space-y-2.5 text-sm sm:text-base">
+                <div id="chk-row-1" class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded bg-[#0C1016] border border-white/10">
+                    <div class="flex items-center gap-2.5">
+                        <span id="chk-icon-1" class="w-5 text-center"></span>
+                        <span data-i18n="recruit.chk_discord">① 已登入 Discord 並完成本人 Ubisoft 帳號綁定</span>
+                    </div>
+                    <div id="chk-detail-1" class="text-xs font-mono text-slate-400"></div>
+                </div>
+                <div id="chk-row-platform" class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded bg-[#0C1016] border border-white/10">
+                    <div class="flex items-center gap-2.5">
+                        <span id="chk-icon-platform" class="w-5 text-center"></span>
+                        <span id="chk-label-platform" data-rc-zh="② 綁定帳號平台：{{ (_cfg.get('eligibility', {})).get('platform_label_zh', 'PC（Ubisoft Connect）') }}" data-rc-en="2. Eligible platform: {{ (_cfg.get('eligibility', {})).get('platform_label_en', 'PC (Ubisoft Connect)') }}">② 綁定帳號平台：{{ (_cfg.get('eligibility', {})).get('platform_label_zh', 'PC（Ubisoft Connect）') }}</span>
+                    </div>
+                    <div id="chk-detail-platform" class="text-xs font-mono text-slate-400"></div>
+                </div>
+                <div id="chk-row-2" class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded bg-[#0C1016] border border-white/10">
+                    <div class="flex items-center gap-2.5">
+                        <span id="chk-icon-2" class="w-5 text-center"></span>
+                        <span id="chk-label-playtime" data-rc-zh="③ {{ (_cfg.get('eligibility', {})).get('hours_label_zh', '100 小時以上') }}・{{ (_cfg.get('eligibility', {})).get('active_label_zh', '近 30 天內活躍') }}" data-rc-en="3. {{ (_cfg.get('eligibility', {})).get('hours_label_en', '100h+') }} · {{ (_cfg.get('eligibility', {})).get('active_label_en', 'active within 30d') }}">③ {{ (_cfg.get('eligibility', {})).get('hours_label_zh', '100 小時以上') }}・{{ (_cfg.get('eligibility', {})).get('active_label_zh', '近 30 天內活躍') }}</span>
+                    </div>
+                    <div id="chk-detail-2" class="text-xs font-mono text-slate-400"></div>
+                </div>
+                <div id="chk-row-3" class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded bg-[#0C1016] border border-white/10">
+                    <div class="flex items-center gap-2.5">
+                        <span id="chk-icon-3" class="w-5 text-center"></span>
+                        <span data-i18n="recruit.chk_tier">④ 目前公開評估狀態符合志願者條件</span>
+                    </div>
+                    <div id="chk-detail-3" class="text-xs font-mono text-slate-400"></div>
+                </div>
+            </div>
+
+            {# 快捷引導按鈕與 Discord 聯繫提示 #}
+            <div id="recruit-action-bar" class="hidden flex flex-wrap items-center gap-3 pt-1"></div>
+
+            {# 硬門檻未通過提示 #}
+            <div id="recruit-block-box" class="hidden rounded-lg border border-red-500/50 bg-red-950/35 p-4 text-sm text-red-200 space-y-1"></div>
+        </div>
+
+        {# 已報名狀態卡片 #}
+        <div id="recruit-existing-card" class="hidden hud-panel p-6 sm:p-7 border border-emerald-500/50 bg-emerald-950/20 space-y-3">
+            <div class="flex items-center gap-2.5 text-emerald-300 font-black text-xl">
+                <i class="fa-solid fa-circle-check"></i>
+                <span data-i18n="recruit.already_applied_title">你已經完成報名</span>
+            </div>
+            <div id="recruit-existing-details" class="text-sm sm:text-base text-slate-200 space-y-1.5"></div>
+        </div>
+
+        {# 報名表單區塊（步驟編號嚴格連續：① → ② → ③） #}
+        <form id="recruit-form" class="hud-panel p-6 sm:p-7 space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+                    <i class="fa-solid fa-clipboard-list text-[#FF6B00]"></i>
+                    <span data-i18n="recruit.form_title">申請表</span>
+                </h2>
+                <span id="recruit-quota-badge" class="text-xs font-mono px-2.5 py-1 rounded bg-[#0C1016] border border-white/10 text-slate-300 tabular-nums {% if not _total_quota %}hidden{% endif %}">
+                    {{ _total_quota }} / {{ _pending_limit }}
+                </span>
+            </div>
+
+            {# 若站內無近 30 天快照紀錄，改以勾選確認代替 #}
+            <div id="recruit-30d-confirm-wrap" class="hidden rounded-lg border border-sky-500/40 bg-sky-950/35 p-4">
+                <label class="flex items-start gap-3 cursor-pointer text-sm sm:text-base text-sky-200">
+                    <input type="checkbox" id="recruit-30d-confirm" class="mt-1 w-4 h-4 accent-[#FF6B00] rounded cursor-pointer">
+                    <span data-i18n="recruit.confirm_30d">我確認最近 30 天內有上線遊玩《全境封鎖 2》（站內尚無近 30 天快照紀錄，改以勾選確認）</span>
+                </label>
+            </div>
+
+            {# ① 主力流派單選（quota=0 的角色已由後端 YAML 載入器自動隱藏） #}
+            <div class="space-y-3">
+                <label class="block text-sm sm:text-base font-bold text-white" data-i18n="recruit.q_archetype">
+                    ① 這次想報名的主力流派（單選）*
+                </label>
+                <div id="recruit-archetypes" class="space-y-2.5"></div>
+            </div>
+
+            {# 軟標籤轉型確認框 #}
+            <div id="recruit-converted-box" class="hidden rounded-lg border border-amber-500/60 bg-amber-950/35 p-4 space-y-2.5">
+                <div class="flex items-start gap-2.5 text-amber-200 font-bold text-sm sm:text-base">
+                    <i class="fa-solid fa-shuffle text-amber-400 mt-1"></i>
+                    <span data-i18n="recruit.converted_prompt">系統看到你過去數據偏向其他流派，請問是最近轉型玩這個位置嗎？</span>
+                </div>
+                <label class="flex items-start gap-3 cursor-pointer text-sm text-amber-100 pl-6">
+                    <input type="checkbox" id="recruit-converted-check" class="mt-1 w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                    <span data-i18n="recruit.converted_checkbox">是的，我最近轉型／本次測試主要會玩這個位置（不會影響送出）</span>
+                </label>
+            </div>
+
+            {# 動態調查題目（由 YAML survey_questions 驅動，自動接在 ① 之後連號為 ②、③、④…） #}
+            <div id="recruit-survey-questions" class="space-y-6"></div>
+
+            {# 簡短備註（選填） #}
+            <div class="space-y-2">
+                <label for="recruit-note" class="block text-sm sm:text-base font-bold text-white" data-i18n="recruit.q_note">
+                    簡短備註（選填）
+                </label>
+                <textarea id="recruit-note" rows="2" maxlength="300"
+                    data-i18n-placeholder="recruit.note_ph"
+                    placeholder="例如：平常固定晚上 9 點後上線、週末會打八人本等（選填）"
+                    class="hud-input w-full px-4 py-2.5 text-sm sm:text-base"></textarea>
+            </div>
+
+            {# 送出按鈕與錯誤訊息 #}
+            <div class="space-y-3 pt-1">
+                <div id="recruit-submit-hint" class="hidden text-xs sm:text-sm text-amber-300 font-medium"></div>
+                <button type="submit" id="recruit-submit-btn" disabled
+                    class="w-full h-[52px] bg-[#FF6B00] hover:bg-[#E05E00] disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed text-[#090C10] font-black text-base rounded transition flex items-center justify-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span id="recruit-submit-label" data-i18n="recruit.submit">送出志願者報名</span>
+                </button>
+            </div>
+        </form>
+
+        {# 每週不到 4 天「缺額二次確認」彈窗 #}
+        <div id="recruit-under4d-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+            <div class="hud-panel max-w-lg w-full p-6 sm:p-7 space-y-5 border border-amber-500/50 bg-[#11161D]">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <i class="fa-solid fa-circle-exclamation text-amber-400 text-xl"></i>
+                        <h3 class="text-lg font-black text-white" data-i18n="recruit.u4_title">正取缺額二次確認</h3>
+                    </div>
+                    <button type="button" onclick="closeUnder4DaysModal()"
+                        class="text-slate-400 hover:text-white text-lg leading-none px-2 py-1 cursor-pointer" aria-label="Close">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div class="rounded-lg bg-amber-950/35 border border-amber-500/35 p-4 text-sm sm:text-[15px] text-amber-100 leading-relaxed space-y-2">
+                    <p class="font-bold text-amber-300" data-i18n="recruit.u4_body_1">目前您的時數分層與流派仍有正取缺額，可選擇納入正式名單</p>
+                    <p class="text-xs sm:text-sm text-slate-300" data-i18n="recruit.u4_body_2">若確定能配合期間內穩定遊玩，請選擇確認加入；若僅偶爾上線，建議維持候補即可</p>
+                </div>
+                <div class="space-y-2.5 pt-1">
+                    <button type="button" id="rc-u4-confirm-btn" disabled
+                        class="w-full min-h-[46px] px-4 py-2.5 rounded bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-black text-sm sm:text-base transition cursor-pointer">
+                        請先詳閱說明（10 秒後可確認）
+                    </button>
+                    <button type="button" id="rc-u4-waitlist-btn" data-i18n="recruit.u4_waitlist_btn"
+                        class="w-full min-h-[44px] px-4 py-2.5 rounded bg-[#0C1016] hover:bg-slate-800 text-slate-200 border border-white/15 font-bold text-sm transition cursor-pointer">
+                        我只是偶爾上線，維持候補即可
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>{# /右側主體 #}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const INITIAL_DM_ZH = {{ _dm_zh | tojson }};
+    const INITIAL_DM_EN = {{ _dm_en | tojson }};
+    const INITIAL_SURVEY_QUESTIONS = {{ (_cfg.get('survey_questions', [])) | tojson }};
+    const INITIAL_ELIGIBILITY = {{ (_cfg.get('eligibility', {})) | tojson }};
+    const CIRCLED_NUMS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
+    let recruitState = null;
+
+    function stepPrefix(stepIndex, en) {
+        if (en) return `${stepIndex}. `;
+        return `${CIRCLED_NUMS[stepIndex - 1] || `${stepIndex}.`} `;
+    }
+
+    function isEn() {
+        return Boolean(window.SHD_I18N && window.SHD_I18N.getLang() === 'en');
+    }
+
+    function tr(key, fallback) {
+        if (window.SHD_I18N) {
+            const val = window.SHD_I18N.t(key);
+            if (val && val !== key) return val;
+        }
+        return fallback || key;
+    }
+
+    function escapeHtml(s) {
+        return String(s || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function applyConfigLanguage() {
+        const en = isEn();
+        document.querySelectorAll('[data-rc-zh]').forEach(el => {
+            const zhVal = el.getAttribute('data-rc-zh') || '';
+            const enVal = el.getAttribute('data-rc-en') || zhVal;
+            el.textContent = en ? (enVal || zhVal) : zhVal;
+        });
+        const badge = document.getElementById('recruit-quota-badge');
+        if (badge && recruitState?.options?.quota) {
+            const q = recruitState.options.quota;
+            const total = Number(q.total || 0);
+            const pendingMax = Number(q.max_pending || 0);
+            if (total > 0) {
+                badge.textContent = en
+                    ? `${total} spots · ${pendingMax} pending max`
+                    : `名額 ${total} 人 · 待審上限 ${pendingMax} 人`;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+    }
+
+    function setCheckIcon(elId, state) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        if (state === 'pass') {
+            el.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i>';
+        } else if (state === 'warn') {
+            el.innerHTML = '<i class="fa-solid fa-circle-exclamation text-amber-400"></i>';
+        } else {
+            el.innerHTML = '<i class="fa-solid fa-circle-xmark text-red-400"></i>';
+        }
+    }
+
+    function getSurveyQuestions() {
+        const list = recruitState?.options?.survey_questions;
+        if (Array.isArray(list)) return list;
+        return Array.isArray(INITIAL_SURVEY_QUESTIONS) ? INITIAL_SURVEY_QUESTIONS : [];
+    }
+
+    function getEligibilityCfg() {
+        return recruitState?.options?.eligibility || INITIAL_ELIGIBILITY || {};
+    }
+
+    function captureSurveyAnswers() {
+        const out = {};
+        document.querySelectorAll('[data-survey-id]').forEach(el => {
+            const qId = el.getAttribute('data-survey-id');
+            const qType = el.getAttribute('data-survey-type');
+            if (!qId) return;
+            if (qType === 'single') {
+                const checked = el.querySelector('input[type="radio"]:checked');
+                out[qId] = checked ? checked.value : '';
+            } else if (qType === 'multi') {
+                out[qId] = Array.from(el.querySelectorAll('input[type="checkbox"]:checked')).map(c => c.value);
+            } else {
+                const ta = el.querySelector('textarea, input[type="text"]');
+                out[qId] = ta ? ta.value : '';
+            }
+        });
+        return out;
+    }
+
+    function renderSurveyQuestions(prevAnswers) {
+        const wrap = document.getElementById('recruit-survey-questions');
+        if (!wrap) return;
+        const en = isEn();
+        const questions = getSurveyQuestions();
+        if (!questions.length) {
+            wrap.innerHTML = '';
+            wrap.classList.add('hidden');
+            return;
+        }
+        wrap.classList.remove('hidden');
+
+        wrap.innerHTML = questions.map((q, idx) => {
+            const stepNum = idx + 2; // ① 固定為流派單選，後續題目自動連號 ② ③ ④ …
+            const prefix = stepPrefix(stepNum, en);
+            const label = en ? (q.label?.en || q.label_en || q.id) : (q.label?.['zh-TW'] || q.label_zh || q.id);
+            const star = q.required ? ' *' : '';
+            const opts = Array.isArray(q.options) ? q.options : [];
+            const prevVal = prevAnswers ? prevAnswers[q.id] : undefined;
+
+            if (q.type === 'single') {
+                const optsHtml = opts.map(opt => {
+                    const oVal = opt.value || opt.code || '';
+                    const oLbl = en ? (opt.label?.en || opt.label_en || oVal) : (opt.label?.['zh-TW'] || opt.label_zh || oVal);
+                    const checked = prevVal === oVal ? 'checked' : '';
+                    return `
+                        <label class="flex items-center gap-3 p-3.5 rounded-lg bg-[#0C1016] border border-white/10 hover:border-[#FF6B00]/60 cursor-pointer transition">
+                            <input type="radio" name="sq_${escapeHtml(q.id)}" value="${escapeHtml(oVal)}" ${checked}
+                                class="w-4 h-4 accent-[#FF6B00] cursor-pointer">
+                            <span class="text-sm sm:text-base text-slate-200 font-semibold">${escapeHtml(oLbl)}</span>
+                        </label>
+                    `;
+                }).join('');
+                return `
+                    <div class="space-y-3" data-survey-id="${escapeHtml(q.id)}" data-survey-type="single">
+                        <label class="block text-sm sm:text-base font-bold text-white">${escapeHtml(prefix + label + star)}</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${optsHtml}</div>
+                    </div>
+                `;
+            }
+
+            if (q.type === 'multi') {
+                const prevSet = new Set(Array.isArray(prevVal) ? prevVal : []);
+                const optsHtml = opts.map(opt => {
+                    const oVal = opt.value || opt.code || '';
+                    const oLbl = en ? (opt.label?.en || opt.label_en || oVal) : (opt.label?.['zh-TW'] || opt.label_zh || oVal);
+                    const checked = prevSet.has(oVal) ? 'checked' : '';
+                    return `
+                        <label class="flex items-center gap-2.5 p-3 rounded-lg bg-[#0C1016] border border-white/10 hover:border-[#FF6B00]/60 cursor-pointer transition">
+                            <input type="checkbox" name="sq_${escapeHtml(q.id)}" value="${escapeHtml(oVal)}" ${checked}
+                                class="w-4 h-4 accent-[#FF6B00] rounded cursor-pointer">
+                            <span class="text-sm text-slate-200">${escapeHtml(oLbl)}</span>
+                        </label>
+                    `;
+                }).join('');
+                return `
+                    <div class="space-y-3" data-survey-id="${escapeHtml(q.id)}" data-survey-type="multi">
+                        <label class="block text-sm sm:text-base font-bold text-white">${escapeHtml(prefix + label + star)}</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">${optsHtml}</div>
+                    </div>
+                `;
+            }
+
+            const ph = en ? (q.placeholder?.en || q.placeholder_en || '') : (q.placeholder?.['zh-TW'] || q.placeholder_zh || '');
+            const valText = typeof prevVal === 'string' ? prevVal : '';
+            return `
+                <div class="space-y-2" data-survey-id="${escapeHtml(q.id)}" data-survey-type="text">
+                    <label class="block text-sm sm:text-base font-bold text-white">${escapeHtml(prefix + label + star)}</label>
+                    <textarea rows="2" maxlength="300" placeholder="${escapeHtml(ph)}"
+                        class="hud-input w-full px-4 py-2.5 text-sm sm:text-base">${escapeHtml(valText)}</textarea>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function renderOptions() {
+        if (!recruitState || !recruitState.options) return;
+        const en = isEn();
+        const prevArch = document.querySelector('input[name="archetype"]:checked')?.value || '';
+        const prevAnswers = captureSurveyAnswers();
+
+        const archWrap = document.getElementById('recruit-archetypes');
+        const activeRoles = Array.isArray(recruitState.options.archetypes)
+            ? recruitState.options.archetypes.filter(item => Number(item.approved_cap ?? item.quota ?? 1) > 0)
+            : [];
+
+        if (activeRoles.length === 0) {
+            archWrap.innerHTML = `<div class="p-3.5 rounded-lg bg-[#0C1016] border border-white/10 text-sm text-slate-400">${en ? 'No roles are currently open' : '目前暫無開放報名的流派組別'}</div>`;
+        } else {
+            archWrap.innerHTML = activeRoles.map(item => {
+                const label = en ? item.label_en : item.label_zh;
+                const cap = Number(item.approved_cap ?? item.quota ?? 0);
+                const isFull = Boolean(item.is_full);
+                const checked = (!isFull && prevArch === item.code) ? 'checked' : '';
+                const disabledAttr = isFull ? 'disabled' : '';
+                const quotaTag = cap > 0
+                    ? `<span class="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-white/5 text-slate-400 border border-white/10 text-[11px] font-mono tabular-nums">${en ? `Quota ${cap}` : `名額 ${cap}`}</span>`
+                    : '';
+                const fullTag = isFull
+                    ? `<span class="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold">${en ? 'Full' : '本組已滿'}</span>`
+                    : '';
+                const wrapCls = isFull
+                    ? 'flex items-start gap-3 p-3.5 rounded-lg bg-[#0C1016]/60 border border-white/5 opacity-60 cursor-not-allowed'
+                    : 'flex items-start gap-3 p-3.5 rounded-lg bg-[#0C1016] border border-white/10 hover:border-[#FF6B00]/60 cursor-pointer transition';
+                return `
+                    <label class="${wrapCls}">
+                        <input type="radio" name="archetype" value="${escapeHtml(item.code)}" ${checked} ${disabledAttr}
+                            class="mt-1 w-4 h-4 accent-[#FF6B00] ${isFull ? 'cursor-not-allowed' : 'cursor-pointer'}">
+                        <span class="text-sm sm:text-base text-slate-200 leading-snug">${escapeHtml(label)}${quotaTag}${fullTag}</span>
+                    </label>
+                `;
+            }).join('');
+        }
+
+        archWrap.querySelectorAll('input[name="archetype"]').forEach(radio => {
+            radio.addEventListener('change', updateConvertedPrompt);
+        });
+
+        renderSurveyQuestions(prevAnswers);
+        updateConvertedPrompt();
+    }
+
+    function updateConvertedPrompt() {
+        const box = document.getElementById('recruit-converted-box');
+        const chk = document.getElementById('recruit-converted-check');
+        if (!recruitState || !recruitState.archetype_fits) {
+            box.classList.add('hidden');
+            return;
+        }
+        const selected = document.querySelector('input[name="archetype"]:checked')?.value || '';
+        const fit = selected ? (recruitState.archetype_fits[selected] || 'MATCH') : 'MATCH';
+        if (fit === 'CONVERTED_SUSPECT') {
+            box.classList.remove('hidden');
+        } else {
+            box.classList.add('hidden');
+            if (chk) chk.checked = false;
+        }
+    }
+
+    function renderState() {
+        applyConfigLanguage();
+        if (!recruitState) return;
+        const en = isEn();
+        const st = recruitState;
+        const cfg = st.options?.config || {};
+
+        document.getElementById('recruit-checks-loading').classList.add('hidden');
+        document.getElementById('recruit-checks-list').classList.remove('hidden');
+
+        // 招募狀態 / 待審額滿限流橫幅
+        const closedBanner = document.getElementById('recruit-closed-banner');
+        const closedTitleEl = document.getElementById('recruit-closed-title');
+        const closedDescEl = document.getElementById('recruit-closed-desc');
+        if (!st.recruit_open) {
+            if (closedTitleEl) closedTitleEl.textContent = en ? (cfg.closed_title_en || tr('recruit.closed_banner')) : (cfg.closed_title_zh || tr('recruit.closed_banner'));
+            if (closedDescEl) closedDescEl.textContent = en ? (cfg.closed_desc_en || tr('recruit.closed_desc')) : (cfg.closed_desc_zh || tr('recruit.closed_desc'));
+            closedBanner.classList.remove('hidden');
+        } else if (st.pending_full) {
+            const msgZh = st.recruit_block_message_zh || '目前待審報名人數已滿，暫停收件中，請稍後再試';
+            const msgEn = st.recruit_block_message_en || 'Pending application queue is currently full — please try again later';
+            if (closedTitleEl) closedTitleEl.textContent = en ? msgEn : msgZh;
+            if (closedDescEl) closedDescEl.textContent = en
+                ? 'Admins are reviewing current pending applications — please check back later'
+                : '管理員正在審核現有待審報名，待消化後會重新開放收件';
+            closedBanner.classList.remove('hidden');
+        } else {
+            closedBanner.classList.add('hidden');
+        }
+
+        // 帳號狀態藥丸
+        const pill = document.getElementById('recruit-account-pill');
+        if (st.authenticated && st.discord_user) {
+            const dName = st.discord_user.global_name || st.discord_user.username || st.discord_user.discord_user_id;
+            const uName = st.selected_profile ? `${st.selected_profile.ubi_username} (${st.selected_profile.platform})` : (en ? 'Unlinked' : '未綁定 Ubisoft');
+            pill.textContent = `Discord: ${dName} · Ubi: ${uName}`;
+            pill.classList.remove('hidden');
+        } else {
+            pill.classList.add('hidden');
+        }
+
+        // 四項資格檢查
+        const c = st.checks || {};
+        setCheckIcon('chk-icon-1', (c.discord_logged_in && c.profile_claimed) ? 'pass' : 'fail');
+        document.getElementById('chk-detail-1').textContent = (c.discord_logged_in && c.profile_claimed)
+            ? (st.selected_profile?.ubi_username || 'OK')
+            : (!c.discord_logged_in ? (en ? 'Not signed in' : '未登入 Discord') : (en ? 'No Ubisoft link' : '尚未綁定 Ubisoft'));
+
+        const eligCfg = getEligibilityCfg();
+        const platLabelEl = document.getElementById('chk-label-platform');
+        if (platLabelEl) {
+            const pText = en ? (eligCfg.platform_label_en || 'All platforms') : (eligCfg.platform_label_zh || '全平台開放');
+            platLabelEl.textContent = en ? `2. Eligible platform: ${pText}` : `② 綁定帳號平台：${pText}`;
+        }
+        const ptLabelEl = document.getElementById('chk-label-playtime');
+        if (ptLabelEl) {
+            const hText = en ? (eligCfg.hours_label_en || 'No playtime minimum') : (eligCfg.hours_label_zh || '時數不限');
+            const aText = en ? (eligCfg.active_label_en || 'no recent-activity limit') : (eligCfg.active_label_zh || '近期活躍不限');
+            ptLabelEl.textContent = en ? `3. ${hText} · ${aText}` : `③ ${hText}・${aText}`;
+        }
+
+        const platEl = document.getElementById('chk-detail-platform');
+        if (!c.profile_claimed) {
+            setCheckIcon('chk-icon-platform', 'fail');
+            if (platEl) platEl.textContent = '--';
+        } else if (c.platform_ok) {
+            setCheckIcon('chk-icon-platform', 'pass');
+            const rawPlat = String(st.selected_profile?.platform || 'uplay').toUpperCase();
+            if (platEl) platEl.textContent = rawPlat;
+        } else {
+            setCheckIcon('chk-icon-platform', 'fail');
+            const rawPlat = String(st.selected_profile?.platform || 'console').toUpperCase();
+            if (platEl) platEl.textContent = en ? `Not eligible (${rawPlat})` : `不符資格（${rawPlat}）`;
+        }
+
+        const r30 = st.recent_30d || {};
+        if (!c.has_cached_stats) {
+            setCheckIcon('chk-icon-2', 'fail');
+            document.getElementById('chk-detail-2').textContent = en ? 'No cached stats' : '站內尚無戰績快取';
+        } else if (c.playtime_ok && c.recent_30d_ok) {
+            setCheckIcon('chk-icon-2', r30.needs_self_confirm ? 'warn' : 'pass');
+            const confirmNote = r30.needs_self_confirm
+                ? (en ? ' · tick 30d confirm below' : ' · 請於下方勾選近 30 天確認')
+                : (en ? ' · recent 30d verified' : ' · 已確認近 30 天有上線');
+            document.getElementById('chk-detail-2').textContent = `${st.playtime_hours}h${confirmNote}`;
+        } else {
+            setCheckIcon('chk-icon-2', 'fail');
+            document.getElementById('chk-detail-2').textContent = `${st.playtime_hours}h`;
+        }
+
+        if (!c.has_cached_stats) {
+            setCheckIcon('chk-icon-3', 'fail');
+            document.getElementById('chk-detail-3').textContent = '--';
+        } else {
+            setCheckIcon('chk-icon-3', c.tier_ok ? 'pass' : 'fail');
+            const tierZhMap = {
+                CLEAN: '正常',
+                WATCHLIST: '數據偏高',
+                SUSPICIOUS: '數據異常',
+                HIGH_RISK: '高風險',
+            };
+            const rawTier = String(st.static_tier || '').toUpperCase();
+            document.getElementById('chk-detail-3').textContent = rawTier
+                ? (en ? rawTier : (tierZhMap[rawTier] || rawTier))
+                : '--';
+        }
+
+        // 快捷操作按鈕與中性 Discord 聯繫通知（零獎勵描述）
+        const actionBar = document.getElementById('recruit-action-bar');
+        const dmText = en
+            ? (cfg.dm_notice_en || INITIAL_DM_EN || tr('recruit.dm_notice'))
+            : (cfg.dm_notice_zh || INITIAL_DM_ZH || tr('recruit.dm_notice'));
+        const actions = [];
+        if (!st.authenticated) {
+            actions.push(`
+                <a href="/auth/discord/login?next=/recruit"
+                    class="px-4 py-2.5 rounded bg-[#5865F2] hover:bg-[#4752C4] text-white text-sm font-bold transition inline-flex items-center gap-2">
+                    <i class="fa-brands fa-discord"></i>
+                    <span>${escapeHtml(tr('recruit.btn_discord_login', '登入 Discord 開始檢查'))}</span>
+                </a>
+            `);
+        } else if (!c.profile_claimed) {
+            actions.push(`
+                <button type="button" onclick="window.SHD_DISCORD_AUTH?.openSettingsFromMenu()"
+                    class="px-4 py-2.5 rounded bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] text-sm font-black transition inline-flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-link"></i>
+                    <span>${escapeHtml(tr('recruit.btn_link_ubi', '前往綁定 Ubisoft 帳號'))}</span>
+                </button>
+            `);
+        } else if (!c.has_cached_stats) {
+            const u = encodeURIComponent(st.selected_profile?.ubi_username || '');
+            const p = encodeURIComponent(st.selected_profile?.platform || 'uplay');
+            actions.push(`
+                <a href="/?u=${u}&p=${p}"
+                    class="px-4 py-2.5 rounded bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] text-sm font-black transition inline-flex items-center gap-2">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <span>${escapeHtml(tr('recruit.btn_go_home', '回首頁查詢自己 ID'))}</span>
+                </a>
+            `);
+        }
+        actions.push(`
+            <div class="flex-1 min-w-[260px] rounded-lg border border-sky-500/40 bg-sky-950/35 px-3.5 py-2.5 text-xs sm:text-[13px] text-sky-200 leading-relaxed flex items-start gap-2">
+                <i class="fa-brands fa-discord text-sky-300 mt-0.5 flex-shrink-0"></i>
+                <span>${escapeHtml(dmText)}</span>
+            </div>
+        `);
+        actionBar.innerHTML = actions.join('');
+        actionBar.classList.remove('hidden');
+
+        // 無法報名原因
+        const blockBox = document.getElementById('recruit-block-box');
+        const reasons = en ? (st.block_reasons_en || []) : (st.block_reasons_zh || []);
+        if (reasons.length > 0 && !st.existing_application) {
+            blockBox.innerHTML = reasons.map(r => `<div><i class="fa-solid fa-triangle-exclamation mr-1.5 text-red-400"></i>${escapeHtml(r)}</div>`).join('');
+            blockBox.classList.remove('hidden');
+        } else {
+            blockBox.classList.add('hidden');
+        }
+
+        // 若已有有效報名，顯示狀態卡並隱藏表單
+        const existingCard = document.getElementById('recruit-existing-card');
+        const formEl = document.getElementById('recruit-form');
+        if (st.existing_application) {
+            const app = st.existing_application;
+            let statusText = tr(`recruit.status_${app.status}`, app.status);
+            let statusCls = 'text-emerald-300 font-bold';
+            if (app.status === 'APPROVED') {
+                statusText = en ? `Approved (${app.approved_stratum || 'MAIN'})` : `已核准錄取（${app.approved_stratum || 'MAIN'}）`;
+            } else if (app.status === 'PENDING') {
+                statusText = en ? 'Submitted — Pending Admin Review' : '已送出，等待管理員審核';
+                statusCls = 'text-amber-300 font-bold';
+            } else if (app.status === 'WAITLIST') {
+                statusText = en ? 'Submitted — Waitlist' : '已送出，目前列為候補名單';
+                statusCls = 'text-sky-300 font-bold';
+            }
+            const archObj = (st.options?.archetypes || []).find(a => a.code === app.archetype_declared);
+            const archLabel = archObj ? (en ? archObj.label_en : archObj.label_zh) : app.archetype_declared;
+            document.getElementById('recruit-existing-details').innerHTML = `
+                <div><span class="text-slate-400 font-mono">Ubisoft ID:</span> <span class="font-agent-id font-bold text-white">${escapeHtml(app.ubisoft_id)}</span> (${escapeHtml(app.platform)})</div>
+                <div><span class="text-slate-400 font-mono">${en ? 'Role' : '報名流派'}:</span> <span class="text-slate-100">${escapeHtml(archLabel)}</span></div>
+                <div><span class="text-slate-400 font-mono">${en ? 'Status' : '目前狀態'}:</span> <span class="${statusCls}">${escapeHtml(statusText)}</span></div>
+            `;
+            existingCard.classList.remove('hidden');
+            formEl.classList.add('hidden');
+            return;
+        } else {
+            existingCard.classList.add('hidden');
+            formEl.classList.remove('hidden');
+        }
+
+        // 近 30 天勾選確認欄位
+        const confirm30Wrap = document.getElementById('recruit-30d-confirm-wrap');
+        confirm30Wrap.classList.toggle('hidden', !(st.overall_eligible && r30.needs_self_confirm));
+
+        // 鎖定送出按鈕
+        const submitBtn = document.getElementById('recruit-submit-btn');
+        const submitHint = document.getElementById('recruit-submit-hint');
+        const canSubmit = Boolean(st.recruit_open && !st.pending_full && st.overall_eligible);
+        submitBtn.disabled = !canSubmit;
+
+        if (!st.recruit_open) {
+            submitHint.textContent = en ? (cfg.closed_title_en || tr('recruit.closed_banner')) : (cfg.closed_title_zh || tr('recruit.closed_banner'));
+            submitHint.classList.remove('hidden');
+        } else if (st.pending_full) {
+            submitHint.textContent = en
+                ? (st.recruit_block_message_en || 'Pending application queue is currently full — please try again later')
+                : (st.recruit_block_message_zh || '目前待審報名人數已滿，暫停收件中，請稍後再試');
+            submitHint.classList.remove('hidden');
+        } else if (!st.overall_eligible) {
+            submitHint.textContent = reasons[0] || (en ? 'Eligibility requirements not met' : '尚未符合上方資格條件，送出按鈕已鎖定');
+            submitHint.classList.remove('hidden');
+        } else {
+            submitHint.classList.add('hidden');
+        }
+
+        renderOptions();
+    }
+
+    async function loadRecruitStatus() {
+        try {
+            const resp = await fetch('/api/recruit/status', { credentials: 'same-origin' });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            recruitState = await resp.json();
+            renderState();
+        } catch (err) {
+            document.getElementById('recruit-checks-loading').innerHTML =
+                `<span class="text-red-400">${escapeHtml(tr('recruit.load_error', '載入資格狀態失敗，請重新整理頁面'))}</span>`;
+        }
+    }
+
+    let _u4CooldownTimer = null;
+    let _u4PendingPayload = null;
+
+    function closeUnder4DaysModal() {
+        if (_u4CooldownTimer) {
+            clearInterval(_u4CooldownTimer);
+            _u4CooldownTimer = null;
+        }
+        _u4PendingPayload = null;
+        const modal = document.getElementById('recruit-under4d-modal');
+        if (modal) modal.classList.add('hidden');
+    }
+    window.closeUnder4DaysModal = closeUnder4DaysModal;
+
+    function _hasMainVacancyForApplicant(archetype) {
+        if (!recruitState) return false;
+        const q = recruitState.options?.quota || {};
+        const total = Number(q.total || 0);
+        const approvedTotal = Number(q.approved_total || 0);
+        if (total <= 0 || approvedTotal >= total) return false;
+
+        const archItem = (recruitState.options?.archetypes || []).find(a => a.code === archetype);
+        if (!archItem) return false;
+        if (Number(archItem.approved || 0) >= Number(archItem.approved_cap || 0)) return false;
+
+        const hb = String(recruitState.hours_bin || '');
+        if (hb === '1000h+') {
+            const byHb = q.by_hours_bin || {};
+            const h1000Max = Number((q.hours_bin_targets?.['1000h+']?.max) || 0);
+            if (h1000Max > 0 && Number(byHb['1000h+'] || 0) >= h1000Max) return false;
+        }
+        return true;
+    }
+
+    function openUnder4DaysModal(payload) {
+        closeUnder4DaysModal();
+        _u4PendingPayload = payload;
+        const en = isEn();
+        const modal = document.getElementById('recruit-under4d-modal');
+        const confirmBtn = document.getElementById('rc-u4-confirm-btn');
+        const waitlistBtn = document.getElementById('rc-u4-waitlist-btn');
+        if (!modal || !confirmBtn || !waitlistBtn) return;
+
+        let remain = 10;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = en
+            ? `Please read carefully (${remain}s)`
+            : `請先詳閱說明（${remain} 秒後可確認）`;
+        modal.classList.remove('hidden');
+
+        _u4CooldownTimer = setInterval(() => {
+            remain -= 1;
+            if (remain > 0) {
+                confirmBtn.textContent = en
+                    ? `Please read carefully (${remain}s)`
+                    : `請先詳閱說明（${remain} 秒後可確認）`;
+            } else {
+                clearInterval(_u4CooldownTimer);
+                _u4CooldownTimer = null;
+                confirmBtn.disabled = false;
+                confirmBtn.textContent = tr('recruit.u4_confirm_btn', '確認加入正式名單');
+            }
+        }, 1000);
+
+        confirmBtn.onclick = async () => {
+            if (confirmBtn.disabled || !_u4PendingPayload) return;
+            const p = { ..._u4PendingPayload, confirm_under_4days_main: true };
+            closeUnder4DaysModal();
+            await submitRecruitPayload(p);
+        };
+
+        waitlistBtn.onclick = async () => {
+            if (!_u4PendingPayload) return;
+            const p = { ..._u4PendingPayload, confirm_under_4days_main: false };
+            closeUnder4DaysModal();
+            await submitRecruitPayload(p);
+        };
+    }
+
+    async function submitRecruitPayload(payload) {
+        const en = isEn();
+        const btn = document.getElementById('recruit-submit-btn');
+        const lbl = document.getElementById('recruit-submit-label');
+        btn.disabled = true;
+        lbl.textContent = tr('recruit.submitting', '送出中');
+
+        try {
+            const resp = await fetch('/api/recruit/apply', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify(payload),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                throw new Error(data.detail || `HTTP ${resp.status}`);
+            }
+            showToast(data.message || (en ? 'Signup submitted' : '報名已收到'));
+            await loadRecruitStatus();
+        } catch (err) {
+            showToast(err.message || (en ? 'Submission failed' : '報名送出失敗'), true);
+            btn.disabled = false;
+            lbl.textContent = tr('recruit.submit', '送出志願者報名');
+        }
+    }
+
+    document.getElementById('recruit-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (!recruitState || !recruitState.recruit_open || !recruitState.overall_eligible) return;
+
+        const en = isEn();
+        const archetype = document.querySelector('input[name="archetype"]:checked')?.value || '';
+        const surveyAnswers = captureSurveyAnswers();
+        const note = document.getElementById('recruit-note').value.trim();
+        const recent30dConfirmed = document.getElementById('recruit-30d-confirm').checked;
+        const isConvertedClaim = document.getElementById('recruit-converted-check').checked;
+        const eligCfg = getEligibilityCfg();
+        const recentActiveDays = Number(eligCfg.recent_active_days ?? 30);
+
+        if (recentActiveDays > 0 && recruitState.recent_30d?.needs_self_confirm && !recent30dConfirmed) {
+            showToast(en ? `Please confirm you played within the last ${recentActiveDays} days` : `請先勾選確認近 ${recentActiveDays} 天內有上線遊玩《全境封鎖 2》`, true);
+            return;
+        }
+        if (!archetype) {
+            showToast(en ? 'Please select your primary role' : '請選擇這次想報名的主力流派', true);
+            return;
+        }
+        const fit = recruitState.archetype_fits?.[archetype] || 'MATCH';
+        if (fit === 'CONVERTED_SUSPECT' && !isConvertedClaim) {
+            showToast(en ? 'Please check the role-switch confirmation box above' : '請先勾選確認是否為最近轉型玩這個位置', true);
+            return;
+        }
+
+        const questions = getSurveyQuestions();
+        for (const q of questions) {
+            const qLbl = en ? (q.label?.en || q.label_en || q.id) : (q.label?.['zh-TW'] || q.label_zh || q.id);
+            const val = surveyAnswers[q.id];
+            if (q.type === 'single') {
+                if (q.required && !val) {
+                    showToast(en ? `Please complete: ${qLbl}` : `請完成必填項目：${qLbl}`, true);
+                    return;
+                }
+            } else if (q.type === 'multi') {
+                const minSel = Math.max(q.required ? 1 : 0, Number(q.min_select || 0));
+                const arr = Array.isArray(val) ? val : [];
+                if (q.required && arr.length < minSel) {
+                    showToast(en ? `Please select at least ${minSel} option(s) for: ${qLbl}` : `「${qLbl}」至少需選擇 ${minSel} 項`, true);
+                    return;
+                }
+            } else if (q.required && !String(val || '').trim()) {
+                showToast(en ? `Please fill in: ${qLbl}` : `請填寫必填項目：${qLbl}`, true);
+                return;
+            }
+        }
+
+        const weekly = String(surveyAnswers.weekly_commitment || '').trim();
+        const modes = Array.isArray(surveyAnswers.modes) ? surveyAnswers.modes : [];
+
+        const payload = {
+            profile_id: recruitState.selected_profile?.ubi_profile_id || '',
+            archetype_declared: archetype,
+            is_converted_claim: isConvertedClaim,
+            recent_30d_confirmed: recent30dConfirmed,
+            weekly_commitment: weekly,
+            modes,
+            survey_answers: surveyAnswers,
+            note,
+            confirm_under_4days_main: false,
+        };
+
+        if (weekly.toLowerCase() === 'irregular' && _hasMainVacancyForApplicant(archetype)) {
+            openUnder4DaysModal(payload);
+            return;
+        }
+
+        await submitRecruitPayload(payload);
+    });
+
+    window.addEventListener('shd:langchange', function () {
+        renderState();
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.SHD_I18N && typeof window.SHD_I18N.applyDOM === 'function') {
+            window.SHD_I18N.applyDOM(document);
+        }
+        applyConfigLanguage();
+        renderSurveyQuestions({});
+        loadRecruitStatus();
+    });
+})();
+</script>
+{% endblock %}
