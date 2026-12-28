@@ -3,6 +3,37 @@
 {% block title %}舉報作弊者 - SHD-Audit{% endblock %}
 
 {% block content %}
+<style>
+    /* /report 亮色模式按鈕與提示盒對比補強（深色模式維持原樣） */
+    html.light .report-add-url-btn {
+        background-color: #E0F2FE !important;
+        color: #0369A1 !important;
+        border-color: #7DD3FC !important;
+    }
+    html.light .report-add-url-btn:hover {
+        background-color: #BAE6FD !important;
+        color: #075985 !important;
+        border-color: #38BDF8 !important;
+    }
+    html.light .report-del-url-btn {
+        background-color: #F1F5F9 !important;
+        color: #475569 !important;
+        border-color: #CBD5E1 !important;
+    }
+    html.light .report-del-url-btn:hover {
+        background-color: #FEE2E2 !important;
+        color: #B91C1C !important;
+        border-color: #FCA5A5 !important;
+    }
+    html.light #report-success {
+        background-color: #ECFDF5 !important;
+        border-color: #34D399 !important;
+        color: #065F46 !important;
+    }
+    html.light #report-success .text-emerald-300 {
+        color: #047857 !important;
+    }
+</style>
 <div class="max-w-4xl mx-auto space-y-6">
     {# 頁面標題 #}
     <div class="hud-panel p-6 sm:p-7">
@@ -111,7 +142,7 @@
             <div class="flex items-center justify-between">
                 <label id="lbl-rep-evidence" data-i18n="report.lbl_evidence" class="block text-xs font-mono text-gray-300">外部佐證連結（截圖／影片網址，支援多筆）*</label>
                 <button type="button" onclick="addEvidenceRow()"
-                    class="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 text-cyan-300 border border-cyan-700/50 rounded-lg text-xs font-mono transition">
+                    class="report-add-url-btn px-2.5 py-1 bg-gray-800 hover:bg-gray-700 text-cyan-300 border border-cyan-700/50 rounded-lg text-xs font-mono transition cursor-pointer">
                     <i class="fa-solid fa-plus mr-1"></i><span data-i18n="report.btn_add_url">新增一筆連結</span>
                 </button>
             </div>
@@ -384,7 +415,7 @@
             <input type="url" data-i18n-placeholder="report.ph_url" placeholder="${ph}"
                 class="evidence-input flex-grow px-4 py-2.5 bg-[#0d1322] border border-gray-700/80 rounded-xl text-white placeholder-gray-500 text-xs font-mono focus:outline-none focus:border-orange-500">
             <button type="button" onclick="this.parentElement.remove()"
-                class="px-3 py-2.5 bg-gray-800 hover:bg-red-900/70 text-gray-300 hover:text-red-200 rounded-xl text-xs transition border border-gray-700">
+                class="report-del-url-btn px-3 py-2.5 bg-gray-800 hover:bg-red-900/70 text-gray-300 hover:text-red-200 rounded-xl text-xs transition border border-gray-700 cursor-pointer">
                 <i class="fa-solid fa-trash"></i>
             </button>
         `;
