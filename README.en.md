@@ -5,7 +5,7 @@
 > Open-Source Cross-Platform (PC / PSN / Xbox) Agent Stats Audit & Anomaly Analysis Tool for *Tom Clancy's The Division 2*
 
 [![CI](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.3.2-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.3.2)
+[![Release](https://img.shields.io/badge/Version-v2.4.0-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.4.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -59,7 +59,7 @@ SHD-Audit includes an optional bottom-left interactive Tactical Guide widget on 
 Runs out of the box with a single Ubisoft credential—no Discord OAuth2 setup required:
 - Cross-platform single-agent audit (`/`), Batch Scan (`/batch`), and 1v1 side-by-side comparison.
 - 4-track transparent risk scoring, population PR benchmarks, and 18 playstyle titles.
-- Client-side PNG report modal, `1200×630` social share cards, **Full Light / Dark dual theme** (including semantic CSS variables in [`web/static/admin_theme.css`](web/static/admin_theme.css)), **zh-TW / en i18n parity & live hot-switching** (with `nav.*` fallbacks and duplicate-footer fix), and daily targeted loot sidebar (`Data: ProtoTrack.gg`).
+- Client-side PNG report modal, `1200×630` social share cards, **Full Light / Dark dual theme** (including semantic CSS variables in [`web/static/admin_theme.css`](web/static/admin_theme.css), cutting `html.light !important` overrides by 66%), **zh-TW / en `1,211` bilingual key parity & live hot-switching** (fixing raw `nav.*` keys on `/recruit`, form step numbering `①→②→③`, and duplicate `Data: ProtoTrack.gg` footer text), and daily targeted loot sidebar (`Data: ProtoTrack.gg`)
 - RBAC admin console (`/admin/reports`) featuring **light-mode adaptive anti-leak watermarks** (`web/static/admin_guard.js`) and **Custom Title badge & ID color live previews**.
 
 ### 2. Optional Module: YAML-Driven `/recruit` Volunteer Template (Off by Default)

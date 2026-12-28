@@ -5,7 +5,7 @@
 > 《全境封鎖 2》（Tom Clancy's The Division 2）跨平台戰績查詢與透明化異常數據分析工具
 
 [![CI](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.3.2-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.3.2)
+[![Release](https://img.shields.io/badge/Version-v2.4.0-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.4.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -62,7 +62,7 @@ SHD-Audit 採「核心開箱即用＋進階模組依需啟用」設計，自架�
 - 單人跨平台戰績稽核、批次掃描（`/batch`）與 1v1 並排對照
 - 四項公開透明風險評分、母體 PR 排行與 18 項流派稱號
 - 一鍵生成 PNG 戰報圖片、`1200×630` 社群預覽分享卡與雙語 Discord 摘要
-- 全站 **Full Light / Dark 雙主題**（含管理後台 [`web/static/admin_theme.css`](web/static/admin_theme.css) 語意 CSS 變數）、**`zh-TW` / `en` i18n 對齊與即時熱切換**（含導覽列 `nav.*` 雙語防呆與重複頁尾修復），以及每日／每週目標掉落整合（`Data: ProtoTrack.gg`）
+- 全站 **Full Light / Dark 雙主題**（含管理後台 [`web/static/admin_theme.css`](web/static/admin_theme.css) 語意 CSS 變數，`html.light !important` 減少 66%）、**`zh-TW` / `en` 1,211 組雙語鍵對齊與即時熱切換**（修復 `/recruit` `nav.*` 原始鍵、表單 `①→②→③` 連續編號與重複 `Data: ProtoTrack.gg` 頁尾），以及每日／每週目標掉落整合（`Data: ProtoTrack.gg`）
 - 多層權限管理員後台（`/admin/reports`），內建 **防外流浮水印亮色自動調色**（`web/static/admin_guard.js`）、**Custom Title 徽章與 ID 配色深／淺背景即時預覽**，以及外部 Bot API
 
 ### 2. 可選啟用模組：YAML 驅動 `/recruit` 志願者招募範本（預設關閉）

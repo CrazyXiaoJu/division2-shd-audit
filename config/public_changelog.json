@@ -1,10 +1,41 @@
 {
-  "current_version": "2.3.2",
+  "current_version": "2.4.0",
   "releases": [
+    {
+      "version": "v2.4.0",
+      "date": "2026-12-29",
+      "highlight": true,
+      "badge": {
+        "zh-TW": "最新升級",
+        "en": "Latest"
+      },
+      "items": [
+        {
+          "zh-TW": "完整深／亮雙主題與 CSS 架構重構，將後台樣式抽離至 web/static/admin_theme.css 並導入語意化 CSS 變數",
+          "en": "Full Light/Dark dual theme & CSS refactor with semantic variables extracted to web/static/admin_theme.css"
+        },
+        {
+          "zh-TW": "防外流浮水印支援亮／暗色主題切換自動調色，確保兩種背景皆清晰可辨",
+          "en": "Anti-leak watermark automatically adapts ink density when switching between Dark and Light themes"
+        },
+        {
+          "zh-TW": "繁中／英文雙語鍵值對齊與即時熱切換，補齊待審數量、專屬稱號特效控制列與預設徽章",
+          "en": "zh-TW / en i18n parity & hot-switching across pending counters, custom title controls, and preset badges"
+        },
+        {
+          "zh-TW": "新增可設定通用版 /recruit 志願者招募範本（預設關閉 RECRUIT_ENABLED=false）與 docs/recruit_setup.md 設定手冊",
+          "en": "Added configurable /recruit volunteer signup template (default OFF via RECRUIT_ENABLED=false) and docs/recruit_setup.md"
+        },
+        {
+          "zh-TW": "修復 /recruit 導覽列 nav.* 原始鍵值、表單步驟編號 ① → ② → ③、頁尾重複 Data: ProtoTrack.gg 與 admin_guard.js／亮色抽屜異常",
+          "en": "Fixed raw nav.* keys on /recruit, form step numbering (① → ② → ③), duplicate Data: ProtoTrack.gg footer text, admin_guard.js, and light-mode drawer contrast"
+        }
+      ]
+    },
     {
       "version": "v2.3.2",
       "date": "2026-12-27",
-      "highlight": true,
+      "highlight": false,
       "badge": {
         "zh-TW": "最新升級",
         "en": "Latest"
