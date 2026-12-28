@@ -243,7 +243,7 @@
         </div>
         </div><!-- /tab-panel-reviews -->
 
-        <!-- 分頁：近期活躍監測 / 白名單觀察 (v2.2 Delta Monitor) -->
+        <!-- 分頁：近期活躍監測 / 白名單觀察 (v2.2 Activity Monitor) -->
         <div id="tab-panel-delta-monitor" class="hidden space-y-6">
             <!-- 一鍵新增靜默觀察 / 監測目標表單（僅 owner / senior_admin 可見） -->
             <div id="dm-enroll-section" class="{% if auth_role not in ['owner', 'senior_admin'] %}hidden {% endif %}hud-panel p-6 sm:p-7 space-y-4">
@@ -2565,7 +2565,7 @@
     }
 
     // =========================================================================
-    // v2.2 近期活躍區間監測 / 白名單觀察 (Delta Monitor Tab)
+    // v2.2 近期活躍區間監測 / 白名單觀察 (Activity Monitor Tab)
     // =========================================================================
     const DM_MODE_LABELS = {
         APPEAL_WATCH: { text: '申訴觀察', cls: 'bg-sky-950/70 text-sky-300 border-sky-500/50' },
