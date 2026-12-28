@@ -423,6 +423,147 @@
         html.light .nav-channel-popover .text-red-400 {
             color: #DC2626 !important;
         }
+        html.light .nav-channel-popover .text-amber-400 {
+            color: #D97706 !important;
+        }
+        html.light .nav-channel-popover .text-emerald-400 {
+            color: #059669 !important;
+        }
+        /* Server Rack LED Strip 呼吸微光燈管 */
+        @keyframes shdLedBreathe {
+            0%, 100% { opacity: 0.78; box-shadow: 0 0 5px rgba(16, 185, 129, 0.35); }
+            50% { opacity: 1; box-shadow: 0 0 11px rgba(52, 211, 153, 0.75); }
+        }
+        @keyframes shdLedWarnBlink {
+            0%, 100% { opacity: 0.45; box-shadow: 0 0 4px rgba(245, 158, 11, 0.25); }
+            50% { opacity: 1; box-shadow: 0 0 10px rgba(251, 191, 36, 0.75); }
+        }
+        .shd-led-group {
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+            padding-right: 12px;
+        }
+        .shd-led-group:last-child {
+            border-right: none;
+            padding-right: 0;
+        }
+        html.light .shd-led-group {
+            border-right-color: rgba(15, 23, 42, 0.10);
+        }
+        .shd-led-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 3px;
+            border-radius: 6px;
+            background: transparent;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .shd-led-btn:hover {
+            background: rgba(255, 255, 255, 0.06);
+        }
+        .shd-led-btn:focus-visible {
+            background: rgba(56, 189, 248, 0.10);
+            border-color: rgba(56, 189, 248, 0.65);
+            outline: none;
+        }
+        .shd-led-btn.is-selected {
+            background: rgba(56, 189, 248, 0.12);
+            border-color: rgba(56, 189, 248, 0.70);
+        }
+        html.light .shd-led-btn:hover {
+            background: rgba(15, 23, 42, 0.05);
+        }
+        html.light .shd-led-btn:focus-visible,
+        html.light .shd-led-btn.is-selected {
+            background: rgba(2, 132, 199, 0.09);
+            border-color: rgba(2, 132, 199, 0.65);
+        }
+        html[data-network="anna"] .shd-led-btn:focus-visible,
+        html[data-network="anna"] .shd-led-btn.is-selected {
+            background: rgba(96, 165, 250, 0.14);
+            border-color: rgba(96, 165, 250, 0.72);
+        }
+        .shd-led-track {
+            position: relative;
+            width: 14px;
+            height: 56px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.08);
+            overflow: hidden;
+            display: flex;
+            align-items: flex-end;
+        }
+        html.light .shd-led-track {
+            background: rgba(15, 23, 42, 0.10);
+        }
+        html[data-network="anna"] .shd-led-track {
+            background: rgba(255, 255, 255, 0.07);
+        }
+        .shd-led-fill {
+            width: 100%;
+            border-radius: 9999px;
+            display: block;
+        }
+        .shd-led-fill.is-online {
+            height: 100%;
+            background: linear-gradient(180deg, #6EE7B7 0%, #10B981 100%);
+            animation: shdLedBreathe 2.8s ease-in-out infinite;
+        }
+        .shd-led-fill.is-degraded {
+            height: 60%;
+            background: linear-gradient(180deg, #FDE68A 0%, #F59E0B 100%);
+            animation: shdLedWarnBlink 1.15s ease-in-out infinite;
+        }
+        .shd-led-fill.is-offline {
+            height: 20%;
+            background: linear-gradient(180deg, #F87171 0%, #DC2626 100%);
+            opacity: 0.9;
+        }
+        html.light .shd-led-fill.is-online {
+            background: linear-gradient(180deg, #10B981 0%, #047857 100%);
+        }
+        html.light .shd-led-fill.is-degraded {
+            background: linear-gradient(180deg, #F59E0B 0%, #B45309 100%);
+        }
+        html.light .shd-led-fill.is-offline {
+            background: linear-gradient(180deg, #EF4444 0%, #B91C1C 100%);
+        }
+        .shd-led-num {
+            font-size: 12px;
+            line-height: 1;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            color: #CBD5E1;
+        }
+        html.light .shd-led-num {
+            color: #334155;
+        }
+        .shd-led-group-name {
+            color: #E2E8F0;
+        }
+        html.light .shd-led-group-name {
+            color: #1E293B;
+        }
+        .shd-led-inspector {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.10);
+            color: #E2E8F0;
+        }
+        html.light .shd-led-inspector {
+            background: rgba(15, 23, 42, 0.04);
+            border-color: rgba(15, 23, 42, 0.12);
+            color: #1E293B;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .shd-led-fill.is-online,
+            .shd-led-fill.is-degraded {
+                animation: none !important;
+                opacity: 1 !important;
+            }
+        }
         html[data-network="anna"] .nav-channel-popover {
             background-color: #11141B;
             border-color: rgba(255, 255, 255, 0.09);
@@ -1022,15 +1163,17 @@
 
                         {# 通道健康狀態面板 #}
                         <div id="nav-channel-popover-wrap"
-                            class="absolute right-0 top-full pt-2 w-[272px] z-50 opacity-0 invisible translate-y-1 pointer-events-none transition-all duration-150">
-                            <div id="nav-channel-popover" class="nav-channel-popover rounded p-3.5 text-[13px] font-mono">
-                                <div class="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
-                                    <span data-i18n="nav.channels_title" class="font-bold tracking-wider text-slate-200 text-[13px]">服務通道狀態</span>
-                                    <span id="nav-channel-summary" class="text-xs font-bold text-slate-400 tabular-nums">--/--</span>
+                            class="absolute right-0 top-full pt-2 w-[min(360px,calc(100vw-1rem))] sm:w-[650px] max-w-[calc(100vw-1rem)] z-50 opacity-0 invisible translate-y-1 pointer-events-none transition-all duration-150">
+                            <div id="nav-channel-popover" class="nav-channel-popover rounded-md p-4 text-[13px] font-mono overflow-x-hidden">
+                                <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-white/10">
+                                    <span data-i18n="nav.channels_title" class="font-bold tracking-wider text-slate-100 text-[15px]">服務通道狀態</span>
+                                    <span id="nav-channel-summary" class="text-[13px] font-bold text-slate-400 tabular-nums">--/--</span>
                                 </div>
-                                <div id="nav-channel-list" class="space-y-1.5 max-h-[460px] overflow-y-auto pr-0.5">
-                                    <div class="text-slate-400 text-center py-1" data-i18n="nav.detecting">檢測中...</div>
+                                <div id="nav-channel-strip-banner" class="hidden mb-3 px-3 py-2 rounded border text-[13px] font-semibold flex items-center gap-2"></div>
+                                <div id="nav-channel-list" class="flex flex-wrap sm:flex-nowrap sm:justify-between items-start gap-x-3 gap-y-4 max-h-[min(70vh,420px)] overflow-y-auto overflow-x-hidden py-1.5">
+                                    <div class="text-slate-400 text-center py-1 w-full" data-i18n="nav.detecting">檢測中</div>
                                 </div>
+                                <div id="nav-channel-inspector" class="shd-led-inspector mt-3 px-3 py-2 rounded border text-[13px] font-medium tabular-nums truncate">--</div>
                                 {% if not is_cloud %}
                                 <div class="mt-2.5 pt-2 border-t border-white/10">
                                     <a href="/auth" data-i18n="nav.go_auth" class="block text-center text-[11px] font-bold text-[#FF6B00] hover:underline">
@@ -1425,34 +1568,157 @@
             if (sumEl) {
                 sumEl.textContent = `${onlineCount}/${totalCount} ${tr('nav.channels_online_suffix')}`;
                 if (onlineCount === totalCount && totalCount > 0) {
-                    sumEl.className = 'text-[11px] font-bold text-emerald-400 tabular-nums';
+                    sumEl.className = 'text-[13px] font-bold text-emerald-400 tabular-nums';
                 } else if (onlineCount > 0) {
-                    sumEl.className = 'text-[11px] font-bold text-amber-400 tabular-nums';
+                    sumEl.className = 'text-[13px] font-bold text-amber-400 tabular-nums';
                 } else {
-                    sumEl.className = 'text-[11px] font-bold text-red-400 tabular-nums';
+                    sumEl.className = 'text-[13px] font-bold text-red-400 tabular-nums';
                 }
             }
-            listEl.innerHTML = channels.map((ch, idx) => {
-                const isOnline = Boolean(ch && (ch.online === true || ch.status === 'online'));
+            const regionOrder = ['JP', 'TW', 'US', 'NL', 'SG', 'HK', 'KR', 'EU'];
+            const escAttr = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            const getRegLabel = (regCode) => {
+                const regKey = regCode !== 'OTHER' ? `nav.region_${regCode}` : '';
+                const regLabelRaw = regKey ? tr(regKey) : '';
+                return (regLabelRaw && regLabelRaw !== regKey) ? regLabelRaw : regCode;
+            };
+            const abnormalByReg = {};
+            const abnormalRegOrder = [];
+            channels.forEach((ch, idx) => {
+                const st = String((ch && ch.status) || '').toLowerCase();
+                const isOnline = Boolean(ch && (ch.online === true || st === 'online'));
+                if (!isOnline) {
+                    const rawNum = (ch && ch.id) ? ch.id : (idx + 1);
+                    const chNum = String(rawNum).padStart(2, '0');
+                    const regCode = (ch && ch.region) ? String(ch.region).toUpperCase() : 'OTHER';
+                    if (!abnormalByReg[regCode]) {
+                        abnormalByReg[regCode] = [];
+                        abnormalRegOrder.push(regCode);
+                    }
+                    abnormalByReg[regCode].push(chNum);
+                }
+            });
+            abnormalRegOrder.sort((a, b) => {
+                const ia = regionOrder.indexOf(a);
+                const ib = regionOrder.indexOf(b);
+                if (ia === -1 && ib === -1) return a.localeCompare(b);
+                if (ia === -1) return 1;
+                if (ib === -1) return -1;
+                return ia - ib;
+            });
+            const abnormalSummary = abnormalRegOrder.map((rc) => {
+                const nums = abnormalByReg[rc].join('、');
+                return `${nums} (${getRegLabel(rc)})`;
+            }).join('、');
+            const isEn = window.SHD_I18N && window.SHD_I18N.getLang && window.SHD_I18N.getLang() === 'en';
+            const abPrefix = isEn ? 'Issue: ' : '異常：';
+
+            const stripEl = document.getElementById('nav-channel-strip-banner');
+            if (stripEl) {
+                let mainMsg = '';
+                let cls = '';
+                let dotColor = '';
+                if (onlineCount >= 13) {
+                    if (abnormalSummary) {
+                        cls = 'mb-3 px-3 py-2 rounded border border-emerald-500/35 bg-emerald-500/10 text-emerald-400 text-[13px] font-semibold flex flex-wrap items-center gap-x-2 gap-y-1';
+                        dotColor = 'bg-emerald-400';
+                        mainMsg = `${tr('nav.online')} (${onlineCount}/${totalCount})`;
+                    } else {
+                        cls = 'mb-3 px-3 py-2 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-[13px] font-semibold flex flex-wrap items-center gap-x-2 gap-y-1';
+                        dotColor = 'bg-emerald-400';
+                        mainMsg = `${tr('nav.online')} (${onlineCount}/${totalCount})`;
+                    }
+                } else if (onlineCount >= 7) {
+                    cls = 'mb-3 px-3 py-2 rounded border border-amber-500/40 bg-amber-500/12 text-amber-400 text-[13px] font-semibold flex flex-wrap items-center gap-x-2 gap-y-1';
+                    dotColor = 'bg-amber-400';
+                    mainMsg = tr('banner.partial_offline');
+                } else if (onlineCount >= 1) {
+                    cls = 'mb-3 px-3 py-2 rounded border border-red-500/45 bg-red-500/15 text-red-400 text-[13px] font-semibold flex flex-wrap items-center gap-x-2 gap-y-1';
+                    dotColor = 'bg-red-500';
+                    mainMsg = tr('banner.critical_degraded', { n: onlineCount });
+                } else {
+                    cls = 'mb-3 px-3 py-2 rounded border border-red-500/55 bg-red-500/20 text-red-400 text-[13px] font-semibold flex flex-wrap items-center gap-x-2 gap-y-1';
+                    dotColor = 'bg-red-500';
+                    mainMsg = tr('banner.all_offline');
+                }
+                stripEl.className = cls;
+                const abHtml = (abnormalSummary && onlineCount > 0)
+                    ? `<span class="text-amber-400 text-[12px] font-medium break-words">${escAttr(abPrefix + abnormalSummary)}</span>`
+                    : '';
+                stripEl.innerHTML = `<span class="inline-flex items-center gap-2"><span class="w-2 h-2 rounded-full ${dotColor} flex-shrink-0"></span><span>${escAttr(mainMsg)}</span></span>${abHtml}`;
+            }
+            const groups = {};
+            const groupOrder = [];
+            channels.forEach((ch, idx) => {
                 const rawNum = (ch && ch.id) ? ch.id : (idx + 1);
-                const chNum = String(rawNum).padStart(2, '0');
-                const regCode = (ch && ch.region) ? String(ch.region).toUpperCase() : '';
-                const regKey = regCode ? `nav.region_${regCode}` : '';
-                const regLabel = regKey ? tr(regKey) : '';
-                const hasValidRegion = Boolean(regCode && regLabel && regLabel !== regKey);
-                const label = hasValidRegion
-                    ? tr('nav.channel_n_region', { n: chNum, region: regLabel })
-                    : tr('nav.channel_n', { n: chNum });
-                const dotCls = isOnline ? 'bg-emerald-400' : 'bg-red-500';
-                const statusTxt = isOnline ? tr('nav.channel_online') : tr('nav.channel_offline');
-                const statusCls = isOnline ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold';
-                return `<div class="flex items-center justify-between py-1 px-2.5 rounded bg-white/5 tabular-nums text-[13px]">`
-                    + `<span class="text-slate-200 font-semibold">${label}</span>`
-                    + `<span class="inline-flex items-center space-x-1.5 ${statusCls}">`
-                    + `<span class="w-2 h-2 rounded-full ${dotCls} flex-shrink-0"></span>`
-                    + `<span>${statusTxt}</span>`
-                    + `</span></div>`;
+                const regCode = (ch && ch.region) ? String(ch.region).toUpperCase() : 'OTHER';
+                if (!groups[regCode]) {
+                    groups[regCode] = [];
+                    groupOrder.push(regCode);
+                }
+                groups[regCode].push({ ch, rawNum, regCode, seqIdx: idx });
+            });
+            groupOrder.sort((a, b) => {
+                const ia = regionOrder.indexOf(a);
+                const ib = regionOrder.indexOf(b);
+                if (ia === -1 && ib === -1) return a.localeCompare(b);
+                if (ia === -1) return 1;
+                if (ib === -1) return -1;
+                return ia - ib;
+            });
+            let firstTip = '';
+            listEl.innerHTML = groupOrder.map((regCode) => {
+                const items = groups[regCode];
+                const regLabel = getRegLabel(regCode);
+                const grpOnline = items.filter(({ ch }) => Boolean(ch && (ch.online === true || ch.status === 'online'))).length;
+                const grpTotal = items.length;
+                const grpCountCls = grpOnline === grpTotal
+                    ? 'shd-led-group-name'
+                    : (grpOnline > 0 ? 'text-amber-400' : 'text-red-400');
+                const tubes = items.map(({ ch, rawNum, seqIdx }) => {
+                    const st = String((ch && ch.status) || '').toLowerCase();
+                    const isOnline = Boolean(ch && (ch.online === true || st === 'online'));
+                    const isDegraded = !isOnline && (st === 'cooldown' || st === 'degraded' || st === 'paused' || st === 'warning');
+                    const chNum = String(rawNum).padStart(2, '0');
+                    const fullLabel = tr('nav.channel_n_region', { n: chNum, region: regLabel });
+                    const statusTxt = isOnline ? tr('nav.channel_online') : tr('nav.channel_offline');
+                    const tip = `${fullLabel} · ${statusTxt}`;
+                    if (!firstTip) firstTip = tip;
+                    const fillCls = isOnline ? 'is-online' : (isDegraded ? 'is-degraded' : 'is-offline');
+                    const delaySec = ((seqIdx % 9) * 0.28).toFixed(2);
+                    const styleAttr = (isOnline || isDegraded) ? ` style="animation-delay:${delaySec}s"` : '';
+                    return `<button type="button" class="shd-led-btn"${isOnline ? '' : ' data-led-abnormal="1"'} data-led-info="${escAttr(tip)}" title="${escAttr(tip)}" aria-label="${escAttr(tip)}">`
+                        + `<span class="shd-led-track"><span class="shd-led-fill ${fillCls}"${styleAttr}></span></span>`
+                        + `<span class="shd-led-num">${chNum}</span>`
+                        + `</button>`;
+                }).join('');
+                return `<div class="shd-led-group flex flex-col gap-1.5 min-w-fit shrink-0">`
+                    + `<div class="flex items-end gap-1 flex-wrap sm:flex-nowrap">${tubes}</div>`
+                    + `<div class="flex items-center justify-between gap-2 text-[13px] font-bold px-0.5 tabular-nums">`
+                    + `<span class="shd-led-group-name whitespace-nowrap">${escAttr(regLabel)}</span>`
+                    + `<span class="${grpCountCls} whitespace-nowrap">${grpOnline}/${grpTotal}</span>`
+                    + `</div>`
+                    + `</div>`;
             }).join('');
+
+            const inspector = document.getElementById('nav-channel-inspector');
+            const btns = listEl.querySelectorAll('.shd-led-btn');
+            const selectBtn = (btn) => {
+                if (!btn || !inspector) return;
+                btns.forEach((b) => b.classList.remove('is-selected'));
+                btn.classList.add('is-selected');
+                inspector.textContent = btn.getAttribute('data-led-info') || '--';
+            };
+            btns.forEach((btn) => {
+                btn.addEventListener('click', (ev) => { ev.stopPropagation(); selectBtn(btn); });
+                btn.addEventListener('focus', () => selectBtn(btn));
+            });
+            const defaultBtn = listEl.querySelector('.shd-led-btn[data-led-abnormal="1"]') || btns[0];
+            if (defaultBtn) {
+                selectBtn(defaultBtn);
+            } else if (inspector) {
+                inspector.textContent = firstTip || '--';
+            }
         }
 
         function getPreviewChannelStatus() {
@@ -1463,7 +1729,7 @@
             return null;
         }
 
-        function setChannelBannerState(mode) {
+        function setChannelBannerState(mode, onlineCount) {
             const banner = document.getElementById('cloud-maintenance-banner');
             if (!banner) return;
             const icon = document.getElementById('cloud-maintenance-icon');
@@ -1477,6 +1743,14 @@
                     textEl.className = 'font-bold text-base text-amber-100';
                     textEl.setAttribute('data-i18n', 'banner.partial_offline');
                     textEl.textContent = tr('banner.partial_offline');
+                }
+            } else if (mode === 'critical') {
+                banner.className = 'mb-6 p-4 rounded border border-orange-500/60 bg-orange-950/35 text-orange-200 text-sm flex items-center space-x-3';
+                if (icon) icon.className = 'fa-solid fa-triangle-exclamation text-orange-400 text-lg flex-shrink-0';
+                if (textEl) {
+                    textEl.className = 'font-bold text-base text-orange-100';
+                    textEl.removeAttribute('data-i18n');
+                    textEl.textContent = tr('banner.critical_degraded', { n: onlineCount });
                 }
             } else if (mode === 'offline') {
                 banner.className = 'mb-6 p-4 rounded border border-red-500/50 bg-red-950/35 text-red-200 text-sm flex items-center space-x-3';
@@ -1557,27 +1831,34 @@
 
                 if (data.deploy_mode === 'cloud' || total > 0) {
                     if (total > 0) {
-                        if (online === total) {
+                        if (online >= 13) {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 flex-shrink-0';
                             text.textContent = tr('nav.online');
                             text.className = 'text-emerald-300 font-bold whitespace-nowrap';
                             document.getElementById('nav-auth-pill')?.setAttribute('title', `${tr('nav.online')} (${online}/${total})`);
-                            setChannelBannerState('online');
-                        } else if (online > 0) {
+                            setChannelBannerState('online', online);
+                        } else if (online >= 7) {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 flex-shrink-0';
                             text.textContent = tr('nav.degraded');
                             text.className = 'text-amber-300 font-bold whitespace-nowrap';
                             document.getElementById('nav-auth-pill')?.setAttribute('title', `${tr('nav.degraded')} (${online}/${total})`);
-                            setChannelBannerState('partial');
+                            setChannelBannerState('partial', online);
+                        } else if (online >= 1) {
+                            if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-orange-500 inline-block';
+                            indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-orange-500 flex-shrink-0';
+                            text.textContent = tr('nav.degraded');
+                            text.className = 'text-orange-300 font-bold whitespace-nowrap';
+                            document.getElementById('nav-auth-pill')?.setAttribute('title', `${tr('nav.degraded')} (${online}/${total})`);
+                            setChannelBannerState('critical', online);
                         } else {
                             if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500 inline-block';
                             indicator.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 flex-shrink-0';
                             text.textContent = tr('nav.offline');
                             text.className = 'text-red-400 font-bold whitespace-nowrap';
                             document.getElementById('nav-auth-pill')?.setAttribute('title', `${tr('nav.offline')} (0/${total})`);
-                            setChannelBannerState('offline');
+                            setChannelBannerState('offline', 0);
                         }
                         return;
                     }

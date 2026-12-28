@@ -462,7 +462,7 @@
                         <div data-i18n="weights.cosmetic_mode_solid" class="text-sm font-bold text-sky-300">純色</div>
                     </button>
                     <button type="button" data-nmode="gradient" onclick="setCosmeticNameMode('gradient')" class="cosmetic-mode-btn p-2.5 rounded border text-left transition cursor-pointer">
-                        <div data-i18n="weights.cosmetic_mode_gradient" class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent">雙色漸層</div>
+                        <div data-i18n="weights.cosmetic_mode_gradient" style="white-space:nowrap" class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent">雙色漸層</div>
                     </button>
                     <button type="button" data-nmode="holographic" onclick="setCosmeticNameMode('holographic')" class="cosmetic-mode-btn p-2.5 rounded border text-left transition cursor-pointer">
                         <div data-i18n="weights.cosmetic_mode_holographic" class="text-sm font-bold shd-name-holographic" style="--shd-c1:#7DD3FC;--shd-c2:#C084FC;--shd-c3:#F472B6;">三色全息</div>
@@ -507,7 +507,7 @@
                         <div data-i18n="weights.cosmetic_mode_solid" class="text-sm font-bold text-sky-300">純色</div>
                     </button>
                     <button type="button" data-bmode="gradient" onclick="setCosmeticBadgeMode('gradient')" class="cosmetic-bmode-btn p-2.5 rounded border text-left transition cursor-pointer">
-                        <div data-i18n="weights.cosmetic_mode_gradient" class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent">雙色漸層</div>
+                        <div data-i18n="weights.cosmetic_mode_gradient" style="white-space:nowrap" class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent">雙色漸層</div>
                     </button>
                     <button type="button" data-bmode="holographic" onclick="setCosmeticBadgeMode('holographic')" class="cosmetic-bmode-btn p-2.5 rounded border text-left transition cursor-pointer">
                         <div data-i18n="weights.cosmetic_mode_holographic" class="text-sm font-bold shd-name-holographic" style="--shd-c1:#7DD3FC;--shd-c2:#C084FC;--shd-c3:#F472B6;">三色全息</div>
@@ -634,20 +634,20 @@
     // ==========================================
     const COSMETIC_SOLID_SWATCHES = ['#FF6B00', '#38BDF8', '#34D399', '#FBBF24', '#C084FC', '#F472B6', '#FB7185', '#E2E8F0'];
     const COSMETIC_GRAD_PRESETS = [
-        { name: '極光藍紫', c1: '#38BDF8', c2: '#C084FC' },
-        { name: 'SHD 烈焰', c1: '#FF6B00', c2: '#FACC15' },
-        { name: '翡翠青綠', c1: '#2DD4BF', c2: '#38BDF8' },
-        { name: '緋紅玫瑰', c1: '#F43F5E', c2: '#FB923C' },
-        { name: '櫻花紫粉', c1: '#F472B6', c2: '#A855F7' },
-        { name: '賽博薄荷', c1: '#34D399', c2: '#A3E635' },
-        { name: '日落晚霞', c1: '#FB7185', c2: '#FBBF24' },
+        { key: 'cosmetic.grad_aurora', name: '極光藍紫', c1: '#38BDF8', c2: '#C084FC' },
+        { key: 'cosmetic.grad_shd_blaze', name: 'SHD 烈焰', c1: '#FF6B00', c2: '#FACC15' },
+        { key: 'cosmetic.grad_emerald_teal', name: '翡翠青綠', c1: '#2DD4BF', c2: '#38BDF8' },
+        { key: 'cosmetic.grad_crimson_rose', name: '緋紅玫瑰', c1: '#F43F5E', c2: '#FB923C' },
+        { key: 'cosmetic.grad_sakura', name: '櫻花紫粉', c1: '#F472B6', c2: '#A855F7' },
+        { key: 'cosmetic.grad_cyber_mint', name: '賽博薄荷', c1: '#34D399', c2: '#A3E635' },
+        { key: 'cosmetic.grad_sunset', name: '日落晚霞', c1: '#FB7185', c2: '#FBBF24' },
     ];
     const COSMETIC_HOLO_PRESETS = [
-        { name: '經典全息', c1: '#7DD3FC', c2: '#C084FC', c3: '#F472B6' },
-        { name: 'SHD 熔岩流光', c1: '#FF6B00', c2: '#FBBF24', c3: '#EF4444' },
-        { name: '極光青綠', c1: '#34D399', c2: '#38BDF8', c3: '#818CF8' },
-        { name: '賽博紫金', c1: '#A855F7', c2: '#EC4899', c3: '#FACC15' },
-        { name: '霓虹冰晶', c1: '#22D3EE', c2: '#E879F9', c3: '#60A5FA' },
+        { key: 'cosmetic.holo_classic', name: '經典全息', c1: '#7DD3FC', c2: '#C084FC', c3: '#F472B6' },
+        { key: 'cosmetic.holo_shd_lava', name: 'SHD 熔岩流光', c1: '#FF6B00', c2: '#FBBF24', c3: '#EF4444' },
+        { key: 'cosmetic.holo_aurora_cyan', name: '極光青綠', c1: '#34D399', c2: '#38BDF8', c3: '#818CF8' },
+        { key: 'cosmetic.holo_cyber_gold', name: '賽博紫金', c1: '#A855F7', c2: '#EC4899', c3: '#FACC15' },
+        { key: 'cosmetic.holo_neon_ice', name: '霓虹冰晶', c1: '#22D3EE', c2: '#E879F9', c3: '#60A5FA' },
     ];
     const COSMETIC_BADGE_PRESET_CLS = {
         gold: 'bg-amber-500/20 text-amber-300 border border-amber-400/70',
@@ -811,7 +811,8 @@
                 b.style.webkitBackgroundClip = 'text';
                 b.style.backgroundClip = 'text';
                 b.style.color = 'transparent';
-                b.textContent = p.name;
+                b.setAttribute('data-i18n', p.key);
+                b.textContent = (window.SHD_I18N && window.SHD_I18N.t) ? window.SHD_I18N.t(p.key) : p.name;
                 b.onclick = () => {
                     document.getElementById('cosmetic-ngrad-c1').value = p.c1;
                     document.getElementById('cosmetic-ngrad-c2').value = p.c2;
@@ -829,7 +830,8 @@
                 b.style.setProperty('--shd-c1', p.c1);
                 b.style.setProperty('--shd-c2', p.c2);
                 b.style.setProperty('--shd-c3', p.c3);
-                b.textContent = p.name;
+                b.setAttribute('data-i18n', p.key);
+                b.textContent = (window.SHD_I18N && window.SHD_I18N.t) ? window.SHD_I18N.t(p.key) : p.name;
                 b.onclick = () => {
                     document.getElementById('cosmetic-nholo-c1').value = p.c1;
                     document.getElementById('cosmetic-nholo-c2').value = p.c2;
@@ -840,18 +842,20 @@
             });
         }
 
-        const bPresets = document.getElementById('cosmetic-badge-preset-pills');
+                    function _cosmeticPresetLabel(id, zh, en) { const k = 'admin.ct_preset_' + id; const v = window.SHD_I18N && window.SHD_I18N.t ? window.SHD_I18N.t(k) : ''; if (v && v !== k) return v; return (window.SHD_I18N && window.SHD_I18N.getLang && window.SHD_I18N.getLang() === 'en') ? en : zh; }
+            const bPresets = document.getElementById('cosmetic-badge-preset-pills');
         if (bPresets && !bPresets.hasChildNodes()) {
             [
-                { id: 'gold', label: 'Gold（榮耀金）' },
-                { id: 'cyan', label: 'Cyan（戰術青）' },
-                { id: 'purple', label: 'Purple（暗區紫）' },
-                { id: 'crimson', label: 'Crimson（緋紅）' },
+                { id: 'gold', label: _cosmeticPresetLabel('gold', '榮耀金', 'Gold') },
+                { id: 'cyan', label: _cosmeticPresetLabel('cyan', '戰術青', 'Cyan') },
+                { id: 'purple', label: _cosmeticPresetLabel('purple', '暗區紫', 'Purple') },
+                { id: 'crimson', label: _cosmeticPresetLabel('crimson', '緋紅', 'Crimson') },
             ].forEach(p => {
                 const b = document.createElement('button');
                 b.type = 'button';
                 b.dataset.bpreset = p.id;
                 b.className = `cosmetic-bpreset-btn px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition ${COSMETIC_BADGE_PRESET_CLS[p.id]}`;
+                b.dataset.presetId = p.id;
                 b.textContent = p.label;
                 b.onclick = () => {
                     cosmeticBadgePreset = p.id;
@@ -887,7 +891,8 @@
                 b.className = 'px-2.5 py-1 rounded-full text-xs font-bold shd-badge-gradient-box cursor-pointer';
                 b.style.backgroundImage = `linear-gradient(rgba(13,17,23,0.9), rgba(13,17,23,0.9)), linear-gradient(90deg, ${p.c1}, ${p.c2})`;
                 b.style.color = p.c1;
-                b.textContent = p.name;
+                b.setAttribute('data-i18n', p.key);
+                b.textContent = (window.SHD_I18N && window.SHD_I18N.t) ? window.SHD_I18N.t(p.key) : p.name;
                 b.onclick = () => {
                     document.getElementById('cosmetic-bgrad-c1').value = p.c1;
                     document.getElementById('cosmetic-bgrad-c2').value = p.c2;
@@ -904,7 +909,8 @@
                 b.className = 'px-2.5 py-1 rounded-full text-xs font-bold shd-badge-holo-box cursor-pointer';
                 b.style.backgroundImage = `linear-gradient(rgba(13,17,23,0.9), rgba(13,17,23,0.9)), linear-gradient(90deg, ${p.c1}, ${p.c2}, ${p.c3}, ${p.c1})`;
                 b.style.color = p.c2;
-                b.textContent = p.name;
+                b.setAttribute('data-i18n', p.key);
+                b.textContent = (window.SHD_I18N && window.SHD_I18N.t) ? window.SHD_I18N.t(p.key) : p.name;
                 b.onclick = () => {
                     document.getElementById('cosmetic-bholo-c1').value = p.c1;
                     document.getElementById('cosmetic-bholo-c2').value = p.c2;
@@ -1012,6 +1018,19 @@
                 if (resp.ok && data.yaml) editor.value = data.yaml;
             } catch (_) {}
         }
+    });
+
+    window.addEventListener('shd:langchange', function (ev) {
+        const nextLang = (ev && ev.detail && ev.detail.lang) ? ev.detail.lang : '';
+        const isEn = String(nextLang || '').toLowerCase().startsWith('en')
+            || (!nextLang && window.SHD_I18N && window.SHD_I18N.getLang && String(window.SHD_I18N.getLang()).toLowerCase().startsWith('en'));
+        const map = isEn
+            ? { gold: 'Gold', cyan: 'Cyan', purple: 'Purple', crimson: 'Crimson' }
+            : { gold: '榮耀金', cyan: '戰術青', purple: '暗區紫', crimson: '緋紅' };
+        document.querySelectorAll('#cosmetic-badge-preset-pills button').forEach(btn => {
+            const id = btn.dataset.presetId;
+            if (id && map[id]) btn.textContent = map[id];
+        });
     });
 </script>
 {% endblock %}

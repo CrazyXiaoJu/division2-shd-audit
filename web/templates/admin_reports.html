@@ -3,6 +3,7 @@
 {% block title %}管理員舉報審核與認證名單後台 - SHD-Audit{% endblock %}
 
 {% block content %}
+<link rel="stylesheet" href="/static/admin_theme.css?v=1">
 <style>
     /* Linear 深藍灰 + SHD 語意色系與 1800px 寬版工作區 */
     main { max-width: 1800px !important; }
@@ -391,51 +392,51 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div class="bg-[#0C1016] border border-white/10 rounded p-4 space-y-2">
                         <div class="text-sm font-bold text-slate-200 flex items-center justify-between">
-                            <span>✨ 啟用名稱特效人數</span>
+                            <span>✨ <span data-i18n="admin.v2_stat_effect">啟用名稱特效人數</span></span>
                             <span id="v2-stat-name-effect" class="font-mono text-lg text-[#FF6B00]">0</span>
                         </div>
                         <div id="v2-stat-name-effect-breakdown" class="flex flex-wrap gap-1.5 text-xs font-mono text-slate-300"></div>
                     </div>
                     <div class="bg-[#0C1016] border border-white/10 rounded p-4 space-y-2">
                         <div class="text-sm font-bold text-slate-200 flex items-center justify-between">
-                            <span>🏷️ 自訂稱號使用統計</span>
+                            <span>🏷️ <span data-i18n="admin.v2_stat_titles">自訂稱號使用統計</span></span>
                             <span id="v2-stat-custom-titles" class="font-mono text-lg text-sky-400">0</span>
                         </div>
                         <div id="v2-stat-custom-titles-sub" class="text-xs font-mono text-slate-400">累計稱號徽章數：0</div>
                     </div>
                     <div class="bg-[#0C1016] border border-white/10 rounded p-4 space-y-2">
                         <div class="text-sm font-bold text-slate-200 flex items-center justify-between">
-                            <span>🙈 隱藏系統流派稱號人數</span>
+                            <span>🙈 <span data-i18n="admin.v2_stat_hidden_build">隱藏系統流派稱號人數</span></span>
                             <span id="v2-stat-hide-tags" class="font-mono text-lg text-purple-400">0</span>
                         </div>
-                        <div class="text-xs text-slate-400">異常狀態特工仍會強制公開顯示流派標籤。</div>
+                        <div data-i18n="admin.v2_build_public_note" class="text-xs text-slate-400">異常狀態特工仍會強制公開顯示流派標籤</div>
                     </div>
                 </div>
 
                 <!-- 已綁定檔案清單（支援搜尋） -->
                 <div class="space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-3">
-                        <h3 class="text-base font-bold text-white">已綁定特工檔案清單</h3>
+                        <h3 class="text-base font-bold text-white" data-i18n="admin.v2_list_title">已綁定特工檔案清單</h3>
                         <form onsubmit="event.preventDefault(); loadV2Overview();" class="flex items-center gap-2 w-full sm:w-auto">
-                            <input type="text" id="v2-overview-search" placeholder="搜尋 Ubisoft ID / Discord 名稱"
+                            <input type="text" id="v2-overview-search" placeholder="搜尋 Ubisoft ID / Discord 名稱" data-i18n-placeholder="admin.v2_ph_search"
                                 class="hud-input h-[40px] px-3 text-sm w-full sm:w-72">
-                            <button type="submit" class="h-[40px] px-4 bg-[#FF6B00] hover:bg-[#ff8533] text-[#090C10] text-sm font-bold rounded">搜尋</button>
+                            <button type="submit" class="h-[40px] px-4 bg-[#FF6B00] hover:bg-[#ff8533] text-[#090C10] text-sm font-bold rounded" data-i18n="admin.btn_search">搜尋</button>
                         </form>
                     </div>
                     <div class="overflow-x-auto border border-white/10 rounded bg-[#0C1016]">
                         <table class="w-full text-left text-sm">
                             <thead class="bg-white/5 text-xs font-mono text-slate-400 uppercase border-b border-white/10">
                                 <tr>
-                                    <th class="py-2.5 px-3">Ubisoft ID / 平台</th>
-                                    <th class="py-2.5 px-3">Discord 顯示名稱</th>
-                                    <th class="py-2.5 px-3">綁定時間</th>
-                                    <th class="py-2.5 px-3">套用特效摘要</th>
-                                    <th class="py-2.5 px-3">自訂稱號</th>
-                                    <th class="py-2.5 px-3 text-right">戰績頁</th>
+                                    <th data-i18n="admin.v2_th_agent" class="py-2.5 px-3">Ubisoft ID / 平台</th>
+                                    <th data-i18n="admin.v2_th_discord" class="py-2.5 px-3">Discord 顯示名稱</th>
+                                    <th data-i18n="admin.v2_th_bound_at" class="py-2.5 px-3">綁定時間</th>
+                                    <th data-i18n="admin.v2_col_effects" class="py-2.5 px-3">套用特效摘要</th>
+                                    <th data-i18n="admin.v2_th_title" class="py-2.5 px-3">自訂稱號</th>
+                                    <th class="py-2.5 px-3 text-right" data-i18n="admin.v2_th_stats">戰績頁</th>
                                 </tr>
                             </thead>
                             <tbody id="v2-overview-table-body" class="divide-y divide-white/5 text-slate-200">
-                                <tr><td colspan="6" class="py-6 text-center text-slate-500">載入中...</td></tr>
+                                <tr><td colspan="6" class="py-6 text-center text-slate-500" data-i18n="admin.loading">載入中...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -465,14 +466,14 @@
                         class="hud-input sm:col-span-5 h-[46px] px-4 text-sm sm:text-base">
                     <select id="audit-filter-action" class="hud-input sm:col-span-5 h-[46px] px-3.5 text-sm sm:text-base cursor-pointer">
                         <option value="" data-i18n="admin.opt_all_actions">全部動作類型</option>
-                        <option value="approve_report">核准舉報 (approve_report)</option>
-                        <option value="reject_report">駁回舉報 (reject_report)</option>
-                        <option value="upsert_record">手動建檔／編輯 (upsert_record)</option>
-                        <option value="revoke_record">撤銷認證紀錄 (revoke_record)</option>
-                        <option value="add_triage_note">新增初審備註 (add_triage_note)</option>
-                        <option value="create_key">發放專屬金鑰 (create_key)</option>
-                        <option value="revoke_key">撤銷專屬金鑰 (revoke_key)</option>
-                        <option value="update_weights">修改權重設定 (update_weights)</option>
+                        <option value="approve_report" data-i18n="admin.act_approve">核准舉報</option>
+                        <option value="reject_report" data-i18n="admin.act_reject">駁回舉報</option>
+                        <option value="upsert_record" data-i18n="admin.act_upsert">手動建檔／編輯</option>
+                        <option value="revoke_record" data-i18n="admin.act_revoke">撤銷認證紀錄</option>
+                        <option value="add_triage_note" data-i18n="admin.act_triage">新增初審備註</option>
+                        <option value="create_key" data-i18n="admin.act_create_key">發放專屬金鑰</option>
+                        <option value="revoke_key" data-i18n="admin.act_revoke_key">撤銷專屬金鑰</option>
+                        <option value="update_weights" data-i18n="admin.act_weights">修改權重設定</option>
                     </select>
                     <button type="button" onclick="loadAuditLogs()" data-i18n="admin.btn_filter"
                         class="sm:col-span-2 h-[46px] px-4 bg-sky-600 hover:bg-sky-500 text-white text-sm sm:text-base font-bold rounded">
@@ -493,7 +494,7 @@
                         <span data-i18n="admin.ct_title">頒發永久專屬稱號</span>
                     </h2>
                     <p data-i18n="admin.ct_desc" class="text-sm sm:text-base text-slate-400 mt-1">
-                        永久綁定Ubisoft_profile_id，查詢結果與PNG戰報將優先顯示自定義稱號及特殊名字風格。
+                        永久綁定至 Ubisoft 玩家 ID，自訂稱號與名稱風格在戰績頁與 PNG 卡片上優先顯示
                     </p>
                 </div>
                 <!-- 一鍵匯入玩家配置代碼 -->
@@ -501,13 +502,13 @@
                     <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
                         <label for="ct-import-code" class="shrink-0 text-xs sm:text-sm font-mono font-bold text-slate-300 flex items-center gap-1.5">
                             <i class="fa-solid fa-file-import text-[#FF6B00]"></i>
-                            <span>貼上玩家配置代碼</span>
+                            <span data-i18n="admin.ct_paste_code">貼上玩家配置代碼</span>
                         </label>
-                        <input type="text" id="ct-import-code" maxlength="600" placeholder="貼上玩家複製的 SHD-STYLE:{...} 配置字串"
+                        <input type="text" id="ct-import-code" maxlength="600" placeholder="貼上玩家複製的 SHD-STYLE:{...} 配置字串" data-i18n-placeholder="admin.ct_ph_import_code"
                             class="hud-input flex-grow h-[40px] px-3 text-xs sm:text-sm font-mono">
                         <button type="button" onclick="importCosmeticConfig()"
                             class="shrink-0 px-4 h-[40px] bg-[#FF6B00]/20 hover:bg-[#FF6B00]/30 text-[#FF6B00] border border-[#FF6B00]/60 rounded text-xs sm:text-sm font-bold transition cursor-pointer">
-                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>一鍵匯入填入
+                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i><span data-i18n="admin.ct_btn_import">一鍵匯入填入</span>
                         </button>
                     </div>
                     <div id="ct-import-status" class="hidden text-xs font-mono"></div>
@@ -517,7 +518,7 @@
                         <label data-i18n="admin.ct_target" class="block text-sm text-slate-300 font-mono mb-1.5">玩家 ID 或 Ubisoft UUID *</label>
                         <input type="text" id="ct-target" required maxlength="64" placeholder="輸入玩家 ID（或直接貼 UUID）" data-i18n-placeholder="admin.ct_ph_target"
                             class="hud-input w-full h-[46px] px-3.5 text-base font-agent-id">
-                        <div class="text-xs text-slate-400 mt-1">玩家 ID 不分大小寫</div>
+                        <div data-i18n="admin.ct_case_hint" class="text-xs text-slate-400 mt-1">玩家 ID 不分大小寫</div>
                     </div>
                     <div class="md:col-span-2">
                         <label data-i18n="admin.lbl_plat" class="block text-sm text-slate-300 font-mono mb-1.5">平台</label>
@@ -540,52 +541,52 @@
                             <div>
                                 <div class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
                                     <i class="fa-solid fa-certificate text-amber-400"></i>
-                                    <span>稱號徽章本體風格</span>
+                                    <span data-i18n="admin.ct_badge_style_title">稱號徽章本體風格</span>
                                 </div>
-                                <div class="text-xs text-slate-400 mt-0.5">支援預設四色、自訂純色、雙色漸層與三色全息流光，或一鍵同步玩家名字風格。</div>
+                                <div data-i18n="admin.ct_badge_style_desc" class="text-xs text-slate-400 mt-0.5">支援預設四色、自訂純色、雙色漸層與三色全息流光，或一鍵同步玩家名字風格</div>
                             </div>
                             <button type="button" onclick="syncBadgeFromNameEffect()"
                                 class="px-3 py-1.5 rounded bg-[#0C1016] hover:bg-white/10 text-sky-300 border border-sky-500/40 text-xs font-bold transition cursor-pointer">
-                                <i class="fa-solid fa-link mr-1"></i>同步套用玩家名字風格與配色
+                                <i class="fa-solid fa-link mr-1"></i><span data-i18n="admin.ct_sync_name_style">同步套用玩家名字風格與配色</span>
                             </button>
                         </div>
 
                         <div id="ct-badge-mode-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                             <button type="button" data-bmode="preset" onclick="setCtBadgeMode('preset')"
                                 class="ct-bmode-card text-left p-2.5 rounded border transition cursor-pointer">
-                                <div class="text-sm font-bold text-amber-300">預設四色</div>
-                                <div class="text-xs text-slate-400 mt-0.5">金／青／紫／緋紅</div>
+                                <div data-i18n="admin.ct_bmode_preset" class="text-sm font-bold text-amber-300">預設四色</div>
+                                <div data-i18n="admin.ct_bmode_preset_sub" class="text-xs text-slate-400 mt-0.5">金／青／紫／緋紅</div>
                             </button>
                             <button type="button" data-bmode="solid" onclick="setCtBadgeMode('solid')"
                                 class="ct-bmode-card text-left p-2.5 rounded border transition cursor-pointer">
-                                <div class="text-sm font-bold text-sky-300">自訂純色</div>
-                                <div class="text-xs text-slate-400 mt-0.5">單一自訂 RGB</div>
+                                <div data-i18n="admin.ct_bmode_solid" class="text-sm font-bold text-sky-300">自訂純色</div>
+                                <div data-i18n="admin.ct_bmode_solid_sub" class="text-xs text-slate-400 mt-0.5">單一自訂 RGB</div>
                             </button>
                             <button type="button" data-bmode="gradient" onclick="setCtBadgeMode('gradient')"
                                 class="ct-bmode-card text-left p-2.5 rounded border transition cursor-pointer">
-                                <div class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent">雙色漸層</div>
-                                <div class="text-xs text-slate-400 mt-0.5">雙色邊框與文字</div>
+                                <div class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent" data-i18n="admin.ct_bmode_gradient">雙色漸層</div>
+                                <div data-i18n="admin.ct_bmode_gradient_sub" class="text-xs text-slate-400 mt-0.5">雙色邊框與文字</div>
                             </button>
                             <button type="button" data-bmode="holographic" onclick="setCtBadgeMode('holographic')"
                                 class="ct-bmode-card text-left p-2.5 rounded border transition cursor-pointer">
-                                <div class="text-sm font-bold shd-name-holographic" style="--shd-c1:#7DD3FC;--shd-c2:#C084FC;--shd-c3:#F472B6;">三色全息</div>
-                                <div class="text-xs text-slate-400 mt-0.5">三色流光動畫</div>
+                                <div class="text-sm font-bold shd-name-holographic" style="--shd-c1:#7DD3FC;--shd-c2:#C084FC;--shd-c3:#F472B6;" data-i18n="admin.ct_bmode_holo">三色全息</div>
+                                <div data-i18n="admin.ct_bmode_holo_sub" class="text-xs text-slate-400 mt-0.5">三色流光動畫</div>
                             </button>
                         </div>
 
                         <!-- 預設四色選擇 -->
                         <div id="ct-bpanel-preset" class="pt-1">
                             <select id="ct-badge-style" class="hud-input w-full sm:w-64 h-[42px] px-3 text-sm cursor-pointer">
-                                <option value="gold" selected>Gold（榮耀金）</option>
-                                <option value="cyan">Cyan（戰術青）</option>
-                                <option value="purple">Purple（神秘紫）</option>
-                                <option value="crimson">Crimson（緋紅）</option>
+                                <option value="gold" selected data-i18n="admin.ct_preset_gold">榮耀金</option>
+                                <option value="cyan" data-i18n="admin.ct_preset_cyan">戰術青</option>
+                                <option value="purple" data-i18n="admin.ct_preset_purple">神秘紫</option>
+                                <option value="crimson" data-i18n="admin.ct_preset_crimson">緋紅</option>
                             </select>
                         </div>
 
                         <!-- 徽章純色 -->
                         <div id="ct-bpanel-solid" class="hidden flex flex-wrap items-center gap-3 pt-1">
-                            <label class="text-xs font-mono text-slate-300">主色</label>
+                            <label data-i18n="admin.ct_color_main" class="text-xs font-mono text-slate-300">主色</label>
                             <input type="color" id="ct-badge-solid-picker" value="#FF6B00" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
                             <input type="text" id="ct-badge-solid-hex" value="#FF6B00" maxlength="7" placeholder="#FF6B00"
                                 class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
@@ -596,18 +597,18 @@
                         <div id="ct-bpanel-gradient" class="hidden space-y-2.5 pt-1">
                             <div class="flex flex-wrap items-center gap-4">
                                 <div class="flex items-center gap-2">
-                                    <label class="text-xs font-mono text-slate-300">起點色</label>
+                                    <label data-i18n="admin.ct_color_start" class="text-xs font-mono text-slate-300">起點色</label>
                                     <input type="color" id="ct-badge-grad-c1-picker" value="#38BDF8" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
                                     <input type="text" id="ct-badge-grad-c1-hex" value="#38BDF8" maxlength="7" class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <label class="text-xs font-mono text-slate-300">終點色</label>
+                                    <label data-i18n="admin.ct_color_end" class="text-xs font-mono text-slate-300">終點色</label>
                                     <input type="color" id="ct-badge-grad-c2-picker" value="#C084FC" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
                                     <input type="text" id="ct-badge-grad-c2-hex" value="#C084FC" maxlength="7" class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-xs font-mono text-slate-400">精選漸層：</span>
+                                <span data-i18n="admin.ct_featured_gradient" class="text-xs font-mono text-slate-400">精選漸層：</span>
                                 <div class="flex flex-wrap gap-1.5" id="ct-badge-grad-presets"></div>
                             </div>
                         </div>
@@ -616,23 +617,23 @@
                         <div id="ct-bpanel-holographic" class="hidden space-y-2.5 pt-1">
                             <div class="flex flex-wrap items-center gap-4">
                                 <div class="flex items-center gap-2">
-                                    <label class="text-xs font-mono text-slate-300">第 1 色</label>
+                                    <label data-i18n="admin.ct_color_1" class="text-xs font-mono text-slate-300">第 1 色</label>
                                     <input type="color" id="ct-badge-holo-c1-picker" value="#7DD3FC" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
                                     <input type="text" id="ct-badge-holo-c1-hex" value="#7DD3FC" maxlength="7" class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <label class="text-xs font-mono text-slate-300">第 2 色</label>
+                                    <label data-i18n="admin.ct_color_2" class="text-xs font-mono text-slate-300">第 2 色</label>
                                     <input type="color" id="ct-badge-holo-c2-picker" value="#C084FC" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
                                     <input type="text" id="ct-badge-holo-c2-hex" value="#C084FC" maxlength="7" class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <label class="text-xs font-mono text-slate-300">第 3 色</label>
+                                    <label data-i18n="admin.ct_color_3" class="text-xs font-mono text-slate-300">第 3 色</label>
                                     <input type="color" id="ct-badge-holo-c3-picker" value="#F472B6" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
                                     <input type="text" id="ct-badge-holo-c3-hex" value="#F472B6" maxlength="7" class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-xs font-mono text-slate-400">精選全息：</span>
+                                <span data-i18n="admin.ct_featured_holo" class="text-xs font-mono text-slate-400">精選全息：</span>
                                 <div class="flex flex-wrap gap-1.5" id="ct-badge-holo-presets"></div>
                             </div>
                         </div>
@@ -649,9 +650,9 @@
                             <div>
                                 <div class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
                                     <i class="fa-solid fa-wand-magic-sparkles text-[#FF6B00]"></i>
-                                    <span>玩家名稱風格（ID 顏色特效）</span>
+                                    <span data-i18n="admin.ct_name_style_title">玩家名稱風格（ID 顏色特效）</span>
                                 </div>
-                                <div class="text-xs text-slate-400 mt-0.5">支援自由調色與即時預覽；留為「預設」則維持標準純白顯示。</div>
+                                <div data-i18n="admin.ct_name_style_desc" class="text-xs text-slate-400 mt-0.5">支援自由調色與即時預覽；留為「預設」則維持標準純白顯示</div>
                             </div>
                             <span id="ct-edit-badge" class="hidden px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 border border-sky-400/50 text-xs font-mono font-bold"></span>
                         </div>
@@ -660,23 +661,23 @@
                         <div id="ct-name-style-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                             <button type="button" data-style="none" onclick="setCtNameStyle('none')"
                                 class="ct-style-card text-left p-3 rounded border transition cursor-pointer">
-                                <div class="text-sm font-bold text-white">預設</div>
-                                <div class="text-xs text-slate-400 mt-0.5">標準純白 ID</div>
+                                <div data-i18n="admin.ct_nmode_default" class="text-sm font-bold text-white">預設</div>
+                                <div data-i18n="admin.ct_nmode_default_sub" class="text-xs text-slate-400 mt-0.5">標準純白 ID</div>
                             </button>
                             <button type="button" data-style="solid" onclick="setCtNameStyle('solid')"
                                 class="ct-style-card text-left p-3 rounded border transition cursor-pointer">
-                                <div class="text-sm font-bold text-sky-300">純色</div>
-                                <div class="text-xs text-slate-400 mt-0.5">單一自訂色</div>
+                                <div data-i18n="admin.ct_nmode_solid" class="text-sm font-bold text-sky-300">純色</div>
+                                <div data-i18n="admin.ct_nmode_solid_sub" class="text-xs text-slate-400 mt-0.5">單一自訂色</div>
                             </button>
                             <button type="button" data-style="gradient" onclick="setCtNameStyle('gradient')"
                                 class="ct-style-card text-left p-3 rounded border transition cursor-pointer">
-                                <div class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent">漸層</div>
-                                <div class="text-xs text-slate-400 mt-0.5">雙色平滑漸層</div>
+                                <div data-i18n="admin.ct_nmode_gradient" class="text-sm font-bold bg-gradient-to-r from-sky-300 to-purple-400 bg-clip-text text-transparent">漸層</div>
+                                <div data-i18n="admin.ct_nmode_gradient_sub" class="text-xs text-slate-400 mt-0.5">雙色平滑漸層</div>
                             </button>
                             <button type="button" data-style="holographic" onclick="setCtNameStyle('holographic')"
                                 class="ct-style-card text-left p-3 rounded border transition cursor-pointer">
-                                <div class="text-sm font-bold shd-name-holographic" style="--shd-c1:#7DD3FC;--shd-c2:#C084FC;--shd-c3:#F472B6;">全息</div>
-                                <div class="text-xs text-slate-400 mt-0.5">三色流光動畫</div>
+                                <div data-i18n="admin.ct_nmode_holo" class="text-sm font-bold shd-name-holographic" style="--shd-c1:#7DD3FC;--shd-c2:#C084FC;--shd-c3:#F472B6;">全息</div>
+                                <div data-i18n="admin.ct_bmode_holo_sub" class="text-xs text-slate-400 mt-0.5">三色流光動畫</div>
                             </button>
                         </div>
 
@@ -684,7 +685,7 @@
                         <div id="ct-panel-solid" class="hidden space-y-3 pt-1">
                             <div class="flex flex-wrap items-center gap-3">
                                 <div class="flex items-center gap-2">
-                                    <label class="text-xs font-mono text-slate-300">主色</label>
+                                    <label data-i18n="admin.ct_color_main" class="text-xs font-mono text-slate-300">主色</label>
                                     <input type="color" id="ct-solid-picker" value="#FF6B00" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
                                     <input type="text" id="ct-solid-hex" value="#FF6B00" maxlength="7" placeholder="#FF6B00"
                                         class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
@@ -697,20 +698,20 @@
                         <div id="ct-panel-gradient" class="hidden space-y-3 pt-1">
                             <div class="flex flex-wrap items-center gap-4">
                                 <div class="flex items-center gap-2">
-                                    <label class="text-xs font-mono text-slate-300">起點色</label>
+                                    <label data-i18n="admin.ct_color_start" class="text-xs font-mono text-slate-300">起點色</label>
                                     <input type="color" id="ct-grad-c1-picker" value="#38BDF8" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
                                     <input type="text" id="ct-grad-c1-hex" value="#38BDF8" maxlength="7" placeholder="#38BDF8"
                                         class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <label class="text-xs font-mono text-slate-300">終點色</label>
+                                    <label data-i18n="admin.ct_color_end" class="text-xs font-mono text-slate-300">終點色</label>
                                     <input type="color" id="ct-grad-c2-picker" value="#C084FC" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
                                     <input type="text" id="ct-grad-c2-hex" value="#C084FC" maxlength="7" placeholder="#C084FC"
                                         class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-xs font-mono text-slate-400">精選漸層：</span>
+                                <span data-i18n="admin.ct_featured_gradient" class="text-xs font-mono text-slate-400">精選漸層：</span>
                                 <div class="flex flex-wrap gap-1.5" id="ct-grad-presets"></div>
                             </div>
                         </div>
@@ -719,26 +720,26 @@
                         <div id="ct-panel-holographic" class="hidden space-y-3 pt-1">
                             <div class="flex flex-wrap items-center gap-4">
                                 <div class="flex items-center gap-2">
-                                    <label class="text-xs font-mono text-slate-300">第 1 色</label>
+                                    <label data-i18n="admin.ct_color_1" class="text-xs font-mono text-slate-300">第 1 色</label>
                                     <input type="color" id="ct-holo-c1-picker" value="#7DD3FC" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
                                     <input type="text" id="ct-holo-c1-hex" value="#7DD3FC" maxlength="7" placeholder="#7DD3FC"
                                         class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <label class="text-xs font-mono text-slate-300">第 2 色</label>
+                                    <label data-i18n="admin.ct_color_2" class="text-xs font-mono text-slate-300">第 2 色</label>
                                     <input type="color" id="ct-holo-c2-picker" value="#C084FC" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
                                     <input type="text" id="ct-holo-c2-hex" value="#C084FC" maxlength="7" placeholder="#C084FC"
                                         class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <label class="text-xs font-mono text-slate-300">第 3 色</label>
+                                    <label data-i18n="admin.ct_color_3" class="text-xs font-mono text-slate-300">第 3 色</label>
                                     <input type="color" id="ct-holo-c3-picker" value="#F472B6" class="w-10 h-9 rounded bg-transparent border border-white/20 cursor-pointer">
                                     <input type="text" id="ct-holo-c3-hex" value="#F472B6" maxlength="7" placeholder="#F472B6"
                                         class="hud-input w-28 h-9 px-2.5 text-sm font-mono uppercase">
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-xs font-mono text-slate-400">精選全息：</span>
+                                <span data-i18n="admin.ct_featured_holo" class="text-xs font-mono text-slate-400">精選全息：</span>
                                 <div class="flex flex-wrap gap-1.5" id="ct-holo-presets"></div>
                             </div>
                         </div>
@@ -746,23 +747,23 @@
                         <!-- 送出前即時預覽區塊（深色底 + 淺色底） -->
                         <div class="pt-2 border-t border-white/10 space-y-2">
                             <div class="text-xs font-mono text-slate-400 flex items-center justify-between">
-                                <span>送出前即時預覽（深色／淺色主題對比度同步確認）</span>
-                                <span id="ct-preview-style-label" class="text-slate-300">預設</span>
+                                <span data-i18n="admin.ct_preview_hint">送出前即時預覽（深色／淺色主題對比度同步確認）</span>
+                                <span id="ct-preview-style-label" data-i18n="admin.ct_nmode_default" class="text-slate-300">預設</span>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                <div class="rounded-lg bg-[#090C10] border border-white/15 px-4 py-3 flex items-center justify-between gap-2">
+                                <div class="shd-preview-dark rounded-lg bg-[#090C10] border border-white/15 px-4 py-3 flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-2.5 min-w-0">
                                         <span id="ct-preview-dark-name" class="font-agent-id text-lg font-black text-white truncate">Agent_Demo</span>
-                                        <span id="ct-preview-dark-pill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/70 whitespace-nowrap">🛠️ 先鋒測試員</span>
+                                        <span id="ct-preview-dark-pill" data-i18n="admin.ct_demo_pill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/70 whitespace-nowrap">🛠️ 先鋒測試員</span>
                                     </div>
-                                    <span class="text-[11px] font-mono text-slate-500 flex-shrink-0">DARK</span>
+                                    <span data-i18n="admin.ct_preview_dark" class="text-[11px] font-mono text-slate-400 flex-shrink-0">深色</span>
                                 </div>
                                 <div class="shd-preview-light rounded-lg bg-[#F1F5F9] border border-slate-300 px-4 py-3 flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-2.5 min-w-0">
                                         <span id="ct-preview-light-name" class="font-agent-id text-lg font-black text-slate-900 truncate">Agent_Demo</span>
-                                        <span id="ct-preview-light-pill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-700 border border-amber-500/60 whitespace-nowrap">🛠️ 先鋒測試員</span>
+                                        <span id="ct-preview-light-pill" data-i18n="admin.ct_demo_pill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-700 border border-amber-500/60 whitespace-nowrap">🛠️ 先鋒測試員</span>
                                     </div>
-                                    <span class="text-[11px] font-mono text-slate-500 flex-shrink-0">LIGHT</span>
+                                    <span data-i18n="admin.ct_preview_light" class="text-[11px] font-mono text-slate-600 flex-shrink-0">淺色</span>
                                 </div>
                             </div>
                         </div>
@@ -771,7 +772,7 @@
                     <div class="md:col-span-12 flex flex-wrap items-center justify-end gap-3">
                         <button type="button" id="btn-cancel-edit-title" onclick="cancelEditCustomTitle()"
                             class="hidden h-[46px] px-5 bg-[#0C1016] hover:bg-white/10 text-slate-300 border border-white/20 text-base font-bold rounded transition">
-                            取消編輯
+                            <span data-i18n="admin.ct_btn_cancel_edit">取消編輯</span>
                         </button>
                         <button type="submit" id="btn-grant-title"
                             class="h-[46px] px-6 bg-[#FF6B00] hover:bg-[#E05E00] text-[#090C10] text-base font-black rounded transition flex items-center justify-center space-x-2">
@@ -841,7 +842,7 @@
                         <i class="fa-solid fa-key text-[#FF6B00]"></i>
                         <span data-i18n="admin.keys_title">站長專屬：特定審核金鑰發放／撤銷</span>
                     </h2>
-                    <p class="text-sm sm:text-base text-slate-400 mt-1">支援三級權限指派：<code class="font-mono text-amber-300">senior_admin</code>（高階管理員，含白名單與撤銷）／ <code class="font-mono text-sky-300">reviewer</code>（一般審核員，禁白名單與撤銷）／ <code class="font-mono text-slate-300">triage_viewer</code>（初審觀察員，唯讀＋初審備註），資料庫僅存 SHA-256 雜湊。</p>
+                    <p data-i18n="admin.keys_desc" class="text-sm sm:text-base text-slate-400 mt-1">支援三級權限指派：senior_admin（高階管理員，含白名單與撤銷）／ reviewer（一般審核員，禁白名單與撤銷）／ triage_viewer（初審觀察員，唯讀＋初審備註），資料庫僅存 SHA-256 雜湊</p>
                 </div>
                 <button type="button" id="btn-test-alerts" onclick="sendTestAlerts()"
                     class="h-[44px] px-4 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded transition flex items-center space-x-2 whitespace-nowrap">
@@ -904,7 +905,7 @@
     };
 
     function roleBadgeHtml(role) {
-        const label = ROLE_LABELS[role] || role;
+        const label = ({owner:_tr('admin.key_role_owner'),senior_admin:_tr('admin.key_role_senior'),reviewer:_tr('admin.key_role_reviewer'),triage_viewer:_tr('admin.key_role_triage')}[role] || ROLE_LABELS[role]) || role;
         if (role === 'senior_admin') {
             return `<span class="px-2 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-500/50 text-xs sm:text-sm font-bold">${label}</span>`;
         }
@@ -979,20 +980,20 @@
 
     const CT_SOLID_SWATCHES = ['#FF6B00', '#38BDF8', '#34D399', '#FBBF24', '#C084FC', '#F472B6', '#FB7185', '#E2E8F0'];
     const CT_GRAD_PRESETS = [
-        { name: '極光藍紫', c1: '#38BDF8', c2: '#C084FC' },
-        { name: 'SHD 烈焰', c1: '#FF6B00', c2: '#FACC15' },
-        { name: '翡翠青綠', c1: '#2DD4BF', c2: '#38BDF8' },
-        { name: '緋紅玫瑰', c1: '#F43F5E', c2: '#FB923C' },
-        { name: '櫻花紫粉', c1: '#F472B6', c2: '#A855F7' },
-        { name: '賽博薄荷', c1: '#34D399', c2: '#A3E635' },
-        { name: '日落晚霞', c1: '#FB7185', c2: '#FBBF24' },
+        { key: 'cosmetic.grad_aurora', name: '極光藍紫', c1: '#38BDF8', c2: '#C084FC' },
+        { key: 'cosmetic.grad_shd_blaze', name: 'SHD 烈焰', c1: '#FF6B00', c2: '#FACC15' },
+        { key: 'cosmetic.grad_emerald_teal', name: '翡翠青綠', c1: '#2DD4BF', c2: '#38BDF8' },
+        { key: 'cosmetic.grad_crimson_rose', name: '緋紅玫瑰', c1: '#F43F5E', c2: '#FB923C' },
+        { key: 'cosmetic.grad_sakura', name: '櫻花紫粉', c1: '#F472B6', c2: '#A855F7' },
+        { key: 'cosmetic.grad_cyber_mint', name: '賽博薄荷', c1: '#34D399', c2: '#A3E635' },
+        { key: 'cosmetic.grad_sunset', name: '日落晚霞', c1: '#FB7185', c2: '#FBBF24' },
     ];
     const CT_HOLO_PRESETS = [
-        { name: '經典全息', c1: '#7DD3FC', c2: '#C084FC', c3: '#F472B6' },
-        { name: 'SHD 熔岩流光', c1: '#FF6B00', c2: '#FBBF24', c3: '#EF4444' },
-        { name: '極光青綠', c1: '#34D399', c2: '#38BDF8', c3: '#818CF8' },
-        { name: '賽博紫金', c1: '#A855F7', c2: '#EC4899', c3: '#FACC15' },
-        { name: '霓虹冰晶', c1: '#22D3EE', c2: '#E879F9', c3: '#60A5FA' },
+        { key: 'cosmetic.holo_classic', name: '經典全息', c1: '#7DD3FC', c2: '#C084FC', c3: '#F472B6' },
+        { key: 'cosmetic.holo_shd_lava', name: 'SHD 熔岩流光', c1: '#FF6B00', c2: '#FBBF24', c3: '#EF4444' },
+        { key: 'cosmetic.holo_aurora_cyan', name: '極光青綠', c1: '#34D399', c2: '#38BDF8', c3: '#818CF8' },
+        { key: 'cosmetic.holo_cyber_gold', name: '賽博紫金', c1: '#A855F7', c2: '#EC4899', c3: '#FACC15' },
+        { key: 'cosmetic.holo_neon_ice', name: '霓虹冰晶', c1: '#22D3EE', c2: '#E879F9', c3: '#60A5FA' },
     ];
 
     let ctCurrentNameStyle = 'none';
@@ -1306,10 +1307,11 @@
             CT_GRAD_PRESETS.forEach(p => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'px-2.5 py-1 rounded-full text-xs font-bold text-white border border-white/20 hover:border-white/60 transition cursor-pointer';
+                b.className = 'shd-preset-pill px-2.5 py-1 rounded-full text-xs font-bold text-white border border-white/20 hover:border-white/60 transition cursor-pointer';
                 b.style.backgroundImage = `linear-gradient(90deg, ${p.c1}, ${p.c2})`;
                 b.style.textShadow = '0 1px 2px rgba(0,0,0,0.75)';
-                b.textContent = p.name;
+                b.setAttribute('data-i18n', p.key);
+                b.textContent = (window.SHD_I18N && window.SHD_I18N.t) ? window.SHD_I18N.t(p.key) : p.name;
                 b.addEventListener('click', () => {
                     _setColorPair('ct-grad-c1-picker', 'ct-grad-c1-hex', p.c1, '#38BDF8');
                     _setColorPair('ct-grad-c2-picker', 'ct-grad-c2-hex', p.c2, '#C084FC');
@@ -1325,10 +1327,11 @@
             CT_HOLO_PRESETS.forEach(p => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'px-2.5 py-1 rounded-full text-xs font-bold text-white border border-white/20 hover:border-white/60 transition cursor-pointer';
+                b.className = 'shd-preset-pill px-2.5 py-1 rounded-full text-xs font-bold text-white border border-white/20 hover:border-white/60 transition cursor-pointer';
                 b.style.backgroundImage = `linear-gradient(90deg, ${p.c1}, ${p.c2}, ${p.c3})`;
                 b.style.textShadow = '0 1px 2px rgba(0,0,0,0.75)';
-                b.textContent = p.name;
+                b.setAttribute('data-i18n', p.key);
+                b.textContent = (window.SHD_I18N && window.SHD_I18N.t) ? window.SHD_I18N.t(p.key) : p.name;
                 b.addEventListener('click', () => {
                     _setColorPair('ct-holo-c1-picker', 'ct-holo-c1-hex', p.c1, '#7DD3FC');
                     _setColorPair('ct-holo-c2-picker', 'ct-holo-c2-hex', p.c2, '#C084FC');
@@ -1374,10 +1377,11 @@
             CT_GRAD_PRESETS.forEach(p => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'px-2.5 py-1 rounded-full text-xs font-bold text-white border border-white/20 hover:border-white/60 transition cursor-pointer';
+                b.className = 'shd-preset-pill px-2.5 py-1 rounded-full text-xs font-bold text-white border border-white/20 hover:border-white/60 transition cursor-pointer';
                 b.style.backgroundImage = `linear-gradient(90deg, ${p.c1}, ${p.c2})`;
                 b.style.textShadow = '0 1px 2px rgba(0,0,0,0.75)';
-                b.textContent = p.name;
+                b.setAttribute('data-i18n', p.key);
+                b.textContent = (window.SHD_I18N && window.SHD_I18N.t) ? window.SHD_I18N.t(p.key) : p.name;
                 b.addEventListener('click', () => {
                     _setColorPair('ct-badge-grad-c1-picker', 'ct-badge-grad-c1-hex', p.c1, '#38BDF8');
                     _setColorPair('ct-badge-grad-c2-picker', 'ct-badge-grad-c2-hex', p.c2, '#C084FC');
@@ -1392,10 +1396,11 @@
             CT_HOLO_PRESETS.forEach(p => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'px-2.5 py-1 rounded-full text-xs font-bold text-white border border-white/20 hover:border-white/60 transition cursor-pointer';
+                b.className = 'shd-preset-pill px-2.5 py-1 rounded-full text-xs font-bold text-white border border-white/20 hover:border-white/60 transition cursor-pointer';
                 b.style.backgroundImage = `linear-gradient(90deg, ${p.c1}, ${p.c2}, ${p.c3})`;
                 b.style.textShadow = '0 1px 2px rgba(0,0,0,0.75)';
-                b.textContent = p.name;
+                b.setAttribute('data-i18n', p.key);
+                b.textContent = (window.SHD_I18N && window.SHD_I18N.t) ? window.SHD_I18N.t(p.key) : p.name;
                 b.addEventListener('click', () => {
                     _setColorPair('ct-badge-holo-c1-picker', 'ct-badge-holo-c1-hex', p.c1, '#7DD3FC');
                     _setColorPair('ct-badge-holo-c2-picker', 'ct-badge-holo-c2-hex', p.c2, '#C084FC');
@@ -1574,12 +1579,12 @@
     }
 
     async function deleteCustomTitle(id, titleText) {
-        if (!confirm(`確定要移除永久專屬稱號「${titleText}」嗎？`)) return;
+        if (!confirm(_tr('admin.confirm_rm_title', { name: titleText }))) return;
         try {
             const resp = await fetch(`/api/admin/custom-titles/${id}`, { method: 'DELETE' });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data.detail || '移除失敗');
-            showToast(data.message || '已移除專屬稱號', 'success');
+            showToast(data.message || _tr('admin.toast_removed_title'), 'success');
             loadCustomTitles();
         } catch (e) {
             showToast(e.message, 'error');
@@ -1593,7 +1598,7 @@
             const resp = await fetch('/api/admin/weekly-report/test', { method: 'POST' });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data.detail || '發送測試週報失敗');
-            showToast(data.message || '已發送測試週報至 Discord！', 'success');
+            showToast(data.message || _tr('admin.toast_test_weekly'), 'success');
         } catch (e) {
             showToast(e.message, 'error');
         } finally {
@@ -1622,7 +1627,7 @@
                 });
                 const data = await resp.json().catch(() => ({}));
                 if (!resp.ok) throw new Error(data.detail || '更新稱號失敗');
-                showToast(data.message || '已更新專屬稱號！', 'success');
+                showToast(data.message || _tr('admin.toast_updated_title'), 'success');
                 cancelEditCustomTitle();
                 loadCustomTitles();
             } else {
@@ -1641,7 +1646,7 @@
                 });
                 const data = await resp.json().catch(() => ({}));
                 if (!resp.ok) throw new Error(data.detail || '頒發稱號失敗');
-                showToast(data.message || '已頒發永久專屬稱號！', 'success');
+                showToast(data.message || _tr('admin.toast_granted_title'), 'success');
                 document.getElementById('ct-title-text').value = '';
                 document.getElementById('ct-description').value = '';
                 document.getElementById('ct-badge-style').value = 'gold';
@@ -1703,7 +1708,7 @@
             const resp = await fetch('/health');
             if (!resp.ok) return;
             const h = await resp.json();
-            document.getElementById('mon-status').textContent = h.status === 'ok' ? '正常運作 (OK)' : '維護降級';
+            document.getElementById('mon-status').textContent = h.status === 'ok' ? _tr('admin.mon_ok_text') : '維護降級';
             document.getElementById('mon-cached').textContent = `${Number(h.cached_players || 0).toLocaleString()} 位`;
             document.getElementById('mon-mem').textContent = `${Number(h.memory_rss_mb || 0).toFixed(1)} MB`;
             const remMin = Math.round(Number(h.credential_remaining_seconds || 0) / 60);
@@ -1872,7 +1877,11 @@
             }
             currentAuthRole = data.role || '';
             currentAuthSignature = data.signature_name || '';
-            document.getElementById('auth-identity-badge').textContent = `${ROLE_LABELS[currentAuthRole] || currentAuthRole} · ${currentAuthSignature || data.actor || ''}`;
+            {
+                const _rl = ({owner:_tr('admin.key_role_owner'),senior_admin:_tr('admin.key_role_senior'),reviewer:_tr('admin.key_role_reviewer'),triage_viewer:_tr('admin.key_role_triage')}[currentAuthRole] || ROLE_LABELS[currentAuthRole] || currentAuthRole);
+                const _dn = currentAuthSignature || data.actor || '';
+                document.getElementById('auth-identity-badge').textContent = (_dn && _dn.trim().toLowerCase() !== String(_rl || '').trim().toLowerCase()) ? `${_rl} · ${_dn}` : (_rl || _dn);
+            }
             syncSignatureFields();
             applyRolePermissionsUI(currentAuthRole);
             document.getElementById('admin-login-box').classList.add('hidden');
@@ -1948,7 +1957,7 @@
                 loadAdminKeys();
             }
         } catch (err) {
-            showToast('載入管理資料失敗: ' + err.message, 'error');
+            showToast(_tr('admin.toast_load_failed', { err: err.message }), 'error');
         }
     }
 
@@ -1973,7 +1982,7 @@
             document.getElementById('v2-kpi-claimed-24h').textContent = kpi.claimed_profiles_24h ?? 0;
             document.getElementById('v2-kpi-challenge-rate').textContent = `${ch.success_rate_pct ?? 0}%`;
             document.getElementById('v2-kpi-challenge-detail').textContent =
-                `成 ${ch.verified ?? 0} / 過 ${ch.expired ?? 0} / 敗 ${ch.failed ?? 0}`;
+                _tr('admin.v2_challenge_n', { ok: ch.verified ?? 0, exp: ch.expired ?? 0, fail: ch.failed ?? 0 });
             document.getElementById('v2-kpi-cached').textContent = kpi.cached_players_total ?? 0;
             document.getElementById('v2-kpi-cached-24h').textContent = kpi.cached_players_24h ?? 0;
 
@@ -1985,7 +1994,7 @@
                 : '<span class="text-slate-500">尚無啟用紀錄</span>';
 
             document.getElementById('v2-stat-custom-titles').textContent = cust.custom_title_profiles_count ?? 0;
-            document.getElementById('v2-stat-custom-titles-sub').textContent = `累計稱號徽章數：${cust.custom_title_total_badges ?? 0}`;
+            document.getElementById('v2-stat-custom-titles-sub').textContent = _tr('admin.v2_stat_badges_n', { n: cust.custom_title_total_badges ?? 0 });
             document.getElementById('v2-stat-hide-tags').textContent = cust.hide_system_tags_count ?? 0;
 
             const profiles = data.profiles || [];
@@ -1998,8 +2007,8 @@
                     ? p.custom_titles.map(t => `<span class="inline-block px-2 py-0.5 mr-1 mb-1 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 text-xs">${esc(t)}</span>`).join('')
                     : '<span class="text-slate-500 text-xs">—</span>';
                 const hiddenCount = (p.hidden_system_tags || []).length;
-                const hideNote = p.hide_system_tags ? '隱藏全部流派' : (hiddenCount > 0 ? `隱藏 ${hiddenCount} 項流派` : '公開流派');
-                const effectSummary = `名稱:${esc(p.name_effect_style || 'none')} / 稱號:${esc(p.title_effect_style || 'gold')} / ${esc(hideNote)}`;
+                const hideNote = p.hide_system_tags ? _tr('admin.v2_hide_all_tags') : (hiddenCount > 0 ? _tr('admin.v2_hide_n_tags', { n: hiddenCount }) : _tr('admin.v2_lbl_public_build'));
+                const effectSummary = `${_tr('admin.v2_eff_name')}: ${esc(_fmtV2Effect(p.name_effect_style || 'none'))} / ${_tr('admin.v2_eff_title')}: ${esc(_fmtV2Effect(p.title_effect_style || 'gold'))} / ${esc(hideNote)}`;
                 const verifiedAt = esc(formatTaipeiTime(p.verified_at));
                 const profileHref = `/?username=${encodeURIComponent(p.ubi_username || '')}&platform=${encodeURIComponent(p.platform || 'uplay')}`;
                 return `
@@ -2015,7 +2024,7 @@
                         <td class="py-2.5 px-3 text-right">
                             <a href="${profileHref}" target="_blank" rel="noopener noreferrer"
                                 class="inline-flex items-center px-2.5 py-1 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold">
-                                檢視戰績 ↗
+                                ${_tr('admin.v2_btn_view_stats')} ↗
                             </a>
                         </td>
                     </tr>
@@ -2037,21 +2046,21 @@
             const box = document.getElementById('admin-keys-list');
             const keys = data.keys || [];
             if (!keys.length) {
-                box.innerHTML = '<div class="text-gray-500 font-mono">尚未發放任何特定審核金鑰。</div>';
+                box.innerHTML = `<div class="text-slate-400 font-mono">${esc(_tr('admin.key_empty'))}</div>`;
                 return;
             }
             box.innerHTML = keys.map(k => `
                 <div class="hud-inset p-4 flex flex-wrap items-center justify-between gap-3 font-mono text-sm sm:text-base">
                     <div class="flex flex-wrap items-center gap-2.5">
-                        <span class="px-2.5 py-0.5 rounded text-xs sm:text-sm font-bold ${k.is_active ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-gray-800 text-gray-500 border border-gray-700'}">${k.is_active ? '啟用中' : '已撤銷'}</span>
+                        <span class="shd-key-status px-2.5 py-0.5 rounded text-xs sm:text-sm font-bold ${k.is_active ? 'is-active bg-emerald-950 text-emerald-300 border border-emerald-700' : 'is-revoked bg-gray-800 text-gray-400 border border-gray-700'}">${esc(k.is_active ? _tr('admin.key_st_active') : _tr('admin.key_st_revoked'))}</span>
                         ${roleBadgeHtml(k.role)}
                         <span class="text-white font-bold">${esc(k.label)}</span>
-                        <span class="px-2 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-500/40 text-xs sm:text-sm">簽名：${esc(k.signature_name || k.label)}</span>
-                        <span class="text-slate-300">${esc(k.key_prefix)}...</span>
-                        <span class="text-slate-400">建立: ${formatTaipeiTime(k.created_at)}</span>
-                        <span class="text-slate-400">最後使用: ${k.last_used_at ? formatTaipeiTime(k.last_used_at) : '尚未使用'}</span>
+                        <span class="shd-key-sig px-2 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-500/40 text-xs sm:text-sm">${esc(_tr('admin.key_lbl_sig'))}${esc(k.signature_name || k.label)}</span>
+                        <span class="text-slate-300 tabular-nums">${esc(k.key_prefix)}...</span>
+                        <span class="text-slate-400 tabular-nums">${esc(_tr('admin.key_lbl_created'))}${formatTaipeiTime(k.created_at)}</span>
+                        <span class="text-slate-400 tabular-nums">${esc(_tr('admin.key_lbl_last_used'))}${k.last_used_at ? formatTaipeiTime(k.last_used_at) : esc(_tr('admin.key_never_used'))}</span>
                     </div>
-                    ${k.is_active ? `<button type="button" onclick="revokeAdminKey(${k.id})" class="h-[42px] px-4 bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-500/50 text-sm font-bold">停用／撤銷</button>` : ''}
+                    ${k.is_active ? `<button type="button" onclick="revokeAdminKey(${k.id})" class="shd-key-revoke h-[42px] px-4 bg-red-950/70 hover:bg-red-900 text-red-200 rounded border border-red-500/50 text-sm font-bold cursor-pointer">${esc(_tr('admin.key_btn_revoke'))}</button>` : ''}
                 </div>
             `).join('');
         } catch (e) {}
@@ -2119,7 +2128,7 @@
             });
             const data = await resp.json();
             if (!resp.ok) throw new Error(data.detail || '測試告警發送失敗');
-            showToast(data.message || '已發送測試告警至 Discord！', 'success');
+            showToast(data.message || _tr('admin.toast_test_alert'), 'success');
         } catch (err) {
             showToast(err.message, 'error');
         } finally {
@@ -2908,7 +2917,7 @@
             });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data.detail || '操作失敗');
-            showToast(data.message || '已完成審核決策', 'success');
+            showToast(data.message || _tr('admin.toast_decision_done'), 'success');
             loadMonitoringTargets();
             loadAdminData();
         } catch (err) {
@@ -2939,7 +2948,7 @@
             });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data.detail || '鎖定 T0 失敗');
-            showToast(data.message || '已鎖定 T0 並加入監測', 'success');
+            showToast(data.message || _tr('admin.toast_t0_locked'), 'success');
             document.getElementById('dm-enroll-form').reset();
             loadMonitoringTargets();
         } catch (err) {

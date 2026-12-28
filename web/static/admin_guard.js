@@ -15,27 +15,58 @@
         watermarkCode: '',
         signatureName: '',
         tileDataUrl: '',
+        lastIsLight: null,
         observer: null,
+        themeObserver: null,
     };
 
-    function _isEn() {
+    function _isEn(langOverride) {
         try {
+            if (langOverride) return String(langOverride).toLowerCase().indexOf('en') === 0;
             if (global.SHD_I18N && typeof global.SHD_I18N.getLang === 'function') {
-                return global.SHD_I18N.getLang() === 'en';
+                return String(global.SHD_I18N.getLang() || '').toLowerCase().indexOf('en') === 0;
+            }
+            if (global.localStorage) {
+                const saved = global.localStorage.getItem('shd_lang') || global.localStorage.getItem('lang') || '';
+                if (saved) return String(saved).toLowerCase().indexOf('en') === 0;
             }
         } catch (_) {}
         return String(document.documentElement.lang || '').toLowerCase().startsWith('en');
     }
 
-    function _getBannerCopy() {
-        if (_isEn()) {
+    function _getBannerCopy(langOverride) {
+        if (_isEn(langOverride)) {
             return 'INTERNAL AUDIT ONLY | Do not share screenshots or internal review notes | View watermark active';
         }
         return '內部審核專用｜請勿外流截圖與審核摘要｜已開啟防外洩檢視標記';
     }
 
-    function _buildWatermarkTile(code) {
+    function _isLightTheme() {
+        try {
+            return Boolean(typeof document !== 'undefined' && document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('light'));
+        } catch (_) {
+            return false;
+        }
+    }
+
+    (function _injectAdminGuardThemeStyles() {
+        if (typeof document === 'undefined' || document.getElementById('shd-admin-guard-theme-css')) return;
+        const s = document.createElement('style');
+        s.id = 'shd-admin-guard-theme-css';
+        s.textContent = [
+            '.shd-guard-banner{background:rgba(69,26,3,0.35);border-color:rgba(245,158,11,0.45);color:#FEF3C7;}',
+            '.shd-guard-banner .shd-guard-icon{color:#FBBF24;}',
+            '.shd-guard-banner .shd-guard-badge{background:rgba(245,158,11,0.15);border-color:rgba(251,191,36,0.35);color:#FDE68A;}',
+            'html.light .shd-guard-banner{background:#FEF3C7;border-color:#F59E0B;color:#92400E;}',
+            'html.light .shd-guard-banner .shd-guard-icon{color:#B45309;}',
+            'html.light .shd-guard-banner .shd-guard-badge{background:#FDE68A;border-color:#D97706;color:#78350F;}',
+        ].join('');
+        document.head.appendChild(s);
+    })();
+
+    function _buildWatermarkTile(code, isLight) {
         if (!code || typeof document === 'undefined') return '';
+        const light = (typeof isLight === 'boolean') ? isLight : _isLightTheme();
         const canvas = document.createElement('canvas');
         const width = 320;
         const height = 200;
@@ -52,16 +83,25 @@
         ctx.textBaseline = 'middle';
         ctx.font = '600 13px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.032)';
-        ctx.fillText(code, 1, 1);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.032)';
-        ctx.fillText(code, 0, 0);
-
-        ctx.font = '500 11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.028)';
-        ctx.fillText(code, 1, 74);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.028)';
-        ctx.fillText(code, 0, 73);
+        if (light) {
+            // 亮色模式：淡深灰字（rgba(15, 23, 42, 0.068)），可辨識防外流又不干擾閱讀
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.068)';
+            ctx.fillText(code, 0, 0);
+            ctx.font = '500 11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.058)';
+            ctx.fillText(code, 0, 73);
+        } else {
+            // 深色模式：維持原本雙層正負對比低透明度淡白字
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.032)';
+            ctx.fillText(code, 1, 1);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.032)';
+            ctx.fillText(code, 0, 0);
+            ctx.font = '500 11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.028)';
+            ctx.fillText(code, 1, 74);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.028)';
+            ctx.fillText(code, 0, 73);
+        }
         ctx.restore();
 
         try {
@@ -80,8 +120,10 @@
             el.setAttribute('aria-hidden', 'true');
             document.body.appendChild(el);
         }
-        if (!state.tileDataUrl) {
-            state.tileDataUrl = _buildWatermarkTile(state.watermarkCode);
+        const isLight = _isLightTheme();
+        if (!state.tileDataUrl || state.lastIsLight !== isLight) {
+            state.lastIsLight = isLight;
+            state.tileDataUrl = _buildWatermarkTile(state.watermarkCode, isLight);
         }
         el.style.cssText = [
             'position: fixed',
@@ -113,6 +155,18 @@
             subtree: true,
             attributeFilter: ['style', 'class'],
         });
+        if (!state.themeObserver && document.documentElement) {
+            state.themeObserver = new MutationObserver(function () {
+                if (!state.active || !state.enabled || !state.watermarkCode) return;
+                const isLightNow = _isLightTheme();
+                if (state.lastIsLight !== isLightNow) {
+                    state.lastIsLight = isLightNow;
+                    state.tileDataUrl = _buildWatermarkTile(state.watermarkCode, isLightNow);
+                    _ensureWatermarkOverlay();
+                }
+            });
+            state.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        }
     }
 
     function _removeWatermarkOverlay() {
@@ -120,7 +174,7 @@
         if (el && el.parentNode) el.parentNode.removeChild(el);
     }
 
-    function _ensureBanner() {
+    function _ensureBanner(langOverride) {
         if (!state.active) return;
         const host = document.getElementById('admin-guard-banner-slot') || document.getElementById('admin-dashboard');
         if (!host) return;
@@ -130,14 +184,14 @@
             banner.id = BANNER_ID;
             host.insertBefore(banner, host.firstChild);
         }
-        banner.className = 'w-full rounded-xl border border-amber-500/45 bg-amber-950/35 px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-base text-amber-100';
+        banner.className = 'shd-guard-banner w-full rounded-xl border px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-base';
         const wmBadge = state.enabled && state.watermarkCode
-            ? `<span class="px-3 py-1 rounded-md bg-amber-500/15 border border-amber-400/35 font-mono text-xs sm:text-sm font-bold text-amber-200">${state.watermarkCode}</span>`
+            ? `<span class="shd-guard-badge px-3 py-1 rounded-md border font-mono text-xs sm:text-sm font-bold">${state.watermarkCode}</span>`
             : '';
         banner.innerHTML = `
             <div class="flex items-center gap-3 min-w-0">
-                <i class="fa-solid fa-shield-halved text-amber-400 text-lg flex-shrink-0"></i>
-                <span class="font-bold tracking-wide leading-snug">${_getBannerCopy()}</span>
+                <i class="fa-solid fa-shield-halved shd-guard-icon text-lg flex-shrink-0"></i>
+                <span class="font-bold tracking-wide leading-snug">${_getBannerCopy(langOverride)}</span>
             </div>
             ${wmBadge}
         `;
@@ -156,6 +210,7 @@
             state.watermarkCode = String(cfg.watermark_code || '');
             state.signatureName = String(cfg.signature_name || '');
             state.tileDataUrl = '';
+            state.lastIsLight = null;
             _ensureBanner();
             if (state.enabled && state.watermarkCode) {
                 _ensureWatermarkOverlay();
@@ -168,9 +223,10 @@
         }
     }
 
-    function refreshLang() {
+    function refreshLang(ev) {
+        const nextLang = (ev && ev.detail && ev.detail.lang) ? ev.detail.lang : '';
         if (state.active) {
-            _ensureBanner();
+            _ensureBanner(nextLang);
         }
     }
 
@@ -178,9 +234,14 @@
         state.active = false;
         state.watermarkCode = '';
         state.tileDataUrl = '';
+        state.lastIsLight = null;
         if (state.observer) {
             state.observer.disconnect();
             state.observer = null;
+        }
+        if (state.themeObserver) {
+            state.themeObserver.disconnect();
+            state.themeObserver = null;
         }
         _removeWatermarkOverlay();
         const banner = document.getElementById(BANNER_ID);
@@ -194,4 +255,5 @@
     };
 
     document.addEventListener('shd:langchange', refreshLang);
+    global.addEventListener('shd:langchange', refreshLang);
 })(window);
