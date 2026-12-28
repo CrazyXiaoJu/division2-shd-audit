@@ -2,6 +2,17 @@
 
 本文件記錄 SHD-Audit 公開開源版本的重要功能更新、介面優化與修正。
 
+## [Unreleased]
+
+### Added
+- **管理後台與全站 Full Light / Dark 雙主題**：新增 [`web/static/admin_theme.css`](web/static/admin_theme.css) 語意 CSS 變數，完整支援深色與淺色模式切換。
+- **防外流浮水印亮色自動調色**：升級 `web/static/admin_guard.js` 監聽主題切換，於淺色模式自動調整浮水印透明度／色階與頂部內部審核警語橫幅樣式。
+- **`zh-TW` / `en` i18n 完整對齊與即時熱切換**：補齊管理後台、Custom Title 徽章與 ID 配色預覽及公開頁面雙語翻譯鍵，切換語系免重整即時套用。
+- **可設定通用版 `/recruit` 志願者招募範本（預設關閉）**：新增 YAML 驅動範本 [`config/recruit.example.yaml`](config/recruit.example.yaml)、設定載入器 `src/core/recruit_config.py` 與雙語設定指南 [`docs/recruit_setup.md`](docs/recruit_setup.md)；預設 `RECRUIT_ENABLED=false`（關閉時 `/recruit` 回傳 `404` 並隱藏導覽列入口），`config/recruit.yaml` 已加入 `.gitignore`。
+
+### Fixed
+- **導覽列 `nav.*` 翻譯防呆與重複頁尾修復**：於 `web/templates/base.html` 補齊 `nav.*` 雙語預設回退，並修正重複頁尾結構問題。
+
 ## [v2.3.2] - 2026-12-27
 
 ### Added

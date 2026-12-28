@@ -5,7 +5,7 @@
 > Open-Source Cross-Platform (PC / PSN / Xbox) Agent Stats Audit & Anomaly Analysis Tool for *Tom Clancy's The Division 2*
 
 [![CI](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.2.0-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.2.0)
+[![Release](https://img.shields.io/badge/Version-v2.3.2-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.3.2)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -16,6 +16,7 @@
 
 - **Live Demo (English)**: [https://shd-audit1.com/?lang=en](https://shd-audit1.com/?lang=en) (no login required; switchable between English and Traditional Chinese anytime)
 - **Discord Bot & Automation API Docs**: [`docs/BOT_API.md`](docs/BOT_API.md)
+- **Optional `/recruit` Volunteer Template Setup**: [`docs/recruit_setup.md`](docs/recruit_setup.md) (disabled by default via `RECRUIT_ENABLED=false`)
 
 ---
 
@@ -52,15 +53,20 @@ SHD-Audit includes an optional bottom-left interactive Tactical Guide widget on 
 
 ---
 
-## Modular Architecture Overview (v2.2.0)
+## Modular Architecture Overview
 
 ### 1. Core Out-of-the-Box Features
 Runs out of the box with a single Ubisoft credential—no Discord OAuth2 setup required:
 - Cross-platform single-agent audit (`/`), Batch Scan (`/batch`), and 1v1 side-by-side comparison.
 - 4-track transparent risk scoring, population PR benchmarks, and 18 playstyle titles.
-- Client-side PNG report modal, `1200×630` social share cards, bilingual UI (`zh-TW` / `en`), and daily targeted loot sidebar.
+- Client-side PNG report modal, `1200×630` social share cards, **Full Light / Dark dual theme** (including semantic CSS variables in [`web/static/admin_theme.css`](web/static/admin_theme.css)), **zh-TW / en i18n parity & live hot-switching** (with `nav.*` fallbacks and duplicate-footer fix), and daily targeted loot sidebar (`Data: ProtoTrack.gg`).
+- RBAC admin console (`/admin/reports`) featuring **light-mode adaptive anti-leak watermarks** (`web/static/admin_guard.js`) and **Custom Title badge & ID color live previews**.
 
-### 2. Optional Module: Discord Login & Agent Profile Claiming (Off by Default)
+### 2. Optional Module: YAML-Driven `/recruit` Volunteer Template (Off by Default)
+- **Disabled by Default**: `RECRUIT_ENABLED=false` returns `404` for `/recruit` and keeps it hidden from the public navigation bar.
+- **Fully Configurable**: Copy [`config/recruit.example.yaml`](config/recruit.example.yaml) to `config/recruit.yaml` (gitignored) to customize eligibility, role quotas, dynamic survey questions, and FAQ; see [`docs/recruit_setup.md`](docs/recruit_setup.md).
+
+### 3. Optional Module: Discord Login & Agent Profile Claiming (Off by Default)
 - **Open Login or Guild Allowlist**: Leave `DISCORD_ALLOWED_GUILD_IDS` empty to allow **any Discord OAuth2 user** to sign in and claim a profile (requests only the minimal `identify` scope, no `guilds.members.read`), or set comma-separated guild IDs to restrict access.
 - **Random Verify Channel Dispatch**: Leave `UBI_VERIFY_CHANNEL_INDEX` empty to randomly dispatch a verification account from the healthy channel pool per 10-minute challenge, or pin/dedicate a specific channel.
 - **Inline Profile Customization Panel**: Claimed agents can configure name/badge effects (including preset gradient and holographic templates) and up to 3 custom titles directly on their stats page, and selectively hide individual system playstyle tags—while **anomalous ratings force public reveal of system tags** and sync with the **A.N.N.A.** theme.
@@ -80,15 +86,15 @@ Runs out of the box with a single Ubisoft credential—no Discord OAuth2 setup r
   - **4 `HIGH_RISK (85.0)` Hard Overrides**: `>= 1,600 HS/h` single-track redline, `>= 1,000 HS/h` with (`HS% >= 30%` or `BS/HS < 2.0`), `>= 1,300 HS/h` with `T2+T3+T4 >= 8`, and `EXTREME_XP_ANOMALY`.
   - **Anti-False-Positive & Special Flags**: Built-in `SKILL_HIT_INFLATION` (replacing `API_STAT_SKEW`, skill/oxidizer hit inflation; exempts Rule 3 only, never Rule 1), `AFK_KILL_FARM`, `WHITELIST_OVERRIDE`, plus **Toxic DZ PvE Filter** and **Headshot Kill Integrity Flag**.
 - **Population PR Benchmarks & 18 Playstyle Titles**: Calculates percentile ranks (PR) against the cached agent population and awards 18 playstyle, faction, and veteran titles (click any title to view its full trigger rules).
-- **Admin-Granted Permanent Custom Titles & Player ID Color Effects**: Admins can award and inline-edit (`PATCH`) permanent `profile_id`-bound custom titles—including 4 preset styles and **custom Solid, 2-Color Gradient, and 3-Color Holographic badges & ID effects**—persisted independently and synced across the web UI, PNG report, and social share card.
+- **Admin-Granted Permanent Custom Titles & ID Color Live Preview**: Admins can award and inline-edit (`PATCH`) permanent `profile_id`-bound custom titles—including 4 preset styles and **custom Solid, 2-Color Gradient, and 3-Color Holographic badges & ID effects** with **live Dark/Light preview** in the admin panel—persisted independently and synced across the web UI, PNG report, and social share card.
 - **Historical Snapshot Deltas, Recent Activity Monitoring & Background Poller (v2.2.0)**: Records `player_snapshots` with smart deduplication and `monitored_targets` to track recent activity deltas and efficiency trends; includes an optional low-priority `bg_poller` scheduler and randomized whitelist spotcheck framework (all intervals, jitter, backoff, and spotcheck windows are env-configurable and disabled by default). Public queries and `/api/bot/` strictly filter to `passive_24h` and `manual` snapshots.
 
 ### Visuals, Report Export & Interactive UX
-- **Traditional Chinese Default + Manual English Switch**: Defaults to `zh-TW` with a navbar `繁中 | EN` switcher and shareable `?lang=en` URLs across all 4 public pages, drawers, modals, and toasts.
+- **Traditional Chinese Default + Live English Hot-Switch**: Defaults to `zh-TW` with instant navbar `繁中 | EN` hot-switching and shareable `?lang=en` URLs across all public pages, the admin console, drawers, modals, and toasts, backed by `nav.*` translation fallbacks and clean single-footer layout.
 - **URL Deep Links, Short UUID Copy & Keyboard Shortcuts**: Syncs `?u=<ID>&p=<platform>` after lookup and lets users copy the full `profile_id` from the short UUID pill (`#xxxxxxxx`); includes up to 8 `localStorage` recent searches, `/` to focus, and `Esc` to close modals.
 - **Daily Escalation Targeted Loot Sidebar (`★ META` Highlights)**: Sticky right sidebar on `>= 1440px` screens (collapsible on `< 1440px`), locally caching ProtoTrack.gg data and icons aligned to the `16:00 UTC+8` daily reset while highlighting curated **★ META** gear from `data/meta_loot.json`.
 - **Bilingual PNG Report Preview Modal & `1200×630` Social Share Card**: Client-side Canvas renders a high-resolution PNG report preview (clipboard copy/download) and bilingual Discord Markdown summary; backend Pillow (`/api/card/{platform}/{player}.png`) generates `1200×630` Open Graph cards with real avatar compositing and dynamic anomaly slot replacement.
-- **Dual Tactical Loading Animations & 3 Visual Themes**: Dark / Light mode toggle, randomized SHD Ring / ISAC Bar loading animations, and the **A.N.N.A. Rogue Terminal** theme (charcoal black + tactical crimson, keeping `CLEAN` ratings emerald green and supported in PNG report exports).
+- **Full Light / Dark Dual Theme, Loading Animations & Adaptive Watermarks**: Complete Dark / Light mode across both public pages and the admin console (`web/static/admin_theme.css` semantic variables), with `admin_guard.js` automatically re-tinting anti-leak watermarks and notice banners for light backgrounds; also includes SHD Ring / ISAC Bar loading animations and the **A.N.N.A. Rogue Terminal** theme (charcoal black + tactical crimson, keeping `CLEAN` ratings emerald green and supported in PNG report exports).
 - **Anonymized Service Channel Indicator & 3-Tier Maintenance Banner**: Displays live channel health in the navbar and auto-toggles the 3-tier maintenance banner (previewable via `?preview_channel_status=partial|offline`); public `/health` returns only minimal health status (`status`, `version`, `channels_active`, `channels_total`), while detailed telemetry, cache counts, and anonymized node lists require an admin key or `INTERNAL_ADMIN_TOKEN`.
 
 ### Reliability, Optional Scaling & Security
@@ -133,6 +139,7 @@ python -m pytest tests/ -q
 ```text
 division2-shd-audit/
 ├── config/
+│   ├── recruit.example.yaml      # Optional: generic /recruit volunteer signup template (off by default)
 │   └── weights.yaml              # 4-track scoring rules & filter thresholds (hot-reloadable)
 ├── data/
 │   └── meta_loot.json            # Daily targeted loot ★ META highlights & role tips
@@ -149,7 +156,8 @@ division2-shd-audit/
 │   └── shd-audit.service         # systemd unit file (binds 127.0.0.1:8000 only)
 ├── docs/
 │   ├── screenshots/              # README UI preview screenshots (EN & zh-TW)
-│   └── BOT_API.md                # External Discord Bot REST API specification
+│   ├── BOT_API.md                # External Discord Bot REST API specification
+│   └── recruit_setup.md          # Optional: /recruit volunteer template setup guide
 ├── scripts/
 │   └── auto_sync_cloud.py        # Optional: push local session credentials to cloud
 ├── src/
@@ -164,7 +172,7 @@ division2-shd-audit/
 ├── web/
 │   ├── app.py                    # FastAPI entrypoint, security headers, 2-layer renewal & weekly/prune schedulers
 │   ├── routes.py                 # Web routes, REST API, Bot API, share card PNG & anonymous /health
-│   ├── static/                   # i18n.js, fonts, card template, og-banner.png, loot icons & favicon
+│   ├── static/                   # i18n.js, admin_theme.css, admin_guard.js, fonts, card template, og-banner.png, loot icons & favicon
 │   └── templates/                # Jinja2 tactical HUD frontend templates
 ├── tests/                        # pytest unit test suite
 ├── .env.example                  # Environment variable template (contains zero real secrets)
@@ -194,6 +202,8 @@ division2-shd-audit/
 | `UBI_VERIFY_CHANNEL_INDEX` / `UBI_VERIFY_DEDICATE_CHANNEL` | *(empty)* / `false` | Optional (v2.0): Randomly dispatches from healthy channels when empty, or pins/dedicates a specific channel |
 | `CLAIM_MAX_PROFILES_PER_USER` | `1` | Optional (v2.0): Maximum Ubisoft profiles a single Discord account can claim |
 | `ENABLE_TACTICAL_GUIDE` | `false` | Optional: enable the desktop bottom-left Tactical Guide widget (Kestrel / Warden); disabled by default |
+| `ADMIN_WATERMARK_ENABLED` | `true` | Optional: enable admin console anti-leak watermark & banner (auto-adapts to light mode) |
+| `RECRUIT_ENABLED` / `RECRUIT_CONFIG_PATH` | `false` / `config/recruit.example.yaml` | Optional: enable configurable `/recruit` volunteer signup template and YAML path (see [`docs/recruit_setup.md`](docs/recruit_setup.md)) |
 | `BG_POLLER_ENABLED` | `false` | Optional (v2.2): enable low-priority background poller & whitelist spotcheck scheduler (all intervals, jitter & backoff configurable in `.env.example`) |
 | `INTERNAL_ADMIN_TOKEN` | *(empty)* | Optional (v2.2): loopback-only CLI admin token (`127.0.0.1`/`::1` without proxy headers; disabled when empty) |
 

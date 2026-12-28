@@ -5,7 +5,7 @@
 > 《全境封鎖 2》（Tom Clancy's The Division 2）跨平台戰績查詢與透明化異常數據分析工具
 
 [![CI](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/CrazyXiaoJu/division2-shd-audit/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v2.2.0-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.2.0)
+[![Release](https://img.shields.io/badge/Version-v2.3.2-FF6B00)](https://github.com/CrazyXiaoJu/division2-shd-audit/releases/tag/v2.3.2)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -16,6 +16,7 @@
 
 - **線上示範站點（Live Demo）**：[https://shd-audit1.com/](https://shd-audit1.com/)（支援 `繁體中文 / English` 雙語切換，免登入即可查詢）
 - **Discord Bot／自動化串接文件**：[`docs/BOT_API.md`](docs/BOT_API.md)
+- **可選 `/recruit` 志願者招募範本設定指南**：[`docs/recruit_setup.md`](docs/recruit_setup.md)（預設關閉 `RECRUIT_ENABLED=false`）
 
 ---
 
@@ -52,19 +53,23 @@
 
 ---
 
-## 開源自架模組總覽（v2.2.0）
+## 開源自架模組總覽
 
-SHD-Audit 採「核心開箱即用＋進階模組依需啟用」設計，自架者可視社群需求決定是否開啟會員綁定功能：
+SHD-Audit 採「核心開箱即用＋進階模組依需啟用」設計，自架者可視社群需求決定是否開啟會員綁定或志願者招募頁面：
 
 ### 1. 核心預設功能（開箱即用）
 無須額外申請 Discord OAuth2 或設定會員系統，啟動後預設即完整具備以下功能：
 - 單人跨平台戰績稽核、批次掃描（`/batch`）與 1v1 並排對照
 - 四項公開透明風險評分、母體 PR 排行與 18 項流派稱號
 - 一鍵生成 PNG 戰報圖片、`1200×630` 社群預覽分享卡與雙語 Discord 摘要
-- 繁體中文／English 雙語介面與每日／每週目標掉落整合
-- 多層權限管理員後台（`/admin/reports`，含永久專屬稱號頒發）與外部 Bot API
+- 全站 **Full Light / Dark 雙主題**（含管理後台 [`web/static/admin_theme.css`](web/static/admin_theme.css) 語意 CSS 變數）、**`zh-TW` / `en` i18n 對齊與即時熱切換**（含導覽列 `nav.*` 雙語防呆與重複頁尾修復），以及每日／每週目標掉落整合（`Data: ProtoTrack.gg`）
+- 多層權限管理員後台（`/admin/reports`），內建 **防外流浮水印亮色自動調色**（`web/static/admin_guard.js`）、**Custom Title 徽章與 ID 配色深／淺背景即時預覽**，以及外部 Bot API
 
-### 2. 可選啟用模組：Discord 社群登入與特工檔案綁定（預設關閉）
+### 2. 可選啟用模組：YAML 驅動 `/recruit` 志願者招募範本（預設關閉）
+- **預設關閉**：開源版預設 `RECRUIT_ENABLED=false`（關閉時 `/recruit` 回傳 `404` 且不顯示於公開導覽列）。
+- **彈性自訂**：可複製 [`config/recruit.example.yaml`](config/recruit.example.yaml) 為 `config/recruit.yaml`（已列於 `.gitignore`），自訂資格條件、角色名額、動態調查題目與 FAQ；詳見 [`docs/recruit_setup.md`](docs/recruit_setup.md)。
+
+### 3. 可選啟用模組：Discord 社群登入與特工檔案綁定（預設關閉）
 - **開關方式**：若僅需純戰績查詢站，保持 Discord 相關環境變數留空即可（預設關閉，前台不顯示登入入口）；有需要時再於 `.env` 填入 `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`DISCORD_REDIRECT_URI` 與 `SESSION_SECRET` 即可啟用。
 - **全體 Discord 使用者開放或單群白名單**：`DISCORD_ALLOWED_GUILD_IDS` 留空時，開放所有通過 Discord OAuth2 驗證的使用者登入綁定（僅請求最小 `identify` 權限，不要求群組成員權限）；若填入伺服器 ID（逗號分隔），則僅限指定伺服器成員登入。
 - **隨機驗證通道派發與查詢池共用**：啟用綁定後，Ubisoft 好友驗證可直接與既有的單帳號或多帳號分流查詢池共用，無須額外準備專用驗證帳號：
@@ -89,15 +94,15 @@ SHD-Audit 採「核心開箱即用＋進階模組依需啟用」設計，自架�
   - **4 條 `HIGH_RISK (85.0)` 硬覆寫**：`>= 1,600 HS/h` 單軌紅線、`>= 1,000 HS/h` 且（`HS% >= 30%` 或 `BS/HS < 2.0`）、`>= 1,300 HS/h` 且 `T2+T3+T4 >= 8`、`EXTREME_XP_ANOMALY`。
   - **防誤判與特殊標記**：內建 `SKILL_HIT_INFLATION`（取代舊 `API_STAT_SKEW`，電工／氧化劑命中膨脹特徵，僅豁免 Rule 3、絕不豁免 Rule 1）、`AFK_KILL_FARM`、`WHITELIST_OVERRIDE`，並保留「毒性暗區 PvE 誤記過濾器」與「爆頭擊殺倒掛標記」。
 - **母體百分位排行與 18 項特工流派稱號**：以本站快取母體計算各項核心指標的 PR 百分位，並自動頒發 18 項流派、派系與資歷稱號（點擊可檢視完整觸發條件）。
-- **管理員「永久專屬稱號」與 ID 顏色特效**：管理員可為特定 `profile_id` 核發與線上編輯永久專屬稱號，支援四款預設樣式與**自訂純色／雙色漸層／三色全息徽章及 ID 特效**，獨立保存並同步套用於網頁、PNG 戰報與社群分享卡。
+- **管理員「永久專屬稱號」與 ID 顏色特效預覽**：管理員可為特定 `profile_id` 核發與線上編輯永久專屬稱號，支援四款預設樣式與**自訂純色／雙色漸層／三色全息徽章及 ID 特效**，後台內建**深／淺背景即時預覽**，並獨立保存同步套用於網頁、PNG 戰報與社群分享卡。
 - **歷史快照增量、近期活躍區間監測與背景低優先序輪詢（v2.2.0）**：透過 `player_snapshots`（Smart Deduplication 智慧去重）與 `monitored_targets` 追蹤近期活躍區間增量（`delta`）與效率趨勢；可選配啟用 `bg_poller` 背景低優先序輪詢與白名單隨機抽檢（輪詢週期、jitter、退避與抽檢區間全由環境變數控制，預設關閉），公開查詢與 `/api/bot/` 嚴格維持僅讀取 `passive_24h` 與 `manual` 快照。
 
 ### 視覺呈現、戰報匯出與互動體驗
-- **繁體中文預設／English 雙語切換**：預設繁體中文，導覽列支援 `繁中 | EN` 切換與 `?lang=en` 分享連結，全站四個公開分頁與彈窗、通知皆完整雙語化。
+- **繁體中文預設／English 雙語熱切換與防呆**：預設繁體中文，導覽列支援 `繁中 | EN` 即時熱切換與 `?lang=en` 分享連結，全站公開頁、管理後台、彈窗與通知皆完整雙語對齊，並具備 `nav.*` 雙語回退保護與頁尾結構防重複。
 - **URL 深層連結、短 UUID 複製與快捷鍵**：查詢後自動同步 `?u=<ID>&p=<平台>` 網址，點擊短 UUID 膠囊可複製完整 `profile_id`；支援本機最近 8 筆紀錄、`localStorage` 風險色點、`/` 聚焦與 `Esc` 關閉彈窗。
 - **今日戰鬥升級目標掉落（Escalation Targeted Loot）**：於 `>= 1440px` 寬螢幕右側固定顯示（窄螢幕收合），本機快取 ProtoTrack.gg 資料與圖標，對齊每日 `16:00 UTC+8` 重置倒數並以 `data/meta_loot.json` 標記 **★ 熱門（META）** 裝備。
 - **PNG 戰報預覽彈窗與 `1200×630` 社群預覽分享卡（雙語同步）**：純前端 Canvas 一鍵生成高解析度 PNG 戰報預覽（支援剪貼簿複製／下載）與雙語 Discord Markdown 摘要；後端 Pillow（`/api/card/{platform}/{player}.png`）同步產出 `1200×630` 動態 Open Graph 分享卡，支援真實頭貼合成與異常警示欄位替換。
-- **雙款戰術讀取動畫與三種視覺主題**：支援深色／淺色模式、SHD 圓環／ISAC 長條雙款讀取動畫，以及 **A.N.N.A. 叛變終端主題**（冷炭黑＋戰術朱紅，正常評級維持翠綠防誤判，PNG 戰報亦可同步套用）。
+- **Full Light / Dark 雙主題、讀取動畫與防外流浮水印自動調色**：全站前台與管理後台皆支援完整深色／淺色雙主題（管理後台採 `web/static/admin_theme.css` 語意變數，防外流浮水印 `admin_guard.js` 於切換至淺色模式時自動改採低對比深灰字與亮色警語條）；另提供 SHD 圓環／ISAC 長條雙款讀取動畫，以及 **A.N.N.A. 叛變終端主題**（冷炭黑＋戰術朱紅，正常評級維持翠綠防誤判，PNG 戰報亦可同步套用）。
 - **匿名化服務通道指示器與 3 狀態維護橫幅**：導覽列即時顯示節點健康狀態並自動切換「全部在線／部分離線／全部離線」橫幅（支援 `?preview_channel_status=partial|offline` 預覽）；公開 `/health` 僅回傳必要健康狀態（`status`、`version`、`channels_active`、`channels_total`），詳細遙測、快取數與匿名節點列表需驗證管理員金鑰或 `INTERNAL_ADMIN_TOKEN` 才回傳。
 
 ### 穩定性、選配擴充與安全權限
@@ -142,6 +147,7 @@ python -m pytest tests/ -q
 ```text
 division2-shd-audit/
 ├── config/
+│   ├── recruit.example.yaml      # 可選：通用版 /recruit 志願者招募設定範本（預設關閉）
 │   └── weights.yaml              # 四項判斷標準與過濾器權重設定（支援熱重載）
 ├── data/
 │   └── meta_loot.json            # 今日目標掉落 ★ 熱門（META）標記與定位設定
@@ -158,7 +164,8 @@ division2-shd-audit/
 │   └── shd-audit.service         # systemd 服務設定（僅綁定 127.0.0.1:8000）
 ├── docs/
 │   ├── screenshots/              # README 介面預覽截圖（繁中／英文）
-│   └── BOT_API.md                # 外部 Discord Bot 串接 API 規格文件
+│   ├── BOT_API.md                # 外部 Discord Bot 串接 API 規格文件
+│   └── recruit_setup.md          # 可選：/recruit 志願者招募範本設定指南
 ├── scripts/
 │   └── auto_sync_cloud.py        # 選用：手動推送本機憑證至雲端工具
 ├── src/
@@ -173,7 +180,7 @@ division2-shd-audit/
 ├── web/
 │   ├── app.py                    # FastAPI 主入口、安全標頭、雙層背景續期與週報／快取清理排程
 │   ├── routes.py                 # 網頁路由、REST API、Bot API、分享卡 PNG 與匿名 /health
-│   ├── static/                   # i18n.js、字型、卡片底圖、og-banner.png、掉落圖示與 Favicon
+│   ├── static/                   # i18n.js、admin_theme.css、admin_guard.js、字型、卡片底圖、og-banner.png、掉落圖示與 Favicon
 │   └── templates/                # Jinja2 戰術 HUD 前端模板
 ├── tests/                        # pytest 單元測試套件
 ├── .env.example                  # 環境變數範本（不含任何真實金鑰）
@@ -205,6 +212,8 @@ division2-shd-audit/
 | `CLAIM_MAX_PROFILES_PER_USER` | `1` | 選填（v2.0）；單一 Discord 帳號最多可綁定的 Ubisoft 檔案數量上限 |
 | `CLAIM_DEV_MOCK_VERIFY` | `false` | 選填（v2.0）；僅限本機 `localhost` / `127.0.0.1` 開發測試跳過真實好友 API，正式網域強制忽略 |
 | `ENABLE_TACTICAL_GUIDE` | `false` | 選填；是否啟用桌面端左下角戰術引導助手（Kestrel / Warden），預設關閉 |
+| `ADMIN_WATERMARK_ENABLED` | `true` | 選填；是否於管理後台啟用防外流浮水印與頂部審核警語（支援淺色模式自動調色） |
+| `RECRUIT_ENABLED` / `RECRUIT_CONFIG_PATH` | `false` / `config/recruit.example.yaml` | 選填；是否啟用通用版 `/recruit` 志願者招募範本與自訂 YAML 路徑（詳見 [`docs/recruit_setup.md`](docs/recruit_setup.md)） |
 | `BG_POLLER_ENABLED` | `false` | 選填（v2.2）；是否啟用背景低優先序輪詢與白名單隨機抽檢排程（週期、jitter 與退避參數詳見 `.env.example`） |
 | `INTERNAL_ADMIN_TOKEN` | （空） | 選填（v2.2）；本機回環 CLI 專用管理員權杖（僅限 `127.0.0.1`/`::1` 且無反代標頭，留空即停用） |
 
