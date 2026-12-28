@@ -88,28 +88,29 @@ SHD-Audit 採「核心開箱即用＋進階模組依需啟用」設計，自架�
 
 ### 戰績查詢與透明化分析
 - **跨平台自動偵測查詢（PC / PSN / Xbox）**：單人查詢與批次掃描皆支援自動偵測跨平台（優先命中 4 小時快取，無紀錄平台自動跳過並於全平台空紀錄時遮罩個資）。批次掃描（`/batch`）另提供名單自動清洗去重、失敗重試、CSV 匯出與 **1v1 並排對照視窗**。
-- **四項公開判斷標準（SHD-Audit v2.1）與關鍵指標 `?` 說明**：依 [`config/weights.yaml`](config/weights.yaml) 計算風險分（總分上限 `min(100.0, total)`：爆頭表現 45、XP 速率 20、擊殺效率 30、PvP 異常 10），並在主要數據旁提供 `?` 客觀說明氣泡：
+- **四項公開判斷標準與關鍵指標 `?` 說明（`/weights`）**：依 [`config/weights.yaml`](config/weights.yaml) 計算風險分（總分上限 `min(100.0, total)`：爆頭表現 45、XP 速率 20、擊殺效率 30、PvP 異常 10），並提供 `/methodology` 統計方法論附錄、`/api/baseline/summary` 母體基準摘要與主要數據旁的 `?` 客觀說明氣泡：
   - **四級分數線與標籤**：`CLEAN`（`< 25` 正常）、`WATCHLIST`（`25–44.9` 數據偏高）、`SUSPICIOUS`（`45–64.9` 數據異常）、`HIGH_RISK`（`>= 65` 高風險），以及 **認證白名單**（`WHITELIST_OVERRIDE`，覆寫總分並保留原始分 `raw_score`）。
   - **Track 1 爆頭階梯（`headshots_per_hour`）**：`< 600: 0`、`600–699: 10`、`700–999: 20`、`1,000–1,299: 35`、`>= 1,300: 45`。
   - **4 條 `HIGH_RISK (85.0)` 硬覆寫**：`>= 1,600 HS/h` 單軌紅線、`>= 1,000 HS/h` 且（`HS% >= 30%` 或 `BS/HS < 2.0`）、`>= 1,300 HS/h` 且 `T2+T3+T4 >= 8`、`EXTREME_XP_ANOMALY`。
-  - **防誤判與特殊標記**：內建 `SKILL_HIT_INFLATION`（取代舊 `API_STAT_SKEW`，電工／氧化劑命中膨脹特徵，僅豁免 Rule 3、絕不豁免 Rule 1）、`AFK_KILL_FARM`、`WHITELIST_OVERRIDE`，並保留「毒性暗區 PvE 誤記過濾器」與「爆頭擊殺倒掛標記」。
+  - **防誤判與特殊標記**：內建 `SKILL_HIT_INFLATION`（電工／氧化劑命中膨脹特徵，僅豁免 Rule 3、絕不豁免 Rule 1）、`AFK_KILL_FARM`、`WHITELIST_OVERRIDE`，並保留「毒性暗區 PvE 誤記過濾器」與「爆頭擊殺倒掛標記」。
 - **母體百分位排行與 18 項特工流派稱號**：以本站快取母體計算各項核心指標的 PR 百分位，並自動頒發 18 項流派、派系與資歷稱號（點擊可檢視完整觸發條件）。
-- **管理員「永久專屬稱號」與 ID 顏色特效預覽**：管理員可為特定 `profile_id` 核發與線上編輯永久專屬稱號，支援四款預設樣式與**自訂純色／雙色漸層／三色全息徽章及 ID 特效**，後台內建**深／淺背景即時預覽**，並獨立保存同步套用於網頁、PNG 戰報與社群分享卡。
-- **歷史快照增量、近期活躍區間監測與背景低優先序輪詢（v2.2.0）**：透過 `player_snapshots`（Smart Deduplication 智慧去重）與 `monitored_targets` 追蹤近期活躍區間增量（`delta`）與效率趨勢；可選配啟用 `bg_poller` 背景低優先序輪詢與白名單隨機抽檢（輪詢週期、jitter、退避與抽檢區間全由環境變數控制，預設關閉），公開查詢與 `/api/bot/` 嚴格維持僅讀取 `passive_24h` 與 `manual` 快照。
+- **管理員「永久專屬稱號」與 ID 配色預覽（Classic / Solid / Gradient / Holographic）**：管理員可為特定 `profile_id` 核發與線上編輯（`PATCH`）永久專屬稱號，支援預設樣式（Classic）與**自訂純色（Solid）／雙色漸層（Gradient）／三色全息（Holographic）徽章及 ID 特效**，後台內建**深／淺背景即時預覽**，並獨立保存同步套用於網頁、PNG 戰報與社群分享卡。
+- **歷史快照增量、近期活躍觀察與背景低優先序輪詢**：透過 `player_snapshots`（智慧去重）與 `monitored_targets` 追蹤近期活躍區間變化與趨勢；可選配啟用 `bg_poller` 背景低優先序輪詢與白名單隨機抽檢（週期、jitter、退避與抽檢區間全由環境變數控制，預設關閉），公開查詢與 `/api/bot/` 嚴格維持僅讀取 `passive_24h` 與 `manual` 快照。
 
 ### 視覺呈現、戰報匯出與互動體驗
-- **繁體中文預設／English 雙語熱切換與防呆**：預設繁體中文，導覽列支援 `繁中 | EN` 即時熱切換與 `?lang=en` 分享連結，全站公開頁、管理後台、彈窗與通知皆完整雙語對齊，並具備 `nav.*` 雙語回退保護與頁尾結構防重複。
-- **URL 深層連結、短 UUID 複製與快捷鍵**：查詢後自動同步 `?u=<ID>&p=<平台>` 網址，點擊短 UUID 膠囊可複製完整 `profile_id`；支援本機最近 8 筆紀錄、`localStorage` 風險色點、`/` 聚焦與 `Esc` 關閉彈窗。
-- **今日戰鬥升級目標掉落（Escalation Targeted Loot）**：於 `>= 1440px` 寬螢幕右側固定顯示（窄螢幕收合），本機快取 ProtoTrack.gg 資料與圖標，對齊每日 `16:00 UTC+8` 重置倒數並以 `data/meta_loot.json` 標記 **★ 熱門（META）** 裝備。
-- **PNG 戰報預覽彈窗與 `1200×630` 社群預覽分享卡（雙語同步）**：純前端 Canvas 一鍵生成高解析度 PNG 戰報預覽（支援剪貼簿複製／下載）與雙語 Discord Markdown 摘要；後端 Pillow（`/api/card/{platform}/{player}.png`）同步產出 `1200×630` 動態 Open Graph 分享卡，支援真實頭貼合成與異常警示欄位替換。
-- **Full Light / Dark 雙主題、讀取動畫與防外流浮水印自動調色**：全站前台與管理後台皆支援完整深色／淺色雙主題（管理後台採 `web/static/admin_theme.css` 語意變數，防外流浮水印 `admin_guard.js` 於切換至淺色模式時自動改採低對比深灰字與亮色警語條）；另提供 SHD 圓環／ISAC 長條雙款讀取動畫，以及 **A.N.N.A. 叛變終端主題**（冷炭黑＋戰術朱紅，正常評級維持翠綠防誤判，PNG 戰報亦可同步套用）。
-- **匿名化服務通道指示器與 3 狀態維護橫幅**：導覽列即時顯示節點健康狀態並自動切換「全部在線／部分離線／全部離線」橫幅（支援 `?preview_channel_status=partial|offline` 預覽）；公開 `/health` 僅回傳必要健康狀態（`status`、`version`、`channels_active`、`channels_total`），詳細遙測、快取數與匿名節點列表需驗證管理員金鑰或 `INTERNAL_ADMIN_TOKEN` 才回傳。
+- **Full Light / Dark 雙主題與 `admin_theme.css` 語意變數**：全站前台與管理後台皆完整支援深色／淺色雙主題切換；管理後台樣式已抽離至 [`web/static/admin_theme.css`](web/static/admin_theme.css) 並採用 `:root` / `html.light` 語意 CSS 變數（亮色模式 `!important` 減少 66%），改善內部備註、摘要預覽、展開抽屜與稱號膠囊的閱讀對比度。另提供 SHD 圓環／ISAC 長條雙款讀取動畫，以及 **A.N.N.A. 叛變終端主題**（冷炭黑＋戰術朱紅，正常評級維持翠綠防誤判，PNG 戰報亦可同步套用）。
+- **防外流浮水印亮色自動調色**：管理後台 [`web/static/admin_guard.js`](web/static/admin_guard.js)（預設由 `ADMIN_WATERMARK_ENABLED=true` 啟用）監聽深／淺主題切換，自動調整對角浮水印墨色濃度與頂部審核警語橫幅樣式，確保深色與淺色背景皆清晰可辨且不干擾閱讀。
+- **`zh-TW` / `en` 1,211 組雙語鍵對齊與即時熱切換**：預設繁體中文，導覽列支援 `繁中 | EN` 即時熱切換與 `?lang=en` 分享連結，涵蓋首頁（`/`）、批次掃描（`/batch`）、舉報申覆（`/report`）、判斷標準（`/weights`）、方法論（`/methodology`）、更新日誌（`/changelog`）、志願者招募（`/recruit`）與管理後台（`/admin/reports`），具備 `nav.*` 雙語回退保護並已移除頁尾重複的 `Data: ProtoTrack.gg` 字樣。
+- **每日與每週目標掉落 & 戰術引導助手（`Data: ProtoTrack.gg`）**：於 `>= 1440px` 寬螢幕右側固定顯示每日／每週目標戰利品（窄螢幕收合），本機快取 ProtoTrack.gg 資料與圖標、對齊每日 `16:00 UTC+8` 重置倒數並以 `data/meta_loot.json` 標記 **★ 熱門（META）** 裝備；`Data: ProtoTrack.gg` 標註嚴格僅用於每日／每週目標掉落與選用 Guide Widget。
+- **PNG 戰報預覽彈窗、Discord 摘要複製與 `1200×630` 社群分享卡**：純前端 Canvas 一鍵生成高解析度 PNG 戰報（支援剪貼簿複製／下載）與雙語 Discord Markdown 報告；後端 Pillow（`/api/card/{platform}/{player}.png`）同步產出 `1200×630` 動態 Open Graph 分享卡，支援真實頭貼合成與異常警示欄位替換。
+- **URL 深層連結、短 UUID 複製與快捷鍵**：查詢後自動同步 `?u=<ID>&p=<平台>` 網址，點擊短 UUID 膠囊可複製完整 `profile_id`；支援本機最近查詢紀錄、釘選收藏、`/` 聚焦與 `Esc` 關閉彈窗。
 
 ### 穩定性、選配擴充與安全權限
-- **4 小時快取、Single-Flight 與防風控節流**：網頁與 `/api/bot/` 共用 **4 小時（240 分鐘）** 快取，提供 3 分鐘冷卻的強制更新按鈕；內建 Single-Flight 併發合併、`Semaphore(11)` 上游限流、單 IP 限流、429/403 雙向熔斷與每日 30 天陳年快取清理（`PRAGMA optimize`）。
-- **開箱即用單通道＋選配多通道憑證池**：**預設單組 Ubisoft 憑證即可開箱運作**；高並發站點可選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2`–`UBI_ACC12` 輪詢分流、Failover、2FA TOTP 自動補登與 25 分鐘 `rm_v1` 主動續票，並支援 Discord Webhook 異常告警與每週一 09:00 (UTC+8) 健康簡報。
-- **外部 Bot 與自動化串接 API**：提供 `GET /api/bot/player/{username}` 與 `POST /api/bot/reports` 供 Discord Bot 或自動化工作流串接，採獨立 `X-Bot-Api-Key` 驗證與分層限流，與管理權限完全隔離；v2.2 維持既有欄位與評級 enum **100% 向下相容**，並新增公開快照時間軸摘要（`timeline_summary`，僅採計 `passive_24h`／`manual`）（詳見 [`docs/BOT_API.md`](docs/BOT_API.md)）。
-- **社群舉報、白名單申訴驗證、多層權限後台與雲端收斂**：支援公開舉報（`/report`）與自動歸併，白名單申訴需通過 Discord 登入與本人 Ubisoft 帳號綁定驗證；後台（`/admin/reports`）具備 `owner`、`senior_admin`、`reviewer`、`triage_viewer` 四層 RBAC、人工白名單與監測任務管理、改名追蹤與不可竄改稽核日誌。`DEPLOY_MODE=cloud` 時自動隱藏訪客登入入口並鎖定 `/auth` 僅限站長使用。
+- **4 小時快取、Single-Flight 與防風控節流**：網頁與 `/api/bot/` 共用 **4 小時（240 分鐘）** 快取，提供冷卻保護的手動強制更新按鈕；內建 Single-Flight 併發合併、上游節流與併發保護、單 IP 限流、429/403 雙向熔斷與每日陳年快取清理（`PRAGMA optimize`）。
+- **開箱即用單通道＋選配多帳號憑證池**：**預設單組 Ubisoft 憑證即可開箱運作**；高並發站點可選配主通道代理（`UBI_PROXY_URL`）與多帳號／多代理憑證池進行輪詢分流、Failover、2FA TOTP 自動補登與主動續票，並支援 Discord Webhook 異常告警與每週健康簡報。
+- **本機驗證（`/auth`）、Discord 登入綁定與可設定 `/recruit` 範本**：本機模式提供 `/auth` 一鍵瀏覽器取票（`DEPLOY_MODE=cloud` 自動對公開訪客隱藏並鎖定為 `owner` 專用）；可選啟用 Discord OAuth2 單群／全體登入與特工檔案認領；另內建 YAML 驅動通用版 `/recruit` 志願者招募範本（預設 `RECRUIT_ENABLED=false` 關閉並回傳 `404`，詳見 [`docs/recruit_setup.md`](docs/recruit_setup.md)）。
+- **社群舉報、多層權限管理後台與系統健康監控**：支援公開舉報與白名單申覆（`/report`，申覆需完成 Discord 登入與 Ubisoft 帳號綁定驗證）；管理後台（`/admin/reports`）具備 `owner`、`senior_admin`、`reviewer`、`triage_viewer` 四層 RBAC，整合舉報與認證名單、多筆記審核時間軸、V2.0 綁定總覽、專屬稱號管理、不可竄改稽核日誌與系統健康／使用統計。公開 `/health` 僅回傳必要健康狀態，詳細遙測須驗證管理員金鑰或 `INTERNAL_ADMIN_TOKEN`。
+- **外部 Discord Bot 與自動化串接 API**：提供 `GET /api/bot/player/{username}` 與 `POST /api/bot/reports` 供 Discord Bot 或自動化工作流串接，採獨立 `X-Bot-Api-Key` 驗證與分層限流，與管理權限完全隔離，維持既有欄位與評級 enum **100% 向下相容**並提供公開快照時間軸摘要（`timeline_summary`，僅採計 `passive_24h`／`manual`）（詳見 [`docs/BOT_API.md`](docs/BOT_API.md)）。
 
 ---
 
@@ -147,6 +148,7 @@ python -m pytest tests/ -q
 ```text
 division2-shd-audit/
 ├── config/
+│   ├── public_changelog.json     # 站內 /changelog 公開更新日誌資料
 │   ├── recruit.example.yaml      # 可選：通用版 /recruit 志願者招募設定範本（預設關閉）
 │   └── weights.yaml              # 四項判斷標準與過濾器權重設定（支援熱重載）
 ├── data/
@@ -203,19 +205,19 @@ division2-shd-audit/
 | `FORCE_REFRESH_COOLDOWN_SECONDS` | `180` | 單一特工手動強制更新冷卻秒數（預設 3 分鐘） |
 | `UBI_OUTBOUND_MIN_INTERVAL_SECONDS` | `3.0` | 對 Ubisoft API 出站全域最小間隔秒數 |
 | `IP_RATE_LIMIT_PER_MINUTE` | `10` | 單一 IP 每分鐘未命中快取之即時查詢上限 |
-| `UBI_PROXY_URL` / `UBI_ACC2_*`–`UBI_ACC12_*` | （空）／`false` | 選配進階擴充；主通道代理與多帳號／多代理憑證池（預設單機單憑證即可運作，非必備） |
-| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_REDIRECT_URI` | （空） | 選填（v2.0）；Discord OAuth2 登入設定（Redirect URI 格式如 `https://your-domain.example/auth/discord/callback`） |
-| `DISCORD_ALLOWED_GUILD_IDS` | （空） | 選填（v2.0）；留空時開放所有 Discord 使用者（僅請求 `identify`），填入伺服器 ID（逗號分隔）則限制僅該群成員可登入 |
-| `SESSION_SECRET` | （空） | 選填（v2.0）；`HttpOnly` Session Cookie 簽章隨機密鑰（建議 32 bytes hex） |
-| `UBI_VERIFY_CHANNEL_INDEX` / `UBI_VERIFY_ACCOUNT_NAME` | （空） | 選填（v2.0）；留空時自動從健康通道池輪詢並讀取 `nameOnPlatform`，亦可手動鎖定指定通道與顯示名稱 |
-| `UBI_VERIFY_DEDICATE_CHANNEL` | `false` | 選填（v2.0）；設為 `true` 時將手動指定的驗證通道自查詢輪詢排除 |
-| `CLAIM_MAX_PROFILES_PER_USER` | `1` | 選填（v2.0）；單一 Discord 帳號最多可綁定的 Ubisoft 檔案數量上限 |
-| `CLAIM_DEV_MOCK_VERIFY` | `false` | 選填（v2.0）；僅限本機 `localhost` / `127.0.0.1` 開發測試跳過真實好友 API，正式網域強制忽略 |
+| `UBI_PROXY_URL` / 多帳號憑證池變數 | （空）／`false` | 選配進階擴充；主通道代理與額外帳號／代理憑證池（預設單機單憑證即可運作，非必備，詳見 `.env.example`） |
+| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_REDIRECT_URI` | （空） | 選填；Discord OAuth2 登入設定（Redirect URI 格式如 `https://your-domain.example/auth/discord/callback`） |
+| `DISCORD_ALLOWED_GUILD_IDS` | （空） | 選填；留空時開放所有 Discord 使用者（僅請求 `identify`），填入伺服器 ID（逗號分隔）則限制僅該群成員可登入 |
+| `SESSION_SECRET` | （空） | 選填；`HttpOnly` Session Cookie 簽章隨機密鑰（建議 32 bytes hex） |
+| `UBI_VERIFY_CHANNEL_INDEX` / `UBI_VERIFY_ACCOUNT_NAME` | （空） | 選填；留空時自動從健康通道池輪詢並讀取 `nameOnPlatform`，亦可手動鎖定指定通道與顯示名稱 |
+| `UBI_VERIFY_DEDICATE_CHANNEL` | `false` | 選填；設為 `true` 時將手動指定的驗證通道自查詢輪詢排除 |
+| `CLAIM_MAX_PROFILES_PER_USER` | `1` | 選填；單一 Discord 帳號最多可綁定的 Ubisoft 檔案數量上限 |
+| `CLAIM_DEV_MOCK_VERIFY` | `false` | 選填；僅限本機 `localhost` / `127.0.0.1` 開發測試跳過真實好友 API，正式網域強制忽略 |
 | `ENABLE_TACTICAL_GUIDE` | `false` | 選填；是否啟用桌面端左下角戰術引導助手（Kestrel / Warden），預設關閉 |
 | `ADMIN_WATERMARK_ENABLED` | `true` | 選填；是否於管理後台啟用防外流浮水印與頂部審核警語（支援淺色模式自動調色） |
 | `RECRUIT_ENABLED` / `RECRUIT_CONFIG_PATH` | `false` / `config/recruit.example.yaml` | 選填；是否啟用通用版 `/recruit` 志願者招募範本與自訂 YAML 路徑（詳見 [`docs/recruit_setup.md`](docs/recruit_setup.md)） |
-| `BG_POLLER_ENABLED` | `false` | 選填（v2.2）；是否啟用背景低優先序輪詢與白名單隨機抽檢排程（週期、jitter 與退避參數詳見 `.env.example`） |
-| `INTERNAL_ADMIN_TOKEN` | （空） | 選填（v2.2）；本機回環 CLI 專用管理員權杖（僅限 `127.0.0.1`/`::1` 且無反代標頭，留空即停用） |
+| `BG_POLLER_ENABLED` | `false` | 選填；是否啟用背景低優先序輪詢與白名單隨機抽檢排程（週期、jitter 與退避參數詳見 `.env.example`） |
+| `INTERNAL_ADMIN_TOKEN` | （空） | 選填；本機回環 CLI 專用管理員權杖（僅限 `127.0.0.1`/`::1` 且無反代標頭，留空即停用） |
 
 ---
 
@@ -256,7 +258,7 @@ division2-shd-audit/
   2. **單一實例滾動原則**：`rm_v1` 為單次消耗滾動機制（換發新票後舊票立即作廢），**切勿讓多個環境或主機同時共用同一組帳號票券**，以免互相覆蓋失效。
 
 ### 3. 進階選配：多帳號／多代理憑證池與外部 Bot／自動化串接
-- **多通道憑證池（選配，非自架必備）**：一般個人或戰隊自架使用預設單組憑證即可；若公開站點有較高並發需求（例如線上示範站依公開流量另行擴充），可於 `.env` 選配主通道 `UBI_PROXY_URL` 與擴充通道 `UBI_ACC2_*`–`UBI_ACC12_*`，為額外帳號設定獨立的 SOCKS5 代理、獨立狀態檔與選配 2FA 自動補登（`TOTP_SECRET`）。系統會自動輪詢分流、異常瞬間 Failover，且 `/health` 公開端點僅回報必要健康摘要，詳細節點資訊需驗證管理員憑證。
+- **多通道憑證池（選配，非自架必備）**：一般個人或戰隊自架使用預設單組憑證即可；若公開站點有較高並發需求，可依 `.env.example` 選配主通道代理（`UBI_PROXY_URL`）與額外帳號／SOCKS5 代理憑證池及選配 2FA 自動補登（`TOTP_SECRET`）。系統會自動輪詢分流、異常瞬間 Failover，且 `/health` 公開端點僅回報必要健康摘要，詳細節點資訊需驗證管理員憑證。
 - **外部 Discord Bot／自動化工作流串接**：除內建範例 `src/bot/discord_bot.py` 外，推薦透過專屬 REST API（`GET /api/bot/player/{username}`、`POST /api/bot/reports`）整合至外部 Discord Bot 或自動化工作流（如 Webhook／n8n 等），支援查詢、舉報提交與獨立金鑰權限隔離。完整規格請參閱 [`docs/BOT_API.md`](docs/BOT_API.md)。
 
 </details>
