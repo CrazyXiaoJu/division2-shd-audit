@@ -1388,6 +1388,7 @@
                 'nav.online': 'Online',
                 'nav.degraded': 'Degraded',
                 'nav.offline': 'Offline',
+                'nav.detecting': 'Checking',
                 'nav.verifying': 'Verifying',
                 'nav.unverified': 'Unverified',
                 'nav.channels_empty': 'No channel data',
@@ -1402,6 +1403,7 @@
                 'nav.online': '運作中',
                 'nav.degraded': '部分降級',
                 'nav.offline': '離線',
+                'nav.detecting': '檢測中',
                 'nav.verifying': '驗證中',
                 'nav.unverified': '未驗證',
                 'nav.channels_empty': '無節點資料',
@@ -1809,30 +1811,78 @@
             }
         }
 
-        // 全域導覽列憑證與多通道健康狀態更新（快取回應，切換語系時直接重繪不重複打 API）
+        // 全域導覽列憑證與多通道健康狀態更新（sessionStorage 60s 快取避免切頁閃爍「檢測中」，背景靜默更新）
+        const HEALTH_CACHE_KEY = 'shd_health_cache';
+        const HEALTH_CACHE_TTL_MS = 60 * 1000;
         let _navAuthCache = null;
-        async function updateNavAuthBadge(forceFetch = true) {
+
+        function _readHealthSessionCache() {
+            try {
+                const raw = sessionStorage.getItem(HEALTH_CACHE_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed.ts !== 'number' || !parsed.health) return null;
+                if ((Date.now() - parsed.ts) > HEALTH_CACHE_TTL_MS) return null;
+                return { data: parsed.data || {}, health: parsed.health, ts: parsed.ts };
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function _writeHealthSessionCache(data, health) {
+            if (!health) return;
+            try {
+                sessionStorage.setItem(HEALTH_CACHE_KEY, JSON.stringify({
+                    data: data || {},
+                    health,
+                    ts: Date.now(),
+                }));
+            } catch (_) {}
+        }
+
+        async function updateNavAuthBadge(forceFetch = true, overrideCache = null) {
             const tr = _navTr;
             try {
                 let data = {};
                 let health = null;
-                if (!forceFetch && _navAuthCache) {
+                if (overrideCache) {
+                    data = overrideCache.data || {};
+                    health = overrideCache.health || null;
+                } else if (!forceFetch && _navAuthCache) {
                     data = _navAuthCache.data;
                     health = _navAuthCache.health;
                 } else {
+                    if (!_navAuthCache) {
+                        const cached = _readHealthSessionCache();
+                        if (cached) {
+                            _navAuthCache = { data: cached.data, health: cached.health };
+                            updateNavAuthBadge(false, _navAuthCache);
+                        }
+                    }
                     const [authRes, healthRes] = await Promise.allSettled([
                         fetch('/api/auth/status'),
                         fetch('/health'),
                     ]);
                     data = (authRes.status === 'fulfilled' && authRes.value.ok) ? await authRes.value.json() : {};
                     health = (healthRes.status === 'fulfilled' && healthRes.value.ok) ? await healthRes.value.json() : null;
-                    _navAuthCache = { data, health };
+                    if (health) {
+                        _navAuthCache = { data, health };
+                        _writeHealthSessionCache(data, health);
+                    } else if (_navAuthCache) {
+                        data = _navAuthCache.data;
+                        health = _navAuthCache.health;
+                    } else {
+                        _navAuthCache = { data, health: null };
+                    }
                 }
 
                 const dot = document.getElementById('nav-auth-dot');
                 const indicator = document.getElementById('nav-auth-indicator');
                 const text = document.getElementById('nav-auth-text');
                 if (!indicator || !text) return;
+                if (text.getAttribute('data-i18n') === 'nav.detecting') {
+                    text.removeAttribute('data-i18n');
+                }
 
                 let channels = (health && Array.isArray(health.channels)) ? health.channels.slice() : [];
                 let total = health && typeof health.channels_total === 'number' ? health.channels_total : channels.length;
