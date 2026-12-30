@@ -159,7 +159,23 @@ async def test_weights_reload_refreshes_score_and_population(monkeypatch, tmp_pa
         assert after["population_pr"]["sample_size"] == 0
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="需要 Bash")
+def _has_working_bash() -> bool:
+    """確認系統存在可執行的 Bash（排除 Windows 本機指向無 /bin/bash 的 WSL stub）。"""
+    if shutil.which("bash") is None:
+        return False
+    try:
+        res = subprocess.run(
+            ["bash", "-c", "exit 0"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+        )
+        return res.returncode == 0
+    except Exception:
+        return False
+
+
+@pytest.mark.skipif(not _has_working_bash(), reason="需要可執行的 Bash（排除無 /bin/bash 之 Windows WSL stub）")
 def test_example_compatible_with_backup_scripts():
     subprocess.run(["bash", "-n", str(ROOT / ".env.example")], check=True)
 
