@@ -18,7 +18,6 @@ COPY web/ ./web/
 COPY config/ ./config/
 COPY data/division2_zh_tw.json data/meta_loot.json ./data/
 COPY tests/ ./tests/
-COPY pytest.ini ./
 
 # 建立資料與快取持久化目錄
 VOLUME [ "/app/data" ]

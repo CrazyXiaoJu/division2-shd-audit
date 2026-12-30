@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "shd-audit"
 version = "2.4.1"
-description = "《全境封鎖 2》特工戰績查詢與三軌/四軌異常稽核網頁工具"
+description = "《全境封鎖 2》特工戰績查詢與四軌異常稽核網頁工具"
 authors = [
     { name = "SHD Audit Team" }
 ]
@@ -22,6 +22,8 @@ dependencies = [
     "jinja2>=3.1.0",
     "pyyaml>=6.0.0",
     "python-multipart>=0.0.9",
+    "Pillow>=10.0.0",
+    "pyotp>=2.9.0",
 ]
 
 [project.optional-dependencies]
@@ -32,6 +34,6 @@ dev = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "session"
+asyncio_default_fixture_loop_scope = "function"
 pythonpath = ["."]
 testpaths = ["tests"]
