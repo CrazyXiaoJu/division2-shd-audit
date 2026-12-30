@@ -590,50 +590,14 @@ class AuditScorer:
         )
         return triggered, loot_ratio
 
-    def score_player(self, player: PlayerStats, is_whitelisted: bool = False) -> ScoringResult:
-        """
-        執行 SHD-Audit v2.1 四軌道評分與 6 步鎖定管線優先順序
-        """
-        filter_tags, is_toxic_dz_filtered = self.evaluate_filters(player)
-        rate_alerts = self.evaluate_rate_detectors(player)
-        tracks: List[TrackScore] = []
-        is_tier1_exempt, is_tier2_watchlist, tier1_h, tier2_h = self._resolve_low_playtime_tier(
-            player.total_playtime_hours
-        )
-
-        # 上游壞資料防呆：偵測到 timePlayed <= 0 / weaponHits <= 0 / headshots > weaponHits 時跳過比率型規則
-        data_anomaly_reasons = self._detect_ratio_data_anomalies(player)
-        ratio_rules_skipped = bool(data_anomaly_reasons)
-
-        # 預先計算 SKILL_HIT_INFLATION（必須在 Rule 3 前求值）
-        is_skill_hit_inflation = self._check_skill_hit_inflation(
-            player, ratio_rules_skipped=ratio_rules_skipped
-        )
-        if is_skill_hit_inflation:
-            filter_tags.append(
-                FilterTag(
-                    flag=FilterFlag.SKILL_HIT_INFLATION,
-                    title="電工／氧化劑防誤判保護",
-                    description=(
-                        f"武器爆頭率僅{player.real_hs_hit_rate:.2f}% (<1.5%)且身體命中為爆頭命中的"
-                        f"{player.bs_to_hs_ratio:.1f}倍 (>100倍)，屬技能或氧化劑跳字特徵，"
-                        "已跳過1,300爆頭連帶高風險判定（若過1,600硬紅線仍照判）"
-                    ),
-                    color="blue",
-                    badge_text=(
-                        f"[電工防誤判] 爆頭率{player.real_hs_hit_rate:.2f}% < 1.5%且身爆比"
-                        f"{player.bs_to_hs_ratio:.1f} > 100，已跳過複合高風險判定"
-                    ),
-                )
-            )
-
-        tracks_cfg = self._weights.get("tracks", {})
-        hs_rule_note = ""
-
-        # ==========================================
-        # 軌道 1：每小時爆頭數階梯（v2.1：最高 45 分，不疊加 true_hs_rate 加分）
-        # ==========================================
-        t1_cfg = tracks_cfg.get("track1_headshot_and_hits", {})
+    def _score_track1_headshots(
+        self,
+        player: PlayerStats,
+        t1_cfg: Dict[str, Any],
+        ratio_rules_skipped: bool,
+        data_anomaly_reasons: List[str],
+    ) -> TrackScore:
+        """軌道 1：每小時爆頭數階梯（v2.1：最高 45 分，不疊加 true_hs_rate 加分）"""
         t1_max = float(t1_cfg.get("max_score", 45.0))
         t1_min_hours = float(t1_cfg.get("min_playtime_hours", 10.0))
         hs_cfg = t1_cfg.get("headshots_per_hour", {})
@@ -681,22 +645,24 @@ class AuditScorer:
         t1_desc = (
             "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。"
         )
-        tracks.append(
-            TrackScore(
-                track_id=1,
-                name=t1_cfg.get("name", "每小時爆頭數與爆頭表現"),
-                score=t1_score,
-                max_score=t1_max,
-                indicator_value=t1_val_str,
-                formula=t1_formula,
-                description=t1_desc,
-            )
+        return TrackScore(
+            track_id=1,
+            name=t1_cfg.get("name", "每小時爆頭數與爆頭表現"),
+            score=t1_score,
+            max_score=t1_max,
+            indicator_value=t1_val_str,
+            formula=t1_formula,
+            description=t1_desc,
         )
 
-        # ==========================================
-        # 軌道 2：異常經驗值獲取速率（滿分 20 分，需 >= 10h；含透明度佐證與長期極端異常高風險覆寫）
-        # ==========================================
-        t2_cfg = tracks_cfg.get("track2_xp_rate", {})
+    def _score_track2_xp(
+        self,
+        player: PlayerStats,
+        t2_cfg: Dict[str, Any],
+        is_tier1_exempt: bool,
+        filter_tags: List[FilterTag],
+    ) -> Tuple[TrackScore, bool]:
+        """軌道 2：異常經驗值獲取速率（滿分 20 分，需 >= 10h；含長期極端異常高風險覆寫）"""
         t2_max = float(t2_cfg.get("max_score", 20.0))
         t2_min_hours = float(t2_cfg.get("min_playtime_hours", 10.0))
         t2_score = 0.0
@@ -841,23 +807,20 @@ class AuditScorer:
             "is_extreme_xp_override": is_extreme_xp_override,
         }
 
-        tracks.append(
-            TrackScore(
-                track_id=2,
-                name=t2_cfg.get("name", "異常經驗值獲取速率"),
-                score=t2_score,
-                max_score=t2_max,
-                indicator_value=t2_val_str,
-                formula=t2_formula,
-                description=t2_desc,
-                meta=t2_meta,
-            )
+        track = TrackScore(
+            track_id=2,
+            name=t2_cfg.get("name", "異常經驗值獲取速率"),
+            score=t2_score,
+            max_score=t2_max,
+            indicator_value=t2_val_str,
+            formula=t2_formula,
+            description=t2_desc,
+            meta=t2_meta,
         )
+        return track, is_extreme_xp_override
 
-        # ==========================================
-        # 軌道 3：擊殺與產出效率（滿分 30 分，不含功勳）
-        # ==========================================
-        t3_cfg = tracks_cfg.get("track3_kill_and_loot_efficiency", {})
+    def _score_track3_kills_loot(self, player: PlayerStats, t3_cfg: Dict[str, Any]) -> TrackScore:
+        """軌道 3：擊殺與產出效率（滿分 30 分，不含功勳）"""
         t3_max = float(t3_cfg.get("max_score", 30.0))
         t3_min_hours = float(t3_cfg.get("min_playtime_hours", 10.0))
         t3_score = 0.0
@@ -906,22 +869,23 @@ class AuditScorer:
         t3_formula = "；".join(t3_parts) + f"（得分: {t3_score:.0f}/{t3_max:.0f}）"
         t3_desc = "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。"
 
-        tracks.append(
-            TrackScore(
-                track_id=3,
-                name=t3_cfg.get("name", "擊殺與產出效率"),
-                score=t3_score,
-                max_score=t3_max,
-                indicator_value=t3_val_str,
-                formula=t3_formula,
-                description=t3_desc,
-            )
+        return TrackScore(
+            track_id=3,
+            name=t3_cfg.get("name", "擊殺與產出效率"),
+            score=t3_score,
+            max_score=t3_max,
+            indicator_value=t3_val_str,
+            formula=t3_formula,
+            description=t3_desc,
         )
 
-        # ==========================================
-        # 判斷依據 4：真實 PvP 異常（滿分 10 分，分母為 Time played DZ）
-        # ==========================================
-        t4_cfg = tracks_cfg.get("track4_real_pvp", {})
+    def _score_track4_pvp(
+        self,
+        player: PlayerStats,
+        t4_cfg: Dict[str, Any],
+        is_toxic_dz_filtered: bool,
+    ) -> TrackScore:
+        """判斷依據 4：真實 PvP 異常（滿分 10 分，分母為 Time played DZ）"""
         t4_max = float(t4_cfg.get("max_score", 10.0))
         t4_score = 0.0
 
@@ -954,25 +918,34 @@ class AuditScorer:
             t4_formula = f"無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/{t4_max:.0f})"
             t4_desc = "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。"
 
-        tracks.append(
-            TrackScore(
-                track_id=4,
-                name=t4_cfg.get("name", "真實 PvP 異常"),
-                score=t4_score,
-                max_score=t4_max,
-                indicator_value=t4_val_str,
-                formula=t4_formula,
-                description=t4_desc,
-            )
+        return TrackScore(
+            track_id=4,
+            name=t4_cfg.get("name", "真實 PvP 異常"),
+            score=t4_score,
+            max_score=t4_max,
+            indicator_value=t4_val_str,
+            formula=t4_formula,
+            description=t4_desc,
         )
 
-        # ==========================================
-        # SHD-Audit v2.1 鎖定管線優先順序（6 步）
-        # ==========================================
+    def _apply_override_pipeline(
+        self,
+        player: PlayerStats,
+        tracks: List[TrackScore],
+        filter_tags: List[FilterTag],
+        *,
+        is_tier1_exempt: bool,
+        is_tier2_watchlist: bool,
+        tier1_h: float,
+        tier2_h: float,
+        is_skill_hit_inflation: bool,
+        is_extreme_xp_override: bool,
+        ratio_rules_skipped: bool,
+        t1_cfg: Dict[str, Any],
+    ) -> Tuple[float, str]:
+        """執行低時數豁免、四項高風險硬覆寫、掛機刷怪起跳與 10–30h 新手期封頂管線"""
         risk_cfg = self._weights.get("risk_levels", {})
-        clean_lt = float(risk_cfg.get("clean_lt", 25.0))
         watchlist_lt = float(risk_cfg.get("watchlist_lt", 45.0))
-        suspicious_lt = float(risk_cfg.get("suspicious_lt", 65.0))
 
         ho_cfg = t1_cfg.get("hard_overrides", {})
         ho_floor = float(ho_cfg.get("floor_score", 85.0))
@@ -990,8 +963,6 @@ class AuditScorer:
                 trk.formula = (
                     f"總遊玩時數 {player.total_playtime_hours:.1f}h 未滿 {tier1_h:.0f}h（第一階完全豁免，樣本不足不計分）"
                 )
-            raw_score = 0.0
-            hs_rule_note = f" ｜ 第一階低時數保護（<{tier1_h:.0f}h 完全豁免）"
             filter_tags.append(
                 FilterTag(
                     flag=FilterFlag.LOW_PLAYTIME_EXEMPT,
@@ -1004,119 +975,192 @@ class AuditScorer:
                     badge_text=f"[低時數豁免] 總時數 {player.total_playtime_hours:.1f}h < {tier1_h:.0f}h，樣本不足已完全豁免風險評分",
                 )
             )
-        else:
-            base_sum = sum(t.score for t in tracks)
-            other_tracks_sum = t2_score + t3_score + t4_score
+            return 0.0, f" ｜ 第一階低時數保護（<{tier1_h:.0f}h 完全豁免）"
 
-            # Step 3: 四條 HIGH_RISK (85.0) 硬覆寫（嚴禁 weapon_hits_per_hour >= 50,000）
-            rule1_hit = hs_ph >= r1_hs_min  # 不受 SKILL_HIT_INFLATION 豁免
-            rule2_hit = (
-                not ratio_rules_skipped
-                and hs_ph >= r2_hs_min
-                and (player.real_hs_hit_rate >= r2_rate_min or (player.headshot_hits > 0 and player.bs_to_hs_ratio < r2_bs_hs_max))
+        hs_ph = player.headshots_per_hour
+        base_sum = sum(t.score for t in tracks)
+        other_tracks_sum = tracks[1].score + tracks[2].score + tracks[3].score
+
+        # Step 3: 四條 HIGH_RISK (85.0) 硬覆寫（嚴禁 weapon_hits_per_hour >= 50,000）
+        rule1_hit = hs_ph >= r1_hs_min  # 不受 SKILL_HIT_INFLATION 豁免
+        rule2_hit = (
+            not ratio_rules_skipped
+            and hs_ph >= r2_hs_min
+            and (player.real_hs_hit_rate >= r2_rate_min or (player.headshot_hits > 0 and player.bs_to_hs_ratio < r2_bs_hs_max))
+        )
+        rule3_hit = (
+            hs_ph >= r3_hs_min
+            and other_tracks_sum >= r3_other_min
+            and not is_skill_hit_inflation
+        )
+        rule4_hit = is_extreme_xp_override
+
+        triggered_rules: List[str] = []
+        if rule1_hit:
+            triggered_rules.append(f"每小時爆頭{hs_ph:,.1f} >= {r1_hs_min:,.0f}硬紅線")
+        if rule2_hit:
+            triggered_rules.append(
+                f"每小時爆頭{hs_ph:,.1f} >= {r2_hs_min:,.0f}且爆頭率或身爆比超標"
             )
-            rule3_hit = (
-                hs_ph >= r3_hs_min
-                and other_tracks_sum >= r3_other_min
-                and not is_skill_hit_inflation
+        if rule3_hit:
+            triggered_rules.append(
+                f"每小時爆頭{hs_ph:,.1f} >= {r3_hs_min:,.0f}且其餘三項合計{other_tracks_sum:.1f} >= {r3_other_min:.0f}分"
             )
-            rule4_hit = is_extreme_xp_override
+        if rule4_hit:
+            triggered_rules.append("長期極端經驗異常")
 
-            triggered_rules: List[str] = []
-            if rule1_hit:
-                triggered_rules.append(f"每小時爆頭{hs_ph:,.1f} >= {r1_hs_min:,.0f}硬紅線")
-            if rule2_hit:
-                triggered_rules.append(
-                    f"每小時爆頭{hs_ph:,.1f} >= {r2_hs_min:,.0f}且爆頭率或身爆比超標"
+        if rule1_hit or rule2_hit or rule3_hit:
+            filter_tags.append(
+                FilterTag(
+                    flag=FilterFlag.HEADSHOT_RATE_CHEATER,
+                    title="高風險條件觸發",
+                    description="；".join(triggered_rules) + f"，風險分數至少{ho_floor:.0f}分",
+                    color="red",
+                    badge_text=f"[高風險紅線] {'；'.join(triggered_rules)}（至少{ho_floor:.0f}分）",
                 )
-            if rule3_hit:
-                triggered_rules.append(
-                    f"每小時爆頭{hs_ph:,.1f} >= {r3_hs_min:,.0f}且其餘三項合計{other_tracks_sum:.1f} >= {r3_other_min:.0f}分"
-                )
-            if rule4_hit:
-                triggered_rules.append("長期極端經驗異常")
-
-            if rule1_hit or rule2_hit or rule3_hit:
-                filter_tags.append(
-                    FilterTag(
-                        flag=FilterFlag.HEADSHOT_RATE_CHEATER,
-                        title="高風險條件觸發",
-                        description="；".join(triggered_rules) + f"，風險分數至少{ho_floor:.0f}分",
-                        color="red",
-                        badge_text=f"[高風險紅線] {'；'.join(triggered_rules)}（至少{ho_floor:.0f}分）",
-                    )
-                )
-
-            # Step 5: 掛機刷怪起跳判定
-            is_afk_farm, loot_ratio_val = self._check_afk_kill_farm(
-                player, ratio_rules_skipped=ratio_rules_skipped
             )
+
+        # Step 5: 掛機刷怪起跳判定
+        is_afk_farm, loot_ratio_val = self._check_afk_kill_farm(
+            player, ratio_rules_skipped=ratio_rules_skipped
+        )
+        if is_afk_farm:
+            afk_cfg = self._weights.get("filters", {}).get("afk_kill_farm", {})
+            afk_floor = float(afk_cfg.get("floor_score", 50.0))
+            loot_pct_str = f"{(loot_ratio_val or 0.0) * 100:.2f}%"
+            filter_tags.append(
+                FilterTag(
+                    flag=FilterFlag.AFK_KILL_FARM,
+                    title="掛機刷怪特徵",
+                    description=(
+                        f"NPC擊殺{player.kills_per_hour:,.1f}/h (>=1,000)、掉寶拾取率{loot_pct_str} (<5.0%)"
+                        f"且爆頭率{player.real_hs_hit_rate:.2f}% (<2.0%)，分數至少從{afk_floor:.0f}分「數據異常」起跳"
+                    ),
+                    color="yellow",
+                    badge_text=f"[掛機刷怪特徵] 擊殺{player.kills_per_hour:,.1f}/h、拾取率{loot_pct_str}、爆頭率{player.real_hs_hit_rate:.2f}%",
+                )
+            )
+
+        has_hard_override = bool(triggered_rules)
+        if has_hard_override:
+            raw_score = max(base_sum, ho_floor)
+            hs_rule_note = f" ｜ 觸發高風險條件({' / '.join(triggered_rules)}，至少{ho_floor:.0f}分)"
             if is_afk_farm:
-                afk_cfg = self._weights.get("filters", {}).get("afk_kill_farm", {})
-                afk_floor = float(afk_cfg.get("floor_score", 50.0))
-                loot_pct_str = f"{(loot_ratio_val or 0.0) * 100:.2f}%"
-                filter_tags.append(
-                    FilterTag(
-                        flag=FilterFlag.AFK_KILL_FARM,
-                        title="掛機刷怪特徵",
-                        description=(
-                            f"NPC擊殺{player.kills_per_hour:,.1f}/h (>=1,000)、掉寶拾取率{loot_pct_str} (<5.0%)"
-                            f"且爆頭率{player.real_hs_hit_rate:.2f}% (<2.0%)，分數至少從{afk_floor:.0f}分「數據異常」起跳"
-                        ),
-                        color="yellow",
-                        badge_text=f"[掛機刷怪特徵] 擊殺{player.kills_per_hour:,.1f}/h、拾取率{loot_pct_str}、爆頭率{player.real_hs_hit_rate:.2f}%",
-                    )
+                hs_rule_note += " ｜ 同時符合掛機刷怪特徵（維持高風險不降級）"
+        elif is_afk_farm:
+            afk_floor = float(self._weights.get("filters", {}).get("afk_kill_farm", {}).get("floor_score", 50.0))
+            raw_score = max(base_sum, afk_floor)
+            hs_rule_note = f" ｜ 觸發掛機刷怪起跳判定（至少{afk_floor:.0f}分數據異常）"
+        elif is_tier2_watchlist:
+            # Step 6: 10–30h 新手期封頂
+            watchlist_cap = round(watchlist_lt - 0.1, 1)
+            raw_score = min(base_sum, watchlist_cap)
+            hs_rule_note = f" ｜ 新手期(10–30h)封頂（一般加總上限{watchlist_cap:.1f}分數據偏高）"
+            filter_tags.append(
+                FilterTag(
+                    flag=FilterFlag.LOW_PLAYTIME_WATCHLIST,
+                    title=f"新手期保護（{tier1_h:.0f}–{tier2_h:.0f}h）",
+                    description=(
+                        f"特工總遊玩時數為{player.total_playtime_hours:.1f}小時（{tier1_h:.0f}–{tier2_h:.0f}小時新手期），"
+                        f"一般加總分數上限壓在{watchlist_cap:.1f}分（數據偏高），但直接判高風險或掛機起跳條件仍不受此上限影響"
+                    ),
+                    color="blue",
+                    badge_text=(
+                        f"[10–30h新手期保護] 時數{player.total_playtime_hours:.1f}h，"
+                        f"一般加總上限壓在{watchlist_cap:.1f}分（數據偏高）"
+                    ),
                 )
-
-            has_hard_override = bool(triggered_rules)
-
-            if has_hard_override:
-                raw_score = max(base_sum, ho_floor)
-                hs_rule_note = f" ｜ 觸發高風險條件({' / '.join(triggered_rules)}，至少{ho_floor:.0f}分)"
-                if is_afk_farm:
-                    hs_rule_note += " ｜ 同時符合掛機刷怪特徵（維持高風險不降級）"
-            elif is_afk_farm:
-                afk_floor = float(self._weights.get("filters", {}).get("afk_kill_farm", {}).get("floor_score", 50.0))
-                raw_score = max(base_sum, afk_floor)
-                hs_rule_note = f" ｜ 觸發掛機刷怪起跳判定（至少{afk_floor:.0f}分數據異常）"
-            elif is_tier2_watchlist:
-                # Step 6: 10–30h 新手期封頂
-                watchlist_cap = round(watchlist_lt - 0.1, 1)
-                raw_score = min(base_sum, watchlist_cap)
-                hs_rule_note = f" ｜ 新手期(10–30h)封頂（一般加總上限{watchlist_cap:.1f}分數據偏高）"
-                filter_tags.append(
-                    FilterTag(
-                        flag=FilterFlag.LOW_PLAYTIME_WATCHLIST,
-                        title=f"新手期保護（{tier1_h:.0f}–{tier2_h:.0f}h）",
-                        description=(
-                            f"特工總遊玩時數為{player.total_playtime_hours:.1f}小時（{tier1_h:.0f}–{tier2_h:.0f}小時新手期），"
-                            f"一般加總分數上限壓在{watchlist_cap:.1f}分（數據偏高），但直接判高風險或掛機起跳條件仍不受此上限影響"
-                        ),
-                        color="blue",
-                        badge_text=(
-                            f"[10–30h新手期保護] 時數{player.total_playtime_hours:.1f}h，"
-                            f"一般加總上限壓在{watchlist_cap:.1f}分（數據偏高）"
-                        ),
-                    )
-                )
-            else:
-                raw_score = base_sum
-
-            raw_score = round(min(max(raw_score, 0.0), 100.0), 1)
-
-        # 依 raw_score 計算未覆寫前之風險分級
-        if raw_score < clean_lt:
-            risk_level = RiskLevel.CLEAN
-        elif raw_score < watchlist_lt:
-            risk_level = RiskLevel.WATCHLIST
-        elif raw_score < suspicious_lt:
-            risk_level = RiskLevel.SUSPICIOUS
+            )
         else:
-            risk_level = RiskLevel.HIGH_RISK
+            raw_score = base_sum
+            hs_rule_note = ""
 
+        return round(min(max(raw_score, 0.0), 100.0), 1), hs_rule_note
+
+    def _classify_risk_level(self, score: float) -> RiskLevel:
+        """依風險分數對應至 RiskLevel 分級"""
+        risk_cfg = self._weights.get("risk_levels", {})
+        clean_lt = float(risk_cfg.get("clean_lt", 25.0))
+        watchlist_lt = float(risk_cfg.get("watchlist_lt", 45.0))
+        suspicious_lt = float(risk_cfg.get("suspicious_lt", 65.0))
+        if score < clean_lt:
+            return RiskLevel.CLEAN
+        if score < watchlist_lt:
+            return RiskLevel.WATCHLIST
+        if score < suspicious_lt:
+            return RiskLevel.SUSPICIOUS
+        return RiskLevel.HIGH_RISK
+
+    def score_player(self, player: PlayerStats, is_whitelisted: bool = False) -> ScoringResult:
+        """
+        執行 SHD-Audit v2.1 四軌道評分與 6 步鎖定管線優先順序：
+        1. 前置過濾器、速率偵測、低時數與壞資料檢查
+        2. 技能命中膨脹預檢（必須在 Rule 3 前求值）
+        3. 四軌道獨立計分（軌道 1–4）
+        4. 豁免 / 高風險硬覆寫 / 掛機刷怪 / 新手期封頂管線
+        5. 風險分級與認證白名單覆寫（Step 1 最終顯示歸零）
+        6. 組裝摘要與 ScoringResult
+        """
+        # 1. 前置過濾器、速率偵測與基礎環境判定
+        filter_tags, is_toxic_dz_filtered = self.evaluate_filters(player)
+        rate_alerts = self.evaluate_rate_detectors(player)
+        is_tier1_exempt, is_tier2_watchlist, tier1_h, tier2_h = self._resolve_low_playtime_tier(
+            player.total_playtime_hours
+        )
+        data_anomaly_reasons = self._detect_ratio_data_anomalies(player)
+        ratio_rules_skipped = bool(data_anomaly_reasons)
+
+        # 2. 預先計算 SKILL_HIT_INFLATION（必須在 Rule 3 前求值）
+        is_skill_hit_inflation = self._check_skill_hit_inflation(
+            player, ratio_rules_skipped=ratio_rules_skipped
+        )
+        if is_skill_hit_inflation:
+            filter_tags.append(
+                FilterTag(
+                    flag=FilterFlag.SKILL_HIT_INFLATION,
+                    title="電工／氧化劑防誤判保護",
+                    description=(
+                        f"武器爆頭率僅{player.real_hs_hit_rate:.2f}% (<1.5%)且身體命中為爆頭命中的"
+                        f"{player.bs_to_hs_ratio:.1f}倍 (>100倍)，屬技能或氧化劑跳字特徵，"
+                        "已跳過1,300爆頭連帶高風險判定（若過1,600硬紅線仍照判）"
+                    ),
+                    color="blue",
+                    badge_text=(
+                        f"[電工防誤判] 爆頭率{player.real_hs_hit_rate:.2f}% < 1.5%且身爆比"
+                        f"{player.bs_to_hs_ratio:.1f} > 100，已跳過複合高風險判定"
+                    ),
+                )
+            )
+
+        # 3. 四軌道獨立計分
+        tracks_cfg = self._weights.get("tracks", {})
+        t1_cfg = tracks_cfg.get("track1_headshot_and_hits", {})
+        track1 = self._score_track1_headshots(player, t1_cfg, ratio_rules_skipped, data_anomaly_reasons)
+        track2, is_extreme_xp_override = self._score_track2_xp(
+            player, tracks_cfg.get("track2_xp_rate", {}), is_tier1_exempt, filter_tags
+        )
+        track3 = self._score_track3_kills_loot(player, tracks_cfg.get("track3_kill_and_loot_efficiency", {}))
+        track4 = self._score_track4_pvp(player, tracks_cfg.get("track4_real_pvp", {}), is_toxic_dz_filtered)
+        tracks = [track1, track2, track3, track4]
+
+        # 4. 鎖定管線優先順序（<10h 豁免 / 四項硬覆寫 / 掛機刷怪 / 10–30h 封頂）
+        raw_score, hs_rule_note = self._apply_override_pipeline(
+            player,
+            tracks,
+            filter_tags,
+            is_tier1_exempt=is_tier1_exempt,
+            is_tier2_watchlist=is_tier2_watchlist,
+            tier1_h=tier1_h,
+            tier2_h=tier2_h,
+            is_skill_hit_inflation=is_skill_hit_inflation,
+            is_extreme_xp_override=is_extreme_xp_override,
+            ratio_rules_skipped=ratio_rules_skipped,
+            t1_cfg=t1_cfg,
+        )
+
+        # 5. 風險分級與認證白名單優先覆寫
+        risk_level = self._classify_risk_level(raw_score)
         total_score = raw_score
-
-        # Step 1: 認證白名單優先（清空對外 rate_alerts，避免白名單與紅／黃燈矛盾）
         if is_whitelisted:
             total_score = 0.0
             risk_level = RiskLevel.CLEAN
@@ -1132,6 +1176,7 @@ class AuditScorer:
                 )
             )
 
+        # 6. 組裝摘要與 ScoringResult
         if ratio_rules_skipped:
             hs_rule_note += f" ｜ 上游資料異常跳過比率規則({', '.join(data_anomaly_reasons)})"
 

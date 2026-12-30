@@ -1,0 +1,2508 @@
+{
+  "normal_clean": {
+    "total_score": 0.0,
+    "raw_score": 0.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "200.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 200.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 500,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 500,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 250000000,
+          "ow_shd_equiv": 357,
+          "ow_xp_ph": 500000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 250000000,
+          "higher_shd_equiv": 357,
+          "higher_xp_ph": 500000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 5000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 1333.3,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 0.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track1_599_boundary": {
+    "total_score": 0.0,
+    "raw_score": 0.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "599.9 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 599.9/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 3999.3,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 0.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track1_600_boundary": {
+    "total_score": 10.0,
+    "raw_score": 10.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 10.0,
+        "max_score": 45.0,
+        "indicator_value": "600.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 600.0/hr (600–699 +10分)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 10/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 4000.0,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "HEADSHOTS_PER_HOUR_BORDERLINE",
+        "title": "每小時爆頭次數輕度偏高（600–699/hr）",
+        "level": "INFO",
+        "value": "600.0次/小時",
+        "threshold": ">= 600次/小時",
+        "formula": "爆頭次數(300,000) / 總時數(500.0h) = 600.0次/小時 (+10分)",
+        "description": "略高於一般基準（<600/hr），單項不足以構成異常"
+      }
+    ],
+    "calculation_summary": "總風險分數: 10.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 10/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track1_700_boundary": {
+    "total_score": 20.0,
+    "raw_score": 20.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 20.0,
+        "max_score": 45.0,
+        "indicator_value": "700.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 700.0/hr (700–999 +20分)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 20/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 4666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "HEADSHOTS_PER_HOUR_SUSPECT",
+        "title": "[速率偏高] 每小時爆頭達700.0次/小時（700–999/hr，+20分）",
+        "level": "INFO",
+        "value": "700.0次/小時",
+        "threshold": "700–999次/小時",
+        "formula": "爆頭次數(350,000) / 總時數(500.0h) = 700.0次/小時 (+20分)",
+        "description": "單項數據偏高（700–999/hr），高手或高難度戰鬥玩家常見"
+      }
+    ],
+    "calculation_summary": "總風險分數: 20.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 20/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track1_1000_boundary": {
+    "total_score": 35.0,
+    "raw_score": 35.0,
+    "is_whitelisted": false,
+    "risk_level": "WATCHLIST",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 35.0,
+        "max_score": 45.0,
+        "indicator_value": "1,000.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 1,000.0/hr (1,000–1,299 +35分)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 35/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 6666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "HEADSHOTS_PER_HOUR_SUSPECT",
+        "title": "[數據偏高] 每小時爆頭達1,000.0次/小時（1,000–1,299/hr，+35分）",
+        "level": "WARNING",
+        "value": "1,000.0次/小時",
+        "threshold": "1,000–1,299次/小時",
+        "formula": "爆頭次數(500,000) / 總時數(500.0h) = 1,000.0次/小時 (+35分)",
+        "description": "每小時爆頭速率達1,000–1,299/hr；若同時具備極端爆頭率(>=30%)或身體/爆頭比過低(<2.0)將直接判為高風險"
+      }
+    ],
+    "calculation_summary": "總風險分數: 35.0/100 ｜ 評定分級: WATCHLIST (判斷依據 1: 35/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track1_1300_boundary_no_other": {
+    "total_score": 45.0,
+    "raw_score": 45.0,
+    "is_whitelisted": false,
+    "risk_level": "SUSPICIOUS",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 45.0,
+        "max_score": 45.0,
+        "indicator_value": "1,300.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 1,300.0/hr (>= 1,300 +45分)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 45/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 8666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "HEADSHOTS_PER_HOUR_CHEATER",
+        "title": "[高度異常] 每小時爆頭達1,300.0次/小時（>=1,300/hr，+45分）",
+        "level": "WARNING",
+        "value": "1,300.0次/小時",
+        "threshold": ">= 1,300次/小時",
+        "formula": "爆頭次數(650,000) / 總時數(500.0h) = 1,300.0次/小時 (+45分)",
+        "description": "每小時爆頭速率極高，若其餘三項指標合計達8分以上且未觸發電工保護，將直接判為高風險"
+      }
+    ],
+    "calculation_summary": "總風險分數: 45.0/100 ｜ 評定分級: SUSPICIOUS (判斷依據 1: 45/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track2_ow_2m_boundary": {
+    "total_score": 8.0,
+    "raw_score": 8.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "100.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 100.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 8.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 2,000,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 2,000,000 XP/h (8分) ｜ 戰隊 0 XP/h (0分)，取較高分: 8/20；行為脈絡：總 PvE 500.0h、時均 NPC 擊殺 100.0/h、時均命中 667/h、撿取 10,000 件（20.0/h）",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 1000000000,
+          "ow_shd_equiv": 1429,
+          "ow_xp_ph": 2000000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 1000000000,
+          "higher_shd_equiv": 1429,
+          "higher_xp_ph": 2000000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 20000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "XP_PER_HOUR_WARN",
+        "title": "每小時開放世界經驗速率偏高",
+        "level": "WARNING",
+        "value": "2,000,000 XP/小時",
+        "threshold": ">= 2,000,000 XP/小時",
+        "formula": "開放世界經驗 (1,000,000,000) / 總時數 (500.0h) = 2,000,000 XP/小時",
+        "description": "每小時開放世界經驗效率高於常態，請配合每小時爆頭數綜合判讀。"
+      }
+    ],
+    "calculation_summary": "總風險分數: 8.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 8/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track2_ow_4m_boundary": {
+    "total_score": 15.0,
+    "raw_score": 15.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "100.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 100.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 15.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 4,000,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 4,000,000 XP/h (15分) ｜ 戰隊 0 XP/h (0分)，取較高分: 15/20；行為脈絡：總 PvE 500.0h、時均 NPC 擊殺 100.0/h、時均命中 667/h、撿取 10,000 件（20.0/h）",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 2000000000,
+          "ow_shd_equiv": 2857,
+          "ow_xp_ph": 4000000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 2000000000,
+          "higher_shd_equiv": 2857,
+          "higher_xp_ph": 4000000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 40000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "XP_PER_HOUR_WARN",
+        "title": "每小時開放世界經驗速率偏高",
+        "level": "WARNING",
+        "value": "4,000,000 XP/小時",
+        "threshold": ">= 2,000,000 XP/小時",
+        "formula": "開放世界經驗 (2,000,000,000) / 總時數 (500.0h) = 4,000,000 XP/小時",
+        "description": "每小時開放世界經驗效率高於常態，請配合每小時爆頭數綜合判讀。"
+      }
+    ],
+    "calculation_summary": "總風險分數: 15.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 15/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track2_ow_7m_boundary": {
+    "total_score": 20.0,
+    "raw_score": 20.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "100.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 100.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 20.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 7,000,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 7,000,000 XP/h (20分) ｜ 戰隊 0 XP/h (0分)，取較高分: 20/20；行為脈絡：總 PvE 500.0h、時均 NPC 擊殺 100.0/h、時均命中 667/h、撿取 10,000 件（20.0/h）",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 3500000000,
+          "ow_shd_equiv": 5000,
+          "ow_xp_ph": 7000000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 3500000000,
+          "higher_shd_equiv": 5000,
+          "higher_xp_ph": 7000000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 70000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "XP_PER_HOUR_CRITICAL",
+        "title": "每小時開放世界經驗速率極端異常",
+        "level": "CRITICAL",
+        "value": "7,000,000 XP/小時",
+        "threshold": ">= 7,000,000 XP/小時",
+        "formula": "開放世界經驗 (3,500,000,000) / 總時數 (500.0h) = 7,000,000 XP/小時",
+        "description": "每小時開放世界經驗獲取遠超常規刷圖上限，高度疑似異常刷等或漏洞利用。"
+      }
+    ],
+    "calculation_summary": "總風險分數: 20.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 20/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track2_clan_10m_boundary": {
+    "total_score": 10.0,
+    "raw_score": 10.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "100.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 100.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 10.0,
+        "max_score": 20.0,
+        "indicator_value": "戰隊 10,000,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 10,000,000 XP/h (10分)，取較高分: 10/20；行為脈絡：總 PvE 500.0h、時均 NPC 擊殺 100.0/h、時均命中 667/h、撿取 10,000 件（20.0/h）",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 5000000000,
+          "clan_shd_equiv": 7143,
+          "clan_xp_ph": 10000000.0,
+          "is_clan_higher": true,
+          "higher_xp": 5000000000,
+          "higher_shd_equiv": 7143,
+          "higher_xp_ph": 10000000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 100000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": false,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 10.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 10/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track2_clan_25m_boundary": {
+    "total_score": 85.0,
+    "raw_score": 85.0,
+    "is_whitelisted": false,
+    "risk_level": "HIGH_RISK",
+    "filter_tags": [
+      {
+        "flag": "EXTREME_XP_ANOMALY",
+        "title": "極端經驗異常（高風險覆寫）",
+        "description": "同時符合長期遊玩（PvE 500.0h ≥ 50h）、極高經驗速率（25,000,000 XP/h ≥ 12,000,000 XP/h）與戰鬥參與嚴重失衡（時均擊殺 100.0/h 或單殺經驗過高），依規則無視依據 2 原本 20 分權重上限，直接列為高風險。",
+        "color": "red",
+        "badge_text": "[極端經驗異常] PvE 500.0h 戰隊累計125.00億 XP（約17,857等 SHD，均 25.00M XP/h，平均約25.0萬 XP/擊殺），但時均擊殺僅 100.0/h、時均命中 667/h、撿取 10,000件（20.0/h） — 已遠超官方 SHD 加倍活動1,000等（7億 XP）上限所能解釋的長期極限，疑似 XP 漏洞／異常帶刷車隊／腳本掛機"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "100.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 100.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 20.0,
+        "max_score": 20.0,
+        "indicator_value": "戰隊 25,000,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 25,000,000 XP/h (20分)，取較高分: 20/20；行為脈絡：總 PvE 500.0h、時均 NPC 擊殺 100.0/h、時均命中 667/h、撿取 10,000 件（20.0/h）",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 12500000000,
+          "clan_shd_equiv": 17857,
+          "clan_xp_ph": 25000000.0,
+          "is_clan_higher": true,
+          "higher_xp": 12500000000,
+          "higher_shd_equiv": 17857,
+          "higher_xp_ph": 25000000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 250000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": false,
+          "is_extreme_xp_override": true
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 85.0/100 ｜ 評定分級: HIGH_RISK (判斷依據 1: 0/45, 判斷依據 2: 20/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10 ｜ 觸發高風險條件(長期極端經驗異常，至少85分))",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track3_kph_500_normal": {
+    "total_score": 0.0,
+    "raw_score": 0.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "100.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 100.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 250000,
+          "xp_per_kill": 400.0,
+          "kills_per_hour": 500.0,
+          "hits_per_hour": 666.7,
+          "items_looted": 50000,
+          "items_looted_per_hour": 100.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "500.0 殺/h",
+        "formula": "NPC 擊殺 500.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 0.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track3_kph_501_loot_bounty": {
+    "total_score": 20.0,
+    "raw_score": 20.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "100.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 100.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 250500,
+          "xp_per_kill": 399.2,
+          "kills_per_hour": 501.0,
+          "hits_per_hour": 666.7,
+          "items_looted": 5010,
+          "items_looted_per_hour": 10.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 20.0,
+        "max_score": 30.0,
+        "indicator_value": "501.0 殺/h",
+        "formula": "NPC 擊殺 501.0/h (+10分)；拾取比 2.00% < 5% (+5分)；懸賞速率 11.0/h > 10/h (+5分)（得分: 20/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 20.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 0/20, 判斷依據 3: 20/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track3_kph_1001_high": {
+    "total_score": 20.0,
+    "raw_score": 20.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "100.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 100.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 500500,
+          "xp_per_kill": 199.8,
+          "kills_per_hour": 1001.0,
+          "hits_per_hour": 666.7,
+          "items_looted": 100100,
+          "items_looted_per_hour": 200.2,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 20.0,
+        "max_score": 30.0,
+        "indicator_value": "1,001.0 殺/h",
+        "formula": "NPC 擊殺 1,001.0/h (+20分)（得分: 20/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 20.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 0/20, 判斷依據 3: 20/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track4_pvp_15_boundary": {
+    "total_score": 0.0,
+    "raw_score": 0.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "100.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 100.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 490.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "暗區時數 0.00h",
+        "formula": "暗區時數不足門檻 (0.2h) 或叛變擊殺為 0，給予 0 分",
+        "description": "特工暗區樣本數過少，不具備足夠統計異常。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 0.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track4_pvp_30_boundary": {
+    "total_score": 0.0,
+    "raw_score": 0.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "100.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 100.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 490.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "暗區時數 0.00h",
+        "formula": "暗區時數不足門檻 (0.2h) 或叛變擊殺為 0，給予 0 分",
+        "description": "特工暗區樣本數過少，不具備足夠統計異常。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 0.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track4_pvp_50_boundary": {
+    "total_score": 0.0,
+    "raw_score": 0.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "100.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 100.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 490.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "暗區時數 0.00h",
+        "formula": "暗區時數不足門檻 (0.2h) 或叛變擊殺為 0，給予 0 分",
+        "description": "特工暗區樣本數過少，不具備足夠統計異常。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 0.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "track4_toxic_dz_pve_filtered": {
+    "total_score": 0.0,
+    "raw_score": 0.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [
+      {
+        "flag": "TOXIC_DZ_PVE_FILTERED",
+        "title": "毒性暗區 PvE 擊殺特徵排除",
+        "description": "偵測到衝突戰等級為 0、PvP 經驗為 0 且叛變擊殺僅 3，判定屬 PvE 毒性暗區 NPC 擊殺誤記，已強制將判斷依據 4 歸零。",
+        "color": "blue",
+        "badge_text": "[毒性暗區過濾] 偵測到 PvE 毒性暗區特徵，已排除判斷依據 4 加權"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "100.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 100.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 490.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "已過濾 (0 分)",
+        "formula": "觸發毒性暗區 PvE 過濾器，強制歸零 (0/10)",
+        "description": "偵測為 PvE 毒性暗區 NPC 擊殺誤記，豁免真實 PvP 異常判定。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 0.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "skill_hit_inflation_exempt_rule3": {
+    "total_score": 53.0,
+    "raw_score": 53.0,
+    "is_whitelisted": false,
+    "risk_level": "SUSPICIOUS",
+    "filter_tags": [
+      {
+        "flag": "SKILL_HIT_INFLATION",
+        "title": "電工／氧化劑防誤判保護",
+        "description": "武器爆頭率僅0.80% (<1.5%)且身體命中為爆頭命中的124.0倍 (>100倍)，屬技能或氧化劑跳字特徵，已跳過1,300爆頭連帶高風險判定（若過1,600硬紅線仍照判）",
+        "color": "blue",
+        "badge_text": "[電工防誤判] 爆頭率0.80% < 1.5%且身爆比124.0 > 100，已跳過複合高風險判定"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 45.0,
+        "max_score": 45.0,
+        "indicator_value": "1,350.0 爆頭/h ｜ 0.8%",
+        "formula": "時均爆頭 1,350.0/hr (>= 1,300 +45分)；真實爆頭率 0.80%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 45/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 8.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 2,200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 2,200,000 XP/h (8分) ｜ 戰隊 0 XP/h (0分)，取較高分: 8/20；行為脈絡：總 PvE 500.0h、時均 NPC 擊殺 100.0/h、時均命中 168,750/h、撿取 10,000 件（20.0/h）",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 1100000000,
+          "ow_shd_equiv": 1571,
+          "ow_xp_ph": 2200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 1100000000,
+          "higher_shd_equiv": 1571,
+          "higher_xp_ph": 2200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 22000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 168750.0,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "HEADSHOTS_PER_HOUR_CHEATER",
+        "title": "[高度異常] 每小時爆頭達1,350.0次/小時（>=1,300/hr，+45分）",
+        "level": "WARNING",
+        "value": "1,350.0次/小時",
+        "threshold": ">= 1,300次/小時",
+        "formula": "爆頭次數(675,000) / 總時數(500.0h) = 1,350.0次/小時 (+45分)",
+        "description": "每小時爆頭速率極高，若其餘三項指標合計達8分以上且未觸發電工保護，將直接判為高風險"
+      },
+      {
+        "code": "XP_PER_HOUR_WARN",
+        "title": "每小時開放世界經驗速率偏高",
+        "level": "WARNING",
+        "value": "2,200,000 XP/小時",
+        "threshold": ">= 2,000,000 XP/小時",
+        "formula": "開放世界經驗 (1,100,000,000) / 總時數 (500.0h) = 2,200,000 XP/小時",
+        "description": "每小時開放世界經驗效率高於常態，請配合每小時爆頭數綜合判讀。"
+      }
+    ],
+    "calculation_summary": "總風險分數: 53.0/100 ｜ 評定分級: SUSPICIOUS (判斷依據 1: 45/45, 判斷依據 2: 8/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "skill_hit_inflation_no_exempt_rule1": {
+    "total_score": 85.0,
+    "raw_score": 85.0,
+    "is_whitelisted": false,
+    "risk_level": "HIGH_RISK",
+    "filter_tags": [
+      {
+        "flag": "SKILL_HIT_INFLATION",
+        "title": "電工／氧化劑防誤判保護",
+        "description": "武器爆頭率僅0.50% (<1.5%)且身體命中為爆頭命中的199.0倍 (>100倍)，屬技能或氧化劑跳字特徵，已跳過1,300爆頭連帶高風險判定（若過1,600硬紅線仍照判）",
+        "color": "blue",
+        "badge_text": "[電工防誤判] 爆頭率0.50% < 1.5%且身爆比199.0 > 100，已跳過複合高風險判定"
+      },
+      {
+        "flag": "HEADSHOT_RATE_CHEATER",
+        "title": "高風險條件觸發",
+        "description": "每小時爆頭1,650.0 >= 1,600硬紅線，風險分數至少85分",
+        "color": "red",
+        "badge_text": "[高風險紅線] 每小時爆頭1,650.0 >= 1,600硬紅線（至少85分）"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 45.0,
+        "max_score": 45.0,
+        "indicator_value": "1,650.0 爆頭/h ｜ 0.5%",
+        "formula": "時均爆頭 1,650.0/hr (>= 1,300 +45分)；真實爆頭率 0.50%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 45/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 1200.0,
+          "ow_xp": 240000000,
+          "ow_shd_equiv": 343,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 240000000,
+          "higher_shd_equiv": 343,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 120000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 330000.0,
+          "items_looted": 24000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "HEADSHOTS_PER_HOUR_CHEATER",
+        "title": "[紅線警告] 每小時爆頭次數達1,600+硬紅線",
+        "level": "CRITICAL",
+        "value": "1,650.0次/小時",
+        "threshold": ">= 1,600次/小時",
+        "formula": "爆頭次數(1,980,000) / 總時數(1,200.0h) = 1,650.0次/小時",
+        "description": "每小時爆頭次數達1,650.0次/小時（>=1,600/hr），直接判為高風險（至少85分），電工或氧化劑流派也不放行"
+      }
+    ],
+    "calculation_summary": "總風險分數: 85.0/100 ｜ 評定分級: HIGH_RISK (判斷依據 1: 45/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10 ｜ 觸發高風險條件(每小時爆頭1,650.0 >= 1,600硬紅線，至少85分))",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "afk_kill_farm_floor_50": {
+    "total_score": 50.0,
+    "raw_score": 50.0,
+    "is_whitelisted": false,
+    "risk_level": "SUSPICIOUS",
+    "filter_tags": [
+      {
+        "flag": "AFK_KILL_FARM",
+        "title": "掛機刷怪特徵",
+        "description": "NPC擊殺1,200.0/h (>=1,000)、掉寶拾取率2.00% (<5.0%)且爆頭率1.00% (<2.0%)，分數至少從50分「數據異常」起跳",
+        "color": "yellow",
+        "badge_text": "[掛機刷怪特徵] 擊殺1,200.0/h、拾取率2.00%、爆頭率1.00%"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "50.0 爆頭/h ｜ 1.0%",
+        "formula": "時均爆頭 50.0/hr (< 600 正常)；真實爆頭率 1.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 300.0,
+          "ow_xp": 60000000,
+          "ow_shd_equiv": 86,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 60000000,
+          "higher_shd_equiv": 86,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 360000,
+          "xp_per_kill": 166.7,
+          "kills_per_hour": 1200.0,
+          "hits_per_hour": 5000.0,
+          "items_looted": 7200,
+          "items_looted_per_hour": 24.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 25.0,
+        "max_score": 30.0,
+        "indicator_value": "1,200.0 殺/h",
+        "formula": "NPC 擊殺 1,200.0/h (+20分)；拾取比 2.00% < 5% (+5分)（得分: 25/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 50.0/100 ｜ 評定分級: SUSPICIOUS (判斷依據 1: 0/45, 判斷依據 2: 0/20, 判斷依據 3: 25/30, 判斷依據 4: 0/10 ｜ 觸發掛機刷怪起跳判定（至少50分數據異常）)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "hard_override_rule1_hs1600": {
+    "total_score": 85.0,
+    "raw_score": 85.0,
+    "is_whitelisted": false,
+    "risk_level": "HIGH_RISK",
+    "filter_tags": [
+      {
+        "flag": "HEADSHOT_RATE_CHEATER",
+        "title": "高風險條件觸發",
+        "description": "每小時爆頭1,600.0 >= 1,600硬紅線，風險分數至少85分",
+        "color": "red",
+        "badge_text": "[高風險紅線] 每小時爆頭1,600.0 >= 1,600硬紅線（至少85分）"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 45.0,
+        "max_score": 45.0,
+        "indicator_value": "1,600.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 1,600.0/hr (>= 1,300 +45分)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 45/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 10666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "HEADSHOTS_PER_HOUR_CHEATER",
+        "title": "[紅線警告] 每小時爆頭次數達1,600+硬紅線",
+        "level": "CRITICAL",
+        "value": "1,600.0次/小時",
+        "threshold": ">= 1,600次/小時",
+        "formula": "爆頭次數(800,000) / 總時數(500.0h) = 1,600.0次/小時",
+        "description": "每小時爆頭次數達1,600.0次/小時（>=1,600/hr），直接判為高風險（至少85分），電工或氧化劑流派也不放行"
+      }
+    ],
+    "calculation_summary": "總風險分數: 85.0/100 ｜ 評定分級: HIGH_RISK (判斷依據 1: 45/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10 ｜ 觸發高風險條件(每小時爆頭1,600.0 >= 1,600硬紅線，至少85分))",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "hard_override_rule2_hs1000_rate30": {
+    "total_score": 85.0,
+    "raw_score": 85.0,
+    "is_whitelisted": false,
+    "risk_level": "HIGH_RISK",
+    "filter_tags": [
+      {
+        "flag": "HEADSHOT_RATE_CHEATER",
+        "title": "高風險條件觸發",
+        "description": "每小時爆頭1,000.0 >= 1,000且爆頭率或身爆比超標，風險分數至少85分",
+        "color": "red",
+        "badge_text": "[高風險紅線] 每小時爆頭1,000.0 >= 1,000且爆頭率或身爆比超標（至少85分）"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 35.0,
+        "max_score": 45.0,
+        "indicator_value": "1,000.0 爆頭/h ｜ 30.0%",
+        "formula": "時均爆頭 1,000.0/hr (1,000–1,299 +35分)；真實爆頭率 30.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 35/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 3333.3,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "HEADSHOTS_PER_HOUR_SUSPECT",
+        "title": "[數據偏高] 每小時爆頭達1,000.0次/小時（1,000–1,299/hr，+35分）",
+        "level": "WARNING",
+        "value": "1,000.0次/小時",
+        "threshold": "1,000–1,299次/小時",
+        "formula": "爆頭次數(500,000) / 總時數(500.0h) = 1,000.0次/小時 (+35分)",
+        "description": "每小時爆頭速率達1,000–1,299/hr；若同時具備極端爆頭率(>=30%)或身體/爆頭比過低(<2.0)將直接判為高風險"
+      }
+    ],
+    "calculation_summary": "總風險分數: 85.0/100 ｜ 評定分級: HIGH_RISK (判斷依據 1: 35/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10 ｜ 觸發高風險條件(每小時爆頭1,000.0 >= 1,000且爆頭率或身爆比超標，至少85分))",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "hard_override_rule3_hs1300_other8": {
+    "total_score": 85.0,
+    "raw_score": 85.0,
+    "is_whitelisted": false,
+    "risk_level": "HIGH_RISK",
+    "filter_tags": [
+      {
+        "flag": "HEADSHOT_RATE_CHEATER",
+        "title": "高風險條件觸發",
+        "description": "每小時爆頭1,300.0 >= 1,300且其餘三項合計8.0 >= 8分，風險分數至少85分",
+        "color": "red",
+        "badge_text": "[高風險紅線] 每小時爆頭1,300.0 >= 1,300且其餘三項合計8.0 >= 8分（至少85分）"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 45.0,
+        "max_score": 45.0,
+        "indicator_value": "1,300.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 1,300.0/hr (>= 1,300 +45分)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 45/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 8.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 2,000,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 2,000,000 XP/h (8分) ｜ 戰隊 0 XP/h (0分)，取較高分: 8/20；行為脈絡：總 PvE 500.0h、時均 NPC 擊殺 100.0/h、時均命中 8,667/h、撿取 10,000 件（20.0/h）",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 1000000000,
+          "ow_shd_equiv": 1429,
+          "ow_xp_ph": 2000000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 1000000000,
+          "higher_shd_equiv": 1429,
+          "higher_xp_ph": 2000000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 20000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 8666.7,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "HEADSHOTS_PER_HOUR_CHEATER",
+        "title": "[高度異常] 每小時爆頭達1,300.0次/小時（>=1,300/hr，+45分）",
+        "level": "WARNING",
+        "value": "1,300.0次/小時",
+        "threshold": ">= 1,300次/小時",
+        "formula": "爆頭次數(650,000) / 總時數(500.0h) = 1,300.0次/小時 (+45分)",
+        "description": "每小時爆頭速率極高，若其餘三項指標合計達8分以上且未觸發電工保護，將直接判為高風險"
+      },
+      {
+        "code": "XP_PER_HOUR_WARN",
+        "title": "每小時開放世界經驗速率偏高",
+        "level": "WARNING",
+        "value": "2,000,000 XP/小時",
+        "threshold": ">= 2,000,000 XP/小時",
+        "formula": "開放世界經驗 (1,000,000,000) / 總時數 (500.0h) = 2,000,000 XP/小時",
+        "description": "每小時開放世界經驗效率高於常態，請配合每小時爆頭數綜合判讀。"
+      }
+    ],
+    "calculation_summary": "總風險分數: 85.0/100 ｜ 評定分級: HIGH_RISK (判斷依據 1: 45/45, 判斷依據 2: 8/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10 ｜ 觸發高風險條件(每小時爆頭1,300.0 >= 1,300且其餘三項合計8.0 >= 8分，至少85分))",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "hard_override_rule4_extreme_xp": {
+    "total_score": 85.0,
+    "raw_score": 85.0,
+    "is_whitelisted": false,
+    "risk_level": "HIGH_RISK",
+    "filter_tags": [
+      {
+        "flag": "EXTREME_XP_ANOMALY",
+        "title": "極端經驗異常（高風險覆寫）",
+        "description": "同時符合長期遊玩（PvE 120.0h ≥ 50h）、極高經驗速率（15,000,000 XP/h ≥ 12,000,000 XP/h）與戰鬥參與嚴重失衡（時均擊殺 15.0/h 或單殺經驗過高），依規則無視依據 2 原本 20 分權重上限，直接列為高風險。",
+        "color": "red",
+        "badge_text": "[極端經驗異常] PvE 120.0h 累計18.00億 XP（約2,571等 SHD，均 15.00M XP/h，平均約100.0萬 XP/擊殺），但時均擊殺僅 15.0/h、時均命中 333/h、撿取 360件（3.0/h） — 已遠超官方 SHD 加倍活動1,000等（7億 XP）上限所能解釋的長期極限，疑似 XP 漏洞／異常帶刷車隊／腳本掛機"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "50.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 50.0/hr (< 600 正常)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 0/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 20.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 15,000,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 15,000,000 XP/h (20分) ｜ 戰隊 0 XP/h (0分)，取較高分: 20/20；行為脈絡：總 PvE 120.0h、時均 NPC 擊殺 15.0/h、時均命中 333/h、撿取 360 件（3.0/h）",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 120.0,
+          "ow_xp": 1800000000,
+          "ow_shd_equiv": 2571,
+          "ow_xp_ph": 15000000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 1800000000,
+          "higher_shd_equiv": 2571,
+          "higher_xp_ph": 15000000.0,
+          "npc_kills": 1800,
+          "xp_per_kill": 1000000.0,
+          "kills_per_hour": 15.0,
+          "hits_per_hour": 333.3,
+          "items_looted": 360,
+          "items_looted_per_hour": 3.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": true
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "15.0 殺/h",
+        "formula": "NPC 擊殺 15.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "XP_PER_HOUR_CRITICAL",
+        "title": "每小時開放世界經驗速率極端異常",
+        "level": "CRITICAL",
+        "value": "15,000,000 XP/小時",
+        "threshold": ">= 7,000,000 XP/小時",
+        "formula": "開放世界經驗 (1,800,000,000) / 總時數 (120.0h) = 15,000,000 XP/小時",
+        "description": "每小時開放世界經驗獲取遠超常規刷圖上限，高度疑似異常刷等或漏洞利用。"
+      }
+    ],
+    "calculation_summary": "總風險分數: 85.0/100 ｜ 評定分級: HIGH_RISK (判斷依據 1: 0/45, 判斷依據 2: 20/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10 ｜ 觸發高風險條件(長期極端經驗異常，至少85分))",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "low_playtime_tier1_exempt_under_10h": {
+    "total_score": 0.0,
+    "raw_score": 0.0,
+    "is_whitelisted": false,
+    "risk_level": "CLEAN",
+    "filter_tags": [
+      {
+        "flag": "LOW_PLAYTIME_EXEMPT",
+        "title": "低時數樣本不足（<10h 完全豁免）",
+        "description": "特工全帳號總遊玩時數僅 8.0 小時（未滿 10 小時），因時數過短與樣本極小，已完全豁免風險評分，不列入偏高或異常。",
+        "color": "blue",
+        "badge_text": "[低時數豁免] 總時數 8.0h < 10h，樣本不足已完全豁免風險評分"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 0.0,
+        "max_score": 45.0,
+        "indicator_value": "2,000.0 爆頭/h ｜ 40.0%",
+        "formula": "總遊玩時數 8.0h 未滿 10h（第一階完全豁免，樣本不足不計分）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "8.0h",
+        "formula": "總遊玩時數 8.0h 未滿 10h（第一階完全豁免，樣本不足不計分）",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動；功勳僅顯示不計分。",
+        "meta": {
+          "pve_hours": 8.0,
+          "ow_xp": 1600000,
+          "ow_shd_equiv": 2,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 1600000,
+          "higher_shd_equiv": 2,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 800,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 5000.0,
+          "items_looted": 160,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "總遊玩時數 8.0h 未滿 10h（第一階完全豁免，樣本不足不計分）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "總遊玩時數 8.0h 未滿 10h（第一階完全豁免，樣本不足不計分）",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 0.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 0/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10 ｜ 第一階低時數保護（<10h 完全豁免）)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "low_playtime_tier2_cap_10_to_30h": {
+    "total_score": 44.9,
+    "raw_score": 44.9,
+    "is_whitelisted": false,
+    "risk_level": "WATCHLIST",
+    "filter_tags": [
+      {
+        "flag": "LOW_PLAYTIME_WATCHLIST",
+        "title": "新手期保護（10–30h）",
+        "description": "特工總遊玩時數為20.0小時（10–30小時新手期），一般加總分數上限壓在44.9分（數據偏高），但直接判高風險或掛機起跳條件仍不受此上限影響",
+        "color": "blue",
+        "badge_text": "[10–30h新手期保護] 時數20.0h，一般加總上限壓在44.9分（數據偏高）"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 35.0,
+        "max_score": 45.0,
+        "indicator_value": "1,000.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 1,000.0/hr (1,000–1,299 +35分)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 35/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 15.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 4,000,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 4,000,000 XP/h (15分) ｜ 戰隊 0 XP/h (0分)，取較高分: 15/20；行為脈絡：總 PvE 20.0h、時均 NPC 擊殺 100.0/h、時均命中 6,667/h、撿取 400 件（20.0/h）",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 20.0,
+          "ow_xp": 80000000,
+          "ow_shd_equiv": 114,
+          "ow_xp_ph": 4000000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 80000000,
+          "higher_shd_equiv": 114,
+          "higher_xp_ph": 4000000.0,
+          "npc_kills": 2000,
+          "xp_per_kill": 40000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 6666.6,
+          "items_looted": 400,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "HEADSHOTS_PER_HOUR_SUSPECT",
+        "title": "[數據偏高] 每小時爆頭達1,000.0次/小時（1,000–1,299/hr，+35分）",
+        "level": "WARNING",
+        "value": "1,000.0次/小時",
+        "threshold": "1,000–1,299次/小時",
+        "formula": "爆頭次數(20,000) / 總時數(20.0h) = 1,000.0次/小時 (+35分)",
+        "description": "每小時爆頭速率達1,000–1,299/hr；若同時具備極端爆頭率(>=30%)或身體/爆頭比過低(<2.0)將直接判為高風險"
+      },
+      {
+        "code": "XP_PER_HOUR_WARN",
+        "title": "每小時開放世界經驗速率偏高",
+        "level": "WARNING",
+        "value": "4,000,000 XP/小時",
+        "threshold": ">= 2,000,000 XP/小時",
+        "formula": "開放世界經驗 (80,000,000) / 總時數 (20.0h) = 4,000,000 XP/小時",
+        "description": "每小時開放世界經驗效率高於常態，請配合每小時爆頭數綜合判讀。"
+      }
+    ],
+    "calculation_summary": "總風險分數: 44.9/100 ｜ 評定分級: WATCHLIST (判斷依據 1: 35/45, 判斷依據 2: 15/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10 ｜ 新手期(10–30h)封頂（一般加總上限44.9分數據偏高）)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "low_playtime_tier2_override_bypass": {
+    "total_score": 85.0,
+    "raw_score": 85.0,
+    "is_whitelisted": false,
+    "risk_level": "HIGH_RISK",
+    "filter_tags": [
+      {
+        "flag": "HEADSHOT_RATE_CHEATER",
+        "title": "高風險條件觸發",
+        "description": "每小時爆頭1,350.0 >= 1,300且其餘三項合計8.0 >= 8分，風險分數至少85分",
+        "color": "red",
+        "badge_text": "[高風險紅線] 每小時爆頭1,350.0 >= 1,300且其餘三項合計8.0 >= 8分（至少85分）"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 45.0,
+        "max_score": 45.0,
+        "indicator_value": "1,350.0 爆頭/h ｜ 15.0%",
+        "formula": "時均爆頭 1,350.0/hr (>= 1,300 +45分)；真實爆頭率 15.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 45/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 8.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 2,200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 2,200,000 XP/h (8分) ｜ 戰隊 0 XP/h (0分)，取較高分: 8/20；行為脈絡：總 PvE 20.0h、時均 NPC 擊殺 100.0/h、時均命中 9,000/h、撿取 400 件（20.0/h）",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 20.0,
+          "ow_xp": 44000000,
+          "ow_shd_equiv": 63,
+          "ow_xp_ph": 2200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 44000000,
+          "higher_shd_equiv": 63,
+          "higher_xp_ph": 2200000.0,
+          "npc_kills": 2000,
+          "xp_per_kill": 22000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 9000.0,
+          "items_looted": 400,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "HEADSHOTS_PER_HOUR_CHEATER",
+        "title": "[高度異常] 每小時爆頭達1,350.0次/小時（>=1,300/hr，+45分）",
+        "level": "WARNING",
+        "value": "1,350.0次/小時",
+        "threshold": ">= 1,300次/小時",
+        "formula": "爆頭次數(27,000) / 總時數(20.0h) = 1,350.0次/小時 (+45分)",
+        "description": "每小時爆頭速率極高，若其餘三項指標合計達8分以上且未觸發電工保護，將直接判為高風險"
+      },
+      {
+        "code": "XP_PER_HOUR_WARN",
+        "title": "每小時開放世界經驗速率偏高",
+        "level": "WARNING",
+        "value": "2,200,000 XP/小時",
+        "threshold": ">= 2,000,000 XP/小時",
+        "formula": "開放世界經驗 (44,000,000) / 總時數 (20.0h) = 2,200,000 XP/小時",
+        "description": "每小時開放世界經驗效率高於常態，請配合每小時爆頭數綜合判讀。"
+      }
+    ],
+    "calculation_summary": "總風險分數: 85.0/100 ｜ 評定分級: HIGH_RISK (判斷依據 1: 45/45, 判斷依據 2: 8/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10 ｜ 觸發高風險條件(每小時爆頭1,350.0 >= 1,300且其餘三項合計8.0 >= 8分，至少85分))",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "whitelist_override_zero": {
+    "total_score": 0.0,
+    "raw_score": 85.0,
+    "is_whitelisted": true,
+    "risk_level": "CLEAN",
+    "filter_tags": [
+      {
+        "flag": "HEADSHOT_RATE_CHEATER",
+        "title": "高風險條件觸發",
+        "description": "每小時爆頭1,650.0 >= 1,600硬紅線，風險分數至少85分",
+        "color": "red",
+        "badge_text": "[高風險紅線] 每小時爆頭1,650.0 >= 1,600硬紅線（至少85分）"
+      },
+      {
+        "flag": "WHITELIST_OVERRIDE",
+        "title": "認證白名單",
+        "description": "經人工／實戰覆核排除，後台保留原計算分數85.0分，對外顯示歸零為正常(0.0)",
+        "color": "blue",
+        "badge_text": "[認證白名單] 經人工／實戰覆核排除（原分數85.0分）"
+      }
+    ],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 45.0,
+        "max_score": 45.0,
+        "indicator_value": "1,650.0 爆頭/h ｜ 20.0%",
+        "formula": "時均爆頭 1,650.0/hr (>= 1,300 +45分)；真實爆頭率 20.00%（僅參與硬覆寫與膨脹過濾，不重複疊分）（判斷依據 1 得分: 45/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 500.0,
+          "ow_xp": 100000000,
+          "ow_shd_equiv": 143,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 100000000,
+          "higher_shd_equiv": 143,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 50000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 8250.0,
+          "items_looted": 10000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [],
+    "calculation_summary": "總風險分數: 0.0/100 ｜ 評定分級: CLEAN (判斷依據 1: 45/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10 ｜ 觸發高風險條件(每小時爆頭1,650.0 >= 1,600硬紅線，至少85分) ｜ 認證白名單歸零顯示（原分數85.0分 -> 0.0正常）)",
+    "ratio_rules_skipped": false,
+    "data_anomaly_reasons": []
+  },
+  "bad_data_ratio_skipped": {
+    "total_score": 35.0,
+    "raw_score": 35.0,
+    "is_whitelisted": false,
+    "risk_level": "WATCHLIST",
+    "filter_tags": [],
+    "tracks": [
+      {
+        "track_id": 1,
+        "name": "每小時爆頭數與爆頭表現",
+        "score": 35.0,
+        "max_score": 45.0,
+        "indicator_value": "1,200.0 爆頭/h ｜ N/A（資料異常）",
+        "formula": "時均爆頭 1,200.0/hr (1,000–1,299 +35分)；上游資料異常（headshots_gt_weapon_hits），已自動跳過爆頭率／身爆比等比率型規則（判斷依據 1 得分: 35/45）",
+        "description": "以 600/700/1,000/1,300 HS/h 四階計算分數（0/10/20/35/45）；真實爆頭率用於硬覆寫與電工命中膨脹判定。",
+        "meta": null
+      },
+      {
+        "track_id": 2,
+        "name": "異常經驗值獲取速率",
+        "score": 0.0,
+        "max_score": 20.0,
+        "indicator_value": "開放世界 200,000 XP/h",
+        "formula": "正常基準：開放世界 < 2,000,000 XP/h ｜ 戰隊 < 10,000,000 XP/h；實測：開放世界 200,000 XP/h (0分) ｜ 戰隊 0 XP/h (0分)，取較高分: 0/20",
+        "description": "全帳號時數均速，已考量多倍經驗活動波動（1 SHD 等級 = 70萬 XP）；功勳僅顯示不計分。\n無戰隊經驗紀錄，高峰大廈與部分獨立副本經驗無法由外部 API 觀測。",
+        "meta": {
+          "pve_hours": 200.0,
+          "ow_xp": 40000000,
+          "ow_shd_equiv": 57,
+          "ow_xp_ph": 200000.0,
+          "clan_xp": 0,
+          "clan_shd_equiv": 0,
+          "clan_xp_ph": 0.0,
+          "is_clan_higher": false,
+          "higher_xp": 40000000,
+          "higher_shd_equiv": 57,
+          "higher_xp_ph": 200000.0,
+          "npc_kills": 20000,
+          "xp_per_kill": 2000.0,
+          "kills_per_hour": 100.0,
+          "hits_per_hour": 500.0,
+          "items_looted": 4000,
+          "items_looted_per_hour": 20.0,
+          "no_clan_xp": true,
+          "is_extreme_xp_override": false
+        }
+      },
+      {
+        "track_id": 3,
+        "name": "擊殺與產出效率",
+        "score": 0.0,
+        "max_score": 30.0,
+        "indicator_value": "100.0 殺/h",
+        "formula": "NPC 擊殺 100.0/h (正常)（得分: 0/30）",
+        "description": "評估每小時 NPC 擊殺效率、高擊殺帳號拾取比與懸賞完成速率（不採計功勳分數）。",
+        "meta": null
+      },
+      {
+        "track_id": 4,
+        "name": "真實 PvP 異常",
+        "score": 0.0,
+        "max_score": 10.0,
+        "indicator_value": "無 PvP 活躍",
+        "formula": "無 PvP 經驗且叛變擊殺未達 20 殺門檻，不計分 (0/10)",
+        "description": "特工未具備足夠 PvP 樣本，不納入真實 PvP 異常風險。",
+        "meta": null
+      }
+    ],
+    "rate_alerts": [
+      {
+        "code": "HEADSHOTS_PER_HOUR_SUSPECT",
+        "title": "[數據偏高] 每小時爆頭達1,200.0次/小時（1,000–1,299/hr，+35分）",
+        "level": "WARNING",
+        "value": "1,200.0次/小時",
+        "threshold": "1,000–1,299次/小時",
+        "formula": "爆頭次數(240,000) / 總時數(200.0h) = 1,200.0次/小時 (+35分)",
+        "description": "每小時爆頭速率達1,000–1,299/hr；若同時具備極端爆頭率(>=30%)或身體/爆頭比過低(<2.0)將直接判為高風險"
+      }
+    ],
+    "calculation_summary": "總風險分數: 35.0/100 ｜ 評定分級: WATCHLIST (判斷依據 1: 35/45, 判斷依據 2: 0/20, 判斷依據 3: 0/30, 判斷依據 4: 0/10 ｜ 上游資料異常跳過比率規則(headshots_gt_weapon_hits))",
+    "ratio_rules_skipped": true,
+    "data_anomaly_reasons": [
+      "headshots_gt_weapon_hits"
+    ]
+  }
+}
