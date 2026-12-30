@@ -1,5 +1,5 @@
 """
-Ubisoft API 認證與查詢客戶端 (core/ubi_client.py)
+Ubisoft API 認證與查詢客戶端 (src/core/ubi_client.py)
 整合 public-ubiservices.ubi.com 空殼小號直連、token_cache.json 快取、速率限制與 SQLite 戰績快取
 支援 auto / mock / live 模式切換與優雅降級
 """

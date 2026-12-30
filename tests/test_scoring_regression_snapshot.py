@@ -90,16 +90,32 @@ def _build_cases() -> Dict[str, Tuple[PlayerStats, bool]]:
             _make_player("SnapT1_600", hours=500.0, hs_per_hour=600.0),
             False,
         ),
+        "track1_699_boundary": (
+            _make_player("SnapT1_699", hours=500.0, hs_per_hour=699.9),
+            False,
+        ),
         "track1_700_boundary": (
             _make_player("SnapT1_700", hours=500.0, hs_per_hour=700.0),
+            False,
+        ),
+        "track1_999_boundary": (
+            _make_player("SnapT1_999", hours=500.0, hs_per_hour=999.9),
             False,
         ),
         "track1_1000_boundary": (
             _make_player("SnapT1_1000", hours=500.0, hs_per_hour=1000.0, true_hs_rate=15.0),
             False,
         ),
+        "track1_1299_boundary": (
+            _make_player("SnapT1_1299", hours=500.0, hs_per_hour=1299.9, true_hs_rate=15.0),
+            False,
+        ),
         "track1_1300_boundary_no_other": (
             _make_player("SnapT1_1300", hours=500.0, hs_per_hour=1300.0, true_hs_rate=15.0),
+            False,
+        ),
+        "track1_1599_boundary_no_other": (
+            _make_player("SnapT1_1599", hours=500.0, hs_per_hour=1599.9, true_hs_rate=15.0),
             False,
         ),
         "track2_ow_2m_boundary": (
@@ -280,6 +296,16 @@ def _build_cases() -> Dict[str, Tuple[PlayerStats, bool]]:
                 hs_per_hour=1200.0,
                 headshot_hits_override=240_000,
                 weapon_hits_override=100_000,
+            ),
+            False,
+        ),
+        "data_integrity_hsk_gt_total": (
+            _make_player(
+                "SnapHSKInvert",
+                hours=200.0,
+                hs_per_hour=200.0,
+                kills_per_hour=50.0,
+                headshot_kills_override=15_000,
             ),
             False,
         ),
