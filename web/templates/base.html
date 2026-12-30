@@ -87,16 +87,21 @@
             animation-duration: 0.16s;
         }
         :root, html.dark {
-            --shd-bg: #090C10;
-            --shd-panel: #11161D;
-            --shd-inset: #0C1016;
-            --shd-border: rgba(255, 255, 255, 0.08);
-            --shd-input-border: rgba(255, 255, 255, 0.14);
+            --shd-bg: #090b0e;
+            --shd-panel: #0f1318;
+            --shd-inset: #141920;
+            --shd-input-bg: #0a0d11;
+            --shd-border: #1f242d;
+            --shd-input-border: #232a35;
+            --shd-card-radius: 6px;
+            --shd-card-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+            --shd-top-line-main: linear-gradient(90deg, #f97316 0%, rgba(249, 115, 22, 0.45) 38%, transparent 82%);
             --shd-orange: #FF6B00;
             --shd-text-strong: #DCE1E8;
             --shd-text-body: #B8C2CF;
             --shd-text-muted: #7D8898;
-            --shd-grid: rgba(255, 255, 255, 0.025);
+            --shd-dot: rgba(255, 255, 255, 0.085);
+            --shd-divider: rgba(255, 255, 255, 0.08);
         }
         /* 深色模式柔和降亮純白文字，降低黑底眩光（不影響亮色主題、橘色與紅/綠狀態燈） */
         html.dark .text-white,
@@ -108,26 +113,64 @@
             color: #9AA5B4;
         }
         html.light {
-            --shd-bg: #EEF2F6;
-            --shd-panel: #FFFFFF;
-            --shd-inset: #F4F7FA;
-            --shd-border: rgba(15, 23, 42, 0.12);
-            --shd-input-border: rgba(15, 23, 42, 0.22);
-            --shd-orange: #E05E00;
-            --shd-text-strong: #111827;
+            --shd-bg: #f3f5f8;
+            --shd-panel: #ffffff;
+            --shd-inset: #f8fafc;
+            --shd-input-bg: #ffffff;
+            --shd-border: #e2e8f0;
+            --shd-input-border: #cbd5e1;
+            --shd-card-radius: 6px;
+            --shd-card-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+            --shd-top-line-main: linear-gradient(90deg, #f97316 0%, rgba(249, 115, 22, 0.35) 38%, transparent 82%);
+            --shd-orange: #ea580c;
+            --shd-text-strong: #0f172a;
             --shd-text-body: #334155;
-            --shd-text-muted: #64748B;
-            --shd-grid: rgba(15, 23, 42, 0.04);
+            --shd-text-muted: #64748b;
+            --shd-dot: rgba(15, 23, 42, 0.08);
+            --shd-divider: rgba(15, 23, 42, 0.09);
+        }
+        html {
+            background-color: var(--shd-bg);
         }
         body {
-            background-color: var(--shd-bg);
+            background-color: transparent;
             color: var(--shd-text-body);
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", Roboto, "Helvetica Neue", Arial, sans-serif;
-            background-image:
-                linear-gradient(var(--shd-grid) 1px, transparent 1px),
-                linear-gradient(90deg, var(--shd-grid) 1px, transparent 1px);
-            background-size: 32px 32px;
+            background-image: none;
             transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        /* Clean HUD 固定背景層：雙色環境光（body::before）＋ 22px 遮罩點陣（body::after） */
+        body::before,
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+        }
+        body::before {
+            z-index: -2;
+            background:
+                radial-gradient(ellipse 52% 40% at 22% 4%, rgba(249, 115, 22, 0.14), transparent 70%),
+                radial-gradient(ellipse 46% 36% at 26% 52%, rgba(88, 101, 242, 0.11), transparent 72%),
+                radial-gradient(ellipse 48% 42% at 88% 12%, rgba(249, 115, 22, 0.07), transparent 72%);
+        }
+        body::after {
+            z-index: -1;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.085) 1px, transparent 1px);
+            background-size: 22px 22px;
+            -webkit-mask-image: radial-gradient(ellipse 92% 78% at 48% 30%, #000 42%, transparent 100%);
+            mask-image: radial-gradient(ellipse 92% 78% at 48% 30%, #000 42%, transparent 100%);
+        }
+        html.light body::before {
+            background:
+                radial-gradient(ellipse 52% 40% at 22% 4%, rgba(249, 115, 22, 0.09), transparent 70%),
+                radial-gradient(ellipse 46% 36% at 26% 52%, rgba(88, 101, 242, 0.08), transparent 72%);
+        }
+        html.light body::after {
+            background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+            background-size: 22px 22px;
+            -webkit-mask-image: radial-gradient(ellipse 92% 78% at 48% 30%, #000 42%, transparent 100%);
+            mask-image: radial-gradient(ellipse 92% 78% at 48% 30%, #000 42%, transparent 100%);
         }
         /* 護眼柔和灰白（暗色模式消除純白眩光） */
         html.dark .text-white,
@@ -273,48 +316,104 @@
         .tabular-nums {
             font-variant-numeric: tabular-nums;
         }
-        /* SHD 戰術 HUD 卡片（1px 低對比邊框 + 俐落 4px 微圓角 + 四角戰術刻度） */
+        /* Clean HUD 卡片（移除 L 型折線、切齊內緣 2px 頂緣漸層燈條、不設 overflow:hidden 避免裁切浮層） */
         .hud-panel {
             position: relative;
             background-color: var(--shd-panel);
             border: 1px solid var(--shd-border);
-            border-radius: 4px;
-        }
-        .hud-panel::before,
-        .hud-panel::after {
-            content: "";
-            position: absolute;
-            width: 8px;
-            height: 8px;
-            pointer-events: none;
+            border-radius: var(--shd-card-radius);
+            box-shadow: var(--shd-card-shadow);
         }
         .hud-panel::before {
-            top: -1px;
-            left: -1px;
-            border-top: 2px solid rgba(255, 107, 0, 0.65);
-            border-left: 2px solid rgba(255, 107, 0, 0.65);
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            border: none;
+            border-top-left-radius: calc(var(--shd-card-radius) - 1px);
+            border-top-right-radius: calc(var(--shd-card-radius) - 1px);
+            background: var(--shd-top-line-main);
+            pointer-events: none;
+            z-index: 2;
         }
         .hud-panel::after {
-            bottom: -1px;
-            right: -1px;
-            border-bottom: 2px solid rgba(255, 107, 0, 0.65);
-            border-right: 2px solid rgba(255, 107, 0, 0.65);
+            content: none;
+            display: none;
         }
         .hud-inset {
             background-color: var(--shd-inset);
             border: 1px solid var(--shd-border);
-            border-radius: 4px;
+            border-radius: var(--shd-card-radius);
         }
         .hud-input {
-            background-color: var(--shd-inset);
+            background-color: var(--shd-input-bg);
             border: 1px solid var(--shd-input-border);
-            border-radius: 4px;
+            border-radius: var(--shd-card-radius);
             color: var(--shd-text-strong);
             transition: border-color 0.15s ease;
         }
         .hud-input:focus {
             outline: none;
             border-color: var(--shd-orange);
+        }
+        /* 淺色模式橘色文字加深以確保白底對比可讀性 */
+        html.light:not([data-network="anna"]) .text-\[\#FF6B00\] {
+            color: #c2410c;
+        }
+        /* 混合減法（開放畫布）：僅將非目標掉落、非浮層之頁級 .hud-panel 去框 */
+        main .hud-panel:not(#targeted-loot-desktop):not(#targeted-loot-mobile) {
+            background-color: transparent;
+            border-color: transparent;
+            border-radius: 0;
+            box-shadow: none;
+        }
+        main .hud-panel:not(#targeted-loot-desktop):not(#targeted-loot-mobile)::before,
+        main .hud-panel:not(#targeted-loot-desktop):not(#targeted-loot-mobile)::after {
+            content: none;
+            display: none;
+        }
+        main > .space-y-6 > .hud-panel:not(:first-child):not(#targeted-loot-mobile):not(.fixed),
+        main > .space-y-5 > .hud-panel:not(:first-child):not(#targeted-loot-mobile):not(.fixed),
+        main > .space-y-8 > .hud-panel:not(:first-child):not(#targeted-loot-mobile):not(.fixed),
+        main > div > .space-y-6 > .hud-panel:not(:first-child):not(#targeted-loot-mobile):not(.fixed),
+        #main-audit-column > .hud-panel:not(:first-child):not(#targeted-loot-mobile):not(#loading-state),
+        #report-details-wrapper > .hud-panel:not(:first-child) {
+            border-top: 1px solid var(--shd-divider);
+        }
+        /* 目標掉落與所有浮層／彈窗強制保留實心 Clean HUD 外框、陰影與 2px 頂緣燈條 */
+        .fixed .hud-panel,
+        [role="dialog"] .hud-panel,
+        #targeted-loot-desktop.hud-panel,
+        #targeted-loot-mobile.hud-panel {
+            background-color: var(--shd-panel) !important;
+            border: 1px solid var(--shd-border) !important;
+            border-radius: var(--shd-card-radius) !important;
+            box-shadow: var(--shd-card-shadow) !important;
+        }
+        .fixed .hud-panel::before,
+        [role="dialog"] .hud-panel::before,
+        #targeted-loot-desktop.hud-panel::before,
+        #targeted-loot-mobile.hud-panel::before {
+            content: "" !important;
+            display: block !important;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            border: none;
+            border-top-left-radius: calc(var(--shd-card-radius) - 1px);
+            border-top-right-radius: calc(var(--shd-card-radius) - 1px);
+            background: var(--shd-top-line-main);
+            pointer-events: none;
+            z-index: 2;
+        }
+        html.light:not([data-network="anna"]) main .hud-panel:not(#targeted-loot-desktop):not(#targeted-loot-mobile) h1,
+        html.light:not([data-network="anna"]) main .hud-panel:not(#targeted-loot-desktop):not(#targeted-loot-mobile) h2,
+        html.light:not([data-network="anna"]) main .hud-panel:not(#targeted-loot-desktop):not(#targeted-loot-mobile) h3 {
+            color: #0f172a;
         }
         /* 自訂極簡滾動條 */
         ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -347,9 +446,19 @@
             background-color: #080A0F !important;
             border-top-color: rgba(255, 255, 255, 0.08) !important;
         }
+        html[data-network="anna"] {
+            --shd-divider: rgba(255, 255, 255, 0.08);
+        }
         html[data-network="anna"] .hud-panel::before,
+        html[data-network="anna"] .fixed .hud-panel::before,
+        html[data-network="anna"] [role="dialog"] .hud-panel::before,
+        html[data-network="anna"] #targeted-loot-desktop.hud-panel::before,
+        html[data-network="anna"] #targeted-loot-mobile.hud-panel::before {
+            background: linear-gradient(90deg, #d92b2b 0%, rgba(217, 43, 43, 0.48) 38%, transparent 82%) !important;
+        }
         html[data-network="anna"] .hud-panel::after {
-            border-color: rgba(217, 43, 43, 0.85) !important;
+            content: none !important;
+            display: none !important;
         }
         html[data-network="anna"] .hud-input:hover {
             border-color: rgba(217, 43, 43, 0.5);
@@ -2045,7 +2154,7 @@
         class="changelog-tab fixed left-0 bottom-6 top-auto sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 z-40 py-2.5 px-1.5 text-xs sm:py-4 sm:px-2.5 sm:text-sm md:text-[15px] rounded-r font-mono tracking-wider text-slate-200 hover:text-white transition flex items-center gap-1.5 sm:gap-2 cursor-pointer select-none">
         <span class="w-2 h-2 rounded-full bg-[#FF6B00] inline-block flex-shrink-0"></span>
         <span data-i18n="changelog.tab">更新日誌</span>
-        <span class="text-[#FF6B00] font-bold">v2.3.0</span>
+        <span class="text-[#FF6B00] font-bold">v2.4.1</span>
     </button>
 
     {# 更新日誌背景遮罩（點擊外部自動收合） #}
@@ -2059,7 +2168,7 @@
             <div class="flex items-center gap-2.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-[#FF6B00] inline-block"></span>
                 <h2 data-i18n="changelog.title" class="text-base font-bold tracking-wide text-slate-100">系統更新日誌</h2>
-                <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40">v2.3.0</span>
+                <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/40">v2.4.1</span>
             </div>
             <button type="button" onclick="closeChangelogDrawer()" aria-label="Close"
                 class="w-8 h-8 rounded border border-white/15 hover:border-[#FF6B00]/60 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer">

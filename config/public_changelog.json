@@ -1,10 +1,33 @@
 {
-  "current_version": "2.4.0",
+  "current_version": "2.4.1",
   "releases": [
+    {
+      "version": "v2.4.1",
+      "date": "2026-12-30",
+      "highlight": true,
+      "badge": {
+        "zh-TW": "最新升級",
+        "en": "Latest"
+      },
+      "items": [
+        {
+          "zh-TW": "全站導入 Clean HUD 設計：移除舊版橘色四角 L 型折線，改以貼齊內緣的 2px 頂緣漸層燈條與 6px 圓角呈現",
+          "en": "Adopted Clean HUD styling site-wide: removed legacy orange L-shaped corner brackets in favor of flush 2px top gradient accent lines and 6px rounded corners"
+        },
+        {
+          "zh-TW": "混合減法（開放畫布）排版：非目標掉落之頁級區塊去框並改以 1px 極細水平分隔線與 2px 橘色漸層燈條區隔，目標掉落面板與所有浮層／彈窗保留實心卡片外框",
+          "en": "Hybrid open-canvas layout: removed outer frames from non-loot page sections in favor of 1px hairline dividers and 2px orange gradient bars, while keeping targeted loot panels and modals framed"
+        },
+        {
+          "zh-TW": "新增雙色環境光與 22px 遮罩細點陣固定背景層，同步支援深色／淺色雙主題與 A.N.N.A. 叛變主題，並加深淺色模式橘色文字對比（#c2410c）",
+          "en": "Added fixed dual ambient glow and 22px masked dot-grid background layers across Dark, Light, and A.N.N.A. themes, with deepened light-mode orange text contrast (#c2410c)"
+        }
+      ]
+    },
     {
       "version": "v2.4.0",
       "date": "2026-12-29",
-      "highlight": true,
+      "highlight": false,
       "badge": {
         "zh-TW": "最新升級",
         "en": "Latest"

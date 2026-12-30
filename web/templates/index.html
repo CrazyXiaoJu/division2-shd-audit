@@ -417,6 +417,110 @@
         }
     }
 
+    /* Clean HUD：首頁專屬微調（背景環境光／遮罩點陣／共用開放畫布規則已收斂至 base.html） */
+    #targeted-loot-desktop.hud-panel {
+        position: sticky;
+    }
+    #main-audit-column > .hud-panel:first-child {
+        padding-left: 0.25rem;
+        padding-right: 0.25rem;
+        padding-bottom: 1.75rem;
+    }
+    /* 戰績詳情頁：四項主要判斷標準（維持無外框，頂部加 2px 橘色漸層燈條分隔） */
+    #tracks-cards > .hud-panel {
+        padding-left: 0.25rem;
+        padding-right: 0.25rem;
+        padding-top: 1.25rem;
+    }
+    #tracks-cards > .hud-panel::before {
+        content: "" !important;
+        display: block !important;
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        border: none;
+        border-radius: 0;
+        background: var(--shd-top-line-main);
+        pointer-events: none;
+        z-index: 2;
+    }
+    #report-details-wrapper > .space-y-3:has(#tracks-cards) {
+        border-top: 1px solid var(--shd-divider);
+        padding-top: 1.5rem;
+    }
+    /* 特工基本資料區（名字與綜合風險評分上方）2px 漸層燈條 */
+    #agent-summary-card.hud-panel {
+        border-top: none !important;
+        padding-top: 1.75rem;
+    }
+    #agent-summary-card.hud-panel::before {
+        content: "" !important;
+        display: block !important;
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        border: none;
+        border-radius: 0;
+        background: var(--shd-top-line-main);
+        pointer-events: none;
+        z-index: 2;
+    }
+    /* 右側／手機版掉落內層子卡片 hover 左側橘色細條（box-shadow 避免版面抖動） */
+    html.dark:not([data-network="anna"]) #targeted-loot-desktop .hud-inset,
+    html.dark:not([data-network="anna"]) #targeted-loot-mobile .hud-inset {
+        background-color: #141920;
+        border: 1px solid #1d232c;
+        border-radius: 6px;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    html.dark:not([data-network="anna"]) #targeted-loot-desktop .hud-inset:hover,
+    html.dark:not([data-network="anna"]) #targeted-loot-mobile .hud-inset:hover {
+        box-shadow: inset 2px 0 0 #f97316;
+    }
+    html.dark:not([data-network="anna"]) #targeted-loot-desktop .hud-inset.loot-meta-card:hover,
+    html.dark:not([data-network="anna"]) #targeted-loot-mobile .hud-inset.loot-meta-card:hover {
+        box-shadow: inset 2px 0 0 #f97316, 0 0 14px rgba(255, 107, 0, 0.16);
+    }
+    html.light:not([data-network="anna"]) #targeted-loot-desktop .hud-inset,
+    html.light:not([data-network="anna"]) #targeted-loot-mobile .hud-inset {
+        background-color: #f8fafc;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    html.light:not([data-network="anna"]) #targeted-loot-desktop .hud-inset:hover,
+    html.light:not([data-network="anna"]) #targeted-loot-mobile .hud-inset:hover {
+        box-shadow: inset 2px 0 0 #ea580c;
+    }
+    html.light:not([data-network="anna"]) #targeted-loot-desktop .hud-inset.loot-meta-card,
+    html.light:not([data-network="anna"]) #targeted-loot-mobile .hud-inset.loot-meta-card {
+        background: #fff7ed !important;
+        border-color: rgba(234, 88, 12, 0.55) !important;
+        box-shadow: none;
+    }
+    html.light:not([data-network="anna"]) #targeted-loot-desktop .hud-inset.loot-meta-card:hover,
+    html.light:not([data-network="anna"]) #targeted-loot-mobile .hud-inset.loot-meta-card:hover {
+        box-shadow: inset 2px 0 0 #ea580c;
+    }
+    #btn-submit {
+        transition: background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    html.dark:not([data-network="anna"]) #btn-submit:hover {
+        box-shadow: 0 0 16px rgba(249, 115, 22, 0.22);
+    }
+    html.light:not([data-network="anna"]) #btn-submit {
+        background-color: #ea580c;
+        color: #ffffff !important;
+    }
+    html.light:not([data-network="anna"]) #btn-submit:hover {
+        background-color: #c2410c;
+        box-shadow: 0 0 14px rgba(234, 88, 12, 0.24);
+    }
+
 </style>
 {% endblock %}
 
